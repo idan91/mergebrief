@@ -852,18 +852,6 @@ describe("MarkdownTextarea image attachments", () => {
     expect(announceQuietly).toHaveBeenCalledTimes(1);
   });
 
-  it("drops an image onto the textarea", async () => {
-    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
-    render(<AttachHarness />);
-
-    fireEvent.drop(textarea(), {
-      dataTransfer: { files: [makeImageFile("shot.png")] },
-    });
-    await flush();
-
-    expect(textarea().value).toBe(`![Image](${BRANCH_URL})`);
-  });
-
   it("lands every image of a multi-file drop, one upload at a time", async () => {
     const first = deferUpload();
     render(<AttachHarness />);

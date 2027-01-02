@@ -123,7 +123,7 @@ export type TolerantListSchema<ItemSchema extends z.ZodType> = z.ZodReadonly<
 >;
 
 /** Each item its schema rejects is dropped, so one bad row never fails the list. */
-export function buildTolerantListSchema<ItemSchema extends z.ZodType>(
+function buildTolerantListSchema<ItemSchema extends z.ZodType>(
   itemSchema: ItemSchema,
 ): TolerantListSchema<ItemSchema> {
   return z

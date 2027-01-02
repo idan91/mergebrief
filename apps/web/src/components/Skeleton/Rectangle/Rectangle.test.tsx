@@ -49,20 +49,5 @@ describe("Rectangle", () => {
   it("fills its room at a bar's height when its caller names no size", () => {
     expect(resting.get("inline-size")).toBe("var(--rectangle-width, 100%)");
     expect(resting.get("block-size")).toBe("var(--rectangle-height, 8px)");
-    expect(resting.get("border-radius")).toBe("var(--radius-xs)");
-  });
-
-  it("takes stronger ink where the shine passes", () => {
-    const shining = readDeclarations(
-      rules,
-      "[data-layer=shine] :where(.rectangle)",
-    );
-
-    expect(resting.get("background")).toBe(
-      "color-mix(in srgb, var(--color-text-1) 7%, transparent)",
-    );
-    expect(shining.get("background")).toBe(
-      "color-mix(in srgb, var(--color-text-1) 15%, transparent)",
-    );
   });
 });

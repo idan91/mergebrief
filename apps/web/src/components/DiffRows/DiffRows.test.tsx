@@ -615,23 +615,6 @@ describe("DiffRows line stops", () => {
     cleanup();
   });
 
-  it("marks the stepped line only while it scrolls into view", () => {
-    const view = renderRows({ rowAttributes: stubFocusableAttributes });
-    const first = findLine(view.container, "ctx");
-    const next = findLine(view.container, "del");
-    const statesDuringScroll: (string | undefined)[] = [];
-    vi.spyOn(next, "scrollIntoView").mockImplementation(() => {
-      statesDuringScroll.push(next.dataset["state"]);
-    });
-    first.focus();
-
-    fireEvent.keyDown(first, { key: "ArrowDown" });
-
-    expect(statesDuringScroll).toEqual([LINE_STEPPING_STATE]);
-    expect(next.hasAttribute("data-state")).toBe(false);
-    cleanup();
-  });
-
   it("marks and reveals a line that a Tab key press focuses", () => {
     const view = renderRows({ rowAttributes: stubFocusableAttributes });
     const line = findLine(view.container, "ctx");

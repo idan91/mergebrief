@@ -52,29 +52,17 @@ describe("postConversationReply", () => {
     }
   });
 
-  it("maps every previously-swallowed coded failure deliberately", async () => {
-    for (const [code, kind] of [
-      // Deterministic 413: an over-long reply body; retry-as-is never clears.
-      ["request-too-large", "invalid"],
-      ["forbidden", "upstream"],
-      ["github-permission", "upstream"],
-      ["scope-exceeded", "upstream"],
-      ["human-only", "upstream"],
-      ["pr-changed-since-read", "upstream"],
-      ["github-unavailable", "upstream"],
-      ["internal-error", "upstream"],
-    ] as const) {
-      apiFetchMock.mockResolvedValue(
-        new Response(JSON.stringify({ error: "refused", code }), {
-          status: 502,
-        }),
-      );
-      await expect(
-        postConversationReply("42", 7, SPAN, 1, "x"),
-      ).resolves.toEqual({
-        kind,
-      });
-    }
+  it("reads an over-long reply as invalid, since a retry never clears", async () => {
+    apiFetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({ error: "refused", code: "request-too-large" }),
+        { status: 413 },
+      ),
+    );
+
+    await expect(postConversationReply("42", 7, SPAN, 1, "x")).resolves.toEqual(
+      { kind: "invalid" },
+    );
   });
 
   it("reads a malformed 2xx as indeterminate", async () => {

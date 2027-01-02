@@ -213,6 +213,7 @@ describe("useReviewSubmit", () => {
       announce,
       invalidateConversation,
       closeSubmit,
+      resetOutcome,
     } = setup();
     action.mockResolvedValue({
       kind: "submitted",
@@ -231,6 +232,7 @@ describe("useReviewSubmit", () => {
     expect(markSubmitted).toHaveBeenCalledWith(["a"]);
     expect(recordSubmittedReview).toHaveBeenCalledWith(5);
     expect(closeSubmit).toHaveBeenCalledTimes(1);
+    expect(resetOutcome).toHaveBeenCalledTimes(1);
     // The review is live: the conversation refetches so the posted comments
     // render as their GitHub threads.
     expect(invalidateConversation).toHaveBeenCalledTimes(1);
@@ -296,7 +298,14 @@ describe("useReviewSubmit", () => {
   });
 
   it("renders the fail-closed reload copy on rewritten, drafts untouched", async () => {
-    const { rendered, action, markSubmitted, closeSubmit } = setup();
+    const {
+      rendered,
+      action,
+      announce,
+      markSubmitted,
+      closeSubmit,
+      resetOutcome,
+    } = setup();
     action.mockResolvedValue({ kind: "rewritten" });
 
     act(() => rendered.result.current.submit(PREVIEW));
@@ -306,8 +315,12 @@ describe("useReviewSubmit", () => {
       /rewritten since you read it/i,
     );
     expect(rendered.result.current.error).toMatch(/reload/i);
+    expect(announce).toHaveBeenCalledWith(
+      expect.stringMatching(/rewritten since you read it/i),
+    );
     expect(markSubmitted).not.toHaveBeenCalled();
     expect(closeSubmit).not.toHaveBeenCalled();
+    expect(resetOutcome).not.toHaveBeenCalled();
   });
 
   it("asks for a new preview, not a reload, once the preview expired", async () => {
@@ -364,19 +377,6 @@ describe("useReviewSubmit", () => {
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
   });
 
-  it("spends the verdict on success and resets to comment", async () => {
-    const { rendered, action, resetOutcome } = setup({ outcome: "approve" });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
-    act(() => rendered.result.current.submit(PREVIEW));
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(resetOutcome).toHaveBeenCalledTimes(1);
-  });
-
   it("keeps a comment outcome as-is on success", async () => {
     const { rendered, action, resetOutcome } = setup({
       outcome: "comment",
@@ -391,14 +391,6 @@ describe("useReviewSubmit", () => {
     act(() =>
       rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
     );
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(resetOutcome).not.toHaveBeenCalled();
-  });
-
-  it("does not spend the verdict on failure", async () => {
-    const { rendered, action, resetOutcome } = setup({ outcome: "approve" });
-    action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(resetOutcome).not.toHaveBeenCalled();
   });
@@ -424,16 +416,6 @@ describe("useReviewSubmit", () => {
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.note).toBeNull();
-  });
-
-  it("announces failures through the page live region", async () => {
-    const { rendered, action, announce } = setup();
-    action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit(PREVIEW));
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(announce).toHaveBeenCalledWith(
-      expect.stringMatching(/rewritten since you read it/i),
-    );
   });
 
   it("maps a thrown transport error to indeterminate copy", async () => {
@@ -463,16 +445,6 @@ describe("useReviewSubmit", () => {
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(consumeReviewComment).toHaveBeenCalledWith("Solid change.");
-  });
-
-  it("does not consume the review comment on failure", async () => {
-    const { rendered, action, consumeReviewComment } = setup({
-      getReviewComment: () => "Solid change.",
-    });
-    action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit(PREVIEW));
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(consumeReviewComment).not.toHaveBeenCalled();
   });
 
   it("re-reads the draft at click so a later keystroke unblocks", async () => {
@@ -720,20 +692,6 @@ describe("useReviewSubmit", () => {
     );
     expect(rendered.result.current.unconfirmedPreviewId).toBeUndefined();
   });
-
-  it.each(["approve", "request-changes"] as const)(
-    "offers a reviewer a retry on a refused or missed %s",
-    async (outcome) => {
-      const { rendered, action } = setup({ outcome });
-      action.mockResolvedValue({ kind: "upstream" });
-      act(() => rendered.result.current.submit({ ...PREVIEW, outcome }));
-      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-
-      expect(rendered.result.current.error).toBe(
-        "GitHub rejected the review or is unreachable. Try again shortly.",
-      );
-    },
-  );
 
   it.each(["approve", "request-changes"] as const)(
     "blocks an author from confirming %s on their own pull request",

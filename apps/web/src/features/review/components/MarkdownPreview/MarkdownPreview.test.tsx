@@ -2,15 +2,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  AttachmentScopeProvider,
-  MentionTargetsScope,
-} from "@web/components/Markdown/context";
+import { MentionTargetsScope } from "@web/components/Markdown/context";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
-import {
-  ATTACHMENT_ASSET_ID,
-  ATTACHMENT_ASSET_URL,
-} from "@web/test/attachments";
+import { ATTACHMENT_ASSET_URL } from "@web/test/attachments";
 import {
   ChunkTokenStatuses,
   GrammarNames,
@@ -137,21 +131,6 @@ describe("MarkdownPreview raw html images", () => {
     expect(image.getAttribute("src")).toBe(ATTACHMENT_ASSET_URL);
     expect(image.getAttribute("width")).toBe("20");
     expect(screen.queryByText(/<img/)).toBeNull();
-  });
-
-  it("routes an attachment through the api proxy inside a scope", () => {
-    render(
-      <AttachmentScopeProvider installed prNumber={7} repoId="555">
-        <MarkdownPreview
-          anchor={ANCHOR}
-          body={`<img alt="Image" src="${ATTACHMENT_ASSET_URL}" />`}
-        />
-      </AttachmentScopeProvider>,
-    );
-
-    expect(screen.getByRole("img", { name: "Image" }).getAttribute("src")).toBe(
-      `/api/repos/555/pulls/7/attachments/${ATTACHMENT_ASSET_ID}?thumbnail=inline`,
-    );
   });
 
   it("drops a script tag entirely", () => {

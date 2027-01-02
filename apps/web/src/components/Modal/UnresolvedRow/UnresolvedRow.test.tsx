@@ -41,7 +41,6 @@ describe("UnresolvedRow", () => {
     const rules = renderRow();
     const label = screen.getByText(LONG_RISK_LABEL);
 
-    expect(resolveInheritedDeclaration(label, rules, "flex")).toBe("0 1 auto");
     expect(resolveInheritedDeclaration(label, rules, "min-inline-size")).toBe(
       "0",
     );

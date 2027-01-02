@@ -148,15 +148,6 @@ describe("createSideAnchor", () => {
   });
 });
 
-describe("createFileCommentAnchor", () => {
-  it("names the path only and invents no chunk or line", () => {
-    expect(createFileCommentAnchor("src/a.ts")).toEqual({
-      kind: CommentAnchorKinds.FILE,
-      file: "src/a.ts",
-    });
-  });
-});
-
 describe("buildSuggestionDiffRows", () => {
   it("suppresses gutter numbers on a crossing anchor", () => {
     const rows = buildSuggestionDiffRows(

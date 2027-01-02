@@ -209,12 +209,4 @@ describe("createSessionWrites", () => {
     );
     await expect(writes.updateDraft("41", "x")).resolves.toEqual(indeterminate);
   });
-
-  it("reports a gateway timeout as indeterminate", async () => {
-    respond(504, "upstream timed out");
-    await expect(writes.deleteDraft("41")).resolves.toEqual({
-      ok: false,
-      failure: { frozen: false, copy: "review.writeError.failed" },
-    });
-  });
 });

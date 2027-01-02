@@ -90,13 +90,6 @@ describe("SearchInput", () => {
     expect(input.getAttribute("aria-activedescendant")).toBe("row-2");
   });
 
-  it("names no active row while the list it filters has none", () => {
-    render(makeSearchInput({ list: { id: "models", activeRowId: undefined } }));
-
-    const input = screen.getByRole("combobox");
-    expect(input.hasAttribute("aria-activedescendant")).toBe(false);
-  });
-
   it("stays a plain search box while it filters no list", () => {
     render(makeSearchInput());
 

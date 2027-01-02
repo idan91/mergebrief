@@ -209,40 +209,17 @@ describe("Menu", () => {
     );
     await openMenu();
 
-    const row = screen.getByRole("menuitem", { name: "Delete" });
+    const row = screen.getByRole("menuitem", {
+      name: "Delete",
+      description: "Wait for the read",
+    });
+    const reason = screen.getByText("Wait for the read");
     await act(async () => {
       fireEvent.click(row);
     });
 
     expect(onSelect).not.toHaveBeenCalled();
     expect(row.getAttribute("aria-disabled")).toBe("true");
-    const reasonId = row.getAttribute("aria-describedby") ?? "";
-    expect(document.getElementById(reasonId)?.textContent).toBe(
-      "Wait for the read",
-    );
-  });
-
-  it("an unavailable row shows its reason inside the row it describes", async () => {
-    render(
-      <Menu>
-        <Menu.Trigger>
-          <Button variant="secondary">Account menu</Button>
-        </Menu.Trigger>
-        <Menu.Content>
-          <Menu.Item unavailableReason="Wait for the read" onSelect={vi.fn()}>
-            Delete
-          </Menu.Item>
-        </Menu.Content>
-      </Menu>,
-    );
-    await openMenu();
-
-    const row = screen.getByRole("menuitem", {
-      name: "Delete",
-      description: "Wait for the read",
-    });
-    const reason = screen.getByText("Wait for the read");
-
     expect(row.contains(reason)).toBe(true);
     expect(reason.closest("[hidden]")).toBeNull();
   });

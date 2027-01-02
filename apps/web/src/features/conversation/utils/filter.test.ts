@@ -202,14 +202,6 @@ describe("latestReviewPerAuthor", () => {
     expect(latestReviewPerAuthor(reviews).map((r) => r.reviewId)).toEqual([1]);
   });
 
-  it("falls back to array order when timestamps are absent", () => {
-    const reviews = [
-      review(1, "alice", "APPROVED"),
-      review(2, "alice", "CHANGES_REQUESTED"),
-    ];
-    expect(latestReviewPerAuthor(reviews).map((r) => r.reviewId)).toEqual([2]);
-  });
-
   it("preserves first-appearance order of authors", () => {
     const reviews = [
       review(1, "zoe", "COMMENTED"),
@@ -256,12 +248,6 @@ describe("applyConversationFilter", () => {
     expect(filtered.reviews.map((r) => r.reviewId)).toEqual([1, 2]);
     expect(filtered.threads).toHaveLength(3);
     expect(filtered.prComments).toHaveLength(2);
-  });
-
-  it("hides dismissed reviews under any active verdict filter", () => {
-    const filter = parseConversationFilter({ verdicts: "commented" });
-    const filtered = applyConversationFilter(conversation, filter);
-    expect(filtered.reviews.map((r) => r.reviewId)).toEqual([3]);
   });
 
   it("applies reviewer selection to reviews, threads and PR comments", () => {

@@ -108,7 +108,7 @@ describe("MentionTargetsProvider", () => {
   });
 
   it("asks once for every distinct target a page's bodies hold", async () => {
-    apiFetchMock.mockResolvedValue(stubFound(["Cara"], ["acme/core"]));
+    apiFetchMock.mockResolvedValue(stubFound(["Cara"], ["Acme/Core"]));
 
     renderBodies(["cc @cara and @acme/core", "thanks @CARA, @dan"]);
     await settle();

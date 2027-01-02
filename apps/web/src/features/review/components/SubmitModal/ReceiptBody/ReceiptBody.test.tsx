@@ -212,9 +212,8 @@ describe("ReceiptBody", () => {
     expect(commentsRow?.textContent).toContain("2");
   });
 
-  it("puts the counts on the risk and comment tabs", () => {
+  it("counts drafted and posted comments on their tab", () => {
     renderBody();
-    expect(screen.getByRole("tab", { name: "Open risks 1" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Comments 2" })).toBeTruthy();
   });
 

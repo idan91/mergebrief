@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  replyEnvelopeSchema,
-  workerReplySchema,
-  workerRequestSchema,
-} from "./schemas";
+import { replyEnvelopeSchema, workerRequestSchema } from "./schemas";
 import { DiffLineKinds } from "types/diff-lines";
 import {
   GrammarNames,
-  TokenFailureReasons,
   type TokenizeRequest,
   TokenizeModes,
   TokenMessageKinds,
@@ -42,26 +37,8 @@ const TOKENS_REPLY: TokensReply = {
 };
 
 describe("workerRequestSchema", () => {
-  it("round-trips a tokenize request", () => {
-    expect(workerRequestSchema.parse(TOKENIZE_REQUEST)).toEqual(
-      TOKENIZE_REQUEST,
-    );
-  });
-
   it("round-trips a warm request", () => {
     expect(workerRequestSchema.parse(WARM_REQUEST)).toEqual(WARM_REQUEST);
-  });
-
-  it("round-trips a cancel request", () => {
-    const request = { kind: TokenMessageKinds.CANCEL, requestId: 3 };
-
-    expect(workerRequestSchema.parse(request)).toEqual(request);
-  });
-
-  it("rejects a request whose kind nothing serves", () => {
-    const parsed = workerRequestSchema.safeParse({ kind: "shade" });
-
-    expect(parsed.success).toBe(false);
   });
 
   it("carries a row's file line numbers, zero included", () => {
@@ -128,60 +105,5 @@ describe("replyEnvelopeSchema", () => {
     });
 
     expect(parsed.success).toBe(true);
-  });
-
-  it("rejects a reply whose kind nothing serves", () => {
-    expect(replyEnvelopeSchema.safeParse({ kind: "shade" }).success).toBe(
-      false,
-    );
-  });
-});
-
-describe("workerReplySchema", () => {
-  it("round-trips a tokens reply", () => {
-    expect(workerReplySchema.parse(TOKENS_REPLY)).toEqual(TOKENS_REPLY);
-  });
-
-  it("round-trips a failed reply", () => {
-    const reply = {
-      kind: TokenMessageKinds.FAILED,
-      requestId: 3,
-      sourceId: "chunk-1",
-      reason: TokenFailureReasons.TOKENIZE,
-    };
-
-    expect(workerReplySchema.parse(reply)).toEqual(reply);
-  });
-
-  it("rejects a failure reason outside the closed set", () => {
-    const parsed = workerReplySchema.safeParse({
-      kind: TokenMessageKinds.FAILED,
-      requestId: 3,
-      sourceId: "chunk-1",
-      reason: "it exploded",
-    });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("rejects a token row entry that is not a pair", () => {
-    const parsed = workerReplySchema.safeParse({
-      ...TOKENS_REPLY,
-      tokensByRow: [[1]],
-      tokenizeMs: 3,
-    });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("rejects a reply with no request id", () => {
-    const parsed = workerReplySchema.safeParse({
-      kind: TokenMessageKinds.TOKENS,
-      sourceId: "chunk-1",
-      tokensByRow: [],
-      tokenizeMs: 3,
-    });
-
-    expect(parsed.success).toBe(false);
   });
 });

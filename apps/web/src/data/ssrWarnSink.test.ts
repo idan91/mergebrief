@@ -17,13 +17,7 @@ afterEach(() => {
 describe("getSsrWarnSink on the server", () => {
   it("resolves the process logger outside a render", async () => {
     expect(typeof window).toBe("undefined");
-    const sink = await getSsrWarnSink();
-    expect(sink).toBeDefined();
-    expect(typeof sink?.warn).toBe("function");
-  });
-
-  it("returns the same process logger across calls", async () => {
-    expect(await getSsrWarnSink()).toBe(await getSsrWarnSink());
+    expect(await getSsrWarnSink()).toBe(getServerLogger());
   });
 
   it("binds the rendered request's id as reqId", async () => {

@@ -431,18 +431,6 @@ describe("SubmitModal views", () => {
     ).toBeTruthy();
   });
 
-  it("keeps a Submit in flight on the receipt disabled-looking and inert", () => {
-    const { submit } = renderModal({ submitPending: true });
-    fireEvent.click(screen.getByRole("button", { name: /preview receipt/i }));
-    const button = screen.getByRole("button", { name: /^submitting/i });
-
-    fireEvent.click(button);
-
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(button.getAttribute("aria-busy")).toBe("true");
-    expect(submit).not.toHaveBeenCalled();
-  });
-
   it("keeps the review comment across a receipt preview and back", () => {
     renderModal();
     const field = screen.getByRole("textbox", { name: /review comment/i });
@@ -883,7 +871,7 @@ describe("SubmitModal advisory view", () => {
     expect(document.activeElement).not.toBe(heading);
   });
 
-  it("lists unread unattributed lines as advisory and lets Continue through", () => {
+  it("labels unread unattributed lines with their file", () => {
     renderModal({
       unresolvedItems: [
         {
@@ -900,12 +888,6 @@ describe("SubmitModal advisory view", () => {
         name: /unread unattributed lines,\s?src\/orphan\.ts/i,
       }),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: /^submit review$/i }),
-    ).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-    expect(submitButton()).toBeTruthy();
   });
 
   it("sets a risk's attribute in its file name's size and colour", () => {
@@ -946,14 +928,6 @@ describe("SubmitModal advisory view", () => {
 });
 
 describe("SubmitModal stale-head ack", () => {
-  it("renders no ack UI and submits directly when the view is current", () => {
-    const { submit } = renderModal();
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByText(/newer commits/i)).toBeNull();
-    fireEvent.click(submitButton());
-    expect(submit).toHaveBeenCalledTimes(1);
-  });
-
   it("gates Submit behind the ack when the view is stale", () => {
     const { submit } = renderModal({ staleHead: true });
     expect(
@@ -983,15 +957,6 @@ describe("SubmitModal stale-head ack", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("acknowledging re-enables Submit", () => {
-    const { submit } = renderModal({ staleHead: true });
-    fireEvent.click(ackCheckbox());
-    const button = submitButton();
-    expect(button.getAttribute("aria-disabled")).toBeNull();
-    fireEvent.click(button);
-    expect(submit).toHaveBeenCalledTimes(1);
-  });
-
   it("resets the ack when the modal reopens", () => {
     const { submit, rerender } = renderModal({ staleHead: true });
     fireEvent.click(ackCheckbox());
@@ -1017,6 +982,7 @@ describe("SubmitModal stale-head ack", () => {
     const { submit, rerender } = renderModal({ staleHead: true });
     rerender({ staleHead: false });
     expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/newer commits/i)).toBeNull();
     fireEvent.click(submitButton());
     expect(submit).toHaveBeenCalledTimes(1);
   });

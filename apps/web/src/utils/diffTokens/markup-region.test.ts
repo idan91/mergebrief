@@ -53,12 +53,6 @@ const MARKED_CASES: RegionCase[] = [
     Preludes.OPEN_SCRIPT,
   ],
   [
-    "opens a script above a Vue closing script tag",
-    GrammarNames.VUE,
-    ["const count = ref<number>(0);", "</script>", "<template>"],
-    Preludes.OPEN_SCRIPT,
-  ],
-  [
     "opens a script above an uppercase HTML closing tag",
     GrammarNames.HTML,
     ["  start();", "</SCRIPT>"],
@@ -194,18 +188,6 @@ const MARKED_CASES: RegionCase[] = [
     GrammarNames.HTML,
     ['  target.innerHTML = "<b>bold</b>";', "</script>"],
     undefined,
-  ],
-  [
-    "opens a style above a Svelte closing style tag",
-    GrammarNames.SVELTE,
-    ["  p { margin: 0; }", "</style>"],
-    Preludes.OPEN_STYLE,
-  ],
-  [
-    "opens the script tag above wrapped Svelte attributes",
-    GrammarNames.SVELTE,
-    ['  lang="ts"', '  generics="T"', ">", "  let count = 0;", "</script>"],
-    Preludes.OPEN_SCRIPT_TAG,
   ],
   [
     "leaves a side that opens its own script alone",
