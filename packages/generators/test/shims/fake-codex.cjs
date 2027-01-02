@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fake `codex` binary for harness tests. Scenario via SHIM_SCENARIO; the
- * structured payload via SHIM_OUTPUT (a JSON string); SIGINT recording via
- * SHIM_MARKER_FILE.
+ * Fake `codex` binary for harness tests. Scenario via SHIM_SCENARIO.
  *
  * Emits envelope-accurate `codex exec --json` JSONL: thread/turn/item events, the
  * answer as the LAST `item.completed` `agent_message` whose `item.text` is
@@ -29,7 +27,6 @@ if (process.env.SHIM_CWD_LOG) {
 }
 
 const scenario = process.env.SHIM_SCENARIO ?? "valid";
-const output = process.env.SHIM_OUTPUT ?? '{"ok":true}';
 
 function emit(event) {
   process.stdout.write(`${JSON.stringify(event)}\n`);
@@ -72,9 +69,6 @@ function drainStdinThen(fn) {
 // (real-CLI equivalent probed at adapter implementation).
 const argv = process.argv.slice(2);
 if (argv.includes("--version")) {
-  if (scenario === "version-broken") {
-    process.exit(1);
-  }
   process.stdout.write(`codex-cli ${process.env.SHIM_VERSION ?? "0.163.0"}\n`);
   process.exit(0);
 }
@@ -88,29 +82,6 @@ if (argv[0] === "login" && argv[1] === "status") {
     `${process.env.SHIM_LOGIN_STATUS ?? "Logged in using ChatGPT"}\n`,
   );
   process.exit(0);
-}
-
-// `--output-schema <file>` handoff: record what the adapter passed so tests
-// can assert the tempfile contents.
-const schemaFlag = argv.indexOf("--output-schema");
-if (schemaFlag !== -1 && process.env.SHIM_SCHEMA_COPY) {
-  try {
-    writeFileSync(
-      process.env.SHIM_SCHEMA_COPY,
-      readFileSync(argv[schemaFlag + 1]),
-    );
-  } catch {
-    // Absent/unreadable schema file: leave no copy; the test will fail loudly.
-  }
-}
-
-if (process.env.SHIM_MARKER_FILE) {
-  process.on("SIGINT", () => {
-    appendFileSync(process.env.SHIM_MARKER_FILE, "SIGINT\n");
-    if (scenario !== "ignores-sigint") {
-      process.exit(1);
-    }
-  });
 }
 
 // Scripted mode (adapter contract tests), mirroring fake-claude: turns.json
@@ -187,24 +158,6 @@ if (scenario === "scripted") {
 }
 
 switch (scenario) {
-  case "valid":
-    drainStdinThen(() => {
-      preamble();
-      // A preliminary narration message first: consumers must select the
-      // LAST completed agent_message, not the first.
-      emit({
-        type: "item.completed",
-        item: {
-          id: "item_0",
-          type: "agent_message",
-          text: "Let me work on that.",
-        },
-      });
-      // The double-parse quirk: item.text is a JSON *string* of the payload.
-      answer(output);
-      process.exit(0);
-    });
-    break;
   case "env-echo":
     // Spawn-env boundary: reports every var name that reached the child.
     drainStdinThen(() => {
@@ -213,24 +166,7 @@ switch (scenario) {
       process.exit(0);
     });
     break;
-  case "invalid-json":
-    drainStdinThen(() => {
-      preamble();
-      answer(output); // caller sets SHIM_OUTPUT to schema-invalid JSON
-      process.exit(0);
-    });
-    break;
-  case "not-json-answer":
-    drainStdinThen(() => {
-      preamble();
-      answer("I could not produce JSON, sorry.");
-      process.exit(0);
-    });
-    break;
   case "hang":
-    stayAlive();
-    break;
-  case "ignores-sigint":
     stayAlive();
     break;
   case "turn-failed":
@@ -260,14 +196,6 @@ switch (scenario) {
       });
       emit({ type: "turn.completed", usage: {} });
       process.exit(0);
-    });
-    break;
-  case "stderr-exit":
-    drainStdinThen(() => {
-      process.stderr.write(
-        process.env.SHIM_STDERR ?? "codex shim exploded\n",
-        () => process.exit(Number(process.env.SHIM_EXIT_CODE ?? 1)),
-      );
     });
     break;
   default:

@@ -8,8 +8,6 @@ import { DEFAULT_MAX_TOTAL_CHARS, linkFetchBlockSchema } from "./schemas";
 export {
   listLinkFetchSeeds,
   readStoredLinkFetch,
-  type LinkFetchSeeds,
-  type StoredLinkFetch,
   type StoredLinkFetchSource,
 } from "./instance-setting";
 

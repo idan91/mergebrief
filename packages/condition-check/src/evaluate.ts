@@ -39,7 +39,7 @@ import {
 import { isKindConfigured, listSettings } from "./utils";
 
 type KindChecks = {
-  readonly [Kind in TriggerConditionKind]?: KindCheck<Kind>;
+  readonly [Kind in TriggerConditionKind]: KindCheck<Kind>;
 };
 
 interface KindSetting<Kind extends TriggerConditionKind> {
@@ -433,7 +433,6 @@ function checkPaths({
   ];
 }
 
-/** Each kind's check; a kind without one here is met. */
 const KIND_CHECKS: KindChecks = {
   [TriggerConditionKinds.READY_FOR_REVIEW]: checkReadyForReview,
   [TriggerConditionKinds.NEVER]: checkNever,
@@ -452,10 +451,7 @@ function runKindCheck<Kind extends TriggerConditionKind>(
   setBy: TriggerConditionSetter,
   facts: ConditionFacts,
 ): UnmetPlainCondition[] {
-  const check: KindCheck<Kind> | undefined = KIND_CHECKS[setting.kind];
-  if (check === undefined) {
-    return [];
-  }
+  const check: KindCheck<Kind> = KIND_CHECKS[setting.kind];
   return check({ value: setting.value, setBy, facts });
 }
 
@@ -496,8 +492,7 @@ function isAnyGroupHolding(
   facts: ConditionFacts,
 ): boolean {
   const { any } = effective;
-  const hasPathsMember = any.some((item) => isPathsSetting(item.setting));
-  if (any.length === 0 || hasPathsMember) {
+  if (any.length === 0) {
     return false;
   }
   return any.every((item) => !isConditionMet(item, facts));
@@ -619,16 +614,6 @@ export function addPathsMatch(
   return { ...facts, pathsMatched };
 }
 
-function findMatchedPathsDigest(
-  setting: PathsSetting,
-  facts: ConditionFacts,
-): string | undefined {
-  if (facts.pathsMatched !== true) {
-    return undefined;
-  }
-  return digestPathGlobs(setting.value);
-}
-
 /** What this run saw that keeps `reviewRequested` or `paths` met for the rest of the PR. */
 export function deriveOwedStamps(
   effective: EffectiveTriggerConditions,
@@ -645,10 +630,9 @@ export function deriveOwedStamps(
   };
 
   const paths = findPathsSetting(effective);
-  const pathsDigest =
-    paths === undefined ? undefined : findMatchedPathsDigest(paths, facts);
-  if (pathsDigest !== undefined) {
-    owed.pathsDigest = pathsDigest;
+  const pathsMatched = facts.pathsMatched === true;
+  if (paths !== undefined && pathsMatched) {
+    owed.pathsDigest = digestPathGlobs(paths.value);
   }
   return owed;
 }

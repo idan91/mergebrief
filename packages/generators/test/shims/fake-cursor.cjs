@@ -47,7 +47,7 @@ function init() {
     type: "system",
     subtype: "init",
     apiKeySource: process.env.SHIM_API_KEY_SOURCE ?? "login",
-    model: process.env.SHIM_MODEL_DISPLAY ?? "GPT-5.2 Medium",
+    model: "GPT-5.2 Medium",
     permissionMode: process.env.SHIM_PERMISSION_MODE ?? "plan",
     cwd: process.cwd(),
     session_id: "shim-session",
@@ -90,17 +90,10 @@ function drainStdinThen(fn) {
 // exits 0 in BOTH auth states; the verdict lives in its JSON body).
 const argv = process.argv.slice(2);
 if (argv.includes("--version")) {
-  if (scenario === "version-broken") {
-    process.exit(1);
-  }
   process.stdout.write(`${process.env.SHIM_VERSION ?? "2026.10.19-3e8eec8"}\n`);
   process.exit(0);
 }
 if (argv[0] === "about") {
-  if (scenario === "auth-hang") {
-    stayAlive();
-    return;
-  }
   if (scenario === "auth-fail-if-credentials") {
     // Billing-route pin for the PROBE path: CURSOR_API_KEY deliberately
     // SURVIVES the spawn strip (it is the subscription route); everything
@@ -122,9 +115,6 @@ if (argv[0] === "about") {
 }
 
 function aboutJson() {
-  if (process.env.SHIM_ABOUT) {
-    return process.env.SHIM_ABOUT;
-  }
   const identity =
     scenario === "auth-logged-out"
       ? { userEmail: null, subscriptionTier: null }
@@ -164,11 +154,6 @@ if (scenario === "scripted") {
       process.stderr.write(`${script.stderr}\n`, () =>
         process.exit(script.exitCode ?? 1),
       );
-      return;
-    }
-    if (script.noEnvelope) {
-      init();
-      flushAndExit(script.exitCode ?? 0);
       return;
     }
     init();

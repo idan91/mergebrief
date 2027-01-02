@@ -1,18 +1,11 @@
 import { z } from "zod/v4";
 
 /**
- * Enum-preserving structured-output format. The SDK's `zodOutputFormat` drops
+ * Enum-preserving structured-output schema. The SDK's `zodOutputFormat` drops
  * `enum`/`const`, demoting closed vocabularies to description text; the platform
  * supports them and constrains decoding server-side, so this rebuilds the
- * transform carrying them through. `parse` must mirror the SDK's message shape.
+ * transform carrying them through. Parse errors mirror the SDK's message shape.
  */
-
-/** Structural stand-in for the SDK's AutoParseableOutputFormat (not publicly exported). */
-export interface ParseableOutputFormat<Parsed> {
-  type: "json_schema";
-  schema: Record<string, unknown>;
-  parse(content: string): Parsed;
-}
 
 /** String formats the platform supports (identical to the SDK's whitelist). */
 const SUPPORTED_STRING_FORMATS = new Set<string>([
@@ -299,9 +292,7 @@ function formatIssues(error: z.ZodError): string {
 
 /**
  * Parse a raw model output against a Zod schema with the SDK's exact failure
- * message shapes ("Failed to parse structured output[ as JSON]: …"). Shared
- * by the output format's `parse` and by the schema-floor pipeline, so the
- * retry feedback a model sees is identical whichever path validated it.
+ * message shapes ("Failed to parse structured output[ as JSON]: …").
  */
 export function parseStructuredText<S extends z.ZodType>(
   zodSchema: S,
@@ -342,28 +333,6 @@ export function validationError(error: z.ZodError): Error {
 export function enumPreservingJsonSchema(
   zodSchema: z.ZodType,
 ): Record<string, unknown> {
-  const jsonSchema: unknown = z.toJSONSchema(zodSchema, { reused: "ref" });
-  if (!isRecord(jsonSchema)) {
-    throw new Error(
-      "enumPreservingJsonSchema: z.toJSONSchema did not return an object",
-    );
-  }
+  const jsonSchema = z.toJSONSchema(zodSchema, { reused: "ref" });
   return toStrictJsonSchema(inlineSingleUseDefs(jsonSchema));
-}
-
-/**
- * Build an enum-preserving output format from a Zod schema, a drop-in for the
- * SDK's `zodOutputFormat`, where `parse` yields typed data or throws with the
- * SDK's exact message shape. Do not hand this to `messages.stream()`, where the
- * `parse` member triggers the SDK's eager client-side parse.
- */
-export function enumPreservingOutputFormat<S extends z.ZodType>(
-  zodSchema: S,
-): ParseableOutputFormat<z.infer<S>> {
-  return {
-    type: "json_schema",
-    schema: enumPreservingJsonSchema(zodSchema),
-    parse: (content: string): z.infer<S> =>
-      parseStructuredText(zodSchema, content),
-  };
 }

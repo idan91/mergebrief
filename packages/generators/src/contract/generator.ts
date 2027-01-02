@@ -19,10 +19,6 @@ export interface TokenUsage {
   cacheWriteTokens?: number;
   /** Absent when unreported: a reported 0 means the effort was not honored. */
   reasoningTokens?: number;
-  /** The provider's list-price figure for the request, not a metered charge. Absent when unreported. */
-  costUsd?: number;
-  contextWindowTokens?: number;
-  maxOutputTokens?: number;
 }
 
 export interface GenerateRequest<S extends z.ZodType> {

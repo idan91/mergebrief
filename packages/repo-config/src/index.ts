@@ -12,43 +12,24 @@
 
 // --- consts.ts: fixed paths, caps, vocabulary, outcome map ------------------
 export {
-  ATTRIBUTE_NAME_MAX_CHARS,
   ATTRIBUTE_NAME_PATTERN,
-  BUDGET_WARN_FRACTION,
-  CRITERIA_MAX_CHARS,
-  IMPLICATION_MAX_CHARS,
   INSTRUCTIONS_BUDGET_BYTES,
-  MAX_CUSTOM_ATTRIBUTES,
   PARKED_ATTRIBUTE_CANDIDATES,
   POLICY_MAX_BYTES,
-  REPO_CONFIG_DIR,
   RepoConfigOutcomes,
   RepoConfigPaths,
   RESERVED_ATTRIBUTE_WORDS,
   SETTINGS_MAX_BYTES,
 } from "./consts";
-export type { RepoConfigOutcome } from "./consts";
 
-// --- schemas.ts: Zod schemas + inferred types -------------------------------
-export {
-  customAttributeSchema,
-  deEmphasisRuleSchema,
-  policyV1Schema,
-  settingsV1Schema,
-  type CustomAttribute,
-  type DeEmphasisRule,
-  type RepoPolicyV1,
-  type RepoSettingsV1,
-} from "./schemas";
+// --- schemas.ts: the inferred settings types -------------------------------
+export { type CustomAttribute, type RepoSettingsV1 } from "./schemas";
 
 // --- validate.ts: the pure validation contract ------------------------------
 export {
   validateRepoConfig,
   type RepoConfigFileInput,
   type RepoConfigFileOutcome,
-  type RepoConfigInput,
-  type ValidatedInstructions,
-  type ValidatedRepoConfig,
   type ValidatedRepoPolicy,
 } from "./validate";
 
@@ -61,6 +42,4 @@ export {
   repoConfigOriginSchema,
   type FiredCustomAttribute,
   type RepoConfigArtifact,
-  type RepoConfigArtifactFile,
-  type RepoConfigOrigin,
 } from "./origin";

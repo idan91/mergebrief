@@ -73,7 +73,7 @@ function makeTransport(host: string, ...answers: readonly (() => Response)[]) {
   for (const answer of answers) {
     fetch.mockImplementationOnce(async () => answer());
   }
-  const connection = { verified: true, host, apiKey: "synthetic-key" };
+  const connection = { host, apiKey: "synthetic-key" };
   return { connection, fetch, isOutputSafe: () => true };
 }
 

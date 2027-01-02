@@ -125,31 +125,19 @@ export function expectEmptyRemovedCwds(
   return records;
 }
 
-/** Every `SHIM_*` setting the fakes read; direct harness calls pass them by name. */
+/** The `SHIM_*` settings direct harness calls pass by name; adapter tests hand theirs over through `stubShimCommand`. */
 export const SHIM_CLI_ENV: HarnessCliEnv = {
   passVars: [
-    "SHIM_ABOUT",
-    "SHIM_API_KEY_SOURCE",
-    "SHIM_AUTH_STATUS",
     "SHIM_CWD_LOG",
     "SHIM_DRIP_COUNT",
     "SHIM_DRIP_MS",
     "SHIM_DRIP_THEN",
-    "SHIM_ERROR",
     "SHIM_EXIT_CODE",
     "SHIM_GRANDCHILD_PID_FILE",
-    "SHIM_LOGIN_STATUS",
     "SHIM_MARKER_FILE",
-    "SHIM_MODEL",
-    "SHIM_MODEL_DISPLAY",
     "SHIM_OUTPUT",
-    "SHIM_PERMISSION_MODE",
     "SHIM_SCENARIO",
-    "SHIM_SCHEMA_COPY",
-    "SHIM_SCRIPT_DIR",
-    "SHIM_SERVED_MODEL",
     "SHIM_STDERR",
-    "SHIM_VERSION",
   ],
   fixedVars: {},
 };

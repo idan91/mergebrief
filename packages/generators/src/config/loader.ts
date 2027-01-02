@@ -5,12 +5,9 @@ import {
   validateContextSourcesBlock,
   type ContextSourcesConfig,
 } from "./context-sources";
-import { validateDraftsBlock } from "./instancePolicy";
+import { parseInstancePolicyRoot } from "./instancePolicy";
 import { DEFAULT_LINK_FETCH, validateLinkFetchBlock } from "./link-fetch";
 import type { LinkFetchPolicy } from "types/link-fetch";
-import { validateAllowedBlock } from "./allowed";
-import { validateAttachmentsBlock } from "./attachments";
-import { validateAuditBlock } from "./audit";
 import {
   listMovedVariables,
   MOVED_GENERATOR_VARIABLES,
@@ -21,19 +18,13 @@ import {
   validateRetentionBlock,
   type RetentionPolicy,
 } from "./retention";
-import { validateOperatorsBlock } from "./operators";
 import {
   readConfigRoot,
   resolveEnvConfigPath,
   type ConfigRoot,
 } from "./readRoot";
 import { renderKey } from "./render-key";
-import {
-  DEFAULT_SPEND_POLICY,
-  validateSpendBlock,
-  type SpendPolicy,
-} from "./spendPolicy";
-import { validateUpdateCheckBlock } from "./update-check";
+import { DEFAULT_SPEND_POLICY, type SpendPolicy } from "./spendPolicy";
 import {
   defaultGeneratorConfig,
   validateGeneratorConfig,
@@ -176,56 +167,11 @@ export function parseGeneratorConfigRoot(
     return configError(issues);
   }
 
-  // The drafts block is ENFORCED by the api process, but bad values refuse
-  // boot here too; a worker-only deployment must not carry a
-  // silently-broken policy the operator believes is active.
-  const drafts = root["drafts"];
-  if (drafts !== undefined) {
-    const validated = validateDraftsBlock(drafts);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  // The operators block is enforced by the api; a bad list refuses boot here
-  // too, so the worker never runs beside an api that refuses the file.
-  const operators = root["operators"];
-  if (operators !== undefined) {
-    const validated = validateOperatorsBlock(operators);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  const allowed = root["allowed"];
-  if (allowed !== undefined) {
-    const validated = validateAllowedBlock(allowed);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  // The api enforces the attachment limits; a bad block refuses boot here
-  // too, so the worker never runs beside an api that refuses the file.
-  const attachments = root["attachments"];
-  if (attachments !== undefined) {
-    const validated = validateAttachmentsBlock(attachments);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  // The spend block is enforced by the WORKER's generation gate; it is
-  // parsed here so a bad cap refuses boot everywhere the file is read,
-  // never silently leaving an instance the operator believes is capped.
-  const spendBlock = root["spend"];
-  let spend = DEFAULT_SPEND_POLICY;
-  if (spendBlock !== undefined) {
-    const validated = validateSpendBlock(spendBlock);
-    if (!validated.ok) {
-      return validated;
-    }
-    spend = validated.value;
+  // The api enforces most of these blocks; a bad one refuses boot here too,
+  // so the worker never runs beside an api that refuses the file.
+  const policy = parseInstancePolicyRoot(root, path);
+  if (!policy.ok) {
+    return policy;
   }
 
   // Credentialed providers are constructed by the composition roots; the
@@ -279,24 +225,6 @@ export function parseGeneratorConfigRoot(
     linkFetch = validated.value;
   }
 
-  // The api reads the audit and updateCheck blocks; a bad one refuses boot
-  // here too, so the worker never runs beside an api that refuses the file.
-  const auditBlock = root["audit"];
-  if (auditBlock !== undefined) {
-    const validated = validateAuditBlock(auditBlock);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  const updateCheckBlock = root["updateCheck"];
-  if (updateCheckBlock !== undefined) {
-    const validated = validateUpdateCheckBlock(updateCheckBlock);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
   const retentionBlock = root["retention"];
   let retention = DEFAULT_RETENTION_POLICY;
   if (retentionBlock !== undefined) {
@@ -313,7 +241,7 @@ export function parseGeneratorConfigRoot(
       ok: true,
       value: {
         generator: defaultGeneratorConfig,
-        spend,
+        spend: policy.value.spendPolicy,
         contextSources,
         trackers,
         siblingRepos,
@@ -335,7 +263,7 @@ export function parseGeneratorConfigRoot(
     ok: true,
     value: {
       generator: validated.value,
-      spend,
+      spend: policy.value.spendPolicy,
       contextSources,
       trackers,
       siblingRepos,

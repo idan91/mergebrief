@@ -85,12 +85,10 @@ export function findIssuesRepo(
   const github = trackers.find(
     (tracker) => tracker.kind === TicketTrackers.GITHUB,
   );
-  const configured =
-    github?.kind === TicketTrackers.GITHUB ? github.issuesRepo : undefined;
-  if (configured === undefined) {
+  if (github?.issuesRepo === undefined) {
     return undefined;
   }
-  const [owner = "", repo = ""] = configured.split("/");
+  const [owner = "", repo = ""] = github.issuesRepo.split("/");
   return { owner, repo };
 }
 
@@ -291,8 +289,7 @@ export function validateTrackersBlock(
     const github = entries.find(
       (entry) => entry.kind === TicketTrackers.GITHUB,
     );
-    const siblingRepos =
-      github?.kind === TicketTrackers.GITHUB && github.siblingRepos === true;
+    const siblingRepos = github?.siblingRepos === true;
     return {
       ok: true,
       value: { trackers: entries.map(stripInstanceFields), siblingRepos },

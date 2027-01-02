@@ -1,5 +1,3 @@
-import { Runtimes } from "types/runtime";
-
 /**
  * SHOUT_CASE env-var identifier. Anything else is refused with a FIXED
  * message: a misconfiguration that pastes the key VALUE into `apiKeyEnv`
@@ -11,9 +9,6 @@ export const ENV_VAR_NAME = /^[A-Z_][A-Z0-9_]*$/;
 
 /** The instance config a process reads from its workspace root when `MERGEBRIEF_CONFIG` is unset. */
 export const DEFAULT_CONFIG_FILE = "mergebrief.config.yaml";
-
-/** The `RUNTIME_MARKER_VAR` value the compose worker image bakes. */
-export const COMPOSE_WORKER_RUNTIME = Runtimes.COMPOSE_WORKER;
 
 /**
  * Each API provider's own host root, used when the Instance config sets no

@@ -5,7 +5,7 @@ import {
   JiraSiteRules,
 } from "types/connections";
 import type { Result, ValueOf } from "types/utils";
-import type { ConfigError, ConfigRefusal } from "../contract/errors";
+import type { ConfigError } from "../contract/errors";
 import { ENV_VAR_NAME } from "./consts";
 import { renderKey, renderPathSegment } from "./render-key";
 
@@ -45,14 +45,11 @@ const MAX_HOST_CHARS = 253;
 const ENV_VAR_NAME_MESSAGE =
   "must be an environment variable NAME (UPPERCASE letters, digits, underscores) — never a token value";
 
-export const NotionContextSourceSchema = z.strictObject({
+const NotionContextSourceSchema = z.strictObject({
   type: z.literal(ContextSourceTypes.NOTION),
   /** NAME of the env var holding the integration token; default NOTION_TOKEN. */
   tokenEnv: z.string().regex(ENV_VAR_NAME, ENV_VAR_NAME_MESSAGE).optional(),
 });
-export type NotionContextSourceConfig = z.infer<
-  typeof NotionContextSourceSchema
->;
 
 /** Fixed messages: a pasted URL may carry a credential, so no value echoes. */
 const JIRA_SITE_MESSAGE =
@@ -123,20 +120,6 @@ export type ContextSourcesConfig = z.infer<typeof ContextSourcesConfigSchema>;
 /** Zero-config default: the built-in providers only. */
 export const DEFAULT_CONTEXT_SOURCES: ContextSourcesConfig = [];
 
-/** The failed Result every context-source construction path returns. */
-export function buildContextSourcesConfigError(
-  issues: readonly string[],
-): ConfigRefusal {
-  return {
-    ok: false,
-    error: {
-      code: "invalid",
-      message: "invalid context source configuration",
-      issues,
-    },
-  };
-}
-
 const SOURCE_TYPE_TOKEN = /^[a-z][a-z-]{0,19}$/;
 
 type ZodIssue = z.ZodError["issues"][number];
@@ -180,5 +163,12 @@ export function validateContextSourcesBlock(
     const entry = typeof index === "number" ? block[index] : undefined;
     return `${describeIssue(issue)}; got ${renderSourceType(entry)}`;
   });
-  return buildContextSourcesConfigError(issues);
+  return {
+    ok: false,
+    error: {
+      code: "invalid",
+      message: "invalid context source configuration",
+      issues,
+    },
+  };
 }

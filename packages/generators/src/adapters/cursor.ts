@@ -198,7 +198,6 @@ export class CursorGenerator implements Generator {
           stdin: prompt,
           timeouts: this.timeouts,
           cwd: workDir.cwd,
-          log,
         };
         if (req.signal) {
           runArgs.signal = req.signal;

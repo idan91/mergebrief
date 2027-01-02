@@ -5,7 +5,6 @@ import {
 } from "node:child_process";
 import { isAbsolute, join, sep } from "node:path";
 import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
-import type { Logger } from "../contract/generator";
 
 /**
  * Spawn argv without a shell and deliver prompts through stdin.
@@ -85,7 +84,6 @@ export interface HarnessRunArgs {
   /** This request's own settings, by a name the CLI's `requestVars` lists. */
   requestEnv?: Readonly<Record<string, string>>;
   cwd?: string;
-  log?: Logger;
   /** Cap on accumulated stdout, UTF-16 code units. Default 16M. */
   maxStdoutUnits?: number;
 }
@@ -120,7 +118,7 @@ export async function runHarnessProcess(
   args: HarnessRunArgs,
 ): Promise<HarnessRunResult> {
   if (args.signal?.aborted) {
-    throw toAbortReason(args.signal);
+    throw args.signal.reason;
   }
   return new Promise<HarnessRunResult>((resolve, reject) => {
     // detached: the child leads its own process GROUP, so the kill ladder
@@ -340,7 +338,7 @@ export async function runHarnessProcess(
       // An abort that landed during the async spawn gap still wins: the
       // abort rejection propagates untouched.
       if (aborted) {
-        reject(toAbortReason(args.signal));
+        reject(args.signal?.reason);
         return;
       }
       spawnFailure = spawnFailureError(args.command, error);
@@ -364,7 +362,7 @@ export async function runHarnessProcess(
         return;
       }
       if (aborted) {
-        reject(toAbortReason(args.signal));
+        reject(args.signal?.reason);
         return;
       }
       if (overflowed) {
@@ -433,15 +431,6 @@ function resolveSpawnCommand(command: string): string {
     return command;
   }
   return join(process.cwd(), command);
-}
-
-/** The abort rejection: the signal's reason, untouched. */
-function toAbortReason(signal: AbortSignal | undefined): unknown {
-  // UNTOUCHED includes falsy reasons: abort(null) sets reason to null and
-  // the caller gets null back. (abort() with no argument sets an AbortError
-  // DOMException per spec, so an aborted signal's reason is never absent.)
-  // The fallback exists only for the impossible no-signal call shape.
-  return signal !== undefined ? signal.reason : new Error("aborted");
 }
 
 /**

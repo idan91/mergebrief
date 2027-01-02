@@ -267,20 +267,6 @@ switch (scenario) {
       process.exit(0);
     });
     break;
-  case "invalid-json":
-    // Schema-invalid answer: no structured_output, raw text in `result`.
-    drainStdinThen(() => {
-      init();
-      emit(
-        resultEnvelope({
-          subtype: "error_max_structured_output_retries",
-          is_error: true,
-          errors: [{ type: "structured_output_validation" }],
-        }),
-      );
-      process.exit(0);
-    });
-    break;
   case "echo-stdin":
     drainStdinThen((stdin) => {
       init();

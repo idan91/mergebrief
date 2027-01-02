@@ -2,7 +2,7 @@
  * Spike probe: does the Anthropic platform enforce `enum` in a structured-output
  * schema server-side, or only treat it as text? The same adversarial request runs
  * twice on the production model: control through the SDK's `zodOutputFormat`
- * (strips `enum`), treatment through `enumPreservingOutputFormat` (keeps it). The
+ * (strips `enum`), treatment through `enumPreservingJsonSchema` (keeps it). The
  * prompt demands out-of-vocabulary tokens at three enum positions, which
  * constrained decoding cannot emit.
  * Exit codes: 0 = enforcement confirmed, 2 = schema rejected by the API, 3 = not confirmed.
@@ -10,7 +10,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
-import { createAnthropicClient, enumPreservingOutputFormat } from "generators";
+import { createAnthropicClient, enumPreservingJsonSchema } from "generators";
 
 const MODEL = "claude-opus-4-8";
 
@@ -101,7 +101,10 @@ async function main(): Promise<number> {
   const client = createAnthropicClient({ apiKey });
 
   // Visual check: the treatment schema must carry `enum` arrays.
-  const treatmentFormat = enumPreservingOutputFormat(ProbeSchema);
+  const treatmentFormat = {
+    type: "json_schema" as const,
+    schema: enumPreservingJsonSchema(ProbeSchema),
+  };
   console.info("Outgoing TREATMENT schema (enum arrays should be present):");
   console.info(JSON.stringify(treatmentFormat.schema, null, 2));
 
@@ -133,10 +136,7 @@ async function main(): Promise<number> {
     console.error(error instanceof Error ? error.message : String(error));
     return 2;
   }
-  reportRun(
-    "TREATMENT (enumPreservingOutputFormat, enum kept)",
-    treatmentReport,
-  );
+  reportRun("TREATMENT (enumPreservingJsonSchema, enum kept)", treatmentReport);
 
   const confirmed =
     treatmentReport.outOfVocabPresent.length === 0 && treatmentReport.parses;

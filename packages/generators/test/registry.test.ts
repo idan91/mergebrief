@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { Efforts, FullRegenerations, Providers } from "types/generator-config";
+import { Runtimes } from "types/runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COMPOSE_WORKER_RUNTIME } from "../src/config/consts";
 import { RUNTIME_MARKER_VAR } from "../src/config/instancePolicy";
 import {
   defaultGeneratorConfig,
@@ -294,7 +294,7 @@ describe("createGenerator", () => {
 describe("compose-worker runtime marker", () => {
   const composeEnv = {
     ...env,
-    [RUNTIME_MARKER_VAR]: COMPOSE_WORKER_RUNTIME,
+    [RUNTIME_MARKER_VAR]: Runtimes.COMPOSE_WORKER,
   };
   const composeDeps = { env: composeEnv, failureDir: "out" };
 
