@@ -6,6 +6,7 @@ import {
   type GitHubCallFailure,
 } from "github";
 import { buildApiPrSpanSource, type SpanReader } from "./span-source";
+import { makeNeverAbortingSignal } from "../../../../../../test/signals";
 
 const SPAN = { base: "a".repeat(40), head: "b".repeat(40) };
 const BLOB = { path: "src/a.ts", ref: "b".repeat(40), maxBytes: 1024 };
@@ -39,10 +40,6 @@ function stubReader(overrides: Partial<SpanReader> = {}): SpanReader {
   };
 }
 
-function openSignal(): AbortSignal {
-  return new AbortController().signal;
-}
-
 describe("buildApiPrSpanSource", () => {
   it("reads a revoked installation as unavailable and keeps the failure", async () => {
     const revoked = makeFailure(GitHubApiErrorCodes.UNAUTHORIZED, 401);
@@ -51,7 +48,7 @@ describe("buildApiPrSpanSource", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    const read = await span.source.fetchPrDiff(SPAN, openSignal());
+    const read = await span.source.fetchPrDiff(SPAN, makeNeverAbortingSignal());
 
     expect(read).toEqual({
       ok: false,
@@ -69,9 +66,9 @@ describe("buildApiPrSpanSource", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    await span.source.fetchMergeBase(SPAN, openSignal());
-    await span.source.fetchPrDiff(SPAN, openSignal());
-    await span.source.fetchMergeBase(SPAN, openSignal());
+    await span.source.fetchMergeBase(SPAN, makeNeverAbortingSignal());
+    await span.source.fetchPrDiff(SPAN, makeNeverAbortingSignal());
+    await span.source.fetchMergeBase(SPAN, makeNeverAbortingSignal());
 
     expect(span.readFailure(PrSpanFailureKinds.UNAVAILABLE)).toBe(revoked);
   });
@@ -85,7 +82,7 @@ describe("buildApiPrSpanSource", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    const read = await span.source.fetchBlob(BLOB, openSignal());
+    const read = await span.source.fetchBlob(BLOB, makeNeverAbortingSignal());
 
     expect(read).toEqual({
       ok: false,
@@ -102,7 +99,10 @@ describe("buildApiPrSpanSource", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    const read = await span.source.fetchMergeBase(SPAN, openSignal());
+    const read = await span.source.fetchMergeBase(
+      SPAN,
+      makeNeverAbortingSignal(),
+    );
 
     expect(read).toMatchObject({
       error: { kind: PrSpanFailureKinds.UNAVAILABLE },
@@ -118,7 +118,10 @@ describe("buildApiPrSpanSource", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    const read = await span.source.fetchMergeBase(SPAN, openSignal());
+    const read = await span.source.fetchMergeBase(
+      SPAN,
+      makeNeverAbortingSignal(),
+    );
 
     expect(read).toMatchObject({
       error: { kind: PrSpanFailureKinds.TRANSIENT },
@@ -134,7 +137,7 @@ describe("buildApiPrSpanSource", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    const read = await span.source.fetchBlob(BLOB, openSignal());
+    const read = await span.source.fetchBlob(BLOB, makeNeverAbortingSignal());
 
     expect(read).toEqual({
       ok: true,
@@ -152,7 +155,7 @@ describe("buildApiPrSpanSource", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    await span.source.fetchPrDiff(SPAN, openSignal());
+    await span.source.fetchPrDiff(SPAN, makeNeverAbortingSignal());
 
     expect(deadlines[0]).toBeGreaterThan(0);
     expect(deadlines[0]).toBeLessThanOrEqual(DEADLINE_MS);
@@ -176,7 +179,10 @@ describe("buildApiPrSpanSource reads of many blobs at once", () => {
   it("passes on the texts GitHub proved", async () => {
     const span = buildApiPrSpanSource(stubReader(), Date.now() + DEADLINE_MS);
 
-    const texts = await span.source.fetchBlobTexts?.([BLOB], openSignal());
+    const texts = await span.source.fetchBlobTexts?.(
+      [BLOB],
+      makeNeverAbortingSignal(),
+    );
 
     expect(texts).toEqual(["text"]);
   });
@@ -190,7 +196,10 @@ describe("buildApiPrSpanSource reads of many blobs at once", () => {
     });
     const span = buildApiPrSpanSource(reader, Date.now() + DEADLINE_MS);
 
-    const texts = await span.source.fetchBlobTexts?.([BLOB], openSignal());
+    const texts = await span.source.fetchBlobTexts?.(
+      [BLOB],
+      makeNeverAbortingSignal(),
+    );
 
     expect(texts).toEqual([]);
     expect(span.readFailure(PrSpanFailureKinds.UNAVAILABLE)).toBeUndefined();

@@ -2,13 +2,8 @@
 // router enforces it before the handler runs, so the denial a request meets
 // follows the agreed check order whatever the route's own code does.
 import { tmpdir } from "node:os";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
-import { PrStates, type ValueOf, AccessLevels } from "types";
+import { type KeyProvider, type ScopeContext } from "persistence";
+import { type ValueOf, AccessLevels } from "types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { productOperationRegistry } from "../src/product-operations/registry";
@@ -21,13 +16,16 @@ import {
   SAME_ORIGIN_HEADERS,
   SECRET,
   answerInstallationRepositories,
-  brandRepoId,
   brandReviewerId,
   buildAuthDeps,
   createKeyProvider,
   getRequestUrl,
 } from "./fixtures";
-import { CTX, REPO_ID } from "./session/fixtures";
+import {
+  REPO_ID,
+  seedDraftPullRequest,
+  seedPullRequest,
+} from "./session/fixtures";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
 import { seedSignIn, seedApiToken } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
@@ -112,26 +110,6 @@ function stubGitHub(stub: RepoStub): GitHubCalls {
     }),
   );
   return calls;
-}
-
-/** A draft, so a refused mark-ready that still wrote would show in the row. */
-async function seedDraftPullRequest(handle: AppDatabase): Promise<void> {
-  await createTenantRepository(handle, CTX).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    draft: true,
-    state: PrStates.OPEN,
-  });
-}
-
-async function seedUrlRow(handle: AppDatabase): Promise<void> {
-  await createTenantRepository(handle, OWNER).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 interface OperationRequest {
@@ -467,7 +445,7 @@ describe("the descriptor policy over every operation", () => {
 
   it("answers 404 to requiresInstallation on a repo in no Installation", async () => {
     const calls = stubGitHub({ reach: RepoReaches.OWNER, push: true });
-    await seedUrlRow(harness.handle);
+    await seedPullRequest(harness.handle, OWNER);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const mismatches = await collectMismatches({
@@ -517,7 +495,7 @@ describe("the audit row's world", () => {
 
   it("records the url row's world inside an installation-held repo", async () => {
     stubGitHub({ reach: RepoReaches.INSTALLATION, push: true });
-    await seedUrlRow(harness.handle);
+    await seedPullRequest(harness.handle, OWNER);
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     const res = await app.request(

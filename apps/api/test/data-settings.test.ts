@@ -1,49 +1,31 @@
 import {
   ApiErrorCodes,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type AttachmentLimitsSavedResponse,
   type RetentionSavedResponse,
   type UpdateCheckSavedResponse,
 } from "contract";
-import { makeFakeGitHub } from "github/testing";
-import {
-  createInstanceSettingsReader,
-  createInstanceSettingsStore,
-  createTenantRepository,
-  type KeyProvider,
-} from "persistence";
+import { createTenantRepository } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
 import { PrStates } from "types/pull-requests";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { createSettingsSettingValues } from "../src/instance-settings/setting-values";
-import { testLogger } from "./logging";
-import {
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  brandRepoId,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
+import { describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
+import { brandRepoId } from "./fixtures";
 import { CTX, REPO_ID } from "./session/fixtures";
-import { seedSignIn } from "./sign-in";
 import { registerSharedPglite, countRows } from "./shared-pglite";
 import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+  buildStoredSettingValues,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings";
 const ATTACHMENTS_PATH = `${ROOT}/attachments`;
 const PULL_REQUEST_RETENTION_PATH = `${ROOT}/pull-request-retention`;
 const AUDIT_RETENTION_PATH = `${ROOT}/audit-retention`;
 const UPDATE_CHECK_PATH = `${ROOT}/update-check`;
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
-const PASSPHRASE = "correct horse battery";
 const LONG_AGO = new Date("2020-01-01T00:00:00Z");
 const LIMITS = {
   quotaFiles: 4,
@@ -60,68 +42,23 @@ interface Save {
 
 describe("the attachment limits, retention and the update check", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    const reader = createInstanceSettingsReader(
-      createInstanceSettingsStore(harness.handle),
-    );
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      settingValues: createSettingsSettingValues(reader, testLogger()),
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
-
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
+  const {
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readStored,
+  } = createInstanceSettingsWorld(harness, () => ({
+    settingValues: buildStoredSettingValues(harness.handle),
+  }));
 
   function save(app: ApiApp, path: string, options: Save) {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
+    const headers = buildSettingsHeaders(options.cookie, options.passphrase);
     return app.request(path, {
       method: "PUT",
       headers,
       body: JSON.stringify(options.body),
     });
-  }
-
-  async function readRevision(): Promise<string> {
-    const revision = await createInstanceSettingsStore(
-      harness.handle,
-    ).readRevision();
-    return String(revision);
-  }
-
-  async function readStored(key: string): Promise<unknown> {
-    const reading = await createInstanceSettingsStore(harness.handle).read();
-    return reading.settings.get(key);
   }
 
   async function readAuditRows(): Promise<Record<string, unknown>[]> {

@@ -28,6 +28,7 @@ import {
   createQueryLog,
   recordStatements,
   registerSharedPglite,
+  seedOpenPullRequest,
 } from "./helpers";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
@@ -46,6 +47,15 @@ const PROV = {
   bodyVersion: STORED_BODY_VERSION,
 } as const;
 
+const BRIEF_SPAN = {
+  baseSha: "base",
+  headSha: "head",
+  headIndex: 0,
+  commitCount: 1,
+  ...PROV,
+  usedGroupIds: [],
+};
+
 function validMarks(baselineSha: string, headSha: string) {
   return {
     baselineSha,
@@ -63,33 +73,18 @@ function validMarks(baselineSha: string, headSha: string) {
 describe("createArtifactStore.briefs idempotent content-addressed write", () => {
   it("rewrites the same span in place, one row with the body updated", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store: ArtifactStore = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
 
     const first = await store.briefs.write({
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 2,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"v1"}',
-      usedGroupIds: [],
     });
     const second = await store.briefs.write({
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 2,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"v2-longer"}',
-      usedGroupIds: [],
     });
 
     expect(second.id).toBe(first.id); // same row
@@ -102,22 +97,12 @@ describe("createArtifactStore.briefs idempotent content-addressed write", () => 
 
   it("reads one span's repo-config snapshot without the body", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store: ArtifactStore = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 13,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO, 13);
     const span = {
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"v1"}',
-      usedGroupIds: [],
     };
 
     expect(await store.briefs.getRepoConfig(pr.id, "base", "head")).toBe(
@@ -150,13 +135,8 @@ describe("createArtifactStore.briefs idempotent content-addressed write", () => 
 describe("createArtifactStore.briefs unique head index per PR", () => {
   it("DB rejects a second span claiming a head index the PR already has", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store: ArtifactStore = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 12,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO, 12);
     await store.briefs.write({
       pullRequestId: pr.id,
       baseSha: "base-old",
@@ -188,39 +168,24 @@ describe("createArtifactStore.briefs unique head index per PR", () => {
 describe("createArtifactStore.briefs anchor origin columns", () => {
   it("round-trips anchor state + reason and updates them on rewrite", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store: ArtifactStore = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 9,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO, 9);
 
     const first = await store.briefs.write({
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"v1"}',
       anchorState: "none",
-      usedGroupIds: [],
     });
     expect(first.anchorState).toBe("none");
     expect(first.anchorReason).toBeNull();
 
     const second = await store.briefs.write({
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"v2"}',
       anchorState: "fresh-restart",
       anchorReason: "model-swap",
-      usedGroupIds: [],
     });
     expect(second.anchorState).toBe("fresh-restart");
     expect(second.anchorReason).toBe("model-swap");
@@ -232,22 +197,12 @@ describe("createArtifactStore.briefs anchor origin columns", () => {
 
   it("DB CHECKs reject a bad anchor state and a reason without restart", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store: ArtifactStore = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 11,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO, 11);
     const base = {
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"v1"}',
-      usedGroupIds: [],
     };
 
     await expect(
@@ -267,19 +222,10 @@ describe("createArtifactStore.briefs carried chunk ids", () => {
   it("stores the carried set as an array, null when the writer omits it", async () => {
     const handle = shared.handle;
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 11,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO, 11);
     const span = {
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
-      usedGroupIds: [],
+      ...BRIEF_SPAN,
     };
 
     const legacy = await store.briefs.write({ ...span, body: '{"v":"v1"}' });
@@ -317,14 +263,9 @@ describe("createArtifactStore.briefs carried chunk ids", () => {
 describe("createArtifactStore.deltas", () => {
   it("delta: idempotent span rewrite, origin written, cross-tenant rejected", async () => {
     const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
     const aStore = createArtifactStore(handle, CTX_A);
     const bStore = createArtifactStore(handle, CTX_B);
-    const pr = await a.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 9,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO, 9);
 
     const first = await aStore.deltas.write({
       pullRequestId: pr.id,
@@ -371,17 +312,8 @@ describe("createSpanArtifactAccess owns the stamped columns", () => {
 
   it("writes under the checked parent whatever the values name", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const checked = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
-    const other = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 2,
-      state: PrStates.OPEN,
-    });
+    const checked = await seedOpenPullRequest(handle, CTX_A, REPO, 1);
+    const other = await seedOpenPullRequest(handle, CTX_A, REPO, 2);
     const access = createSpanArtifactAccess(
       internal(handle),
       resolveScope(CTX_A),
@@ -400,12 +332,7 @@ describe("createSpanArtifactAccess owns the stamped columns", () => {
 
   it("refuses a rewrite that sets a stamped column", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO, 1);
     const access = createSpanArtifactAccess(
       internal(handle),
       resolveScope(CTX_A),
@@ -426,26 +353,16 @@ describe("createSpanArtifactAccess owns the stamped columns", () => {
 describe("createArtifactStore rejects a cross-tenant write before the DB", () => {
   it("rejects a brief whose pull_request belongs to another tenant", async () => {
     const handle = shared.handle;
-    const b = createTenantRepository(handle, CTX_B);
     const aStore = createArtifactStore(handle, CTX_A);
     const bStore = createArtifactStore(handle, CTX_B);
 
-    const bPr = await b.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const bPr = await seedOpenPullRequest(handle, CTX_B, REPO);
 
     await expect(
       aStore.briefs.write({
         pullRequestId: bPr.id,
-        baseSha: "base",
-        headSha: "head",
-        headIndex: 0,
-        commitCount: 1,
-        ...PROV,
+        ...BRIEF_SPAN,
         body: '{"v":"x"}',
-        usedGroupIds: [],
       }),
     ).rejects.toBeInstanceOf(ScopeViolationError);
 
@@ -458,34 +375,19 @@ describe("createArtifactStore rejects a cross-tenant write before the DB", () =>
 describe("createArtifactStore.revisionNarratives brief anchoring", () => {
   it("rejects a briefId that belongs to another PR/tenant, no row written", async () => {
     const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
-    const b = createTenantRepository(handle, CTX_B);
     const aStore = createArtifactStore(handle, CTX_A);
     const bStore = createArtifactStore(handle, CTX_B);
 
     // A brief owned by tenant B.
-    const bPr = await b.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const bPr = await seedOpenPullRequest(handle, CTX_B, REPO);
     const bBrief = await bStore.briefs.write({
       pullRequestId: bPr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"b-brief"}',
-      usedGroupIds: [],
     });
 
     // Tenant A owns its own PR, but points the narrative at B's brief.
-    const aPr = await a.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 9,
-      state: PrStates.OPEN,
-    });
+    const aPr = await seedOpenPullRequest(handle, CTX_A, REPO, 9);
     await expect(
       aStore.revisionNarratives.write({
         pullRequestId: aPr.id,
@@ -503,13 +405,8 @@ describe("createArtifactStore.revisionNarratives brief anchoring", () => {
 
   it("rewrites the same span in place and re-points the brief anchor", async () => {
     const handle = shared.handle;
-    const tenantRepo = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await tenantRepo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
     const briefSpan = {
       pullRequestId: pr.id,
       baseSha: "base",
@@ -555,23 +452,13 @@ describe("createArtifactStore.revisionNarratives brief anchoring", () => {
 
   it("refuses a narrative on another tenant's pull request", async () => {
     const handle = shared.handle;
-    const tenantBRepo = createTenantRepository(handle, CTX_B);
     const aStore = createArtifactStore(handle, CTX_A);
     const bStore = createArtifactStore(handle, CTX_B);
-    const bPr = await tenantBRepo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const bPr = await seedOpenPullRequest(handle, CTX_B, REPO);
     const bBrief = await bStore.briefs.write({
       pullRequestId: bPr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: '{"v":"b-brief"}',
-      usedGroupIds: [],
     });
 
     const bNarrative = await bStore.revisionNarratives.write({
@@ -617,13 +504,8 @@ describe("createArtifactStore.revisionNarratives brief anchoring", () => {
 describe("createArtifactStore.comparisonMarks coordinates-only guard", () => {
   it("rejects a per-line content key smuggled into a range", async () => {
     const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await a.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
 
     await expect(
       store.comparisonMarks.write({
@@ -646,13 +528,8 @@ describe("createArtifactStore.comparisonMarks coordinates-only guard", () => {
 
   it("rejects inverted, zero and negative line ranges", async () => {
     const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await a.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
 
     const bodies = [
       { start: 20, end: 3 }, // inverted
@@ -678,13 +555,8 @@ describe("createArtifactStore.comparisonMarks coordinates-only guard", () => {
 
   it("accepts a coordinates-only body and stores it for the SHA pair", async () => {
     const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await a.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
 
     const written = await store.comparisonMarks.write({
       pullRequestId: pr.id,
@@ -721,11 +593,7 @@ describe("createArtifactStore.comparisonMarks delete", () => {
   it("drops the key's row and leaves the other keys and tenants alone", async () => {
     const handle = shared.handle;
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
     const refs = { prevBase: "main", newBase: "main" };
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
@@ -769,11 +637,7 @@ describe("createArtifactStore.hunkSpans the carry-over hop", () => {
   it("upserts one row per SHA pair and lists them in insertion order", async () => {
     const handle = shared.handle;
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
 
     const first = await store.hunkSpans.write({
       pullRequestId: pr.id,
@@ -811,11 +675,7 @@ describe("createArtifactStore.hunkSpans the carry-over hop", () => {
   it("rejects a hunk carrying line content", async () => {
     const handle = shared.handle;
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
 
     await expect(
       store.hunkSpans.write({
@@ -843,11 +703,7 @@ describe("createArtifactStore.hunkSpans the carry-over hop", () => {
 
   it("refuses a hop on another tenant's pull request, and writes nothing", async () => {
     const handle = shared.handle;
-    const pr = await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO);
     const aStore = createArtifactStore(handle, CTX_A);
     const bStore = createArtifactStore(handle, CTX_B);
     const own = await aStore.hunkSpans.write({
@@ -878,11 +734,7 @@ const NOT_NULL_VIOLATION = "23502";
 async function makeOpenPullRequestStore(prNumber: number) {
   const handle = shared.handle;
   const store = createArtifactStore(handle, CTX_A);
-  const pr = await createTenantRepository(handle, CTX_A).pullRequests.upsert({
-    repoId: REPO,
-    prNumber,
-    state: PrStates.OPEN,
-  });
+  const pr = await seedOpenPullRequest(handle, CTX_A, REPO, prNumber);
   return { store, pr };
 }
 
@@ -890,13 +742,8 @@ async function writeStampedArtifacts(prNumber: number, bodyVersion: number) {
   const { store, pr } = await makeOpenPullRequestStore(prNumber);
   const brief = await store.briefs.write({
     pullRequestId: pr.id,
-    baseSha: "base",
-    headSha: "head",
-    headIndex: 0,
-    commitCount: 1,
-    ...PROV,
+    ...BRIEF_SPAN,
     body: '{"v":"brief"}',
-    usedGroupIds: [],
     bodyVersion,
   });
   const delta = await store.deltas.write({
@@ -996,12 +843,7 @@ describe("createArtifactStore.briefs session record counts", () => {
     const { store, pr } = await makeOpenPullRequestStore(24);
     const span = {
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
-      usedGroupIds: [],
+      ...BRIEF_SPAN,
     };
 
     const first = await store.briefs.write({ ...span, body: TWO_CHUNKS });
@@ -1028,13 +870,8 @@ describe("createArtifactStore.briefs session record counts", () => {
 
     const written = await store.briefs.write({
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body,
-      usedGroupIds: [],
     });
 
     expect(written.sessionChunkCount).toBe(2);
@@ -1044,12 +881,7 @@ describe("createArtifactStore.briefs session record counts", () => {
     const { store, pr } = await makeOpenPullRequestStore(25);
     const span = {
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
-      usedGroupIds: [],
+      ...BRIEF_SPAN,
     };
     await store.briefs.write({ ...span, body: TWO_CHUNKS });
 
@@ -1110,13 +942,8 @@ describe("createArtifactStore query shape", () => {
     const written = await recordStatements(log, () =>
       store.briefs.write({
         pullRequestId: pr.id,
-        baseSha: "base",
-        headSha: "head",
-        headIndex: 0,
-        commitCount: 1,
-        ...PROV,
+        ...BRIEF_SPAN,
         body: "{}",
-        usedGroupIds: [],
       }),
     );
 
@@ -1134,13 +961,8 @@ describe("createArtifactStore query shape", () => {
     const { log, store, pr } = await makeLoggedStore(32);
     const brief = await store.briefs.write({
       pullRequestId: pr.id,
-      baseSha: "base",
-      headSha: "head",
-      headIndex: 0,
-      commitCount: 1,
-      ...PROV,
+      ...BRIEF_SPAN,
       body: "{}",
-      usedGroupIds: [],
     });
 
     const written = await recordStatements(log, () =>

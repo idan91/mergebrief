@@ -26,6 +26,8 @@ import {
   type InboxFilters,
   type InboxListInput,
   type UtcDay,
+  createTenantRepository,
+  type PullRequestRow,
 } from "../src/index";
 import {
   InboxArchivedFilters,
@@ -59,6 +61,7 @@ import {
   type RepoId,
   type ReviewerId,
 } from "../src/types";
+import { PrStates } from "types/pull-requests";
 
 /** Far above any real GitHub installation id, so a fixture never meets one. */
 const SMALLEST_FIXTURE_ID = 1_000_000_000_000;
@@ -474,6 +477,19 @@ export const TEST_KEY_PROVIDER: KeyProvider = createEnvKeyProvider({
   [TEST_KEY_REF]: randomBytes(32).toString("base64"),
 });
 const GRANT_REFRESH_EXPIRY = new Date("2027-01-01T00:00:00Z");
+
+export async function seedOpenPullRequest(
+  handle: AppDatabase,
+  ctx: TenantContext,
+  repoId: RepoId,
+  prNumber = 7,
+): Promise<PullRequestRow> {
+  return createTenantRepository(handle, ctx).pullRequests.upsert({
+    repoId,
+    prNumber,
+    state: PrStates.OPEN,
+  });
+}
 
 /** A grant for `userId` holding a sealed throwaway pair, as a sign-in leaves one. */
 export async function makeGrant(

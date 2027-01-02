@@ -4,23 +4,15 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
-import { PrStates } from "types/pull-requests";
+import { type KeyProvider, type ScopeContext } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import {
   INSTALLATION_ID,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SECRET,
   brandInstallationId,
-  brandRepoId,
   brandReviewerId,
   buildOperatorToken,
   createKeyProvider,
@@ -38,6 +30,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -66,18 +59,6 @@ const OWNER: ScopeContext = {
 interface RenderedMedia {
   readonly imageSources?: readonly string[];
   readonly videoSources?: readonly string[];
-}
-
-async function seedPullRequest(
-  handle: AppDatabase,
-  scope: ScopeContext,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 function arrangeRenderedMedia(fake: FakeGitHub, media: RenderedMedia): void {

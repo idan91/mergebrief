@@ -8,13 +8,7 @@ import {
   makeFakeGitHub,
   type FakeGitHub,
 } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
-import { PrStates } from "types/pull-requests";
+import { type KeyProvider, type ScopeContext } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import {
@@ -24,11 +18,9 @@ import {
 import {
   INSTALLATION_ID,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SECRET,
   brandInstallationId,
-  brandRepoId,
   brandReviewerId,
   buildOperatorToken,
   createKeyProvider,
@@ -50,6 +42,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -153,18 +146,6 @@ function makeCancelableResponse(
 
 function answerStatus(status: number): AttachmentAnswer {
   return () => new Response(null, { status });
-}
-
-async function seedPullRequest(
-  handle: AppDatabase,
-  scope: ScopeContext,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 function arrangeRenderedSources(

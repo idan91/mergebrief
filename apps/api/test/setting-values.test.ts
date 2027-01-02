@@ -1,48 +1,30 @@
 import {
   ApiErrorCodes,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type DailyCapSavedResponse,
   type DraftDebounceSavedResponse,
   type InstanceConfigView,
 } from "contract";
-import { makeFakeGitHub } from "github/testing";
-import {
-  createInstanceSettingsReader,
-  createInstanceSettingsStore,
-  type KeyProvider,
-} from "persistence";
 import {
   setTestDailyCap,
   setTestDraftDebounce,
   setTestSettingValue,
 } from "persistence/testing";
 import { InstanceConfigKeys, DailyCaps } from "types";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { createSettingsSettingValues } from "../src/instance-settings/setting-values";
-import { testLogger } from "./logging";
-import {
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import { describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
 import { registerSharedPglite } from "./shared-pglite";
 import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+  buildStoredSettingValues,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings";
 const DAILY_CAP_PATH = `${ROOT}/daily-cap`;
 const DRAFT_DEBOUNCE_PATH = `${ROOT}/draft-debounce`;
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
 
 interface Save {
   readonly cookie: string;
@@ -53,68 +35,23 @@ interface Save {
 
 describe("the daily cap and the draft wait", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    const reader = createInstanceSettingsReader(
-      createInstanceSettingsStore(harness.handle),
-    );
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      settingValues: createSettingsSettingValues(reader, testLogger()),
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
-
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
+  const {
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readStored,
+  } = createInstanceSettingsWorld(harness, () => ({
+    settingValues: buildStoredSettingValues(harness.handle),
+  }));
 
   function save(app: ApiApp, path: string, options: Save) {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
+    const headers = buildSettingsHeaders(options.cookie, options.passphrase);
     return app.request(path, {
       method: "PUT",
       headers,
       body: JSON.stringify(options.body),
     });
-  }
-
-  async function readRevision(): Promise<string> {
-    const revision = await createInstanceSettingsStore(
-      harness.handle,
-    ).readRevision();
-    return String(revision);
-  }
-
-  async function readStored(key: string): Promise<unknown> {
-    const reading = await createInstanceSettingsStore(harness.handle).read();
-    return reading.settings.get(key);
   }
 
   async function readAuditRows(): Promise<Record<string, unknown>[]> {

@@ -1,90 +1,32 @@
 // The Jira site's link hosts over PGlite: who may save the list, the list
 // stored as one value, the refusals the file's own check makes, and a save
 // that never asks for the host passphrase or the Jira token.
-import {
-  ApiErrorCodes,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
-  type JiraLinkHostsSavedResponse,
-} from "contract";
-import { makeFakeGitHub } from "github/testing";
-import { createInstanceSettingsStore, type KeyProvider } from "persistence";
+import { ApiErrorCodes, type JiraLinkHostsSavedResponse } from "contract";
 import { setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { testLogger } from "./logging";
-import {
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import { describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
 import { registerSharedPglite } from "./shared-pglite";
 import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  buildSettingsHeaders,
+} from "./instance-settings-world";
 
 const PATH = "/api/instance-settings/connections/jira/link-hosts";
 const KEY = InstanceConfigKeys.JIRA_LINK_HOSTS;
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
 
 describe("the Jira site's link hosts", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
-
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
-  async function readRevision(): Promise<string> {
-    const revision = await createInstanceSettingsStore(
-      harness.handle,
-    ).readRevision();
-    return String(revision);
-  }
-
-  async function readStored(): Promise<unknown> {
-    const reading = await createInstanceSettingsStore(harness.handle).read();
-    return reading.settings.get(KEY);
-  }
-
-  async function readWrongTries(): Promise<unknown[]> {
-    const rows = await harness.raw(
-      "select wrong_tries from settings_passphrase_lock",
-    );
-    return rows.map((row) => row["wrong_tries"]);
-  }
+  const {
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readStored,
+    readWrongTries,
+  } = createInstanceSettingsWorld(harness);
 
   function readAuditRows(): Promise<Record<string, unknown>[]> {
     return harness.raw(
@@ -102,16 +44,10 @@ describe("the Jira site's link hosts", () => {
     body: unknown,
     options: { readonly cookie?: string; readonly passphrase?: string } = {},
   ): Promise<Response> {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie ?? (await signInOperator())}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
+    const headers = buildSettingsHeaders(
+      options.cookie ?? (await signInOperator()),
+      options.passphrase,
+    );
     return app.request(PATH, {
       method: "PUT",
       headers,
@@ -154,7 +90,7 @@ describe("the Jira site's link hosts", () => {
         revision: await readRevision(),
         hosts: ["jira.acme.com", "tix.acme.io"],
       });
-      expect(await readStored()).toEqual(["jira.acme.com", "tix.acme.io"]);
+      expect(await readStored(KEY)).toEqual(["jira.acme.com", "tix.acme.io"]);
       expect(res.headers.get("cache-control")).toBe("no-store");
     });
 
@@ -164,7 +100,7 @@ describe("the Jira site's link hosts", () => {
       const res = await saveHosts(buildApp(), []);
 
       expect(res.status).toBe(200);
-      expect(await readStored()).toEqual([]);
+      expect(await readStored(KEY)).toEqual([]);
     });
 
     it("saves without the host passphrase, whatever the list adds", async () => {
@@ -186,7 +122,7 @@ describe("the Jira site's link hosts", () => {
       expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
-      expect(await readStored()).toEqual(["jira.acme.com"]);
+      expect(await readStored(KEY)).toEqual(["jira.acme.com"]);
     });
 
     it("records how many hosts the list held before and after", async () => {

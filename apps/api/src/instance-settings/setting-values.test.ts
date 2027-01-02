@@ -17,6 +17,16 @@ import { createSettingsSettingValues } from "./setting-values";
 
 const harness = registerSharedPglite();
 
+function arrangeSettingValues() {
+  const store = createInstanceSettingsStore(harness.handle);
+  const { logger, lines } = testLogging();
+  const source = createSettingsSettingValues(
+    createInstanceSettingsReader(store),
+    logger,
+  );
+  return { store, source, lines };
+}
+
 async function saveValue(
   store: InstanceSettingsStore,
   key: string,
@@ -33,11 +43,7 @@ async function saveValue(
 
 describe("createSettingsSettingValues", () => {
   it("reads the built-in defaults on an instance with no settings", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
+    const { store, source } = arrangeSettingValues();
 
     expect(await source.read()).toMatchObject({
       dailyCap: DailyCaps.DEFAULT,
@@ -47,11 +53,7 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("reads a value saved after its last read", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
+    const { store, source } = arrangeSettingValues();
     await source.read();
 
     await saveValue(store, InstanceConfigKeys.DAILY_CAP, 12);
@@ -65,11 +67,7 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("reads the default provider alone for a generator with no settings", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
+    const { source } = arrangeSettingValues();
 
     const { generator } = await source.read();
 
@@ -80,11 +78,7 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("reads the generator's values saved after its last read", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
+    const { store, source } = arrangeSettingValues();
     await source.read();
 
     await saveValue(store, GENERATOR_SETTING_KEY, {
@@ -102,16 +96,11 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("logs an unreadable generator key once per reading, never the value", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
+    const { store, source, lines } = arrangeSettingValues();
     await saveValue(
       store,
       InstanceConfigKeys.DETAIL_CONCURRENCY,
       "a-secret-word",
-    );
-    const { logger, lines } = testLogging();
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      logger,
     );
 
     const first = await source.read();
@@ -125,16 +114,11 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("logs a generator row that does not parse as refusing every run", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
+    const { store, source, lines } = arrangeSettingValues();
     await saveValue(store, GENERATOR_SETTING_KEY, {
       provider: Providers.ANTHROPIC,
       apiKeyEnv: "NOT_A_STORED_FIELD",
     });
-    const { logger, lines } = testLogging();
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      logger,
-    );
 
     const reading = await source.read();
 
@@ -149,11 +133,7 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("answers the revision its values were read at", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
+    const { store, source } = arrangeSettingValues();
     const before = await source.read();
 
     await saveValue(store, InstanceConfigKeys.DAILY_CAP, 12);
@@ -164,13 +144,8 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("logs an unreadable value's key once per reading, never the value", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
+    const { store, source, lines } = arrangeSettingValues();
     await saveValue(store, InstanceConfigKeys.DAILY_CAP, "a-secret-word");
-    const { logger, lines } = testLogging();
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      logger,
-    );
 
     const first = await source.read();
     await source.read();
@@ -183,7 +158,7 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("reads stored link fetching with each host the list holds", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
+    const { store, source } = arrangeSettingValues();
     const saved = await store.saveChanges({
       changes: [
         {
@@ -201,10 +176,6 @@ describe("createSettingsSettingValues", () => {
       readRevision: await store.readRevision(),
     });
     expect(saved.ok).toBe(true);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
 
     expect((await source.read()).linkFetch).toEqual({
       mode: LinkFetchModes.ALLOWLIST,
@@ -214,13 +185,8 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("reads an unparseable stored link fetching mode as off, logging its key", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
+    const { store, source, lines } = arrangeSettingValues();
     await saveValue(store, InstanceConfigKeys.LINK_FETCH_MODE, "a-secret-word");
-    const { logger, lines } = testLogging();
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      logger,
-    );
 
     const first = await source.read();
     await source.read();
@@ -233,11 +199,7 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("reads the defaults of the attachment, retention and update check rows", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
+    const { source } = arrangeSettingValues();
 
     expect(await source.read()).toMatchObject({
       attachmentLimits: {
@@ -260,13 +222,8 @@ describe("createSettingsSettingValues", () => {
   ])(
     "reads a broken attachment limit %s as its default, naming the key",
     async (key, value) => {
-      const store = createInstanceSettingsStore(harness.handle);
+      const { store, source, lines } = arrangeSettingValues();
       await saveValue(store, key, value);
-      const { logger, lines } = testLogging();
-      const source = createSettingsSettingValues(
-        createInstanceSettingsReader(store),
-        logger,
-      );
 
       const read = await source.read();
       await source.read();
@@ -291,13 +248,8 @@ describe("createSettingsSettingValues", () => {
   ])(
     "reads an unparseable retention window %s as forever, logging its key",
     async (key, value) => {
-      const store = createInstanceSettingsStore(harness.handle);
+      const { store, source, lines } = arrangeSettingValues();
       await saveValue(store, key, value);
-      const { logger, lines } = testLogging();
-      const source = createSettingsSettingValues(
-        createInstanceSettingsReader(store),
-        logger,
-      );
 
       const read = await source.read();
 
@@ -313,13 +265,8 @@ describe("createSettingsSettingValues", () => {
   );
 
   it("reads an unparseable update check switch as on, logging its key", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
+    const { store, source, lines } = arrangeSettingValues();
     await saveValue(store, InstanceConfigKeys.UPDATE_CHECK, "a-secret-word");
-    const { logger, lines } = testLogging();
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      logger,
-    );
 
     const read = await source.read();
 
@@ -331,16 +278,12 @@ describe("createSettingsSettingValues", () => {
   });
 
   it("reads stored attachment limits, retention and the update check", async () => {
-    const store = createInstanceSettingsStore(harness.handle);
+    const { store, source } = arrangeSettingValues();
     await saveValue(store, InstanceConfigKeys.ATTACHMENT_FILES, 3);
     await saveValue(store, InstanceConfigKeys.ATTACHMENT_MEGABYTES, 50);
     await saveValue(store, InstanceConfigKeys.PULL_REQUEST_RETENTION, 7);
     await saveValue(store, InstanceConfigKeys.AUDIT_RETENTION, 30);
     await saveValue(store, InstanceConfigKeys.UPDATE_CHECK, false);
-    const source = createSettingsSettingValues(
-      createInstanceSettingsReader(store),
-      testLogging().logger,
-    );
 
     expect(await source.read()).toMatchObject({
       attachmentLimits: { quotaFiles: 3, quotaMb: 50 },

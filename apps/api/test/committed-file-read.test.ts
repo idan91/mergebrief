@@ -3,15 +3,9 @@
 // viewer's token lists, its `download_url` read from the Contents API on the
 // same token, then its bytes fetched from that address with no credential.
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
-import {
-  createTenantRepository,
-  type AppDatabase,
-  type KeyProvider,
-  type ScopeContext,
-} from "persistence";
+import { type KeyProvider, type ScopeContext } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
 import { InstanceConfigKeys } from "types/instance-config";
-import { PrStates } from "types/pull-requests";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mutable } from "types/utils";
 import { createApp, type ApiApp, type AppDeps } from "../src/index";
@@ -19,11 +13,9 @@ import type { CommittedLookupBudgetLimits } from "../src/routes/repos/pr/attachm
 import {
   INSTALLATION_ID,
   PR_NUMBER,
-  REPO_SLUG,
   REVIEWER_ID,
   SECRET,
   brandInstallationId,
-  brandRepoId,
   brandReviewerId,
   buildOperatorToken,
   createKeyProvider,
@@ -39,6 +31,7 @@ import {
 } from "./reviewer-github";
 import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { seedPullRequest } from "./session/fixtures";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -190,18 +183,6 @@ function listRawRanges(calls: readonly GitHubCall[]): (string | undefined)[] {
   return calls
     .filter((call) => call.url.host.startsWith("raw."))
     .map((call) => call.range);
-}
-
-async function seedPullRequest(
-  handle: AppDatabase,
-  scope: ScopeContext,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
-  });
 }
 
 describe("GET committed-file", () => {

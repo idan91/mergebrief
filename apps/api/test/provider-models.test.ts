@@ -6,8 +6,7 @@ import {
   ProviderModelsBounds,
   type ProviderModelsView,
 } from "contract";
-import { makeFakeGitHub } from "github/testing";
-import type { KeyProvider, StoredModel } from "persistence";
+import type { StoredModel } from "persistence";
 import {
   seedConnection,
   seedProviderModels,
@@ -20,27 +19,18 @@ import {
   QueueTasks,
   type ProviderConnectionType,
 } from "types";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
+import { describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import { KEY_REF, SAME_ORIGIN_HEADERS } from "./fixtures";
 import { registerSharedPglite } from "./shared-pglite";
 import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings/models";
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const LIVE_SECRET = "sk-ant-test-0123456789abcdefWXYZ";
 const RELEASED_AT = new Date("2026-02-03T00:00:00.000Z");
 const RETIRES_AT = new Date("2027-01-15T00:00:00.000Z");
@@ -80,25 +70,10 @@ const CLAUDE: readonly StoredModel[] = [
 
 describe("a provider's stored models", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      now: () => NOW,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
+  const { kp, buildApp, signInOperator } = createInstanceSettingsWorld(
+    harness,
+    () => ({ now: () => NOW }),
+  );
 
   function store(
     models: readonly StoredModel[],
@@ -116,11 +91,6 @@ describe("a provider's stored models", () => {
       keyRef: KEY_REF,
       ...overrides,
     });
-  }
-
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
   }
 
   function withCookie(cookie: string): Record<string, string> {
@@ -391,7 +361,7 @@ describe("a provider's stored models", () => {
       const cookie = await signInOperator();
       const later = buildApp({
         now: () => new Date(Date.now() + SIXTEEN_MINUTES_MS),
-        settingsPassphrase: createSettingsPassphrase("correct horse battery"),
+        settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
       });
 
       const res = await read(later, cookie, "anthropic");
@@ -497,7 +467,7 @@ describe("a provider's stored models", () => {
       const cookie = await signInOperator();
       const later = buildApp({
         now: () => new Date(Date.now() + SIXTEEN_MINUTES_MS),
-        settingsPassphrase: createSettingsPassphrase("correct horse battery"),
+        settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
       });
 
       const res = await refresh(later, cookie);
