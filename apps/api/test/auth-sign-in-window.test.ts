@@ -19,7 +19,7 @@ import {
   makeTokenSuccess,
   stubGitHub,
 } from "./reviewer-github";
-import { ACCESS_TOKEN, REFRESH_TOKEN } from "./sign-in";
+import { ACCESS_TOKEN, REFRESH_TOKEN, findSetCookie } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const WINDOW_COOKIE = "__Host-mergebrief_oauth_window";
@@ -28,12 +28,6 @@ const RETURN_COOKIE = "__Host-mergebrief_oauth_return";
 const SESSION_COOKIE = "__Host-mergebrief_session";
 const STATE = "matching-state-nonce";
 const WINDOW_COOKIES = `${STATE_COOKIE}=${STATE}; ${WINDOW_COOKIE}=${SEPARATE_SIGN_IN_WINDOW}`;
-
-function findSetCookie(res: Response, name: string): string | undefined {
-  return res.headers
-    .getSetCookie()
-    .find((cookie) => cookie.startsWith(`${name}=`));
-}
 
 function buildEndLocation(outcome: SignInOutcome): string {
   const search = new URLSearchParams({ [SIGN_IN_OUTCOME_PARAM]: outcome });

@@ -110,3 +110,10 @@ export async function seedApiToken(
   });
   return plaintext;
 }
+
+/** The Set-Cookie line that names `name`, if the answer carries one. */
+export function findSetCookie(res: Response, name: string): string | undefined {
+  return res.headers
+    .getSetCookie()
+    .find((cookie) => cookie.startsWith(`${name}=`));
+}
