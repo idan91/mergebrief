@@ -18,6 +18,7 @@ import {
   brandWith,
   registerSharedPglite,
   writeGenerationTriggeredAt,
+  seedOpenPullRequest,
 } from "./helpers";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
@@ -73,18 +74,9 @@ describe("pull_request base_sha persistence", () => {
 describe("briefs.latestForPullRequests", () => {
   it("returns the highest-index brief per PR; PRs without briefs are absent", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr1 = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
-    const pr2 = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 2,
-      state: PrStates.OPEN,
-    });
+    const pr1 = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
+    const pr2 = await seedOpenPullRequest(handle, CTX_A, REPO_1, 2);
 
     await store.briefs.write({
       pullRequestId: pr1.id,
@@ -115,12 +107,7 @@ describe("briefs.latestForPullRequests", () => {
 
   it("never returns another tenant's briefs", async () => {
     const handle = shared.handle;
-    const b = createTenantRepository(handle, CTX_B);
-    const bPr = await b.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const bPr = await seedOpenPullRequest(handle, CTX_B, REPO_1, 1);
     await createArtifactStore(handle, CTX_B).briefs.write({
       pullRequestId: bPr.id,
       baseSha: "base",
@@ -143,13 +130,8 @@ describe("briefs.latestForPullRequests", () => {
 describe("batched span listings and per-revision joins", () => {
   it("briefs.listForPullRequest carries createdAt and orders by headIndex", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
 
     await store.briefs.write({
       pullRequestId: pr.id,
@@ -183,13 +165,8 @@ describe("batched span listings and per-revision joins", () => {
 
   it("the per-PR listings return lean SHA pairs, tenant-scoped", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
     const brief = await store.briefs.write({
       pullRequestId: pr.id,
       baseSha: "base",
@@ -283,13 +260,8 @@ describe("deltas skip record", () => {
 
   it("clears the stamp when a Delta Brief rewrites the span", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
     const span = {
       pullRequestId: pr.id,
       baselineSha: "cp-1",
@@ -325,13 +297,8 @@ describe("the no-change stamp", () => {
 
   it("stamps a delta no-change record apart from a skip record", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
     const span = { pullRequestId: pr.id, baselineSha: "cp-1", ...ORIGIN };
 
     const unchangedRow = await store.deltas.write({
@@ -363,13 +330,8 @@ describe("the no-change stamp", () => {
 
   it("stamps narrative no-change and skip records and lists the flags", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const store = createArtifactStore(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
     const brief = await store.briefs.write({
       pullRequestId: pr.id,
       baseSha: "base",
@@ -438,13 +400,8 @@ describe("the no-change stamp", () => {
 describe("generation.latestBriefForPullRequests", () => {
   it("returns the newest brief-kind projection per PR, ignoring span kinds", async () => {
     const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
     const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
 
     const firstBrief = {
       pullRequestId: pr.id,
@@ -477,12 +434,7 @@ describe("generation.latestBriefForPullRequests", () => {
 
   it("never returns another tenant's projections", async () => {
     const handle = shared.handle;
-    const b = createTenantRepository(handle, CTX_B);
-    const bPr = await b.pullRequests.upsert({
-      repoId: REPO_1,
-      prNumber: 1,
-      state: PrStates.OPEN,
-    });
+    const bPr = await seedOpenPullRequest(handle, CTX_B, REPO_1, 1);
     await createGenerationProjection(handle, CTX_B).upsertPending({
       pullRequestId: bPr.id,
       kind: GenerationKinds.BRIEF,

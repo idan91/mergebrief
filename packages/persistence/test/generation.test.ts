@@ -4,11 +4,11 @@
 // on the natural key rather than inserting a second row.
 import { describe, expect, it } from "vitest";
 import {
-  createTenantRepository,
   createGenerationProjection,
   createIngestRoutines,
   ScopeViolationError,
   type TenantContext,
+  type GenerationTarget,
 } from "../src/index";
 import {
   GenerationFailureCodes,
@@ -23,6 +23,7 @@ import {
   isRepoId,
   type InstallationId,
   type RepoId,
+  type PullRequestRowId,
 } from "../src/types";
 import { claimTestRun, succeedTestRun } from "../src/testing";
 import {
@@ -30,6 +31,7 @@ import {
   makeBriefTarget,
   registerSharedPglite,
   writeGenerationUpdatedAt,
+  seedOpenPullRequest,
 } from "./helpers";
 
 const shared = registerSharedPglite();
@@ -42,23 +44,26 @@ const CTX_B: TenantContext = { installationId: TENANT_B };
 const STALE_WRITTEN_AT = new Date("2026-01-01T00:00:00Z");
 const SUCCEEDED_AT = new Date("2026-01-01T00:01:00Z");
 
+async function seedProjection() {
+  const gen = createGenerationProjection(shared.handle, CTX_A);
+  const pr = await seedOpenPullRequest(shared.handle, CTX_A, REPO);
+  return { gen, pr };
+}
+
+function makeDeltaTarget(pullRequestId: PullRequestRowId): GenerationTarget {
+  return {
+    pullRequestId,
+    kind: GenerationKinds.DELTA,
+    headSha: "head",
+    baselineSha: "checkpoint",
+  };
+}
+
 describe("createGenerationProjection status transitions", () => {
   it("pending → running → succeeded, attempts stable, one row", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const { gen, pr } = await seedProjection();
 
-    const target = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.DELTA,
-      headSha: "head",
-      baselineSha: "checkpoint",
-    };
+    const target = makeDeltaTarget(pr.id);
 
     const pending = await gen.upsertPending(target);
     expect(pending.status).toBe(GenerationStatuses.PENDING);
@@ -85,20 +90,8 @@ describe("createGenerationProjection status transitions", () => {
   });
 
   it("re-queue increments attempts and resets phase/error", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const target = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.DELTA,
-      headSha: "head",
-      baselineSha: "checkpoint",
-    };
+    const { gen, pr } = await seedProjection();
+    const target = makeDeltaTarget(pr.id);
 
     const first = await gen.upsertPending(target);
     await gen.markFailed(target, {
@@ -115,20 +108,8 @@ describe("createGenerationProjection status transitions", () => {
   });
 
   it("a null baseline_sha upsert conflicts, proving NULLS NOT DISTINCT", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const target = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "head",
-      baselineSha: null,
-    };
+    const { gen, pr } = await seedProjection();
+    const target = makeBriefTarget(pr.id, "head");
 
     const first = await gen.upsertPending(target);
     const second = await gen.upsertPending(target);
@@ -140,47 +121,18 @@ describe("createGenerationProjection status transitions", () => {
 
   it("rejects upsertPending whose pull_request is in another tenant", async () => {
     const handle = shared.handle;
-    const b = createTenantRepository(handle, CTX_B);
     const genA = createGenerationProjection(handle, CTX_A);
-    const bPr = await b.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const bPr = await seedOpenPullRequest(handle, CTX_B, REPO);
 
     await expect(
-      genA.upsertPending({
-        pullRequestId: bPr.id,
-        kind: GenerationKinds.BRIEF,
-        headSha: "head",
-        baselineSha: null,
-      }),
+      genA.upsertPending(makeBriefTarget(bPr.id, "head")),
     ).rejects.toBeInstanceOf(ScopeViolationError);
-    expect(
-      await genA.get({
-        pullRequestId: bPr.id,
-        kind: GenerationKinds.BRIEF,
-        headSha: "head",
-        baselineSha: null,
-      }),
-    ).toBeUndefined();
+    expect(await genA.get(makeBriefTarget(bPr.id, "head"))).toBeUndefined();
   });
 
   it("markFailed stores the typed code and sanitizes the detail param", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const target = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "head",
-      baselineSha: null,
-    };
+    const { gen, pr } = await seedProjection();
+    const target = makeBriefTarget(pr.id, "head");
     await gen.upsertPending(target);
 
     const raw = [
@@ -205,20 +157,8 @@ describe("createGenerationProjection status transitions", () => {
   });
 
   it("drops an empty sanitized detail to null params", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 10,
-      state: PrStates.OPEN,
-    });
-    const target = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "head-10",
-      baselineSha: null,
-    };
+    const { gen, pr } = await seedProjection();
+    const target = makeBriefTarget(pr.id, "head-10");
     await gen.upsertPending(target);
     const failed = await gen.markFailed(target, {
       code: GenerationFailureCodes.UNKNOWN,
@@ -232,20 +172,8 @@ describe("createGenerationProjection status transitions", () => {
   });
 
   it("markSuperseded is terminal, leaves attempts, clears error", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const target = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.DELTA,
-      headSha: "head",
-      baselineSha: "checkpoint",
-    };
+    const { gen, pr } = await seedProjection();
+    const target = makeDeltaTarget(pr.id);
 
     await gen.upsertPending(target);
     // A prior failure sets attempts/error; supersession must not disturb either.
@@ -275,26 +203,9 @@ describe("createGenerationProjection status transitions", () => {
   });
 
   it("supersedeStaleBriefs terminalizes stale briefs and clears the phase", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const stale = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "old-head",
-      baselineSha: null,
-    } as const;
-    const current = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "new-head",
-      baselineSha: null,
-    } as const;
+    const { gen, pr } = await seedProjection();
+    const stale = makeBriefTarget(pr.id, "old-head");
+    const current = makeBriefTarget(pr.id, "new-head");
 
     await gen.upsertPending(stale);
     // The sweep catches it mid-run, its holder's lease lapsed.
@@ -324,26 +235,10 @@ describe("createGenerationProjection status transitions", () => {
     // the STALE row with the newest updated_at. "Latest" must still be the
     // current head, or PR-meta reports superseded forever and the wait UX
     // spins on a push that will never finish.
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
-    const stale = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "old-head",
-      baselineSha: null,
-    } as const;
-    const current = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "new-head",
-      baselineSha: null,
-    } as const;
+    const { handle } = shared;
+    const { gen, pr } = await seedProjection();
+    const stale = makeBriefTarget(pr.id, "old-head");
+    const current = makeBriefTarget(pr.id, "new-head");
 
     await gen.upsertPending(stale);
     await gen.upsertPending(current);
@@ -362,27 +257,11 @@ describe("createGenerationProjection status transitions", () => {
   });
 
   it("listBriefsForPullRequest returns tenant-scoped brief rows only", async () => {
-    const handle = shared.handle;
-    const repo = createTenantRepository(handle, CTX_A);
-    const gen = createGenerationProjection(handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const { handle } = shared;
+    const { gen, pr } = await seedProjection();
 
-    const briefA = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "head-a",
-      baselineSha: null,
-    };
-    const briefB = {
-      pullRequestId: pr.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "head-b",
-      baselineSha: null,
-    };
+    const briefA = makeBriefTarget(pr.id, "head-a");
+    const briefB = makeBriefTarget(pr.id, "head-b");
     const delta = {
       pullRequestId: pr.id,
       kind: GenerationKinds.DELTA,
@@ -421,13 +300,8 @@ describe("supersedeStaleBriefs against the pickup time", () => {
 
   async function seedSweepWorld() {
     const { harness } = shared;
-    const repo = createTenantRepository(harness.handle, CTX_A);
     const gen = createGenerationProjection(harness.handle, CTX_A);
-    const pr = await repo.pullRequests.upsert({
-      repoId: REPO,
-      prNumber: 7,
-      state: PrStates.OPEN,
-    });
+    const pr = await seedOpenPullRequest(harness.handle, CTX_A, REPO);
 
     async function stampUpdatedAt(headSha: string, at: Date): Promise<void> {
       await harness.raw(
@@ -508,12 +382,7 @@ describe("repo-config origin on the generation row", () => {
       debounceSeconds: 0,
     });
     const projection = createGenerationProjection(handle, ctx);
-    const target = {
-      pullRequestId: first.pullRequest.id,
-      kind: GenerationKinds.BRIEF,
-      headSha: "h1",
-      baselineSha: null,
-    } as const;
+    const target = makeBriefTarget(first.pullRequest.id, "h1");
 
     const runId = await claimTestRun(projection, target);
     const stamped = await projection.recordRepoConfig(
