@@ -1,7 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   describeLeftoverLine,
   findContextSources,
@@ -10,23 +9,7 @@ import {
   resolveCredentialVariables,
   type LoadedInstanceConfig,
 } from "../src/config/instance-config";
-import { expectOk } from "./helpers";
-
-const tempDirs: string[] = [];
-
-function writeConfigFile(contents: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "mergebrief-instance-config-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  return path;
-}
-
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+import { expectOk, writeConfigFile } from "./helpers";
 
 describe("loadInstanceConfig", () => {
   it("reads zero-config defaults with no key from a file", () => {

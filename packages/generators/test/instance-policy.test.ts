@@ -1,26 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyDefaultConfigPath,
   loadInstancePolicy,
 } from "../src/config/instancePolicy";
-import { expectErr, expectOk } from "./helpers";
+import { expectErr, expectOk, makeTempDir, writeConfigFile } from "./helpers";
 
-const tempDirs: string[] = [];
-function configFile(contents: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "mergebrief-policy-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  return path;
-}
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 const DEFAULT_POLICY = { debounceSeconds: null };
@@ -43,8 +31,7 @@ describe("loadInstancePolicy", () => {
   it("anchors a relative MERGEBRIEF_CONFIG at the workspace root, not cwd", () => {
     // The api process and the worker must resolve one env value to the
     // SAME file. Pin this loader to the shared resolver, not bare cwd.
-    const root = mkdtempSync(join(tmpdir(), "mergebrief-policy-ws-"));
-    tempDirs.push(root);
+    const root = makeTempDir("mergebrief-policy-ws-");
     writeFileSync(
       join(root, "pnpm-workspace.yaml"),
       'packages:\n  - "apps/*"\n',
@@ -66,7 +53,7 @@ describe("loadInstancePolicy", () => {
   });
 
   it("returns the default policy for a file without a drafts block", () => {
-    const path = configFile("generator:\n  provider: anthropic\n");
+    const path = writeConfigFile("generator:\n  provider: anthropic\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
     expectOk(result);
     expect(result.value).toEqual({
@@ -81,7 +68,7 @@ describe("loadInstancePolicy", () => {
   });
 
   it("parses debounceSeconds", () => {
-    const path = configFile("drafts:\n  debounceSeconds: 900\n");
+    const path = writeConfigFile("drafts:\n  debounceSeconds: 900\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
     expectOk(result);
     expect(result.value.draftPolicy).toEqual({ debounceSeconds: 900 });
@@ -92,7 +79,9 @@ describe("loadInstancePolicy", () => {
       "drafts:\n  generate: off\n",
       "drafts:\n  generate: on\n  debounceSeconds: 900\n",
     ]) {
-      const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: configFile(doc) });
+      const result = loadInstancePolicy({
+        MERGEBRIEF_CONFIG: writeConfigFile(doc),
+      });
       expectErr(result);
       const text = result.error.issues.join("; ");
       expect(text).toContain("drafts: generate: removed");
@@ -103,7 +92,9 @@ describe("loadInstancePolicy", () => {
   it("rejects a non-positive or non-finite debounceSeconds", () => {
     for (const bad of ["0", "-60", "not-a-number"]) {
       const result = loadInstancePolicy({
-        MERGEBRIEF_CONFIG: configFile(`drafts:\n  debounceSeconds: ${bad}\n`),
+        MERGEBRIEF_CONFIG: writeConfigFile(
+          `drafts:\n  debounceSeconds: ${bad}\n`,
+        ),
       });
       expectErr(result);
       expect(result.error.issues.join("; ")).toContain("drafts:");
@@ -111,7 +102,7 @@ describe("loadInstancePolicy", () => {
   });
 
   it("rejects an unknown key in the drafts block, echoing token-shaped keys", () => {
-    const path = configFile("drafts:\n  debouceSeconds: 900\n");
+    const path = writeConfigFile("drafts:\n  debouceSeconds: 900\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
     expectErr(result);
     const text = result.error.issues.join("; ");
@@ -120,7 +111,7 @@ describe("loadInstancePolicy", () => {
   });
 
   it("succeeds on a file whose generator block is invalid", () => {
-    const path = configFile(
+    const path = writeConfigFile(
       "generator:\n  provider: no-such-provider\ndrafts:\n  debounceSeconds: 300\n",
     );
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
@@ -129,7 +120,9 @@ describe("loadInstancePolicy", () => {
   });
 
   it("ignores unknown root keys, leaving strictness to the full loader", () => {
-    const path = configFile("mystery: 1\ndrafts:\n  debounceSeconds: 300\n");
+    const path = writeConfigFile(
+      "mystery: 1\ndrafts:\n  debounceSeconds: 300\n",
+    );
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
     expectOk(result);
     expect(result.value.draftPolicy.debounceSeconds).toBe(300);
@@ -144,7 +137,7 @@ describe("loadInstancePolicy", () => {
   });
 
   it("fails fast on invalid YAML with position only", () => {
-    const path = configFile("drafts: [unclosed\n");
+    const path = writeConfigFile("drafts: [unclosed\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
     expectErr(result);
     expect(result.error.issues.join("; ")).toContain("not valid YAML");
@@ -154,7 +147,7 @@ describe("loadInstancePolicy", () => {
 
 describe("loadInstancePolicy spend and operators", () => {
   it("reads the spend cap and the Operator ids from the same file", () => {
-    const path = configFile(
+    const path = writeConfigFile(
       "spend:\n  maxGenerationsPerDay: 50\noperators:\n  - 583231\n",
     );
 
@@ -166,13 +159,13 @@ describe("loadInstancePolicy spend and operators", () => {
   });
 
   it("refuses boot on a cap of 0", () => {
-    const path = configFile("spend:\n  maxGenerationsPerDay: 0\n");
+    const path = writeConfigFile("spend:\n  maxGenerationsPerDay: 0\n");
 
     expect(loadInstancePolicy({ MERGEBRIEF_CONFIG: path }).ok).toBe(false);
   });
 
   it("refuses boot on an invalid operators block", () => {
-    const path = configFile("operators:\n  - 0\n");
+    const path = writeConfigFile("operators:\n  - 0\n");
 
     expect(loadInstancePolicy({ MERGEBRIEF_CONFIG: path }).ok).toBe(false);
   });
@@ -180,7 +173,7 @@ describe("loadInstancePolicy spend and operators", () => {
 
 describe("loadInstancePolicy attachments", () => {
   it("reads the four attachment settings", () => {
-    const path = configFile(
+    const path = writeConfigFile(
       "attachments:\n  quotaFiles: 3\n  quotaMb: 50\n  quotaWindowMinutes: 60\n  mediaMaxMb: 250\n",
     );
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
@@ -195,7 +188,7 @@ describe("loadInstancePolicy attachments", () => {
   it.each([0, -5, 1.5, "lots"])(
     "refuses a mediaMaxMb of %s without echoing it",
     (value) => {
-      const path = configFile(
+      const path = writeConfigFile(
         `attachments:\n  mediaMaxMb: ${JSON.stringify(value)}\n`,
       );
       const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
@@ -207,7 +200,7 @@ describe("loadInstancePolicy attachments", () => {
   );
 
   it("refuses an unknown key in the attachments block by name", () => {
-    const path = configFile("attachments:\n  quotaFile: 3\n");
+    const path = writeConfigFile("attachments:\n  quotaFile: 3\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
     expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
@@ -223,7 +216,7 @@ describe("loadInstancePolicy attachments", () => {
 
 describe("loadInstancePolicy audit", () => {
   it("reads audit.privateWrites false as off", () => {
-    const path = configFile("audit:\n  privateWrites: false\n");
+    const path = writeConfigFile("audit:\n  privateWrites: false\n");
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
     expect(result.ok && result.value.audit).toEqual({ privateWrites: false });
   });
@@ -243,7 +236,7 @@ describe("loadInstancePolicy audit", () => {
 
 describe("loadInstancePolicy update check", () => {
   it("reads updateCheck.enabled false and a mirror url", () => {
-    const path = configFile(
+    const path = writeConfigFile(
       "updateCheck:\n  enabled: false\n  url: https://mirror.example.test/version.json\n",
     );
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
@@ -254,7 +247,7 @@ describe("loadInstancePolicy update check", () => {
   });
 
   it.each(["off", "false", 0])("refuses an enabled of %j", (value) => {
-    const path = configFile(
+    const path = writeConfigFile(
       `updateCheck:\n  enabled: ${JSON.stringify(value)}\n`,
     );
     const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
@@ -271,7 +264,7 @@ describe("loadInstancePolicy rules every block shares", () => {
     (block) => {
       // A pasted credential used as a stray KEY must never echo (same posture
       // as the full loader's root-key redaction).
-      const path = configFile(
+      const path = writeConfigFile(
         `${block}:\n  "sk-ant-api03-SENTINEL999": true\n`,
       );
       const result = loadInstancePolicy({ MERGEBRIEF_CONFIG: path });
@@ -305,8 +298,7 @@ describe("loadInstancePolicy rules every block shares", () => {
 
 describe("applyDefaultConfigPath", () => {
   function makeWorkspace(): { root: string; memberDir: string } {
-    const root = mkdtempSync(join(tmpdir(), "mergebrief-workspace-"));
-    tempDirs.push(root);
+    const root = makeTempDir("mergebrief-workspace-");
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages: []\n");
     const memberDir = join(root, "apps", "api");
     mkdirSync(memberDir, { recursive: true });
@@ -331,8 +323,7 @@ describe("applyDefaultConfigPath", () => {
   });
 
   it("leaves the variable unset outside a workspace", () => {
-    const outside = mkdtempSync(join(tmpdir(), "mergebrief-outside-"));
-    tempDirs.push(outside);
+    const outside = makeTempDir("mergebrief-outside-");
     writeFileSync(join(outside, "mergebrief.config.yaml"), "operators: []\n");
 
     expect(applyDefaultConfigPath({}, outside)).toEqual({});

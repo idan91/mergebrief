@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type * as AnthropicModule from "@anthropic-ai/sdk";
 import type * as OpenAiModule from "openai";
 import { Providers } from "types/generator-config";
@@ -8,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiCore } from "../src/adapters/openai";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
 import { createGenerator } from "../src/config/registry";
-import { stubAmbientOpenAiEnv, stubCapturingFetch, expectErr } from "./helpers";
+import {
+  expectErr,
+  makeTempDir,
+  stubAmbientOpenAiEnv,
+  stubCapturingFetch,
+} from "./helpers";
 
 /**
  * The constructed SDK client shows what each adapter resolved: the admin key
@@ -64,13 +66,6 @@ vi.mock("openai", async (importOriginal) => {
   return { ...actual, default: RecordingOpenAI, OpenAI: RecordingOpenAI };
 });
 
-const tempDirs: string[] = [];
-function makeTempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-
 function stubRejectingFetch(): typeof fetch {
   return stubCapturingFetch(() => new Response("{}", { status: 401 })).fetch;
 }
@@ -83,12 +78,6 @@ beforeEach(() => {
   vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "canary-auth-token");
   vi.stubEnv("ANTHROPIC_LOG", "debug");
   vi.stubEnv("OPENAI_LOG", "debug");
-});
-
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 const PINNED_OPTIONS = {

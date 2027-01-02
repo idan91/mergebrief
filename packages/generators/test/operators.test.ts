@@ -1,25 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadGeneratorConfigFile } from "../src/config/loader";
 import { validateOperatorsBlock } from "../src/config/operators";
-import { expectErr } from "./helpers";
-
-const tempDirs: string[] = [];
-function writeConfigFile(contents: string): string {
-  const prefix = join(tmpdir(), "mergebrief-operators-");
-  const dir = mkdtempSync(prefix);
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  return path;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+import { expectErr, writeConfigFile } from "./helpers";
 
 describe("validateOperatorsBlock", () => {
   it("parses a list of GitHub user ids", () => {

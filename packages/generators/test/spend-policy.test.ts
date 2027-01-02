@@ -1,24 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadGeneratorConfigFile } from "../src/config/loader";
 import { validateSpendBlock } from "../src/config/spendPolicy";
-import { expectErr, expectOk } from "./helpers";
-
-const tempDirs: string[] = [];
-function configFile(contents: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "mergebrief-spend-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  return path;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+import { expectErr, expectOk, writeConfigFile } from "./helpers";
 
 describe("validateSpendBlock", () => {
   it("parses maxGenerationsPerDay", () => {
@@ -70,7 +53,7 @@ describe("validateSpendBlock", () => {
 
 describe("the spend block inside the instance config file", () => {
   it("loads alongside the generator block", () => {
-    const path = configFile(
+    const path = writeConfigFile(
       [
         "generator:",
         "  provider: anthropic",
@@ -85,14 +68,14 @@ describe("the spend block inside the instance config file", () => {
   });
 
   it("defaults to 300 a day when the block is absent", () => {
-    const path = configFile("generator:\n  provider: anthropic\n");
+    const path = writeConfigFile("generator:\n  provider: anthropic\n");
     const result = loadGeneratorConfigFile(path);
     expectOk(result);
     expect(result.value.spend).toEqual({ maxGenerationsPerDay: 300 });
   });
 
   it("refuses the whole file when the spend block is invalid", () => {
-    const path = configFile(
+    const path = writeConfigFile(
       "generator:\n  provider: anthropic\nspend:\n  maxGenerationsPerDay: 0\n",
     );
     const result = loadGeneratorConfigFile(path);

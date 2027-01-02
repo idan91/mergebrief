@@ -11,10 +11,29 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { Result } from "types/utils";
-import { expect, vi } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { z } from "zod/v4";
 import { GeneratorError } from "../src/contract/errors";
 import type { HarnessCliEnv } from "../src/harness/run";
+
+/** A fresh directory for the running test, removed when that test ends. */
+export function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  onTestFinished(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return dir;
+}
+
+/** An instance config file holding `contents`, removed when the running test ends. */
+export function writeConfigFile(contents: string): string {
+  const path = join(
+    makeTempDir("mergebrief-config-"),
+    "mergebrief.config.yaml",
+  );
+  writeFileSync(path, contents);
+  return path;
+}
 
 /** Fails with the whole result printed unless it succeeded; narrows it when it did. */
 export function expectOk<Value, Failure>(

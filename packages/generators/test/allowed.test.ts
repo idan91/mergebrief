@@ -1,25 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { validateAllowedBlock } from "../src/config/allowed";
 import { loadInstancePolicy } from "../src/config/instancePolicy";
 import { loadGeneratorConfigFile } from "../src/config/loader";
-import { expectErr, expectOk } from "./helpers";
-
-const tempDirs: string[] = [];
-function writeConfigFile(contents: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "mergebrief-allowed-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  return path;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+import { expectErr, expectOk, writeConfigFile } from "./helpers";
 
 describe("validateAllowedBlock", () => {
   it("parses user ids and account ids", () => {

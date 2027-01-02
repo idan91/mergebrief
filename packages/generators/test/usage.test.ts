@@ -1,29 +1,14 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { AnthropicGenerator } from "../src/adapters/anthropic";
 import type { AnthropicStreamingClient } from "../src/adapters/anthropic";
 import { createOpenAiCore } from "../src/adapters/openai";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
 import type { TokenUsage } from "../src/contract/generator";
-import { getRequestUrl } from "./helpers";
+import { getRequestUrl, makeTempDir } from "./helpers";
 
 const Schema = z.object({ ok: z.boolean() });
-
-const tempDirs: string[] = [];
-function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "usage-test-"));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
 
 interface AnthropicWireUsage {
   input_tokens: number;
@@ -81,7 +66,7 @@ describe("anthropic usage reporting", () => {
           },
         },
       ]),
-      tempDir(),
+      makeTempDir("usage-test-"),
     );
     await generator.generate({
       schema: Schema,
@@ -108,7 +93,7 @@ describe("anthropic usage reporting", () => {
         { raw: "not json", usage: { input_tokens: 100, output_tokens: 7 } },
         { raw: '{"ok":true}', usage: { input_tokens: 150, output_tokens: 9 } },
       ]),
-      tempDir(),
+      makeTempDir("usage-test-"),
     );
     await generator.generate({
       schema: Schema,
@@ -158,7 +143,7 @@ async function openAiGenerator(
   const result = await createOpenAiCore({
     apiKey: "k",
     model: "m",
-    failureDir: tempDir(),
+    failureDir: makeTempDir("usage-test-"),
     fetch: async (input, init) => {
       const url = getRequestUrl(input);
       if (url.includes("/models/")) {
@@ -356,7 +341,7 @@ describe("openrouter usage passthrough", () => {
     const result = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir(),
+      failureDir: makeTempDir("usage-test-"),
       fetch: async (input, init) => {
         const url = getRequestUrl(input);
         if (url.endsWith("/models")) {

@@ -1,9 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { APIUserAbortError } from "openai";
 import { Providers } from "types/generator-config";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import {
   ConfigErrorReasons,
@@ -27,6 +24,7 @@ import {
   expectOk,
   getRequestBody,
   getRequestUrl,
+  makeTempDir,
   readCauseMessages,
   stubAmbientOpenAiEnv,
   stubCapturingFetch,
@@ -34,18 +32,6 @@ import {
 } from "./helpers";
 
 const Schema = z.object({ ok: z.boolean() });
-
-const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
 
 function stubSse(content: string): Response {
   return stubSseFinishing(content, "stop");
@@ -113,7 +99,7 @@ async function mustCore(
   const core = await createOpenAiCore({
     apiKey: "test-key",
     model: "gpt-test-1",
-    failureDir: tempDir("openai-fail-"),
+    failureDir: makeTempDir("openai-fail-"),
     fetch: fixtureFetch,
     ...overrides,
   });
@@ -386,7 +372,7 @@ describe("OpenAiCompatibleCore on a redirect the client refused", () => {
     const booted = await createOpenAiCore({
       apiKey: "test-key",
       model: "gpt-test-1",
-      failureDir: tempDir("openai-redirect-"),
+      failureDir: makeTempDir("openai-redirect-"),
       ...NO_SDK_RETRIES,
       fetch: fetchWith(() => {
         throw new TypeError("fetch failed", {
@@ -628,7 +614,7 @@ describe("openai preflight and registry entry", () => {
     const direct = await createOpenAiCore({
       apiKey: "sk-test-SENTINEL",
       model: "gpt-test-1",
-      failureDir: tempDir("openai-direct-"),
+      failureDir: makeTempDir("openai-direct-"),
       fetch: fetchWith(() => jsonError(401, "Incorrect API key provided")),
     });
     expectErr(direct);
@@ -644,7 +630,7 @@ describe("openai preflight and registry entry", () => {
     const on503 = await createOpenAiCore({
       apiKey: "test-key",
       model: "gpt-test-1",
-      failureDir: tempDir("openai-503-"),
+      failureDir: makeTempDir("openai-503-"),
       ...NO_SDK_RETRIES,
       fetch: fetchWith(() => jsonError(503, "upstream overloaded")),
     });
@@ -654,7 +640,7 @@ describe("openai preflight and registry entry", () => {
     const onNetwork = await createOpenAiCore({
       apiKey: "test-key",
       model: "gpt-test-1",
-      failureDir: tempDir("openai-net-"),
+      failureDir: makeTempDir("openai-net-"),
       ...NO_SDK_RETRIES,
       fetch: fetchWith(() => {
         throw new Error("getaddrinfo ENOTFOUND api.openai.com");
@@ -668,7 +654,7 @@ describe("openai preflight and registry entry", () => {
     const direct = await createOpenAiCore({
       apiKey: "test-key",
       model: "gpt-nope",
-      failureDir: tempDir("openai-404-"),
+      failureDir: makeTempDir("openai-404-"),
       fetch: fetchWith(() =>
         jsonError(404, "The model 'gpt-nope' does not exist"),
       ),
@@ -682,7 +668,7 @@ describe("openai preflight and registry entry", () => {
   it("requires model in the registry options", async () => {
     const result = await createGenerator(
       { provider: Providers.OPENAI },
-      { env: { ...process.env }, failureDir: tempDir("openai-nomodel-") },
+      { env: { ...process.env }, failureDir: makeTempDir("openai-nomodel-") },
     );
     expectErr(result);
     expect(result.error.issues.join("; ")).toContain("model");
@@ -693,7 +679,7 @@ describe("openai preflight and registry entry", () => {
     delete env["OPENAI_API_KEY"];
     const result = await createGenerator(
       { provider: Providers.OPENAI, model: "gpt-test-1" },
-      { env, failureDir: tempDir("openai-nokey-") },
+      { env, failureDir: makeTempDir("openai-nokey-") },
     );
     expectErr(result);
     expect(result.error.issues.join("; ")).toContain("OPENAI_API_KEY");
@@ -710,7 +696,7 @@ describe("openai client ignores ambient provider env", () => {
     const core = await createOpenAiCore({
       apiKey: "test-key",
       model: "gpt-test-1",
-      failureDir: tempDir("openai-env-"),
+      failureDir: makeTempDir("openai-env-"),
       fetch: capturing.fetch,
     });
     expectOk(core);
@@ -732,7 +718,7 @@ describe("openai client ignores ambient provider env", () => {
     const core = await createOpenAiCore({
       apiKey: "test-key",
       model: "local-model",
-      failureDir: tempDir("openai-env-base-"),
+      failureDir: makeTempDir("openai-env-base-"),
       baseUrl: "https://gateway.example/v1",
       log: (message) => logs.push(message),
       fetch: capturing.fetch,
