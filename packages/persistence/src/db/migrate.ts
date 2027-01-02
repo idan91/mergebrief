@@ -6,10 +6,9 @@
 // call it at startup. Drizzle's scope is the app schema only; the
 // `graphile_worker` schema is graphile-owned, and its migrate step reaches this
 // module as the caller's `migrateQueue`, which runs under the same lock.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import type { Logger } from "logging";
@@ -20,20 +19,8 @@ import type { Result } from "types/utils";
 import { recordInstanceVersion } from "./instance-version";
 import { runUnderMigrationLock } from "./migration-lock";
 
-/**
- * Locate the checked-in `drizzle/` folder at RUNTIME. Two cases:
- * (a) this module runs from package source (worker via tsx, tests), so
- *     `import.meta.url` sits in `src/` and `../drizzle` is right;
- * (b) this module was BUNDLED into a consumer's server build (the web app's
- *     vite SSR bundle), where `import.meta.url` points into the consumer's
- *     dist, so resolve the package itself through node's resolver and take
- *     `drizzle/` beside its entry (`src/index.ts`).
- */
+/** Resolved as a package, because a bundled service runs from its own `dist/`. */
 function migrationsFolder(): string {
-  const fromModule = fileURLToPath(new URL("../drizzle", import.meta.url));
-  if (existsSync(join(fromModule, "meta"))) {
-    return fromModule;
-  }
   const require = createRequire(import.meta.url);
   const entry = require.resolve("persistence");
   return join(dirname(entry), "..", "drizzle");

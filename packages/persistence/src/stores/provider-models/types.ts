@@ -21,9 +21,6 @@ export interface ProviderConnectionRef extends ConnectionRef {
   readonly type: ProviderConnectionType;
 }
 
-/** A model to store. The writer decides the order and the lead group. */
-export type ProviderModelInput = StoredModel;
-
 export interface ProviderModelListing {
   /** When the provider's list was last stored; absent while none was. */
   readonly refreshedAt: Date | undefined;
@@ -40,7 +37,7 @@ export interface ProviderModelStore {
    */
   replace(
     checked: ProviderConnectionRef,
-    models: readonly ProviderModelInput[],
+    models: readonly StoredModel[],
   ): Promise<number>;
   /**
    * Delete the provider's stored list after a check passed on a host serving

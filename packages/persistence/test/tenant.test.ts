@@ -10,7 +10,6 @@ import {
   createTenantRepository,
   EntryCommentSwapErrorCodes,
   parseTenantContext,
-  safeParseTenantContext,
   ScopeViolationError,
   type AppDatabase,
   type PullRequestLifecycle,
@@ -536,10 +535,16 @@ describe("parseTenantContext boundary validation", () => {
   });
 
   it("rejects non-positive or non-integral installation ids", () => {
-    expect(safeParseTenantContext({ installationId: 0 }).ok).toBe(false);
-    expect(safeParseTenantContext({ installationId: -5 }).ok).toBe(false);
-    expect(safeParseTenantContext({ installationId: "abc" }).ok).toBe(false);
-    expect(safeParseTenantContext({}).ok).toBe(false);
+    expect(() => parseTenantContext({ installationId: 0 })).toThrow(
+      "installationId",
+    );
+    expect(() => parseTenantContext({ installationId: -5 })).toThrow(
+      "installationId",
+    );
+    expect(() => parseTenantContext({ installationId: "abc" })).toThrow(
+      "installationId",
+    );
+    expect(() => parseTenantContext({})).toThrow("installationId");
   });
 });
 

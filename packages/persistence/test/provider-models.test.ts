@@ -12,7 +12,7 @@ import { createProviderModelStore } from "../src/stores/provider-models";
 import { PROVIDER_MODEL_INSERT_CHUNK } from "../src/stores/provider-models/consts";
 import type {
   ProviderConnectionRef,
-  ProviderModelInput,
+  StoredModel,
 } from "../src/stores/provider-models/types";
 import { seedConnection } from "../src/testing";
 import {
@@ -30,8 +30,8 @@ const RETIRES = new Date("2027-01-01T00:00:00.000Z");
 function makeModel(
   id: string,
   rank: number,
-  overrides: Partial<ProviderModelInput> = {},
-): ProviderModelInput {
+  overrides: Partial<StoredModel> = {},
+): StoredModel {
   return { id, rank, isLead: false, ...overrides };
 }
 

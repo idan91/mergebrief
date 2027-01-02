@@ -18,7 +18,7 @@ import { makeFakeGitHub } from "github/testing";
 import {
   createInstanceSettingsStore,
   type KeyProvider,
-  type ProviderModelInput,
+  type StoredModel,
 } from "persistence";
 import {
   seedConnection,
@@ -62,7 +62,7 @@ const LIVE_SECRET = "sk-ant-test-0123456789abcdefWXYZ";
 const OPUS = { provider: "anthropic", model: "claude-opus-5-5" } as const;
 const IMAGE_PROVIDERS = listRunnableProviders(Runtimes.COMPOSE_WORKER);
 
-const CLAUDE_MODELS: readonly ProviderModelInput[] = [
+const CLAUDE_MODELS: readonly StoredModel[] = [
   { id: "claude-opus-5-5", rank: 0, isLead: true },
   { id: "claude-sonnet-5-5", rank: 1, isLead: true },
 ];
@@ -139,7 +139,7 @@ describe("the generator settings", () => {
   }
 
   function storeModels(
-    models: readonly ProviderModelInput[],
+    models: readonly StoredModel[],
     provider: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
   ): Promise<void> {
     return seedProviderModels(harness.handle, provider, models);

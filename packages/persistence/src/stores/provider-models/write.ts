@@ -5,7 +5,7 @@ import type { ProviderConnectionType } from "types/connections";
 import type { AppDrizzle } from "../../db/handle";
 import { providerModel } from "../../schema/provider-model";
 import { PROVIDER_MODEL_INSERT_CHUNK } from "./consts";
-import type { ProviderModelInput } from "./types";
+import type { StoredModel } from "./types";
 
 /** Serializes the replaces of one provider: two that race would both delete, and the second insert would meet the first's rows. */
 async function lockProviderList(
@@ -19,7 +19,7 @@ async function lockProviderList(
 async function insertModels(
   tx: AppDrizzle,
   provider: ProviderConnectionType,
-  models: readonly ProviderModelInput[],
+  models: readonly StoredModel[],
 ): Promise<void> {
   // One clock reading for the whole list: `now()` is the transaction's start.
   const rows = models.map((model) => ({
@@ -48,7 +48,7 @@ async function insertModels(
 export async function writeProviderList(
   tx: AppDrizzle,
   provider: ProviderConnectionType,
-  models: readonly ProviderModelInput[],
+  models: readonly StoredModel[],
 ): Promise<void> {
   await lockProviderList(tx, provider);
   await tx.delete(providerModel).where(eq(providerModel.provider, provider));

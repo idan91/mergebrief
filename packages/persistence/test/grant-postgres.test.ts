@@ -7,12 +7,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decryptToken } from "../src/auth/crypto";
 import {
   createGrantAuth,
+  deleteOrphanedGrants,
   GrantAuthErrorCodes,
   type GrantAuth,
   type GrantRefreshPatch,
 } from "../src/auth/grant";
 import { GrantSealedColumns } from "../src/auth/types";
-import { closeDb, createDb, type AppDatabase } from "../src/db/handle";
+import {
+  closeDb,
+  createDb,
+  internal,
+  type AppDatabase,
+} from "../src/db/handle";
 import {
   buildNamedPostgresUrl,
   readTestPostgresUrl,
@@ -92,9 +98,7 @@ describe.skipIf(databaseUrl === undefined)(
     });
 
     afterEach(async () => {
-      for (const grantId of created.splice(0)) {
-        await auth.deleteIfOrphaned(grantId);
-      }
+      await deleteOrphanedGrants(internal(handle), created.splice(0));
       await closeDb(handle);
     });
 
