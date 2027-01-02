@@ -1,30 +1,25 @@
 // GraphQL response fixtures for the conversation primitive: builders mirroring
 // the wire shape `octokit.graphql` resolves with: the `data` content directly,
-// no envelope. Covers human thread, reply chain, resolved, outdated, bot
-// author, PR-level comment, and a pagination page.
+// no envelope.
 
 interface GqlCommentOverrides {
-  readonly databaseId?: number | null;
+  readonly databaseId?: number;
   /** Raw wire override for malformed-id tests (wins over databaseId). */
-  readonly rawFullDatabaseId?: string | null;
+  readonly rawFullDatabaseId?: string;
   readonly login?: string;
   readonly typename?: string;
   readonly ghost?: boolean;
   readonly body?: string;
-  readonly reviewDatabaseId?: number | null;
+  readonly reviewDatabaseId?: number;
   readonly noReview?: boolean;
 }
 
 function fullId(
-  id: number | null | undefined,
-  raw: string | null | undefined,
+  id: number | undefined,
+  raw: string | undefined,
   fallback: number,
-): string | null {
-  if (raw !== undefined) {
-    return raw;
-  }
-  const value = id === undefined ? fallback : id;
-  return value === null ? null : String(value);
+): string {
+  return raw ?? String(id ?? fallback);
 }
 
 interface GqlAuthor {
@@ -34,12 +29,12 @@ interface GqlAuthor {
 }
 
 export interface GqlComment {
-  readonly fullDatabaseId: string | null;
+  readonly fullDatabaseId: string;
   readonly author: GqlAuthor | null;
   readonly body: string;
   readonly createdAt: string;
   readonly url: string;
-  readonly pullRequestReview: { readonly fullDatabaseId: string | null } | null;
+  readonly pullRequestReview: { readonly fullDatabaseId: string } | null;
   readonly originalCommit: { readonly oid: string };
 }
 
@@ -118,8 +113,8 @@ export function gqlThread(overrides: GqlThreadOverrides = {}): GqlThread {
 }
 
 interface GqlReviewOverrides {
-  readonly databaseId?: number | null;
-  readonly rawFullDatabaseId?: string | null;
+  readonly databaseId?: number;
+  readonly rawFullDatabaseId?: string;
   readonly login?: string;
   readonly state?: string;
   readonly body?: string;
@@ -127,7 +122,7 @@ interface GqlReviewOverrides {
 }
 
 export interface GqlReview {
-  readonly fullDatabaseId: string | null;
+  readonly fullDatabaseId: string;
   readonly author: GqlAuthor;
   readonly state: string;
   readonly body: string;

@@ -5,7 +5,6 @@ import {
   createArtifactStore,
   createGenerationProjection,
   createIngestRoutines,
-  isPullRequestRowId,
   MAX_GENERATION_ATTEMPTS,
   type PullRequestRowId,
   type TenantContext,
@@ -75,7 +74,7 @@ async function storeBrief(
   headSha: string,
 ): Promise<void> {
   await createArtifactStore(harness.handle, CTX_A).briefs.write({
-    pullRequestId: brandWith(isPullRequestRowId, pullRequestId),
+    pullRequestId,
     baseSha: BASE,
     headSha,
     headIndex: 1,
@@ -148,19 +147,6 @@ describe("readBriefClaims", () => {
 
     expect(claims?.generation.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(claims?.exhausted).toBe(false);
-  });
-
-  it("reads the current head over a fresher superseded one", async () => {
-    const { harness, projection, pullRequestId } = await triggerHead();
-    await triggerPush(harness, NEXT_HEAD);
-    await harness.raw(
-      "update generation set status = 'superseded', updated_at = now() + interval '1 hour' where head_sha = $1",
-      [HEAD],
-    );
-
-    const claims = await projection.readBriefClaims(pullRequestId);
-
-    expect(claims?.generation.headSha).toBe(NEXT_HEAD);
   });
 
   it("reads the newest push while an older head's run finishes after it", async () => {

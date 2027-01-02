@@ -6,8 +6,6 @@ import { ApiError } from "@web/data/apiFetch";
 import {
   explainSaveFailure,
   findListBlock,
-  pickFocusAfterRemoval,
-  readListEntries,
   withEntryAdded,
   withEntryRemoved,
 } from "./utils";
@@ -40,13 +38,6 @@ function makeFullList() {
     githubId: String(index + 10_000),
   }));
 }
-
-describe("readListEntries", () => {
-  it("reads the list the key names", () => {
-    expect(readListEntries(LISTS, PEOPLE)).toBe(LISTS.users);
-    expect(readListEntries(LISTS, ACCOUNTS)).toBe(LISTS.accounts);
-  });
-});
 
 describe("findListBlock", () => {
   it("lets an add through while the list has room", () => {
@@ -154,6 +145,14 @@ describe("the lists as a save leaves them", () => {
     expect(next.users).toBe(LISTS.users);
   });
 
+  it("keeps lists that already hold the saved entry", () => {
+    const entry = { id: "10", githubId: "910" };
+
+    const next = withEntryAdded(LISTS, ACCOUNTS, { revision: "6", entry });
+
+    expect(next).toBe(LISTS);
+  });
+
   it("drops the removed entry from its own list and moves the revision", () => {
     const people = withEntryRemoved(LISTS, PEOPLE, "2", "8");
     const accounts = withEntryRemoved(LISTS, ACCOUNTS, "9", "8");
@@ -163,14 +162,5 @@ describe("the lists as a save leaves them", () => {
     expect(people.accounts).toBe(LISTS.accounts);
     expect(accounts.accounts.map((account) => account.id)).toEqual(["10"]);
     expect(accounts.users).toBe(LISTS.users);
-  });
-});
-
-describe("pickFocusAfterRemoval", () => {
-  it("lands on the next row, else the one before, else nowhere", () => {
-    expect(pickFocusAfterRemoval(LISTS.users, "1")).toBe("2");
-    expect(pickFocusAfterRemoval(LISTS.users, "3")).toBe("2");
-    expect(pickFocusAfterRemoval([LISTS.users[0]!], "1")).toBeUndefined();
-    expect(pickFocusAfterRemoval(LISTS.users, "404")).toBeUndefined();
   });
 });

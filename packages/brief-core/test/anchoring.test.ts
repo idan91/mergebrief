@@ -1,6 +1,3 @@
-// Unit tests for the pure anchored-generation helpers:
-// planAnchoredGeneration (partition + remap-as-invariant + shared-file
-// exclusivity) and stitchBrief (carry + drop + id descent + references).
 import { describe, expect, it } from "vitest";
 import { planAnchoredGeneration, stitchBrief } from "../src/anchoring";
 import type { AnchorPlan } from "../src/anchoring/types";
@@ -10,13 +7,6 @@ import type { PrSpan } from "../src/diff/pr-span/types";
 import { remapThroughHops } from "../src/diff/remap";
 import { validateReadingOrder } from "../src/generation/validate";
 import { AnchorWarnings, type Brief } from "../src/types";
-import {
-  insertAfter,
-  makeBaseLines,
-  makeDiff,
-  makeFilePatch,
-  makeText,
-} from "./diff/pr-span/helpers";
 
 const GENERATION = {
   provider: "stub",
@@ -212,36 +202,6 @@ describe("planAnchoredGeneration", () => {
     expect(plan.hunkSpans).toBeUndefined();
   });
 
-  it("carries groups sharing a file when neither re-looks", () => {
-    const shared = brief(
-      [group("g1", "alpha"), group("g2", "beta"), group("g3", "gamma")],
-      [
-        chunk("c1", "g1", "a.ts", 1, 2),
-        chunk("c2", "g2", "a.ts", 10, 12),
-        chunk("c3", "g3", "z.ts", 1, 2),
-      ],
-    );
-    const identityHop = [
-      { file: "a.ts", hunks: [IDENTITY_SPAN] },
-      { file: "z.ts", hunks: [IDENTITY_SPAN] },
-    ];
-    const span = makeSpan({
-      changedFiles: ["y.ts"],
-      unchangedFiles: ["a.ts", "z.ts"],
-      hop: identityHop,
-      oldSideHop: identityHop,
-    });
-
-    const plan = planAnchoredGeneration({ previousBrief: shared, span });
-
-    expect(plan.frozen.map((carry) => carry.group.id)).toEqual([
-      "g1",
-      "g2",
-      "g3",
-    ]);
-    expect(plan.reLook).toEqual([]);
-  });
-
   it("re-looks a group sharing a file with a group that re-looks", () => {
     const shared = brief(
       [group("g1", "alpha"), group("g2", "beta"), group("g3", "gamma")],
@@ -420,38 +380,6 @@ describe("planAnchoredGeneration", () => {
     expect(plan.warnings).toEqual([AnchorWarnings.HUNKS_UNPAIRED]);
   });
 
-  it("re-looks a group whose added lines a rebase moved into the base", () => {
-    const base = makeBaseLines(9);
-    const head = insertAfter(insertAfter(base, "b5", ["p"]), "b8", ["p2"]);
-    const baseWithP2 = insertAfter(base, "b8", ["p2"]);
-    const span = buildPrSpan({
-      prevPrDiff: makeDiff([
-        makeFilePatch({
-          path: "f.ts",
-          base: makeText(base),
-          head: makeText(head),
-        }),
-      ]),
-      newPrDiff: makeDiff([
-        makeFilePatch({
-          path: "f.ts",
-          base: makeText(baseWithP2),
-          head: makeText(head),
-        }),
-      ]),
-      betweenHeads: new Map(),
-    });
-    const onF = brief(
-      [group("g1", "alpha")],
-      [chunk("c1", "g1", "f.ts", 6, 6), chunk("c2", "g1", "f.ts", 10, 10)],
-    );
-
-    const plan = planAnchoredGeneration({ previousBrief: onF, span });
-
-    expect(plan.frozen).toEqual([]);
-    expect(plan.reLook.map((entry) => entry.id)).toEqual(["g1"]);
-  });
-
   it.each([
     {
       title: "the base took p2",
@@ -503,21 +431,6 @@ describe("planAnchoredGeneration", () => {
 
     expect(plan.frozen).toEqual([]);
     expect(plan.reLook[0]?.reason).toContain("no span pairs a.ts");
-  });
-
-  it("re-looks a group whose file left the PR", () => {
-    const span = makeSpan({
-      changedFiles: ["a.ts"],
-      hop: [{ file: "a.ts", hunks: [B_HUNK] }],
-    });
-    const onA = brief(
-      [group("g1", "alpha")],
-      [chunk("c1", "g1", "a.ts", 5, 8)],
-    );
-
-    const plan = planAnchoredGeneration({ previousBrief: onA, span });
-
-    expect(plan.reLook.map((entry) => entry.id)).toEqual(["g1"]);
   });
 });
 
@@ -673,15 +586,12 @@ describe("stitchBrief", () => {
     });
     const { brief: merged, carriedGroupIds, regeneratedGroupIds } = result;
 
-    // Frozen g1 carried VERBATIM; the model's rewrite is discarded.
     const g1 = merged.changeGroups.find((g) => g.id === "g1");
     expect(g1?.title).toBe("alpha");
-    // The re-looked region survives under its descended id (g2).
     const g2 = merged.changeGroups.find((g) => g.id === "g2");
     expect(g2?.title).toBe("beta v2");
     expect(merged.changeGroups).toHaveLength(2);
 
-    // Carried chunk untouched; generated chunk re-pointed at g2, id unique.
     const carried = merged.chunks.find((c) => c.file === "a.ts");
     expect(carried?.changeGroupId).toBe("g1");
     expect(carried?.addedRanges).toEqual([{ start: 5, end: 8 }]);
@@ -786,7 +696,6 @@ describe("stitchBrief", () => {
       plan: planFor(),
       prFiles: ["a.ts", "b.ts"],
     });
-    // tmpA maps to frozen g1 and tmpB to g2, a valid permutation, SURVIVES.
     expect(result.brief.readingOrder).toEqual([
       { groupId: "g1", why: "first" },
       { groupId: "g2", why: "second" },
@@ -866,10 +775,8 @@ describe("stitchBrief", () => {
       prFiles: ["a.ts", "b.ts", "new.ts"],
     });
     const merged = result.brief;
-    // The carried g1 (alpha, a.ts) survives untouched.
     const g1 = merged.changeGroups.find((g) => g.id === "g1");
     expect(g1?.title).toBe("alpha");
-    // The slip group lives on under a fresh minted id.
     const renamed = merged.changeGroups.find(
       (g) => g.title === "unrelated new work",
     );

@@ -1,5 +1,3 @@
-// The two single-value Instance settings an Operator saves. A revision is a
-// decimal string, as on the `allowed` lists.
 import {
   DailyCaps,
   SaveEffects,
@@ -7,35 +5,27 @@ import {
   type SaveEffect,
 } from "types/instance-settings";
 
-/** `set-daily-cap`: a positive whole number, or `unlimited`. */
-export interface SetDailyCapBody {
-  readonly value: DailyCap;
+/** A revision is a decimal string, as on the `allowed` lists. */
+export interface SettingSaveBody<Value> {
+  readonly value: Value;
   readonly readRevision: string;
 }
+
+export interface SettingSavedResponse<Value> {
+  readonly revision: string;
+  readonly value: Value;
+}
+
+/** `set-daily-cap`: a positive whole number, or `unlimited`. */
+export type SetDailyCapBody = SettingSaveBody<DailyCap>;
 
 /** `set-draft-debounce`: a positive number of seconds, or `null` for no wait. */
-export interface SetDraftDebounceBody {
-  readonly value: number | null;
-  readonly readRevision: string;
-}
+export type SetDraftDebounceBody = SettingSaveBody<number | null>;
 
-export interface DailyCapSavedResponse {
-  readonly revision: string;
-  readonly value: DailyCap;
-}
+export type DailyCapSavedResponse = SettingSavedResponse<DailyCap>;
 
-export interface DraftDebounceSavedResponse {
-  readonly revision: string;
-  readonly value: number | null;
-}
+export type DraftDebounceSavedResponse = SettingSavedResponse<number | null>;
 
-/**
- * What a save of the daily cap does to the Instance's guard. Raising the cap
- * or lifting it is loosening; lowering it, or putting a cap on an unlimited
- * instance, is tightening. A cap saved unchanged is neither. The server
- * judges it against the value in effect; the page judges it against the value
- * it read, to know whether to ask for the host passphrase first.
- */
 export function decideDailyCapEffect(
   current: DailyCap,
   next: DailyCap,
@@ -53,36 +43,18 @@ export function decideDailyCapEffect(
 }
 
 /** `set-pull-request-retention` and `set-audit-retention`: whole days, or `null` to keep rows forever. */
-export interface SetRetentionBody {
-  readonly value: number | null;
-  readonly readRevision: string;
-}
+export type SetRetentionBody = SettingSaveBody<number | null>;
 
-export interface RetentionSavedResponse {
-  readonly revision: string;
-  readonly value: number | null;
-}
+export type RetentionSavedResponse = SettingSavedResponse<number | null>;
 
 /** `set-update-check`: whether the instance asks the update URL for new releases. */
-export interface SetUpdateCheckBody {
-  readonly value: boolean;
-  readonly readRevision: string;
-}
+export type SetUpdateCheckBody = SettingSaveBody<boolean>;
 
-export interface UpdateCheckSavedResponse {
-  readonly revision: string;
-  readonly value: boolean;
-}
+export type UpdateCheckSavedResponse = SettingSavedResponse<boolean>;
 
 /**
- * What a save of a retention window does to the Instance's guard, `null`
- * being forever. A shorter window, or a number after forever, lets the next
- * nightly purge delete rows it kept, so it is loosening; a longer window, or
- * forever after a number, is tightening. A window saved unchanged is
- * neither. The server judges it against the stored window, where one that
- * does not parse reads as forever; the page judges it against the window it
- * read, to know whether to ask for the typed confirmation and the host
- * passphrase first.
+ * `null` is forever. A shorter window is loosening: it lets the next nightly
+ * purge delete rows it kept.
  */
 export function decideRetentionEffect(
   current: number | null,

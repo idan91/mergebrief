@@ -25,7 +25,7 @@ describe("createAnthropicClient", () => {
     vi.stubEnv("ANTHROPIC_AUTH_TOKEN", AUTH_TOKEN_CANARY);
   });
 
-  it("sends to the canonical host with the api key, ignoring ambient env", async () => {
+  it("sends the key to the canonical host alone, refusing a redirect", async () => {
     const capturing = stubModelsFetch();
     const client = createAnthropicClient({
       apiKey: "test-key",
@@ -38,6 +38,7 @@ describe("createAnthropicClient", () => {
     expect(sent?.url).toBe("https://api.anthropic.com/v1/models/claude-test");
     expect(sent?.headers.get("x-api-key")).toBe("test-key");
     expect(sent?.headers.has("authorization")).toBe(false);
+    expect(sent?.redirect).toBe("error");
   });
 
   it("sends to the configured baseUrl when the Instance config sets one", async () => {
@@ -53,17 +54,5 @@ describe("createAnthropicClient", () => {
     expect(capturing.requests[0]?.url).toBe(
       "https://gateway.example/v1/models/claude-test",
     );
-  });
-
-  it("refuses a redirect, which would carry the key to another host", async () => {
-    const capturing = stubModelsFetch();
-    const client = createAnthropicClient({
-      apiKey: "test-key",
-      fetch: capturing.fetch,
-    });
-
-    await client.models.retrieve("claude-test");
-
-    expect(capturing.requests[0]?.redirect).toBe("error");
   });
 });

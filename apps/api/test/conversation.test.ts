@@ -77,10 +77,6 @@ const OWNER: ScopeContext = {
   ownerUserId: brandReviewerId(BigInt(REVIEWER_ID)),
 };
 
-// ---------------------------------------------------------------------------
-// Canned conversation and the fake GitHub that serves it.
-// ---------------------------------------------------------------------------
-
 function conversationFixture(): PrConversation {
   return {
     threads: [
@@ -152,10 +148,6 @@ function listConversationReads(fake: FakeGitHub) {
   return fake.listCalls("fetchPullRequestConversation");
 }
 
-// ---------------------------------------------------------------------------
-// Seeding + request helpers.
-// ---------------------------------------------------------------------------
-
 async function seedPullRequest(
   handle: AppDatabase,
   scope: ScopeContext = CTX,
@@ -169,7 +161,6 @@ async function seedPullRequest(
   });
 }
 
-/** Seed + stamp the stored Entry-comment id (delete+repost tracking). */
 async function seedPullRequestWithEntryComment(
   handle: AppDatabase,
   entryCommentId: bigint,
@@ -251,36 +242,28 @@ async function seedBrief(
 
 async function getConversation(
   app: ApiApp,
-  cookie: string | undefined,
+  cookie: string,
   path = conversationPath(),
 ): Promise<Response> {
   return await app.request(path, {
-    headers:
-      cookie === undefined
-        ? {}
-        : { cookie: `__Host-mergebrief_session=${cookie}` },
+    headers: { cookie: `__Host-mergebrief_session=${cookie}` },
   });
 }
 
 async function postReply(
   app: ApiApp,
-  cookie: string | undefined,
+  cookie: string,
   body: unknown,
   path = replyPath(),
 ): Promise<Response> {
-  const headers: Record<string, string> = {
-    ...SAME_ORIGIN_HEADERS,
-    [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
-    "content-type": "application/json",
-  };
-
-  if (cookie !== undefined) {
-    headers["cookie"] = `__Host-mergebrief_session=${cookie}`;
-  }
-
   return await app.request(path, {
     method: "POST",
-    headers,
+    headers: {
+      ...SAME_ORIGIN_HEADERS,
+      [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
+      "content-type": "application/json",
+      cookie: `__Host-mergebrief_session=${cookie}`,
+    },
     body: JSON.stringify(body),
   });
 }
@@ -295,10 +278,6 @@ async function replyAuditCount(harness: SharedPglite): Promise<number> {
   }
   return n;
 }
-
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
 
 describe("conversation surface", () => {
   const harness = registerSharedPglite();
@@ -329,27 +308,6 @@ describe("conversation surface", () => {
   }
 
   describe("GET conversation on an Installation row", () => {
-    it("stores nothing of the discussion it reads", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      const { cookie } = await seedSignIn(harness.handle, kp);
-      const repo = createTenantRepository(harness.handle, CTX);
-      await repo.pullRequests.upsert({
-        repoId: brandRepoId(BigInt(REPO_ID)),
-        prNumber: PR_NUMBER,
-        repoSlug: REPO_SLUG,
-        state: PrStates.OPEN,
-        baseSha: BASE_SHA,
-        liveRead: { readAt: new Date(), headSha: HEAD_SHA },
-      });
-      await seedBrief(harness.handle, false);
-      const res = await getConversation(makeApp(), cookie);
-      expect(res.status).toBe(200);
-      const stored = await harness.raw(
-        "select source_key from explanation_observation where source_key <> 'request'",
-      );
-      expect(stored).toEqual([]);
-    });
-
     it("returns no-store conversation data on the App with one row read", async () => {
       arrangeFakeGate(fake, { repoId: REPO_ID });
       const { cookie } = await seedSignIn(harness.handle, kp);
@@ -930,6 +888,50 @@ describe("conversation surface", () => {
         body: "invalidates cache",
       });
       expect(posted.status).toBe(201);
+      await getConversation(app, cookie);
+      expect(listConversationReads(fake)).toHaveLength(2);
+    });
+
+    it("never caches a read a write overtook", async () => {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      await seedPullRequest(harness.handle);
+      const fetched = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const app = createApp({
+        logger: testLogger(),
+        handle: harness.handle,
+        webhookSecret: SECRET,
+        auth: buildFakeAuthDeps(kp, fake),
+        ...buildFakeInstallationDeps(fake),
+        bindInstallationGitHub: (installationId) => {
+          const github = fake.bindInstallationGitHub(installationId);
+          return {
+            ...github,
+            forRepo(repo) {
+              const client = github.forRepo(repo);
+              return {
+                ...client,
+                async fetchPullRequestConversation(prNumber) {
+                  const read =
+                    await client.fetchPullRequestConversation(prNumber);
+                  fetched.resolve();
+                  await release.promise;
+                  return read;
+                },
+              };
+            },
+          };
+        },
+      });
+
+      const overtaken = getConversation(app, cookie);
+      await fetched.promise;
+      const posted = await postReply(app, cookie, { body: "lands first" });
+      expect(posted.status).toBe(201);
+      release.resolve();
+      expect((await overtaken).status).toBe(200);
+
       await getConversation(app, cookie);
       expect(listConversationReads(fake)).toHaveLength(2);
     });

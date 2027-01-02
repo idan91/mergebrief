@@ -17,8 +17,6 @@ export interface Fixture {
   readonly filename: string;
 }
 
-type MarkedLines = readonly number[];
-
 export function readFixture(rule: string, file: string): Fixture {
   const filename = join(FIXTURES_DIR, rule, file);
   return { code: readFileSync(filename, "utf8"), filename };
@@ -28,7 +26,7 @@ export function readFixture(rule: string, file: string): Fixture {
  * The 1-based lines a bad fixture marks with a trailing `// reports`. A bad
  * fixture marking none throws, so it can never pass on zero diagnostics.
  */
-export function readMarkedLines(rule: string, file: string): MarkedLines {
+export function readMarkedLines(rule: string, file: string): readonly number[] {
   const { code } = readFixture(rule, file);
   const marked: number[] = [];
 

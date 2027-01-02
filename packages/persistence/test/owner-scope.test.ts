@@ -1,8 +1,3 @@
-// Owner-scoped (url-box) world tests. Prove the second tenancy world end to
-// end: owner rows stamp `owner_user_id` + `source` with a NULL
-// `installation_id`, owners are isolated from each other AND from
-// installation tenants, child writes verify the parent across worlds, and the
-// DB CHECK forbids a row claiming both worlds or neither.
 import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import {
@@ -19,7 +14,6 @@ import {
   type TenantContext,
 } from "../src/index";
 import { PrStates, PullRequestSources } from "types/pull-requests";
-import { ReviewOutcomes } from "types/reviews";
 import {
   isInstallationId,
   isRepoId,
@@ -115,7 +109,6 @@ describe("owner-scoped pull_request rows", () => {
     const bRow = await b.pullRequests.upsert(upsertInput(7));
     expect(new Set([tRow.id, aRow.id, bRow.id]).size).toBe(3);
 
-    // Each scope reads only its own row back.
     expect((await t.pullRequests.getByNumber(REPO, 7))?.id).toBe(tRow.id);
     expect((await a.pullRequests.getByNumber(REPO, 7))?.id).toBe(aRow.id);
     expect((await b.pullRequests.getByNumber(REPO, 7))?.id).toBe(bRow.id);
@@ -161,20 +154,6 @@ describe("owner-scoped child writes verify the parent across worlds", () => {
       submittedAt: new Date(),
     });
     await expect(crossWorldWrite).rejects.toBeInstanceOf(ScopeViolationError);
-  });
-
-  it("accepts and re-reads a checkpoint on the owner's own pull_request", async () => {
-    const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
-
-    const pr = await a.pullRequests.upsert(upsertInput(7));
-    await a.checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: OWNER_A,
-      lastSubmittedSha: "a".repeat(40),
-      submittedAt: new Date(),
-    });
-    expect(await a.checkpoints.get(pr.id, OWNER_A)).toBeDefined();
   });
 });
 
@@ -331,11 +310,10 @@ describe("owner-scoped span artifacts", () => {
     expect(await storeB.revisionNarratives.listForPullRequest(pr.id)).toEqual(
       [],
     );
-    expect(await storeB.comparisonMarks.listForPullRequest(pr.id)).toEqual([]);
+    expect(await storeB.comparisonMarks.listCertificates(pr.id)).toEqual([]);
     expect(await storeB.hunkSpans.listForPullRequest(pr.id)).toEqual([]);
     expect((await storeB.briefs.latestForPullRequests([pr.id])).size).toBe(0);
 
-    // The owner itself reads every row back through the semi-join.
     expect(await storeA.briefs.getRepoConfig(pr.id, "base", "head")).toBe("{}");
     expect((await storeA.deltas.get(pr.id, "chk", "head"))?.id).toBe(
       written.delta.id,
@@ -393,19 +371,17 @@ describe("owner-scoped span artifacts", () => {
       await expect(refusal).rejects.toThrow(/^pull_request /);
     }
 
-    // Owner A still sees only its own rows: nothing was planted.
     expect(await storeA.deltas.listForPullRequest(pr.id)).toEqual([
-      { baselineSha: "chk", headSha: "head", skipped: false, unchanged: false },
+      { baselineSha: "chk", headSha: "head", skipped: false },
     ]);
     expect(await storeA.revisionNarratives.listForPullRequest(pr.id)).toEqual([
       {
         prevHeadSha: "prev",
         headSha: "head",
-        unchanged: false,
         skipped: false,
       },
     ]);
-    expect(await storeA.comparisonMarks.listForPullRequest(pr.id)).toEqual([
+    expect(await storeA.comparisonMarks.listCertificates(pr.id)).toMatchObject([
       { baselineSha: "prev", headSha: "head" },
     ]);
     expect(await storeA.hunkSpans.listForPullRequest(pr.id)).toHaveLength(1);
@@ -529,10 +505,6 @@ describe("owner-scoped span artifact query shape", () => {
         () => store.revisionNarratives.listForPullRequest(pr.id),
       ],
       [
-        "comparison_marks",
-        () => store.comparisonMarks.listForPullRequest(pr.id),
-      ],
-      [
         "hunk_span",
         () => store.hunkSpans.listForPullRequest(pr.id),
         ' order by "hunk_span"."id" asc',
@@ -543,6 +515,16 @@ describe("owner-scoped span artifact query shape", () => {
       const ranStatements = statements.map(collapseWhitespace);
       const expectedList = shapeListRead(table, orderBy);
       expect(ranStatements).toEqual([expect.stringMatching(expectedList)]);
+    }
+
+    const certificates = await recordStatements(log, () =>
+      store.comparisonMarks.listCertificates(pr.id),
+    );
+    const [certificateRead] = certificates.statements.map((statement) =>
+      collapseWhitespace(statement).replace(/\$\d+/g, "$1"),
+    );
+    for (const table of ["comparison_marks", "revision_narrative", "delta"]) {
+      expect(certificateRead).toContain(shapeOwnerFilter(table));
     }
 
     const latest = await recordStatements(log, () =>
@@ -803,48 +785,6 @@ describe("parseScopeContext boundary validation", () => {
       safeParseScopeContext({ installationId: 1, ownerUserId: 2 }).ok,
     ).toBe(false);
     expect(safeParseScopeContext({}).ok).toBe(false);
-  });
-});
-
-describe("owner-scoped review sessions", () => {
-  it("another owner cannot read or write a session on the owner's brief", async () => {
-    const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
-    const b = createTenantRepository(handle, CTX_B);
-    const t = createTenantRepository(handle, TENANT_CTX);
-    const store = createArtifactStore(handle, CTX_A);
-
-    const pr = await a.pullRequests.upsert(upsertInput(7));
-    const brief = await store.briefs.write({
-      pullRequestId: pr.id,
-      baseSha: "b".repeat(40),
-      headSha: "h".repeat(40),
-      headIndex: 1,
-      commitCount: 1,
-      body: '{"brief":true}',
-      ...ORIGIN,
-      usedGroupIds: [],
-    });
-    const key = {
-      briefId: brief.id,
-      reviewerId: OWNER_A,
-    };
-
-    const created = await a.reviewSessions.setOutcome(
-      key,
-      ReviewOutcomes.COMMENT,
-    );
-    expect(created.ok).toBe(true);
-
-    // A guessed (briefId, reviewerId) pair reads nothing across owners or
-    // worlds; the brief-ownership join is the isolation.
-    expect(await b.reviewSessions.get(key)).toBeUndefined();
-    expect(await t.reviewSessions.get(key)).toBeUndefined();
-    expect(await a.reviewSessions.get(key)).toBeDefined();
-
-    await expect(
-      b.reviewSessions.setOutcome(key, ReviewOutcomes.COMMENT),
-    ).rejects.toBeInstanceOf(ScopeViolationError);
   });
 });
 

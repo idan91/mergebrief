@@ -19,7 +19,6 @@ export {
   isReviewSessionId,
   isConnectionId,
   isDeliveryId,
-  isDatabaseTimestamp,
   UncoveredWorks,
   GenerationKinds,
   ClaimOutcomes,
@@ -49,7 +48,6 @@ export type {
   ConnectionId,
   DeliveryId,
   DatabaseTimestamp,
-  WebhookSignatureDigest,
   UncoveredWork,
   GenerationKind,
   GenerationFailure,
@@ -57,29 +55,18 @@ export type {
   ClaimEnd,
   ChargeOutcome,
   TriggerOnDemandOutcome,
-  GenerateEveryPushOutcome,
   AuditChannel,
   AuditOutcome,
-  ClaimState,
   DraftAnchor,
   EntryCommentSwapErrorCode,
 } from "./types";
 
-// --- version/: the one semver grammar for a MergeBrief version string ------
-export {
-  compareSemver,
-  formatSemver,
-  isDevVersion,
-  parseSemver,
-  parseServerVersion,
-} from "./version";
-export type { Semver } from "./version";
+// --- version/: the version an instance reports as its own -------------------
+export { parseServerVersion } from "./version";
 export { isHttpUrl } from "./url";
 
 // --- db/: the opaque handle + its lifecycle ---------------------------------
 
-// `AppDatabase` exposes no queryable shape; `AppDrizzle` and `internal()` are
-// intentionally absent from this surface.
 export { createDb, closeDb, pingDb } from "./db/handle";
 export type { AppDatabase, CreateDbOptions } from "./db/handle";
 
@@ -90,14 +77,10 @@ export type { AppDatabase, CreateDbOptions } from "./db/handle";
 export {
   migrateApp,
   ensureAppSchema,
-  SchemaCheckErrorCodes,
-  CHECKOUT_MIGRATE_COMMAND,
-  IMAGE_MIGRATE_COMMAND,
   resolveMigrateCommand,
 } from "./db/migrate";
 export type {
   SchemaCheckError,
-  SchemaCheckErrorCode,
   EnsureAppSchemaOptions,
   MigrateCommand,
 } from "./db/migrate";
@@ -105,18 +88,14 @@ export type {
 // Persistence env config (Zod-parsed; injectable env, never reads process.env).
 // `ResolveDsnOptions` carries the DATABASE_URL_FILE reader + warning sink;
 // composition roots pass their logger's `warn`.
-export { ConfigErrorCodes, loadConfig } from "./db/config";
-export type {
-  PersistenceConfig,
-  ConfigError,
-  ConfigErrorCode,
-} from "./db/config";
+export { loadConfig } from "./db/config";
+export type { PersistenceConfig } from "./db/config";
 export type { ResolveDsnOptions } from "./db/dsn";
 
 // --- stores/: ctx-bound + projection data access ----------------------------
 
 // The tenant-scoped repository + the context boundary (web + worker validate
-// into `TenantContext` with the exported Zod schema / parse functions).
+// into `TenantContext` with the exported parse functions).
 export { createTenantRepository } from "./stores/tenant";
 export {
   readConditionStamps,
@@ -125,20 +104,13 @@ export {
 // Instance-wide: the open pull requests an Operator tries the instance's
 // trigger conditions against (`stores/try-pulls.ts`).
 export { createTryPullStore } from "./stores/try-pulls";
-export type {
-  RecentlyPushedPull,
-  TryPullStore,
-  TryPullTarget,
-} from "./stores/try-pulls";
+export type { TryPullStore } from "./stores/try-pulls";
 export { ScopeViolationError } from "./stores/scope";
 export {
   parseTenantContext,
-  safeParseTenantContext,
   parseScopeContext,
   safeParseScopeContext,
   isOwnerContext,
-  TenantContextSchema,
-  ScopeContextSchema,
 } from "./stores/scope-context";
 export type {
   TenantContext,
@@ -147,26 +119,15 @@ export type {
 } from "./stores/scope-context";
 export type {
   TenantRepository,
-  PullRequestRepository,
-  CheckpointRepository,
   PullRequestRow,
-  CheckpointRow,
   PullRequestUpsertInput,
   PullRequestLifecycle,
-  PullRequestStackInput,
-  CheckpointSubmitInput,
   EntryCommentSwapError,
-  EntryCommentSwapLost,
-  EntryCommentSwapNotFound,
 } from "./stores/tenant";
 
 export { resolveUrlBoxOwner } from "./stores/url-box";
 export { createInboxStore } from "./stores/inbox";
-export {
-  createUserSettingsStore,
-  type UserSettingsStore,
-} from "./stores/user-settings";
-export { createInboxArchiveStore } from "./stores/inbox-archive";
+export { createUserSettingsStore } from "./stores/user-settings";
 // Instance settings: instance-wide, unscoped, serialized on one revision.
 export {
   createInstanceSettingsReader,
@@ -178,9 +139,7 @@ export {
   readSettingValues,
   seedSettingValues,
   type FileSettingValues,
-  type OwnedSettingValues,
   type SettingValues,
-  type SettingValuesReading,
 } from "./stores/instance-settings/setting-values";
 export {
   auditRetentionSchema,
@@ -188,7 +147,6 @@ export {
   pullRequestRetentionSchema,
   readStoredRetention,
   type StoredRetention,
-  type StoredRetentionReading,
 } from "./stores/instance-settings/retention";
 export {
   PassphraseTryOutcomes,
@@ -198,28 +156,20 @@ export {
   type InstanceSettingsReading,
   type InstanceSettingsStore,
   type ListSeed,
-  type PassphraseAttempt,
-  type PassphraseTry,
   type PassphraseTryOutcome,
   type SavedSetting,
   type SavedSettings,
   type SettingChange,
   type SettingChangeKind,
-  type SettingSave,
   type SettingSaveFailure,
-  type SettingSaveResult,
-  type SettingsSave,
-  type SettingsSaveResult,
   type SettingValue,
   type StoredSettingEntry,
-  type ValueSeed,
 } from "./stores/instance-settings/types";
 // Connections: the secrets the instance holds for outside services,
 // instance-wide and unscoped. `list` selects no sealed column; only a process
 // that opens secrets calls `listSealed` and `openConnectionSecret`.
 export { createConnectionStore } from "./stores/connections";
 export {
-  CONNECTION_CHECK_ERROR_MAX_LENGTH,
   DEFAULT_SETTINGS_KEY_REF,
   ENV_KEYS_READ_SETTING_KEY,
   LIVE_STATES,
@@ -237,35 +187,19 @@ export {
   parseJiraCredential,
   type JiraCredential,
 } from "./stores/connections/jira-credential";
-export {
-  ConnectionWriteError,
-  parseSettingsKeyRef,
-} from "./stores/connections/utils";
+export { parseSettingsKeyRef } from "./stores/connections/utils";
 export type {
   ConnectionRecheck,
-  ConnectionRecheckDeps,
-  ConnectionRef,
   ConnectionRemoval,
-  ConnectionSealBinding,
   ConnectionStore,
   ConnectionSummary,
   FallbackTokenDeps,
-  FallbackTokenOpening,
-  FallbackTokenRow,
-  FirstActiveConnectionInput,
-  PendingConnectionInput,
   PendingSave,
-  RecheckOutcome,
-  RecheckRequest,
-  ResealInput,
-  ResealOutcome,
   SealedConnection,
 } from "./stores/connections/types";
 // The stored models: what each provider lists, instance-wide and unscoped.
 export { createProviderModelStore } from "./stores/provider-models";
 export type {
-  ProviderConnectionRef,
-  ProviderModelInput,
   ProviderModelListing,
   ProviderModelStore,
   StoredModel,
@@ -278,29 +212,16 @@ export {
   digestWebhookSignature,
   sweepWebhookDeliveries,
 } from "./stores/webhook-delivery";
-export type {
-  WebhookDelivery,
-  WebhookDeliveryStore,
-} from "./stores/webhook-delivery";
 export type { InboxArchiveStore } from "./stores/inbox-archive";
 export type {
-  InboxBriefRef,
-  InboxCounts,
   InboxFilters,
   InboxGenerationRef,
   InboxListInput,
   InboxPage,
   InboxRow,
-  InboxStore,
 } from "./stores/inbox";
 export { createLiveReadStore } from "./stores/live-read";
-export type {
-  LiveReadBaseline,
-  LiveReadDueInput,
-  LiveReadFacts,
-  LiveReadStamp,
-  LiveReadStore,
-} from "./stores/live-read";
+export type { LiveReadFacts, LiveReadStore } from "./stores/live-read";
 
 export type {
   SetSavedItemInput,
@@ -316,29 +237,20 @@ export {
   ReviewSessionErrorCodes,
 } from "./stores/review-session";
 export type {
-  ClaimDraftsInput,
   ClaimStamp,
   DraftClaim,
-  PostedDraft,
   ReleaseClaimInput,
   SettleClaimInput,
   ReviewSessionRepository,
   ReviewSessionError,
-  ReviewSessionErrorCode,
   ReviewSessionKey,
-  ReviewSessionPreview,
   ReviewSessionView,
-  CarriedFrom,
   ChunkReadInput,
-  DispositionRow,
-  DraftOperationResult,
   GroupReclassificationInput,
   NewDraft,
-  PublishedDraftsInput,
   ReviewSessionSnapshot,
   ReviewSessionRow,
   ReviewDraftCommentRow,
-  ReviewReadMarkRow,
   ReviewGroupReclassificationRow,
   ReviewSubmittedReviewRow,
   SessionOperationResult,
@@ -349,11 +261,7 @@ export type {
 // The carry-over verdicts a read returns: evaluated in memory, materialized
 // by the first write. The evaluation itself is not exported: it runs inside
 // the store, including inside the materialization transaction.
-export type {
-  CarriedWork,
-  CarriedDraftComment,
-  CarriedDisposition,
-} from "./stores/carry-over";
+export type { CarriedWork } from "./stores/carry-over";
 
 // The ArtifactStore interface: ctx-bound typed writes/reads for the six
 // artifact families. Same containment: built over the opaque handle, no raw
@@ -362,64 +270,36 @@ export {
   createArtifactStore,
   InvalidArtifactBodyError,
 } from "./stores/artifact-store";
-export {
-  ComparisonMarksBodySchema,
-  HunkSpansSchema,
-  type ComparisonMarksBody,
-  type HunkSpans,
-} from "./stores/artifact-store/schemas";
 // The GenerationPartStore: a multi-call run's stored detail calls, same
 // containment as the ArtifactStore.
 export {
   createGenerationPartStore,
   sweepStaleGenerationParts,
 } from "./stores/generation-part";
-export {
-  GenerationPartBodySchema,
-  type GenerationPartBody,
-} from "./stores/generation-part/schemas";
+export type { GenerationPartBody } from "./stores/generation-part/schemas";
 export {
   GenerationPartKinds,
   type GenerationPartKind,
   type GenerationPartRow,
   type GenerationPartStore,
-  type GenerationPartWriteInput,
   type GenerationSpan,
 } from "./stores/generation-part/types";
 export type {
   ArtifactStore,
-  BriefStore,
-  DeltaStore,
-  RevisionNarrativeStore,
-  ComparisonMarksStore,
-  HunkSpanStore,
-  Origin,
   BriefWriteInput,
-  DeltaWriteInput,
-  RevisionNarrativeWriteInput,
-  ComparisonMarksWriteInput,
   SpanBaseRefs,
-  HunkSpanWriteInput,
   BriefRow,
   BriefSpanRow,
   ChunkLayoutRow,
-  ChunkLayoutStore,
-  ChunkLayoutBackfillInput,
   ComparisonSpanRow,
   ComparisonCertificate,
   DeltaSpanRow,
   NarrativeSpanRow,
-  DeltaRow,
-  RevisionNarrativeRow,
   ComparisonMarksRow,
-  HunkSpanRow,
 } from "./stores/artifact-store/types";
 
 // A held head's stored unmet conditions, read back for the api.
-export {
-  parseUnmetConditions,
-  type StoredUnmetConditions,
-} from "./stores/unmet-conditions";
+export { parseUnmetConditions } from "./stores/unmet-conditions";
 // The `generation` status-projection write helpers.
 export {
   createGenerationProjection,
@@ -428,29 +308,20 @@ export {
 } from "./stores/generation";
 export { utcDayBounds, type UtcDay } from "./stores/utc-day";
 export type {
-  BriefClaims,
   CappedClaim,
   ChargeRunInput,
   ChargeRunOutcome,
   ClaimRunInput,
   ClaimRunOutcome,
   ClaimUnitsInput,
-  ClaimUnitsOutcome,
-  EntrySyncJobInput,
   ExhaustedClaim,
   GenerateJobTiming,
-  PartsPlan,
   RunAttempt,
-  GenerationClaim,
   RecoveryJobInput,
   GenerationProjection,
   GenerationError,
-  GenerationErrorCode,
   GenerationTarget,
   GenerationRow,
-  RunOutcome,
-  SpendBreakdown,
-  StoredBriefSettle,
   TakeoverJob,
 } from "./stores/generation";
 
@@ -464,14 +335,12 @@ export {
   AuditRequestIdSchema,
   AuditMetadataKeys,
   AuditMetadataSchema,
-  AuditOperationSchema,
   AuditTargetTypeSchema,
 } from "./stores/audit";
 export type {
   AuditEntry,
   AuditMetadata,
   AuditMetadataKey,
-  AuditLogRow,
 } from "./stores/audit";
 
 // The transactional ingest boundary: webhook trigger → PR upsert + pending
@@ -485,22 +354,11 @@ export {
   MAX_GENERATION_ATTEMPTS,
 } from "./stores/queue";
 export type {
-  IngestRoutines,
-  IngestOutcome,
-  RecordStateOptions,
-  QueueEntrySyncInput,
-  ReleaseApprovedHoldInput,
   TriggerOnDemandInput,
-  GenerateEveryPushInput,
   QueueMovedHeadInput,
   RequeueGenerateJobInput,
   RouteToLargePoolInput,
-  UsualWindowInput,
-  UsualWindowOutcome,
-  RequeueOutcome,
-  RecheckCurrentHeadInput,
   RecheckHeadsAtShaInput,
-  RecheckHeadsOutcome,
   TriggerGenerationInput,
 } from "./stores/ingest";
 export { STATUS_CHECK_RECHECK_DELAY_SECONDS } from "./stores/ingest";
@@ -513,11 +371,6 @@ export {
   sweepAuditLog,
   sweepClosedPullRequests,
 } from "./stores/purge";
-export type {
-  PurgeRoutines,
-  PurgeActor,
-  InstallationPurgeCounts,
-} from "./stores/purge";
 
 // --- auth/: the PRE-tenant resolvers (they PRODUCE the tenant) --------------
 
@@ -527,15 +380,9 @@ export type {
 export { createGrantAuth, GrantAuthErrorCodes } from "./auth/grant";
 export type {
   GithubGrantRow,
-  GrantAuth,
   GrantAuthError,
-  GrantAuthErrorCode,
-  GrantCreateInput,
   GrantRefreshPatch,
-  GrantRefreshRejection,
   OrphanedGrant,
-  OrphanedGrantSink,
-  RetiredGrant,
 } from "./auth/grant";
 
 // The `auth_session` boundary: every credential-row read and write, keyed by
@@ -545,12 +392,8 @@ export type {
 export { createSessionAuth, sweepExpiredSessions } from "./auth/session";
 export type {
   AuthSessionRow,
-  CreatedSessionWithGrant,
-  SessionAuth,
-  SessionCreateInput,
   SessionDeleteResult,
   SessionWithGrant,
-  SessionWithGrantCreateInput,
 } from "./auth/session";
 
 // The hourly sweep's credential half: dead grants and month-old dead tokens,
@@ -561,21 +404,15 @@ export { sweepDeadCredentials } from "./auth/credential-sweep";
 // hash-keyed resolver. Like `createSessionAuth` it PRODUCES the tenant, so it
 // precedes `createTenantRepository` scoping.
 export { createTokenAuth } from "./auth/token";
-export { TokenMintErrorCodes, type TokenMintErrorCode } from "./auth/types";
 export type {
-  TokenAuth,
   TokenMintInput,
   TokenWithGrant,
-  ApiTokenRow,
   ApiTokenMetadataRow,
-  RevokedToken,
-  TokenMintError,
 } from "./auth/token";
 
 // One GitHub user's whole credential set, for the revoke webhook: unscoped,
 // keyed by the user, audited in its own transaction.
 export { deleteUserCredentials } from "./auth/credentials";
-export type { UserCredentialsDeleted } from "./auth/credentials";
 
 // GitHub OAuth token crypto: AES-256-GCM behind the key-provider interface.
 export {
@@ -583,19 +420,10 @@ export {
   decryptToken,
   createEnvKeyProvider,
   KEY_REF_PATTERN,
-  KeyErrorCodes,
-  CryptoErrorCodes,
 } from "./auth/crypto";
-export type {
-  KeyProvider,
-  KeyError,
-  KeyErrorCode,
-  CryptoError,
-  CryptoErrorCode,
-} from "./auth/crypto";
+export type { KeyProvider, CryptoError } from "./auth/crypto";
 // A sealed token opens only under the grant row and column it was sealed for.
 export { GrantSealedColumns } from "./auth/types";
-export type { GrantSealBinding, GrantSealedColumn } from "./auth/types";
 export type {
   ExplanationInputs,
   ExplanationStatus,
@@ -618,10 +446,7 @@ export {
   hasAutomaticExplanation,
   queueAutomaticExplanation,
 } from "./stores/explanation-automatic";
-export {
-  AutomaticRefusals,
-  type AutomaticExplanationResult,
-} from "./stores/explanation-automatic/types";
+export { AutomaticRefusals } from "./stores/explanation-automatic/types";
 export {
   canMeasureExplanation,
   claimExplanationMeasurement,
@@ -639,9 +464,7 @@ export {
 export { createExplanationHistory } from "./stores/explanation-history";
 export {
   ObservationKinds,
-  type ExplanationHistory,
   type HistoryTarget,
-  type ObservationIdentity,
 } from "./stores/explanation-history/types";
 
 export {

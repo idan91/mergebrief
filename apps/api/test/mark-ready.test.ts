@@ -1,7 +1,6 @@
 // POST /api/repos/:repoId/pulls/:prNumber/ready over the PGlite harness. The
 // route's own GitHub calls reach the `github/testing` fake through the
-// reviewer binding; the repo gate and the OAuth refresh still answer over
-// `fetch`.
+// reviewer binding; the OAuth refresh answers over `fetch`.
 import {
   CredentialKinds,
   FakeFailures,
@@ -68,7 +67,6 @@ function arrangeRepository(fake: FakeGitHub, fullName = REPO_SLUG): void {
   fake.addRepository({
     repoId: brandRepoId(BigInt(REPO_ID)),
     fullName,
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin: false,
   });

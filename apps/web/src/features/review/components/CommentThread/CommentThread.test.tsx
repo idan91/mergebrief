@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// Submitted comments are read-only records: GitHub holds the posted text and
-// a re-submit ships drafts only, so Edit/Delete must not be offered once a
-// comment has been posted.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -17,11 +14,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ButtonVariants } from "@web/components/Button";
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { type ReviewComment } from "../../utils/comments";
-import { createReviewFlowStore, ReviewFlowProvider } from "../../session";
-import { appI18n } from "../../../../i18n/I18nProvider";
-import { CommentThread } from ".";
+import { ReviewFlowProvider } from "../../session";
+import { stubReviewFlowStore } from "../../test-utils";
+import { CommentThread, type CommentThreadProps } from ".";
 import { useCommentThreadFacade } from "./useCommentThreadFacade";
 import {
   CommentAnchorKinds,
@@ -29,22 +26,9 @@ import {
   DraftCommentStatuses,
 } from "types/comments";
 
-function makeFlowStore() {
-  return createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
-}
-
 /** The editor reads the flow's announcer and the mention search's query client. */
 function FlowWrapper({ children }: { children: ReactNode }) {
-  const [store] = useState(makeFlowStore);
+  const [store] = useState(() => stubReviewFlowStore());
   const [client] = useState(() => new QueryClient());
   return (
     <QueryClientProvider client={client}>
@@ -76,15 +60,18 @@ function comment(status: ReviewComment["status"]): ReviewComment {
   };
 }
 
-function renderThread(status: ReviewComment["status"]) {
-  return render(
-    <CommentThread
-      comment={comment(status)}
-      deleteComment={vi.fn()}
-      toggle={vi.fn()}
-      update={vi.fn()}
-    />,
-  );
+function renderThread(
+  status: ReviewComment["status"],
+  overrides: Partial<CommentThreadProps> = {},
+) {
+  const props: CommentThreadProps = {
+    comment: comment(status),
+    deleteComment: vi.fn(),
+    toggle: vi.fn(),
+    update: vi.fn(),
+    ...overrides,
+  };
+  return render(<CommentThread {...props} />);
 }
 
 describe("CommentThread", () => {
@@ -106,17 +93,12 @@ describe("CommentThread", () => {
 
   it("keeps hidden characters in the accessible filename escaped", () => {
     const draft = comment(DraftCommentStatuses.DRAFT);
-    render(
-      <CommentThread
-        comment={{
-          ...draft,
-          anchor: { ...draft.anchor, file: "src/\u202Etxt.exe" },
-        }}
-        deleteComment={vi.fn()}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, {
+      comment: {
+        ...draft,
+        anchor: { ...draft.anchor, file: "src/\u202Etxt.exe" },
+      },
+    });
     expect(screen.getByText("src/[U+202E]txt.exe ·")).toBeTruthy();
   });
 
@@ -129,25 +111,18 @@ describe("CommentThread", () => {
   it("registers a diverged edit with the navigation guard; Cancel releases", () => {
     renderThread(DraftCommentStatuses.DRAFT);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
     fireEvent.change(screen.getByLabelText("Edit comment"), {
       target: { value: "note, amended" },
     });
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 
   it("Delete asks for confirmation; Keep aborts, Delete draft proceeds", () => {
     const deleteComment = vi.fn();
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={deleteComment}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { deleteComment });
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(deleteComment).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Keep" }));
@@ -182,10 +157,6 @@ describe("CommentThread", () => {
   });
 
   it("Cmd+Enter must not save while a Post is in flight", () => {
-    // The Save button disables while posting, but Cmd+Enter reaches
-    // saveEdit directly. The guard lives in the handler, not the button
-    // (capture-at-initiation rule: a mid-flight save would flip the record
-    // to `submitted` with a body the request never shipped).
     const update = vi.fn();
     const props = {
       comment: comment(DraftCommentStatuses.DRAFT),
@@ -213,14 +184,10 @@ describe("CommentThread", () => {
   it("Save holds while the body still carries an upload placeholder", () => {
     const update = vi.fn();
     const held = comment(DraftCommentStatuses.DRAFT);
-    render(
-      <CommentThread
-        comment={{ ...held, body: "note\n![Uploading shot.png…]()" }}
-        deleteComment={vi.fn()}
-        toggle={vi.fn()}
-        update={update}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, {
+      comment: { ...held, body: "note\n![Uploading shot.png…]()" },
+      update,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -234,14 +201,7 @@ describe("CommentThread", () => {
   it("Save holds a body over the bound and keeps the editor open", () => {
     const update = vi.fn();
     const held = comment(DraftCommentStatuses.DRAFT);
-    render(
-      <CommentThread
-        comment={held}
-        deleteComment={vi.fn()}
-        toggle={vi.fn()}
-        update={update}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { comment: held, update });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const editor = screen.getByLabelText("Edit comment");
     fireEvent.change(editor, {
@@ -271,18 +231,33 @@ describe("CommentThread", () => {
   ] as const)(
     "a collapsed %s comment's toggle reads %s",
     (status, toggleText) => {
-      render(
-        <CommentThread
-          comment={{ ...comment(status), collapsed: true }}
-          deleteComment={vi.fn()}
-          toggle={vi.fn()}
-          update={vi.fn()}
-        />,
-      );
+      renderThread(status, {
+        comment: { ...comment(status), collapsed: true },
+      });
 
       expect(screen.getByRole("button").textContent).toBe(toggleText);
     },
   );
+
+  it.each([
+    ["old side", { side: DiffSides.OLD }, "Draft comment on -3"],
+    [
+      "side a crossing range starts on",
+      { side: DiffSides.OLD, startSide: DiffSides.NEW },
+      "Draft comment on +3",
+    ],
+  ])("signs a collapsed comment with the %s", (_case, sides, toggleText) => {
+    const draft = comment(DraftCommentStatuses.DRAFT);
+    renderThread(DraftCommentStatuses.DRAFT, {
+      comment: {
+        ...draft,
+        anchor: { ...draft.anchor, ...sides },
+        collapsed: true,
+      },
+    });
+
+    expect(screen.getByRole("button").textContent).toBe(toggleText);
+  });
 
   it("is read-only once submitted with a posted label", () => {
     renderThread(DraftCommentStatuses.SUBMITTED);
@@ -292,15 +267,7 @@ describe("CommentThread", () => {
   });
 
   it("leaves the primary to the header's Submit", () => {
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={vi.fn()}
-        post={vi.fn()}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { post: vi.fn() });
     const post = screen.getByRole("button", { name: "Post" });
     expect(post.dataset["variant"]).toBe(ButtonVariants.SECONDARY);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
@@ -311,38 +278,18 @@ describe("CommentThread", () => {
   it("offers Post on a draft when the post action is injected, and calls it", () => {
     const post = vi.fn();
     const draft = comment(DraftCommentStatuses.DRAFT);
-    render(
-      <CommentThread
-        comment={draft}
-        deleteComment={vi.fn()}
-        post={post}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { comment: draft, post });
     const button = screen.getByRole("button", { name: "Post" });
     button.click();
     expect(post).toHaveBeenCalledWith(draft);
   });
 
   it("disables Post/Edit/Delete with a pending label while posting", () => {
-    // In flight: mutating controls disable so a mid-flight edit cannot
-    // produce a submitted record whose body was never posted; Collapse (a
-    // pure view toggle) stays live.
     const post = vi.fn();
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={vi.fn()}
-        post={post}
-        posting
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { post, posting: true });
     const postButton = screen.getByRole("button", {
       name: "Posting…",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     postButton.click();
     expect(post).not.toHaveBeenCalled();
@@ -364,24 +311,14 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post while the inline editor is open, re-enabling on cancel", async () => {
-    // Post ships the last SAVED body. With unsaved text in the editor, a
-    // post would silently discard the amendment when the success flip lands.
     const post = vi.fn();
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={vi.fn()}
-        post={post}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { post });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(await screen.findByRole("textbox")).toBeDefined();
 
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(postButton);
     expect(post).not.toHaveBeenCalled();
@@ -396,26 +333,15 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post with recoverable copy when the body exceeds the route cap", () => {
-    // Deterministic-400 mirror: an over-cap body would
-    // 400 at the route and the UI would resubmit the same draft. The
-    // affordance must block client-side with a reason instead.
     const post = vi.fn();
     const overlong = {
       ...comment(DraftCommentStatuses.DRAFT),
       body: "x".repeat(65_537),
     };
-    render(
-      <CommentThread
-        comment={overlong}
-        deleteComment={vi.fn()}
-        post={post}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { comment: overlong, post });
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     postButton.click();
     expect(post).not.toHaveBeenCalled();
@@ -423,26 +349,16 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post when the path exceeds the route cap", () => {
-    // Route path-bound mirror: an over-long path is a deterministic 400
-    // no edit can fix. The only recovery is deleting the draft.
     const post = vi.fn();
     const base = comment(DraftCommentStatuses.DRAFT);
     const overlongPath = {
       ...base,
       anchor: { ...base.anchor, file: `src/${"x".repeat(1_025)}.ts` },
     };
-    render(
-      <CommentThread
-        comment={overlongPath}
-        deleteComment={vi.fn()}
-        post={post}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, { comment: overlongPath, post });
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(postButton);
     expect(post).not.toHaveBeenCalled();
@@ -450,24 +366,16 @@ describe("CommentThread", () => {
   });
 
   it("blocks Post with the wait reason while a review is submitting", () => {
-    // The reverse race: a Submit review in flight already CAPTURED this draft.
-    // Posting it mid-submit would double-post it when the review lands.
     const post = vi.fn();
     const reason =
       "A review is being submitted. Wait for it to finish before posting this comment.";
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={vi.fn()}
-        post={post}
-        postBlockedExternally={reason}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, {
+      post,
+      postBlockedExternally: reason,
+    });
     const postButton = screen.getByRole("button", {
       name: "Post",
-    }) as HTMLButtonElement;
+    });
     expect(postButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(postButton);
     expect(post).not.toHaveBeenCalled();
@@ -479,18 +387,8 @@ describe("CommentThread", () => {
     // remount). The ACTION vanishes, but Edit/Delete must stay locked on the
     // still-posting draft. Re-enabled controls could flip a submitted record
     // whose edited body never posted, or orphan the GitHub comment on delete.
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={vi.fn()}
-        posting
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
-    // No Post affordance (action gone with the own-draft plan)…
+    renderThread(DraftCommentStatuses.DRAFT, { posting: true });
     expect(screen.queryByRole("button", { name: /Post/ })).toBeNull();
-    // …but the mutating controls stay locked while the request settles.
     expect(
       screen
         .getByRole("button", { name: "Edit" })
@@ -504,29 +402,12 @@ describe("CommentThread", () => {
   });
 
   it("never offers Post on an already-submitted comment", () => {
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.SUBMITTED)}
-        deleteComment={vi.fn()}
-        post={vi.fn()}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.SUBMITTED, { post: vi.fn() });
     expect(screen.queryByRole("button", { name: "Post" })).toBeNull();
   });
 
   it("closes an open editor when the draft is submitted mid-edit", async () => {
-    // Edit open → the submit lands (status flips via a rerender) → the
-    // posted record must render read-only, not a live Save/Cancel editor.
-    const { rerender } = render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={vi.fn()}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    const { rerender } = renderThread(DraftCommentStatuses.DRAFT);
     screen.getByRole("button", { name: "Edit" }).click();
     expect(await screen.findByRole("textbox")).toBeDefined();
 
@@ -545,17 +426,11 @@ describe("CommentThread", () => {
 
 describe("CommentThread mention source hand-off", () => {
   it("offers the source's participants in the draft editor", () => {
-    render(
-      <CommentThread
-        comment={comment(DraftCommentStatuses.DRAFT)}
-        deleteComment={vi.fn()}
-        mentionSource={{
-          participants: [{ kind: MentionCandidateKinds.USER, login: "carol" }],
-        }}
-        toggle={vi.fn()}
-        update={vi.fn()}
-      />,
-    );
+    renderThread(DraftCommentStatuses.DRAFT, {
+      mentionSource: {
+        participants: [{ kind: MentionCandidateKinds.USER, login: "carol" }],
+      },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Edit comment"), {
       target: { value: "@" },
@@ -586,14 +461,7 @@ function openEditorWith(
   update: (commentId: string, body: string) => Promise<boolean>,
   body: string,
 ) {
-  const view = render(
-    <CommentThread
-      comment={comment(DraftCommentStatuses.DRAFT)}
-      deleteComment={vi.fn()}
-      toggle={vi.fn()}
-      update={update}
-    />,
-  );
+  const view = renderThread(DraftCommentStatuses.DRAFT, { update });
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("Edit comment"), {
     target: { value: body },

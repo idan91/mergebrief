@@ -41,7 +41,6 @@ export const DispositionEvidenceKinds = {
 } as const;
 export type DispositionEvidenceKind = ValueOf<typeof DispositionEvidenceKinds>;
 
-/** The evidence an `address-risk` claims; `ref` reads per `kind`. */
 export interface DispositionEvidence {
   readonly kind: DispositionEvidenceKind;
   /** A draft-comment row id, a Chunk id, or the note itself; null when empty. */

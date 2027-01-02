@@ -39,7 +39,6 @@ export function shapeUserCandidate(
   return candidate;
 }
 
-/** A team GitHub offers, marked a team. */
 export function shapeTeamCandidate(
   team: MentionTeamView,
 ): MentionTeamCandidate {

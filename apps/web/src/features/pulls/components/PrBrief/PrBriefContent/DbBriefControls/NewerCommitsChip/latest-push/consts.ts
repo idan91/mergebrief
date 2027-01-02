@@ -12,13 +12,11 @@ export const FailedPushNotices: RegenerateNoticeKeys = {
   [RegenerateResultKinds.QUEUED]: "pulls.newerCommits.announce.queued",
 };
 
-/** The chip turns to generating once the run is queued, so its region says so. */
 export const OnDemandNotices: RegenerateNoticeKeys = {
   ...GenerateNotices,
   [RegenerateResultKinds.QUEUED]: "pulls.newerCommits.announce.queued",
 };
 
-/** The chip turns to generating once the run is queued, so its region says so. */
 export const HeldPushNotices: RegenerateNoticeKeys = {
   ...HeldGenerateNotices,
   [RegenerateResultKinds.QUEUED]: "pulls.newerCommits.announce.queued",

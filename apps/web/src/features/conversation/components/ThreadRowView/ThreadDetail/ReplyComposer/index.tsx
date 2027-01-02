@@ -23,33 +23,29 @@ import {
   type ReplyResultKind,
 } from "../../../../types";
 import type { ResolveAttempt } from "../useThreadResolution";
-import { readReplyDraft, writeReplyDraft } from "./utils";
+import {
+  claimReplySend,
+  readReplyDraft,
+  releaseReplySend,
+  subscribeReplyDraft,
+  writeReplyDraft,
+} from "./utils";
 import rowStyles from "../../../../rows.module.scss";
 import styles from "./ReplyComposer.module.scss";
-
-const REPLY_KEYS = {
-  POSTED: "conversation.replyResult.posted",
-  UNAUTHORIZED: "conversation.replyResult.unauthorized",
-  NOT_FOUND: "conversation.replyResult.notFound",
-  INVALID: "conversation.replyResult.invalid",
-  NO_WRITE_ACCESS: "pulls.briefError.no-repo-write-access",
-  UPSTREAM: "conversation.replyResult.upstream",
-  // INDETERMINATE: a throw can land after the POST reached GitHub. Never
-  // claim "nothing was posted".
-  FAILED: "conversation.replyResult.failed",
-} as const satisfies Record<string, TranslationKey>;
 
 /** Failure key per non-posted result kind; every kind keeps the draft. */
 const REPLY_FAILURE_KEYS: Record<
   Exclude<ReplyResultKind, typeof ReplyResultKinds.POSTED>,
   TranslationKey
 > = {
-  [ReplyResultKinds.UNAUTHORIZED]: REPLY_KEYS.UNAUTHORIZED,
-  [ReplyResultKinds.NOT_FOUND]: REPLY_KEYS.NOT_FOUND,
-  [ReplyResultKinds.INVALID]: REPLY_KEYS.INVALID,
-  [ReplyResultKinds.NO_WRITE_ACCESS]: REPLY_KEYS.NO_WRITE_ACCESS,
-  [ReplyResultKinds.UPSTREAM]: REPLY_KEYS.UPSTREAM,
-  [ReplyResultKinds.INDETERMINATE]: REPLY_KEYS.FAILED,
+  [ReplyResultKinds.UNAUTHORIZED]: "conversation.replyResult.unauthorized",
+  [ReplyResultKinds.NOT_FOUND]: "conversation.replyResult.notFound",
+  [ReplyResultKinds.INVALID]: "conversation.replyResult.invalid",
+  [ReplyResultKinds.NO_WRITE_ACCESS]: "pulls.briefError.no-repo-write-access",
+  [ReplyResultKinds.UPSTREAM]: "conversation.replyResult.upstream",
+  // A throw can land after the POST reached GitHub: the copy never claims
+  // "nothing was posted".
+  [ReplyResultKinds.INDETERMINATE]: "conversation.replyResult.failed",
 };
 
 /**
@@ -108,17 +104,12 @@ export function ReplyComposer({
   const { t } = useTranslation();
   const { announce, announceQuietly } = useReviewActions();
   const mentions = useMentionSuggestions(mentionSource);
-  // WHICH action is running, not just whether one is: both buttons go busy
-  // together (one draft, one request), but only the clicked one wears the
-  // pending label, a "Posting…" on the plain Reply button would misreport a
-  // running combo.
   const [pendingAction, setPendingAction] = useState<
     "reply" | "reply-and-resolve" | null
   >(null);
   const pending = pendingAction !== null;
   const [error, setError] = useState<string | null>(null);
-  // Synchronous double-click guard: state updates are async, a ref is not,
-  // aria-disabled does not block the click event.
+  // Synchronous, for the quote effect: state updates are async, a ref is not.
   const inFlight = useRef(false);
   // The box and its durable copy move together: sessionStorage is the only
   // place unsent reply text lives, so an edit writes straight through.
@@ -126,13 +117,20 @@ export function ReplyComposer({
   const localRef = useRef(local);
   const [writing, setWriting] = useState(local !== "");
   const focusOnOpen = useRef(false);
+  const showDraft = useCallback((body: string) => {
+    setLocal(body);
+    localRef.current = body;
+  }, []);
   const edit = useCallback(
     (body: string) => {
-      setLocal(body);
-      localRef.current = body;
+      showDraft(body);
       writeReplyDraft(threadId, body);
     },
-    [threadId],
+    [showDraft, threadId],
+  );
+  useEffect(
+    () => subscribeReplyDraft(threadId, showDraft),
+    [showDraft, threadId],
   );
   // Instance-scoped id: the same thread can render TWO composers (inline at
   // its chunk AND in the section), a thread-derived id would duplicate and
@@ -199,7 +197,9 @@ export function ReplyComposer({
       announce(copy);
       return;
     }
-    if (blocked || inFlight.current) {
+    // The claim is synchronous and spans the thread's boxes: aria-disabled does
+    // not block a double click, and the other box never goes busy.
+    if (blocked || !claimReplySend(threadId)) {
       return;
     }
     // The combo is only reachable while the leg exists; guard anyway so a
@@ -210,12 +210,14 @@ export function ReplyComposer({
     setError(null);
     // Captured at click time so edits mid-flight never count as sent.
     const body = local;
+    let latestDraft = body;
+    const stopFollowingDraft = subscribeReplyDraft(threadId, (written) => {
+      latestDraft = written;
+    });
     const fail = (copy: string) => {
       setError(copy);
       announce(copy);
     };
-    // The reply never landed, so the resolve leg was never reached: say both
-    // halves, or the reviewer guesses whether the thread closed anyway.
     const replyFailureCopy = (copy: string) =>
       resolveLeg === undefined
         ? copy
@@ -226,7 +228,7 @@ export function ReplyComposer({
         try {
           result = await post(threadId, body);
         } catch {
-          fail(replyFailureCopy(t(REPLY_KEYS.FAILED)));
+          fail(replyFailureCopy(t("conversation.replyResult.failed")));
           return;
         }
         if (result.kind !== ReplyResultKinds.POSTED) {
@@ -234,10 +236,13 @@ export function ReplyComposer({
           return;
         }
         // The external write is the commit point: clear the draft (the
-        // reply is GitHub's record now) and let the caller refetch.
-        edit("");
+        // reply is GitHub's record now) and let the caller refetch. Words
+        // typed in the thread's other box since the click were not sent.
+        if (latestDraft === body) {
+          edit("");
+        }
         if (resolveLeg === undefined) {
-          announce(t(REPLY_KEYS.POSTED));
+          announce(t("conversation.replyResult.posted"));
           onPosted();
           return;
         }
@@ -248,8 +253,6 @@ export function ReplyComposer({
         if (outcome === "resolved") {
           announce(t(COMBO_KEYS.BOTH));
         } else {
-          // Partial: the copy stays next to the Resolve button that finishes
-          // the job, and distinguishes a known failure from an unproven one.
           fail(
             outcome === "indeterminate"
               ? t(COMBO_KEYS.PARTIAL_INDETERMINATE)
@@ -261,11 +264,11 @@ export function ReplyComposer({
         // in flight is deduped by react-query.
         onPosted();
       } finally {
+        stopFollowingDraft();
         inFlight.current = false;
-        // Focus handoff, decided BEFORE the state update that unmounts the
-        // button: an unmount under the caret drops focus to <body>. Recorded
-        // here, performed in the effect above: focusing now would land on a
-        // node React is about to remove.
+        releaseReplySend(threadId);
+        // Decided before the state update that unmounts the button: an unmount
+        // under the caret drops focus to <body>.
         handoffFocusRef.current =
           comboButtonRef.current !== null &&
           document.activeElement === comboButtonRef.current &&

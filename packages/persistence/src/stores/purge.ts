@@ -66,18 +66,15 @@ export interface InstallationPurgeCounts {
   readonly pullRequests: number;
 }
 
-// ---------------------------------------------------------------------------
-// Surface.
-// ---------------------------------------------------------------------------
-
 export interface PurgeRoutines {
   readonly ctx: ScopeContext;
   /**
-   * Erase one PR: verify it belongs to ctx, emit a `delete` audit entry, then
-   * delete the `pull_request` row (all 8 child tables die by FK cascade, the
-   * DB guarantees erasure completeness). False, with nothing written, if the
-   * row is not in ctx's scope. `actor` names the reviewer on the audit row;
-   * the webhook and sweep callers pass none and stay `app`.
+   * Erase one PR: delete the `pull_request` row in ctx's scope (all child
+   * tables die by FK cascade, the DB guarantees erasure completeness) and
+   * write its `delete` audit entry. False, with nothing written, if the scope
+   * holds no such row or a concurrent purge already erased it. `actor` names
+   * the reviewer on the audit row; the webhook and sweep callers pass none
+   * and stay `app`.
    */
   purgePullRequest(
     prRowId: PullRequestRowId,
@@ -103,10 +100,6 @@ export interface PurgeRoutines {
   purgeInstallation(): Promise<InstallationPurgeCounts>;
 }
 
-// ---------------------------------------------------------------------------
-// Factory.
-// ---------------------------------------------------------------------------
-
 /**
  * Build the tenant-scoped purge + retention routines over the opaque handle.
  * `ctx` is the one place an `installation_id` enters; every routine that
@@ -120,31 +113,23 @@ export function createPurgeRoutines(
   const db = internal(handle);
   const scope = resolveScope(ctx);
 
-  // The webhook-driven, whole-tenant routines have no owner-world meaning;
-  // reaching one from an owner scope is a programmer error.
-  function requireInstallation(routine: string): InstallationId {
-    if (scope.installationId === null) {
-      throw new Error(`${routine} is installation-scoped`);
-    }
-    return scope.installationId;
-  }
-
   return traceStore("purge", {
     ctx,
 
     async purgePullRequest(prRowId, actor) {
       return db.transaction(async (tx) => {
-        // Verify the row belongs to ctx BEFORE writing anything.
-        const parents = await tx
-          .select({ id: pullRequest.id })
-          .from(pullRequest)
-          .where(and(scope.matchesPullRequest(), eq(pullRequest.id, prRowId)))
-          .limit(1);
-        if (parents[0] === undefined) {
+        const scopedPullRequest = and(
+          scope.matchesPullRequest(),
+          eq(pullRequest.id, prRowId),
+        );
+        const deleted = await tx
+          .delete(pullRequest)
+          .where(scopedPullRequest)
+          .returning({ id: pullRequest.id });
+        if (deleted.length === 0) {
           return false;
         }
-        // Emit the audit BEFORE the delete lands, same tx, so it survives the
-        // cascade it records (audit_log has no FK to pull_request).
+
         const entry: Mutable<AuditEntry> = {
           installationId: scope.installationId,
           source: scope.source,
@@ -159,18 +144,11 @@ export function createPurgeRoutines(
           entry.actorId = actor.reviewerId;
         }
         await insertAudit(tx, entry);
-        const scopedPullRequest = and(
-          scope.matchesPullRequest(),
-          eq(pullRequest.id, prRowId),
-        );
-        await tx.delete(pullRequest).where(scopedPullRequest);
         return true;
       });
     },
 
     async purgeRepos(repoIds) {
-      // Dedupe (a payload may repeat) and skip an empty set, an empty
-      // `inArray` is a degenerate query and there is nothing to audit.
       const uniqueRepoIds = [...new Set(repoIds)];
       if (uniqueRepoIds.length === 0) {
         return 0;
@@ -189,17 +167,11 @@ export function createPurgeRoutines(
           )
           .returning({ id: pullRequest.id, repoId: pullRequest.repoId });
         const countByRepo = new Map<RepoId, number>();
-        for (const repoId of uniqueRepoIds) {
-          countByRepo.set(repoId, 0);
-        }
         for (const row of deleted) {
           countByRepo.set(row.repoId, (countByRepo.get(row.repoId) ?? 0) + 1);
         }
-        // One `delete` audit entry per repo, same tx.
+        // One `delete` audit entry per repo that held a row, same tx.
         for (const [repoId, count] of countByRepo) {
-          if (count === 0) {
-            continue;
-          }
           await insertAudit(tx, {
             installationId: scope.installationId,
             source: scope.source,
@@ -216,10 +188,14 @@ export function createPurgeRoutines(
     },
 
     async purgeInstallation() {
-      const installationId = requireInstallation("purgeInstallation");
+      // Reaching this whole-tenant routine from an owner scope is a programmer
+      // error.
+      const { installationId } = scope;
+      if (installationId === null) {
+        throw new Error("purgeInstallation is installation-scoped");
+      }
+
       return db.transaction(async (tx) => {
-        // Sessions and tokens stay: neither holds an installation, and access
-        // ends because GitHub stops confirming it.
         const purgedPrs = await tx
           .delete(pullRequest)
           .where(scope.matchesPullRequest())
@@ -243,19 +219,10 @@ export function createPurgeRoutines(
   });
 }
 
-// ---------------------------------------------------------------------------
-// Pull request retention, instance-wide rather than tenant-scoped.
-// ---------------------------------------------------------------------------
-
 /**
- * Delete every pull request, in either scope world, closed or merged before
- * the operator's retention window, children by FK cascade. Instance-wide on
- * purpose: retention is an env setting owned by whoever operates the
- * instance, so there is no ctx to bind to, and a row closed before the
- * setting existed is swept like any other. `retentionDays === null` (the
- * default) keeps everything and runs no query. Batched, each batch its own
- * transaction with one `delete` audit entry per installation or owner it
- * erased from. Nothing schedules this here.
+ * Covers both scope worlds on purpose; `null` retention keeps everything. Writes
+ * one `delete` audit entry per installation or owner, in the same transaction
+ * as its deletes.
  */
 export async function sweepClosedPullRequests(
   handle: AppDatabase,
@@ -275,11 +242,6 @@ export async function sweepClosedPullRequests(
     );
   }
   const cutoff = new Date(now.getTime() - retentionDays * MS_PER_DAY);
-  if (Number.isNaN(cutoff.getTime())) {
-    throw new Error(
-      `pull request retention of ${retentionDays} days has no cutoff`,
-    );
-  }
 
   // An open row has a NULL close time, which no range predicate matches.
   const isPastRetention = lt(pullRequest.closedAt, cutoff);
@@ -365,20 +327,10 @@ function groupBySweepScope(
   return groups;
 }
 
-// ---------------------------------------------------------------------------
-// Audit retention, instance-wide rather than tenant-scoped.
-// ---------------------------------------------------------------------------
-
 /**
- * Sweep audit rows older than the operator's retention window, across every
- * installation. Instance-wide on purpose: retention is an env setting owned by
- * whoever operates the instance, not a per-installation policy, so there is no
- * ctx to bind to. `retentionDays === null` (the default) keeps everything and
- * runs no query.
- *
- * The sweep records itself: one `delete` entry per installation whose rows it
- * erased, carrying the count, in the SAME transaction as the deletes. Nothing
- * schedules this here.
+ * Covers every installation on purpose; `null` retention keeps everything.
+ * Writes one `delete` audit entry per installation, in the same transaction as
+ * its deletes.
  */
 export async function sweepAuditLog(
   handle: AppDatabase,

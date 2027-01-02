@@ -30,7 +30,6 @@ export interface KnobSpec<Draft, Value> {
   readonly savesOnChange: boolean;
 }
 
-/** A knob typed into a short number field. */
 export interface NumberKnobSpec extends KnobSpec<string, number> {
   readonly unitKey: TranslationKey;
   readonly keypad: NumberKeypad;
@@ -38,7 +37,6 @@ export interface NumberKnobSpec extends KnobSpec<string, number> {
   readonly rule: ListNotice;
 }
 
-/** One knob's row as its controls draw it. */
 export interface KnobRow<Draft, Control extends HTMLElement> {
   readonly draft: Draft;
   /** The stored value is not set, so the generation's default applies. */
@@ -56,7 +54,6 @@ export interface KnobRow<Draft, Control extends HTMLElement> {
   readonly controlRef: RefObject<Control | null>;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
   readonly edit: (draft: Draft) => void;
-  /** Saves the typed draft. */
   readonly submit: () => void;
   /** Puts `draft` in the row and saves it at once. */
   readonly commit: (draft: Draft) => void;

@@ -21,13 +21,6 @@ export interface DailyCapEditorOptions {
   readonly saveRef: RefObject<HTMLButtonElement | null>;
 }
 
-/**
- * The daily cap as its row edits it: a number, or no cap at all. Raising or
- * lifting the cap loosens the guard, so the save asks for the host
- * passphrase where one is set. A saved cap asks today's count again, since
- * the meter draws against it. Focus lands on the box when the cap is
- * unlimited, where the number field is off, and on the field otherwise.
- */
 export function useDailyCapEditorFacade({
   saved,
   saver,
@@ -54,11 +47,13 @@ export function useDailyCapEditorFacade({
     send: (value, readRevision, passphrase) =>
       setDailyCap({ value, readRevision }, passphrase),
     focusControl: (cap) => {
+      // The number field is off while the cap is unlimited.
       const control =
         cap === DailyCaps.UNLIMITED ? checkboxRef.current : fieldRef.current;
       control?.focus();
     },
     onStoredChange: () => {
+      // The meter draws today's count against the cap.
       const spendKey = buildSpendQueryOptions().queryKey;
       void queryClient.invalidateQueries({ queryKey: spendKey });
     },

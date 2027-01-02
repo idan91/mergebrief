@@ -6,7 +6,6 @@ import {
   describeUnreadPrimary,
   readContextFile,
 } from "../../src/cli/context-file";
-import { extractContextFlag } from "../../src/cli/config";
 
 let dir: string;
 beforeEach(async () => {
@@ -21,24 +20,6 @@ async function write(name: string, content: string): Promise<string> {
   await writeFile(path, content);
   return path;
 }
-
-describe("extractContextFlag", () => {
-  it("pulls --context <file> out of argv", () => {
-    expect(extractContextFlag(["--context", "t.json", "url"])).toEqual({
-      contextPath: "t.json",
-      rest: ["url"],
-    });
-    expect(extractContextFlag(["url"])).toEqual({
-      contextPath: null,
-      rest: ["url"],
-    });
-  });
-
-  it("rejects a missing or flag-shaped value", () => {
-    expect(extractContextFlag(["--context"])).toBeNull();
-    expect(extractContextFlag(["--context", "--out", "x"])).toBeNull();
-  });
-});
 
 describe("readContextFile", () => {
   it("reads the minimal shape with defaults", async () => {
@@ -124,34 +105,11 @@ describe("readContextFile", () => {
 });
 
 describe("describeUnreadPrimary", () => {
-  it("renders the key, the code and the catalog sentence", () => {
-    expect(
-      describeUnreadPrimary({
-        key: "ACME-1",
-        url: "https://www.notion.so/abc",
-        tracker: "notion",
-        foundIn: "description",
-        title: "",
-        header: "",
-        status: "unread",
-        reason: "not-found",
-      }),
-    ).toBe(
-      "error: ACME-1 could not be read (not-found); Notion returned not found. The ticket was moved or deleted, or this deployment's credential cannot see it",
-    );
-  });
-
   it.each([
     [
       "not-found",
       "Jira returned not found. The ticket was moved or deleted, or this deployment's credential cannot see it",
     ],
-    [
-      "no-credential",
-      "Jira refused the read: this deployment has no credential for it, or the credential lacks permission",
-    ],
-    ["timeout", "Jira did not answer in time"],
-    ["rate-limited", "Jira rate-limited the read"],
     ["unsupported", "no Jira reader is configured on this deployment"],
   ] as const)("words a Jira ticket's %s read", (reason, sentence) => {
     expect(

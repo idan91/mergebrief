@@ -14,15 +14,8 @@ export interface ReadThroughSegment {
   /** 0–100; within-group chunk position, not review completion. */
   fillPercent: number;
   isCurrent: boolean;
-  isPast: boolean;
 }
 
-/**
- * Pure derivation of the segmented Read-through progress bar from the
- * (already Reading-order-sorted, or source-order-fallback) groups and the
- * active chunk. Position-in-sequence only, never completion, never rank.
- * Extracted so segment math is unit-testable without rendering.
- */
 export function buildReadThroughSegments(
   groups: GroupView[],
   activeChunkId: string | null,
@@ -50,7 +43,6 @@ export function buildReadThroughSegments(
       firstChunkId: group.chunks[0]?.id,
       fillPercent,
       isCurrent,
-      isPast,
     };
   });
 }
@@ -91,10 +83,7 @@ export function ReadThroughProgress({
   if (segments.length === 0) {
     return null;
   }
-  const complete =
-    segments.length > 0 && segments[segments.length - 1]?.isCurrent
-      ? segments[segments.length - 1]?.fillPercent === 100
-      : false;
+  const complete = segments.at(-1)?.fillPercent === 100;
   return (
     <nav
       aria-label={t("brief.progress.ariaLabel")}
@@ -122,7 +111,6 @@ export function ReadThroughProgress({
             aria-label={label}
             className={styles["segment"]}
             data-current={segment.isCurrent ? "" : undefined}
-            data-past={segment.isPast ? "" : undefined}
             key={segment.groupId}
             type="button"
             onClick={jump}

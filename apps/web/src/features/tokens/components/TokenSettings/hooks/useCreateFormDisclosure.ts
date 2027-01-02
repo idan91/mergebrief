@@ -46,7 +46,6 @@ export function useCreateFormDisclosure(): CreateFormDisclosure {
     openerRef.current?.focus();
   }
 
-  /** Where focus goes once the shown-once token is dismissed. */
   function focusAfterToken(): void {
     const target = open ? nameRef.current : openerRef.current;
     target?.focus();

@@ -15,6 +15,7 @@ import {
   useMemo,
   useState,
   type FocusEvent,
+  type ReactNode,
 } from "react";
 
 import type { ComparisonOverlayState } from "../../../../model/comparison/comparison-overlay";
@@ -127,9 +128,6 @@ export function StoryView(props: StoryViewProps) {
     requestedView === DiffViews.SPLIT && splitWidth.wideEnough
       ? DiffViews.SPLIT
       : DiffViews.UNIFIED;
-  const { lineOwnersByFile } = props;
-  const addressedReviewComments =
-    props.addressedReviewComments ?? EMPTY_ADDRESSED_REVIEW_COMMENTS;
   // Gated on focus mode: outside it the selector pins null, so scroll-spy
   // ticks never re-render the whole story tree. In focus mode the spy is
   // off, the group only moves on explicit navigation.
@@ -137,9 +135,7 @@ export function StoryView(props: StoryViewProps) {
   const activeFocusGroupId = useReadingPosition((state) =>
     focusMode ? state.activeGroupId : null,
   );
-  const githubHead = useGithubHead(props.brief);
   const { t } = useTranslation();
-  const { briefKey } = useTokenPlan();
   const initialGroups = countInitialGroups(props.model.groups);
 
   return (
@@ -181,7 +177,6 @@ export function StoryView(props: StoryViewProps) {
               <GroupCard
                 id={cardId}
                 group={group}
-                brief={props.brief}
                 model={props.model}
                 jumpToChunk={props.jumpToChunk}
                 sinceBaselineShortSha={props.sinceMarkers?.baselineShortSha}
@@ -200,62 +195,21 @@ export function StoryView(props: StoryViewProps) {
                  * Use a plain list to avoid a fixed-height empty track, and mount only
                  * the active group's cards to preserve the windowing cost savings.
                  */}
-                {(isActiveFocusGroup ? group.chunks : []).map((chunk) => {
-                  const cardKey = `${chunk.file}#${chunk.id}`;
-                  const cardResetKey = `${briefKey}:${cardKey}`;
-                  const failureHeading = (
-                    <h3>
-                      {t("brief.chunk.cardFailed", {
-                        file: formatDisplayPath(chunk.file),
-                      })}
-                    </h3>
-                  );
-                  return (
-                    <RegionBoundary
-                      failureClassName={styles["cardFailure"]}
-                      heading={failureHeading}
-                      key={cardKey}
-                      resetKey={cardResetKey}
-                    >
-                      <ChunkCard
-                        chunk={chunk}
-                        riskMeta={props.model.riskMetaByChunk.get(chunk.id)}
-                        comparison={props.comparison}
-                        diffView={groupView}
-                        open={props.openChunks.has(chunk.id)}
-                        addressedReviewComments={addressedReviewComments}
-                        conversationComposer={props.conversationComposer}
-                        conversationRows={props.conversationByChunk?.get(
-                          chunk.id,
-                        )}
-                        hiddenThreads={props.hiddenThreadsByFile?.get(
-                          chunk.file,
-                        )}
-                        fileThreads={props.lineThreadsByFile?.get(chunk.file)}
-                        jumpToLine={props.jumpToLine}
-                        shareChunk={props.shareChunk}
-                        githubHead={githubHead}
-                        actionsOpen={props.chunkActionsFor === chunk.id}
-                        openActions={props.openChunkActions}
-                        closeActions={props.closeChunkActions}
-                        lineOwners={lineOwnersByFile.get(chunk.file)}
-                        markReviewed={props.markReviewed}
-                        marksDisabled={props.marksDisabled}
-                        toggleChunk={props.toggleChunk}
-                      />
-                    </RegionBoundary>
-                  );
-                })}
+                {(isActiveFocusGroup ? group.chunks : []).map((chunk) => (
+                  <StoryCard
+                    key={formatCardKey(chunk)}
+                    chunk={chunk}
+                    diffView={groupView}
+                    view={props}
+                  />
+                ))}
               </div>
             ) : (
               <WindowedChunkList
                 initiallyNear={initiallyNear}
                 diffView={groupView}
                 attachWrapper={splitWidth.attachWrapper}
-                addressedReviewComments={addressedReviewComments}
-                githubHead={githubHead}
                 group={group}
-                lineOwnersByFile={lineOwnersByFile}
                 view={props}
               />
             )}
@@ -273,21 +227,80 @@ export function StoryView(props: StoryViewProps) {
   );
 }
 
+/**
+ * Keys a card by file and chunk id: a DIFFERENT file landing on a reused
+ * positional id remounts clean. Same file + same id keeps the card (the common
+ * revision step), so chunk-subtree local state MUST be thread-id-scoped or
+ * gesture-transient.
+ */
+function formatCardKey(chunk: BriefChunk): string {
+  return `${chunk.file}#${chunk.id}`;
+}
+
 /** One identity per head, so the memoized cards hold while nothing about the PR moved. */
 function useGithubHead(brief: Brief): GithubHeadRef {
   const { repo, sha } = brief.pr;
   return useMemo(() => ({ repoSlug: repo, sha }), [repo, sha]);
 }
 
+interface StoryCardProps {
+  chunk: BriefChunk;
+  /** The view the chunk's group draws. */
+  diffView: DiffView;
+  view: StoryViewProps;
+}
+
+/** One chunk's card, held to its own failure: the same card in focus mode's plain list and in the windowed one. */
+function StoryCard({ chunk, diffView, view }: StoryCardProps) {
+  const { t } = useTranslation();
+  const { briefKey } = useTokenPlan();
+  const githubHead = useGithubHead(view.brief);
+  const failureHeading = (
+    <h3>
+      {t("brief.chunk.cardFailed", { file: formatDisplayPath(chunk.file) })}
+    </h3>
+  );
+
+  return (
+    <RegionBoundary
+      failureClassName={styles["cardFailure"]}
+      heading={failureHeading}
+      resetKey={`${briefKey}:${formatCardKey(chunk)}`}
+    >
+      <ChunkCard
+        chunk={chunk}
+        riskMeta={view.model.riskMetaByChunk.get(chunk.id)}
+        comparison={view.comparison}
+        diffView={diffView}
+        open={view.openChunks.has(chunk.id)}
+        addressedReviewComments={
+          view.addressedReviewComments ?? EMPTY_ADDRESSED_REVIEW_COMMENTS
+        }
+        conversationComposer={view.conversationComposer}
+        conversationRows={view.conversationByChunk?.get(chunk.id)}
+        hiddenThreads={view.hiddenThreadsByFile?.get(chunk.file)}
+        fileThreads={view.lineThreadsByFile?.get(chunk.file)}
+        jumpToLine={view.jumpToLine}
+        shareChunk={view.shareChunk}
+        githubHead={githubHead}
+        actionsOpen={view.chunkActionsFor === chunk.id}
+        openActions={view.openChunkActions}
+        closeActions={view.closeChunkActions}
+        lineOwners={view.lineOwnersByFile.get(chunk.file)}
+        markReviewed={view.markReviewed}
+        marksDisabled={view.marksDisabled}
+        toggleChunk={view.toggleChunk}
+      />
+    </RegionBoundary>
+  );
+}
+
 interface WindowedChunkListProps {
   initiallyNear: boolean;
   group: BriefViewModel["groups"][number];
   view: StoryViewProps;
-  githubHead: GithubHeadRef;
   diffView: DiffView;
   attachWrapper: (node: HTMLElement | null) => (() => void) | undefined;
-  addressedReviewComments: AddressedReviewComment[];
-  lineOwnersByFile: ReadonlyMap<string, FileLineOwners>;
 }
 
 function collectPinnedChunkKeys(
@@ -324,21 +337,16 @@ function WindowedChunkList({
   initiallyNear,
   group,
   view,
-  githubHead,
   diffView,
   attachWrapper,
-  addressedReviewComments,
-  lineOwnersByFile,
 }: WindowedChunkListProps) {
   const chunkKeys = useMemo(
-    () => group.chunks.map((chunk) => `${chunk.file}#${chunk.id}`),
+    () => group.chunks.map((chunk) => formatCardKey(chunk)),
     [group.chunks],
   );
   const keyByChunkId = useMemo(
     () =>
-      new Map(
-        group.chunks.map((chunk) => [chunk.id, `${chunk.file}#${chunk.id}`]),
-      ),
+      new Map(group.chunks.map((chunk) => [chunk.id, formatCardKey(chunk)])),
     [group.chunks],
   );
 
@@ -415,8 +423,6 @@ function WindowedChunkList({
     });
   }, [holdScrollCompensation, keyByChunkId, registry, scrollToKey]);
 
-  // Focus-pin bookkeeping: focusin bubbles, so the list container sees every
-  // focus landing inside a card; the pin lifts when focus leaves the list.
   const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
     const target = event.target;
     const holder =
@@ -439,53 +445,11 @@ function WindowedChunkList({
   };
 
   const listRef = useMergedRef(attachWrapper, window.listRef);
-  const { t } = useTranslation();
-  const { briefKey } = useTokenPlan();
-  function buildCard(index: number) {
+
+  function buildCard(index: number): ReactNode {
     const chunk = group.chunks[index];
-    if (!chunk) {
-      return undefined;
-    }
-    // The window keys each card by file and chunk id: a DIFFERENT file landing
-    // on a reused positional id remounts clean. Same file + same id keeps the
-    // card (the common revision step), so chunk-subtree local state MUST be
-    // thread-id-scoped or gesture-transient.
-    const cardKey = `${chunk.file}#${chunk.id}`;
-    const cardResetKey = `${briefKey}:${cardKey}`;
-    const failureHeading = (
-      <h3>
-        {t("brief.chunk.cardFailed", { file: formatDisplayPath(chunk.file) })}
-      </h3>
-    );
-    return (
-      <RegionBoundary
-        failureClassName={styles["cardFailure"]}
-        heading={failureHeading}
-        resetKey={cardResetKey}
-      >
-        <ChunkCard
-          chunk={chunk}
-          riskMeta={view.model.riskMetaByChunk.get(chunk.id)}
-          comparison={view.comparison}
-          diffView={diffView}
-          open={view.openChunks.has(chunk.id)}
-          addressedReviewComments={addressedReviewComments}
-          conversationComposer={view.conversationComposer}
-          conversationRows={view.conversationByChunk?.get(chunk.id)}
-          hiddenThreads={view.hiddenThreadsByFile?.get(chunk.file)}
-          fileThreads={view.lineThreadsByFile?.get(chunk.file)}
-          jumpToLine={view.jumpToLine}
-          shareChunk={view.shareChunk}
-          githubHead={githubHead}
-          actionsOpen={view.chunkActionsFor === chunk.id}
-          openActions={view.openChunkActions}
-          closeActions={view.closeChunkActions}
-          lineOwners={lineOwnersByFile.get(chunk.file)}
-          markReviewed={view.markReviewed}
-          marksDisabled={view.marksDisabled}
-          toggleChunk={view.toggleChunk}
-        />
-      </RegionBoundary>
+    return chunk === undefined ? undefined : (
+      <StoryCard chunk={chunk} diffView={diffView} view={view} />
     );
   }
 

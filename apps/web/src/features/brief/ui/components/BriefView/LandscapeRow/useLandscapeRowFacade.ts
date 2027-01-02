@@ -1,4 +1,4 @@
-import { useMemo, useState, type Ref } from "react";
+import { useState, type Ref } from "react";
 
 import { useMergedRef } from "@web/hooks/useMergedRef";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
@@ -40,10 +40,7 @@ export function useLandscapeRowFacade({
   jumpToChunk,
 }: LandscapeRowFacadeInput) {
   const { repo, sha } = brief.pr;
-  const githubHead = useMemo<GithubHeadRef>(
-    () => ({ repoSlug: repo, sha }),
-    [repo, sha],
-  );
+  const githubHead: GithubHeadRef = { repoSlug: repo, sha };
   const activeChunkId = useReadingPosition(
     (state) => state.activeChunkId ?? undefined,
   );

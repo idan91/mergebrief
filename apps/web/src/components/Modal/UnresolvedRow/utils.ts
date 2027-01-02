@@ -1,6 +1,5 @@
 import type { SplitPath } from "./types";
 
-/** The directory keeps its trailing slash; a bare file name has none. */
 export function splitDirectoryAndFileName(path: string): SplitPath {
   const lastSlash = path.lastIndexOf("/");
   return {

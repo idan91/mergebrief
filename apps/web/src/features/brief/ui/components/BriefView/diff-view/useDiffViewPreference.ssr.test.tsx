@@ -65,12 +65,4 @@ describe("the server render of a stored split view", () => {
       `${String(estimateReservedRowsHeight(COUNTS, DiffViews.UNIFIED, DESKTOP_WRAP_COLUMNS))}px`,
     );
   });
-
-  it("draws unified on a cookie value this build does not ship", () => {
-    requestCookies.set(DIFF_VIEW_COOKIE, "sideways");
-
-    expect(renderToString(<SkeletonFromPreference />)).toContain(
-      `data-view="${DiffViews.UNIFIED}"`,
-    );
-  });
 });

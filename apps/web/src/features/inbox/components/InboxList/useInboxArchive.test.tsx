@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
-import { InboxArchivedFilters, InboxReviewStates } from "types/inbox";
+import { InboxArchivedFilters } from "types/inbox";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
+import { makeDeferred } from "@web/test/deferred";
+import { makeItem } from "@web/features/inbox/test-utils";
 import { INBOX_QUERY_ROOT } from "../../consts";
-import type { InboxItem } from "../../types";
 import { ArchiveScopes, type ArchiveScope } from "./types";
 import { useInboxArchive } from "./useInboxArchive";
 
@@ -19,37 +21,6 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.mockReset();
 });
-
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
-
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
-}
 
 function answerByPull(failing: readonly number[]): void {
   fetchMock.mockImplementation(async (input) => {
@@ -86,13 +57,8 @@ function renderArchive(scope: ArchiveScope = ArchiveScopes.SELECTION) {
 function stubHeldReread(
   invalidate: ReturnType<typeof renderArchive>["invalidate"],
 ): () => void {
-  let release: () => void = () => undefined;
-  invalidate.mockImplementation(
-    () =>
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-  );
+  const { promise, resolve: release } = makeDeferred();
+  invalidate.mockImplementation(() => promise);
   return () => release();
 }
 
@@ -127,13 +93,12 @@ const ROWS = [
 ];
 
 describe("useInboxArchive over a selection", () => {
-  it("archives every row, announces the tally once and answers them", async () => {
+  it("archives every row, and announces the tally once", async () => {
     answerByPull([]);
     const { result, announce, onRemoved, invalidate } = renderArchive();
 
-    let gone: readonly InboxItem[] = [];
     await act(async () => {
-      gone = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -143,21 +108,19 @@ describe("useInboxArchive over a selection", () => {
     expect(announce).toHaveBeenCalledWith("Archived 3");
     expect(onRemoved).toHaveBeenCalledWith(ROWS);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: [INBOX_QUERY_ROOT] });
-    expect(gone.map((row) => row.prNumber)).toEqual([1, 2, 3]);
     expect(result.current.pending).toBe(false);
   });
 
-  it("a partial failure tallies both sides and answers the rows that went", async () => {
+  it("a partial failure tallies both sides and removes the rows that went", async () => {
     answerByPull([2]);
-    const { result, announce } = renderArchive();
+    const { result, announce, onRemoved } = renderArchive();
 
-    let gone: readonly InboxItem[] = [];
     await act(async () => {
-      gone = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
 
     expect(announce).toHaveBeenCalledWith("Archived 2 of 3; 1 failed");
-    expect(gone.map((row) => row.prNumber)).toEqual([1, 3]);
+    expect(onRemoved).toHaveBeenCalledWith([ROWS[0], ROWS[2]]);
   });
 
   it("unarchives in the archived view and reads one row as a sentence", async () => {
@@ -178,9 +141,8 @@ describe("useInboxArchive over a selection", () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     const { result, announce, onRemoved, invalidate } = renderArchive();
 
-    let gone: readonly InboxItem[] = [];
     await act(async () => {
-      gone = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
 
     expect(announce).toHaveBeenCalledWith(
@@ -188,7 +150,6 @@ describe("useInboxArchive over a selection", () => {
     );
     expect(onRemoved).not.toHaveBeenCalled();
     expect(invalidate).toHaveBeenCalled();
-    expect(gone).toEqual([]);
   });
 
   it("a refused write says failed and skips the re-read", async () => {
@@ -213,7 +174,7 @@ describe("useInboxArchive over a selection", () => {
     const { result, invalidate } = renderArchive();
     const release = stubHeldReread(invalidate);
 
-    let run: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let run: Promise<void> = Promise.resolve();
     await act(async () => {
       run = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
@@ -231,13 +192,13 @@ describe("useInboxArchive over a selection", () => {
     const { result, invalidate } = renderArchive();
     const rereads = stubQueuedRereads(invalidate);
 
-    let first: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let first: Promise<void> = Promise.resolve();
     await act(async () => {
       first = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
     });
     const answers = stubHeldFetches();
-    let second: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let second: Promise<void> = Promise.resolve();
     await act(async () => {
       second = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
@@ -246,11 +207,9 @@ describe("useInboxArchive over a selection", () => {
     });
 
     expect(result.current.pending).toBe(true);
-    let third: readonly InboxItem[] = ROWS;
     await act(async () => {
-      third = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
     });
-    expect(third).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(6);
 
     await act(async () => {
@@ -266,14 +225,12 @@ describe("useInboxArchive over a selection", () => {
     answerByPull([]);
     const { result, announce } = renderArchive();
 
-    let second: readonly InboxItem[] = ROWS;
     await act(async () => {
       const first = result.current.archive(ROWS, InboxArchivedFilters.HIDE);
-      second = await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
+      await result.current.archive(ROWS, InboxArchivedFilters.HIDE);
       await first;
     });
 
-    expect(second).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(announce).toHaveBeenCalledTimes(1);
   });
@@ -402,7 +359,7 @@ describe("useInboxArchive over one row", () => {
     const { result, invalidate } = renderArchive(ArchiveScopes.ROW);
     const release = stubHeldReread(invalidate);
 
-    let run: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    let run: Promise<void> = Promise.resolve();
     await act(async () => {
       run = result.current.archive([ROW], InboxArchivedFilters.HIDE);
       await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());

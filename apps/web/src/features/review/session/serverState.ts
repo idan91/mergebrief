@@ -79,7 +79,6 @@ export interface SessionReclassification {
  * nothing else, the row itself does not render.
  */
 export interface SessionCarriedFrom {
-  sessionId: string;
   headSha: string;
   /** Pushes between that Brief and this one; at least 1. */
   revisions: number;
@@ -89,8 +88,6 @@ export interface SessionCarriedFrom {
 
 /** The slice of the session read this bundle renders. */
 export interface ReviewSessionPayload {
-  /** False = no session row exists yet; every list is an in-memory verdict. */
-  materialized: boolean;
   carriedFrom?: SessionCarriedFrom;
   attention: SessionAttentionItem[];
   reviewOutcome: ReviewOutcome | UnknownValue;
@@ -104,7 +101,6 @@ export interface ReviewSessionPayload {
 /** A session with no work in it, the shape a first-ever read returns. */
 export function emptySessionPayload(): ReviewSessionPayload {
   return {
-    materialized: false,
     attention: [],
     reviewOutcome: ReviewOutcomes.COMMENT,
     draftComments: [],

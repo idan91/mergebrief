@@ -77,6 +77,7 @@ describe("addressedReviewCommentSchema", () => {
       author: "bob",
       body: "gone",
       inReplyToId: "c1",
+      outdated: null,
     });
 
     expect(parsed).toStrictEqual({
@@ -90,18 +91,6 @@ describe("addressedReviewCommentSchema", () => {
         outdated: true,
       },
     });
-  });
-
-  it("derives outdated from the line when the wire sends null", () => {
-    const parsed = parseWithSchema(addressedReviewCommentSchema, {
-      ...REVIEW_COMMENT,
-      outdated: null,
-    });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.outdated).toBe(false);
   });
 
   it("reads an anchored comment without outdated as current", () => {

@@ -60,10 +60,9 @@ export function matchesExplanationHost(
   return matchesExplanationOrigin(provider, host);
 }
 
-/** The caller separately attests the service framing and hard input ceiling. */
 export function createWireMeter(
   maxOutputTokens: number,
-  route: Pick<ExplanationInputMeter, "enforcesInputLimit" | "framingTokens">,
+  framingTokens: number,
   selection?: ExplanationRoute,
 ): ExplanationInputMeter {
   function measureBytes(packet: string) {
@@ -76,8 +75,7 @@ export function createWireMeter(
 
   return {
     measureBytes,
-    enforcesInputLimit: route.enforcesInputLimit,
-    framingTokens: route.framingTokens,
+    framingTokens,
     measurePacket(packet) {
       return countExplanationTokens(measureBytes(packet));
     },
@@ -88,23 +86,13 @@ export function createWireMeter(
 export function buildExplanationPacket(
   input: ExplanationPacketInput,
   frozenPromptDigest: string,
-  meter: ExplanationInputMeter | undefined,
+  meter: ExplanationInputMeter,
 ): ExplanationPacketResult {
-  if (meter?.enforcesInputLimit !== true) {
-    return { ok: false, error: PacketFailures.UNMEASURABLE };
-  }
-  const { prompt, title, description, diff } = input;
-  const hasText = [prompt, title, description, diff].every(
-    (text) => typeof text === "string",
-  );
-  if (!hasText) {
-    return { ok: false, error: PacketFailures.UNSAFE_INPUT };
-  }
   const { diff: shownDiff, cuts } = shortenDiff(input);
   if (!fitsPacketLimits({ ...input, diff: shownDiff })) {
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
-  if (digestText(prompt) !== frozenPromptDigest) {
+  if (digestText(input.prompt) !== frozenPromptDigest) {
     return { ok: false, error: PacketFailures.PROMPT_MISMATCH };
   }
   const safeInput = { ...input, diff: hideUnsafeText(shownDiff) };

@@ -7,7 +7,6 @@ import { PRODUCT_NAME } from "./consts";
 import styles from "./Header.module.scss";
 
 export interface HeaderProps {
-  /** What sits at the end of the tier: the Account menu once it exists. */
   end?: ReactNode;
 }
 

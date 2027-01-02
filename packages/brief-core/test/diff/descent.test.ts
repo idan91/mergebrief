@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assignGroupIds } from "../../src/diff/descent";
 
-/**
- * The id-descent matcher: generated (re-looked + new) groups
- * inherit previous group ids by file overlap: merge → dominant parent's id;
- * split → dominant child keeps it, the rest mint; unmatched → mint.
- * Deterministic and order-stable; never collides with reserved (frozen) ids.
- */
-
 describe("assignGroupIds", () => {
   it("inherits the previous id on a 1:1 file match", () => {
     const ids = assignGroupIds({

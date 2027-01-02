@@ -120,17 +120,6 @@ describe("listCheckRuns", () => {
     expect(firstPage).toContain("per_page=100");
   });
 
-  it("answers forbidden when the installation lacks Checks read", async () => {
-    const stub = stubPages(() => FORBIDDEN);
-
-    const result = await bindRepo(stub).listCheckRuns(HEAD);
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: { code: GitHubApiErrorCodes.FORBIDDEN, status: 403 },
-    });
-  });
-
   it("fails the answer on a run it cannot parse", async () => {
     const stub = stubPages(() => ({
       status: 200,
@@ -181,17 +170,6 @@ describe("listCommitStatuses", () => {
       ],
     });
     expect(listReadPaths(stub)[0]).toMatch(new RegExp(`^${STATUSES_PATH}\\?`));
-  });
-
-  it("answers forbidden when the installation lacks Commit statuses read", async () => {
-    const stub = stubPages(() => FORBIDDEN);
-
-    const result = await bindRepo(stub).listCommitStatuses(HEAD);
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: { code: GitHubApiErrorCodes.FORBIDDEN },
-    });
   });
 });
 

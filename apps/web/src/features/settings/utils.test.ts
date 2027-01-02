@@ -94,10 +94,6 @@ describe("resolveActiveTab", () => {
   it("refuses a registry with no tab the viewer may open", () => {
     expect(() => resolveActiveTab([], undefined)).toThrow("no tab is enabled");
   });
-
-  it("falls back to the first tab when nothing is asked for", () => {
-    expect(resolveActiveTab([TOKENS], undefined)).toBe(TOKENS);
-  });
 });
 
 describe("isOperatorOnlyFailure", () => {

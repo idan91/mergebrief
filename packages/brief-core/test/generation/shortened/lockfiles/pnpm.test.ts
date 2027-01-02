@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeTexts } from "../helpers";
+import { readChanges, summarizeTexts } from "../helpers";
 
 /** A v9 lockfile whose every package has its snapshot, as pnpm writes it. */
 function makeLockfile(packages: Record<string, string>): string {
@@ -214,10 +214,7 @@ describe("pnpm lockfile summary", () => {
     const summary = summarize(before, after);
 
     expect(summary).toMatchObject({ changes: { updated: [{ name: "foo" }] } });
-    const [update] =
-      summary !== undefined && "changes" in summary
-        ? summary.changes.updated
-        : [];
+    const [update] = readChanges(summary).updated;
     expect(update?.toHosts).toEqual(hosts);
   });
 
@@ -316,10 +313,7 @@ describe("pnpm lockfile summary", () => {
     const after =
       "lockfileVersion: '9.0'\npackages:\n  foo@1.0.1:\n    resolution: {type: git, repo: 'https://github.com\\@mirror.example/acme/foo.git', commit: b}\n";
     const summary = summarize(before, after);
-    const [update] =
-      summary !== undefined && "changes" in summary
-        ? summary.changes.updated
-        : [];
+    const [update] = readChanges(summary).updated;
 
     expect(update?.fromHosts).toEqual(["https://github.com/acme/foo.git"]);
     expect(update?.toHosts).toBeUndefined();
@@ -439,24 +433,10 @@ describe("pnpm lockfile summary", () => {
       ),
     ],
     [
-      "an anchor and alias",
-      BEFORE.replace(
-        "{integrity: sha512-gone}",
-        "&r {integrity: sha512-gone}",
-      ).replace("{integrity: sha512-lodash-old}", "*r"),
-    ],
-    [
       "a merge key",
       BEFORE.replace(
         "    resolution: {integrity: sha512-lodash-old}",
         "    <<: {name: lodash}\n    resolution: {integrity: sha512-lodash-old}",
-      ),
-    ],
-    [
-      "an explicit tag",
-      BEFORE.replace(
-        "{integrity: sha512-gone}",
-        "!!map {integrity: sha512-gone}",
       ),
     ],
   ])("reads a lockfile with %s as ambiguous", (_label, after) => {
@@ -475,15 +455,6 @@ describe("pnpm lockfile summary", () => {
     expect(summarize(BEFORE, after)).toEqual({
       format: "pnpm",
       unread: "ambiguous",
-    });
-  });
-
-  it("reads YAML nested past the stack as unparseable", () => {
-    const deep = `packages: ${"[".repeat(200_000)}${"]".repeat(200_000)}\n`;
-
-    expect(summarize(BEFORE, deep)).toEqual({
-      format: "pnpm",
-      unread: "unparseable",
     });
   });
 

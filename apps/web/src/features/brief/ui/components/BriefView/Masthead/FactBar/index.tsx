@@ -6,7 +6,6 @@ export interface FactBarProps {
   title: string;
   /** What sits beside the title on the head line. */
   aside: ReactNode;
-  /** A line under the head. */
   children?: ReactNode;
   testId: string;
 }

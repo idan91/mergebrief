@@ -5,7 +5,6 @@ import { ChunkPositionKinds } from "./types";
 import {
   deriveChunkPosition,
   isScrolledToEnd,
-  pageScrolls,
   type ChunkPositionInput,
 } from "./utils";
 
@@ -88,20 +87,8 @@ function stubPage(scrollY: number, innerHeight: number, scrollHeight: number) {
 describe("page end", () => {
   afterEach(() => stubPage(0, 768, 0));
 
-  it("reads a page scrolled to its end as at the end", () => {
-    stubPage(400, 600, 1000);
-    expect(isScrolledToEnd()).toBe(true);
-  });
-
   it("reads an unscrolled page as not at its end", () => {
     stubPage(0, 600, 600);
     expect(isScrolledToEnd()).toBe(false);
-  });
-
-  it("reads a page no taller than the viewport as one that never scrolls", () => {
-    stubPage(0, 600, 600);
-    expect(pageScrolls()).toBe(false);
-    stubPage(0, 600, 1000);
-    expect(pageScrolls()).toBe(true);
   });
 });

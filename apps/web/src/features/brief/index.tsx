@@ -18,11 +18,13 @@ import { buildFileAddress } from "./ui/components/BriefView/address/utils";
 import { BriefView } from "./ui/components/BriefView";
 import { useBriefReading } from "./ui/hooks/useBriefReading";
 
-// Curated feature entry: components only. NEVER re-export anything that
-// touches server/: a server edge here fails the import-protection build.
 // Internal brief files import their targets directly, never this index.
 export { buildExplanationQueryOptions } from "./explanation/queries";
 export { BriefView } from "./ui/components/BriefView";
+export {
+  ComparisonBar,
+  type ComparisonBarProps,
+} from "./ui/components/BriefView/ComparisonBar";
 export { useBriefReading } from "./ui/hooks/useBriefReading";
 export { buildBriefAddress } from "./ui/components/BriefView/address/utils";
 export type { BriefComparisonPlan } from "./model/comparison/types";
@@ -37,7 +39,7 @@ export type {
   BriefAddressPort,
   NavigateSearch,
 } from "./ui/components/BriefView/address/types";
-export { DB_BRIEF_ID_PREFIX, isDbBriefId } from "./model/utils/brief-identity";
+export { DB_BRIEF_ID_PREFIX } from "./model/utils/brief-identity";
 export { LocalBriefsSection } from "./ui/components/LocalBriefsSection";
 export { BriefError } from "./ui/components/BriefError";
 export { FileStatusBadge } from "./ui/components/BriefView/StoryView/ChunkCard/FileStatusBadge";
@@ -58,7 +60,7 @@ export interface BriefPageProps {
   /** A revision navigation is in flight (router pending); route-owned. */
   revisionPending: boolean;
   /** Goes to another brief of this PR by id; route-owned. */
-  selectRevision?: ((briefId: string) => void) | undefined;
+  selectRevision: (briefId: string) => void;
 }
 
 /** Per-brief page over the LOCAL file-backed store: fetch, then render. */
@@ -98,10 +100,7 @@ export function BriefPage({
   );
   const selectedPoint = timeline.selectedPoint;
   const comparisons = selectedPoint?.comparisons;
-  const comparisonPlan = useMemo(
-    () => buildLocalComparisonPlan(comparisons),
-    [comparisons],
-  );
+  const comparisonPlan = buildLocalComparisonPlan(comparisons);
   // Moving to another brief keeps this page mounted, so the text changes and
   // the polite region announces it; the first render stays silent.
   const viewingAnnouncement =
@@ -111,10 +110,7 @@ export function BriefPage({
           index: selectedPoint.index,
           total: timeline.points.length,
         });
-  const revisions =
-    selectRevision === undefined
-      ? undefined
-      : { view: revisionView, selectRevision };
+  const revisions = { view: revisionView, selectRevision };
   const reading = useBriefReading({
     brief,
     briefId,

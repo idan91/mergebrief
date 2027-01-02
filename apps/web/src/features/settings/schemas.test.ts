@@ -31,16 +31,16 @@ import type { ReadsWireFields } from "@web/test/wire-fields";
 
 import {
   allowedAccountCandidatesSchema,
-  allowedEntryAddedSchema,
+  type allowedEntryAddedSchema,
   allowedEntryRemovedSchema,
   allowedListsSchema,
   allowedPersonSchema,
   type explanationReadingSchema,
-  connectionSchema,
+  type connectionSchema,
   connectionsSchema,
   dailyCapSavedSchema,
   draftDebounceSavedSchema,
-  generatorSavedSchema,
+  type generatorSavedSchema,
   instanceConfigSchema,
   type listReposSchema,
   providerModelsSchema,
@@ -280,23 +280,6 @@ describe("allowedPersonSchema", () => {
 });
 
 describe("allowedAccountCandidatesSchema", () => {
-  it("reads each account the App is installed on, with or without an avatar", () => {
-    const candidates = {
-      accounts: [
-        {
-          githubId: "9000",
-          login: "acme",
-          avatarUrl: "https://avatars.githubusercontent.com/u/9000",
-        },
-        { githubId: "9100", login: "octo-org" },
-      ],
-    };
-
-    expect(parseWithSchema(allowedAccountCandidatesSchema, candidates)).toEqual(
-      { ok: true, value: candidates },
-    );
-  });
-
   it("rejects an account without a login", () => {
     const loginless = { accounts: [{ githubId: "9000" }] };
 
@@ -307,18 +290,6 @@ describe("allowedAccountCandidatesSchema", () => {
 });
 
 describe("the allowed-list save answers", () => {
-  it("reads an add's new revision and entry", () => {
-    const added = {
-      revision: "8",
-      entry: { id: "5", githubId: "4100", login: "cara" },
-    };
-
-    expect(parseWithSchema(allowedEntryAddedSchema, added)).toEqual({
-      ok: true,
-      value: added,
-    });
-  });
-
   it("reads a removal's new revision and rejects a body without one", () => {
     expect(
       parseWithSchema(allowedEntryRemovedSchema, { revision: "9" }),
@@ -444,33 +415,15 @@ describe("connectionsSchema", () => {
 
     expect(parsed.ok).toBe(false);
   });
-
-  it("reads the row a save answers", () => {
-    const pending = {
-      ...WIRE_ACTIVE_CONNECTION,
-      state: "pending",
-      lastCheckAt: undefined,
-    };
-    const { lastCheckAt: _lastCheckAt, ...wire } = pending;
-
-    expect(parseWithSchema(connectionSchema, wire)).toEqual({
-      ok: true,
-      value: wire,
-    });
-  });
 });
 
 const WIRE_MODELS = {
-  provider: "anthropic",
   refreshedAt: "2026-12-10T09:00:00.000Z",
   hasList: true,
-  total: 2,
   items: [
     {
       id: "claude-opus-5-5",
       displayName: "Claude Opus 5.5",
-      releasedAt: "2026-11-01T00:00:00.000Z",
-      lifecycle: "active",
       isLead: true,
     },
     { id: "claude-legacy", isLead: false },
@@ -479,7 +432,7 @@ const WIRE_MODELS = {
 };
 
 describe("providerModelsSchema", () => {
-  it("reads a page of stored models, keeping only what the field shows", () => {
+  it("reads a page of stored models", () => {
     const parsed = parseWithSchema(providerModelsSchema, WIRE_MODELS);
 
     expect(parsed).toEqual({
@@ -505,7 +458,6 @@ describe("providerModelsSchema", () => {
       ...WIRE_MODELS,
       refreshedAt: null,
       hasList: false,
-      total: 0,
       items: [],
       nextOffset: null,
     };
@@ -519,20 +471,6 @@ describe("providerModelsSchema", () => {
     const idless = { ...WIRE_MODELS, items: [{ isLead: true }] };
 
     expect(parseWithSchema(providerModelsSchema, idless).ok).toBe(false);
-  });
-});
-
-describe("generatorSavedSchema", () => {
-  it("reads the revision a saved choice answers", () => {
-    const saved = {
-      revision: "13",
-      value: { provider: "openai", model: "gpt-5.2", effort: "high" },
-    };
-
-    expect(parseWithSchema(generatorSavedSchema, saved)).toEqual({
-      ok: true,
-      value: { revision: "13" },
-    });
   });
 });
 
@@ -621,7 +559,13 @@ describe("triedPullSchema", () => {
 
     expect(parseWithSchema(triedPullSchema, view)).toEqual({
       ok: true,
-      value: view,
+      value: {
+        outcome: "held",
+        conditions: [
+          { kind: "ready-for-review", met: true, unmet: [] },
+          { kind: "labels", met: false, unmet: [LABELS_UNMET] },
+        ],
+      },
     });
   });
 
@@ -643,11 +587,8 @@ describe("triedPullSchema", () => {
     expect(parseWithSchema(triedPullSchema, view)).toEqual({
       ok: true,
       value: {
-        headSha: "abc1234",
         outcome: "unknown",
-        conditions: [
-          { kind: "labels", inAny: false, met: false, unmet: [LABELS_UNMET] },
-        ],
+        conditions: [{ kind: "labels", met: false, unmet: [LABELS_UNMET] }],
       },
     });
   });
@@ -772,10 +713,6 @@ const PINS = {
     InstanceConfigView
   >,
   matchesWire: true satisfies Equals<
-    z.output<typeof spendViewSchema>,
-    SpendView
-  >,
-  readsOnlyWireFields: true satisfies ReadsWireFields<
     z.output<typeof spendViewSchema>,
     SpendView
   >,

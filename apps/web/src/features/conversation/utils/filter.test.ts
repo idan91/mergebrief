@@ -20,12 +20,8 @@ import {
   withReviewerSelection,
   withVerdictSelection,
 } from "./filter";
-import type { BriefChunk } from "../../brief/model";
-import type {
-  ConversationReview,
-  ConversationThread,
-  PrConversation,
-} from "../types";
+import { buildConversation, stubChunk } from "../test-utils";
+import type { ConversationReview, ConversationThread } from "../types";
 
 function review(
   reviewId: number,
@@ -46,24 +42,6 @@ function review(
   }
 
   return conversationReview;
-}
-
-function chunkFixture(): BriefChunk {
-  return {
-    id: "c1",
-    changeGroupId: "g1",
-    file: "src/a.ts",
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [
-      { kind: "ctx", content: "a", oldLine: 9, newLine: 9 },
-      { kind: "add", content: "b", newLine: 10 },
-    ],
-  };
 }
 
 function thread(
@@ -106,21 +84,6 @@ function prComment(commentId: number, login: string): PrLevelCommentView {
     body: "general",
     createdAt: "2026-08-01T00:00:00Z",
     url: `https://github.com/o/r/pull/1#issuecomment-${commentId}`,
-  };
-}
-
-function buildConversation(
-  parts: Partial<
-    Pick<PrConversation, "threads" | "reviews" | "prComments">
-  > = {},
-): PrConversation {
-  return {
-    threads: parts.threads ?? [],
-    reviews: parts.reviews ?? [],
-    prComments: parts.prComments ?? [],
-    hasMoreThreads: false,
-    hasMoreReviews: false,
-    hasMorePrComments: false,
   };
 }
 
@@ -202,14 +165,6 @@ describe("latestReviewPerAuthor", () => {
     expect(latestReviewPerAuthor(reviews).map((r) => r.reviewId)).toEqual([1]);
   });
 
-  it("falls back to array order when timestamps are absent", () => {
-    const reviews = [
-      review(1, "alice", "APPROVED"),
-      review(2, "alice", "CHANGES_REQUESTED"),
-    ];
-    expect(latestReviewPerAuthor(reviews).map((r) => r.reviewId)).toEqual([2]);
-  });
-
   it("preserves first-appearance order of authors", () => {
     const reviews = [
       review(1, "zoe", "COMMENTED"),
@@ -256,12 +211,6 @@ describe("applyConversationFilter", () => {
     expect(filtered.reviews.map((r) => r.reviewId)).toEqual([1, 2]);
     expect(filtered.threads).toHaveLength(3);
     expect(filtered.prComments).toHaveLength(2);
-  });
-
-  it("hides dismissed reviews under any active verdict filter", () => {
-    const filter = parseConversationFilter({ verdicts: "commented" });
-    const filtered = applyConversationFilter(conversation, filter);
-    expect(filtered.reviews.map((r) => r.reviewId)).toEqual([3]);
   });
 
   it("applies reviewer selection to reviews, threads and PR comments", () => {
@@ -414,7 +363,7 @@ describe("reviewerFacets", () => {
 });
 
 describe("countHiddenInlineThreads", () => {
-  const chunks = [chunkFixture()];
+  const chunks = [stubChunk()];
 
   it("counts the inline threads the reviewer selection removes", () => {
     const conversation = buildConversation({

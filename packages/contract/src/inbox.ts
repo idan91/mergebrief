@@ -1,12 +1,7 @@
 // The Inbox on the wire: one numbered page of the viewer's pull requests
 // across every installation they reach plus their own url rows, with the
 // review-state counts, the viewer and the reachable installations beside it.
-import type {
-  InboxReviewState,
-  PrState,
-  PullRequestSource,
-  ValueOf,
-} from "types";
+import type { InboxReviewState, PrState, PullRequestSource } from "types";
 import type { GenerationSummaryView } from "./generation";
 import type { ViewerView } from "./viewer";
 
@@ -26,7 +21,6 @@ export const InboxQueryKeys = {
   SEARCH_TEXT: "q",
   LIVE_READ: "liveRead",
 } as const;
-export type InboxQueryKey = ValueOf<typeof InboxQueryKeys>;
 
 /** The bounds both sides hold, so the client drops what the API would refuse. */
 export const InboxQueryBounds = {

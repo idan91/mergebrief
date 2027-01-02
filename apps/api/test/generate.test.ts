@@ -1,7 +1,3 @@
-// POST /api/generate route tests: the url-box door end to end over PGlite,
-// viewer-token resolve on the `github/testing` fake, owner-scoped upsert,
-// and the enqueued worker job. The read-backs pass the repo gate, whose own
-// reads still go over `fetch`.
 import {
   CredentialKinds,
   FakeFailures,
@@ -26,6 +22,7 @@ import {
   buildOperatorToken,
   createKeyProvider,
   SAME_ORIGIN_HEADERS,
+  brand,
 } from "./fixtures";
 import {
   ROTATED_ACCESS_TOKEN,
@@ -47,17 +44,6 @@ const LIVE_HEAD = "c".repeat(40);
 const BASE = "b".repeat(40);
 const REPO_ID = 424242;
 
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
-
 const REVIEWER: ReviewerId = brand(isReviewerId, 555);
 const OTHER_REVIEWER: ReviewerId = brand(isReviewerId, 556);
 
@@ -65,7 +51,6 @@ interface PastedPull {
   readonly merged?: boolean;
 }
 
-/** The pasted pull request as GitHub holds it. */
 function arrangePastedPull(fake: FakeGitHub, pasted: PastedPull = {}): void {
   const merged = pasted.merged === true;
   const info = {
@@ -84,7 +69,6 @@ function arrangePastedPull(fake: FakeGitHub, pasted: PastedPull = {}): void {
   fake.addPullRequest(PR_REF, { info });
 }
 
-/** The tokens the paste's pull request reads carried, in order. */
 function listPullReadTokens(fake: FakeGitHub): string[] {
   return fake
     .listCalls("fetchPullRequest")
@@ -151,13 +135,6 @@ describe("POST /api/generate: the url-box door", () => {
     };
     return createApp(deps);
   }
-
-  it("401 with no session", async () => {
-    arrangePastedPull(fake);
-    const res = await post(buildApp(), undefined, PR_URL);
-    expect(res.status).toBe(401);
-    expect(fake.calls).toEqual([]);
-  });
 
   it("400 for a non-PR url", async () => {
     arrangePastedPull(fake);

@@ -160,7 +160,10 @@ function splitSecretValue(envVar: string, value: string): string[] {
       parts.push(trimmed);
     }
   }
-  return parts.filter((part) => part.length >= MIN_SECRET_LENGTH);
+  return parts.filter((part) => {
+    const isBlank = removeSpacing(part) === "";
+    return part.length >= MIN_SECRET_LENGTH && !isBlank;
+  });
 }
 
 /** The base64 chars `value` alone decides when it sits `offset` bytes into a payload. */
@@ -194,10 +197,20 @@ function removeSpacing(text: string): string {
   return text.replace(SPACING, "");
 }
 
+function isTooPlain(value: string): boolean {
+  return new Set(value).size < MIN_DISTINCT_CHARS;
+}
+
 /** The ways one secret value can be written; a plain value only as itself. */
 function buildSecretForms(envVar: string, part: string): OutputSecret[] {
-  const literalValues = [part, escapeForJson(part), removeSpacing(part)];
-  const tooPlain = new Set(part).size < MIN_DISTINCT_CHARS;
+  const literalValues = [part, escapeForJson(part)];
+  const unspaced = removeSpacing(part);
+  const matchesProse =
+    unspaced.length < MIN_SECRET_LENGTH && isTooPlain(unspaced);
+  if (!matchesProse) {
+    literalValues.push(unspaced);
+  }
+  const tooPlain = isTooPlain(part);
   const lettersOnly = LETTERS_ONLY.test(part);
   const spellsOutLetters = lettersOnly && !tooPlain;
   if (spellsOutLetters) {
@@ -298,7 +311,6 @@ function walkOutput(
   return undefined;
 }
 
-/** The first string field of `output` holding a secret value, if any. */
 export function findOutputSecret(
   output: unknown,
   secrets: readonly OutputSecret[],

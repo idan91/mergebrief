@@ -1,4 +1,3 @@
-// The `held:` line `pr <n>` prints under a held head.
 import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
 import type { DescribableCondition } from "i18n";
@@ -123,7 +122,7 @@ describe("formatHeldLine", () => {
 
     expect(line).toBe(
       "held: One of these must change: " +
-        "Needs the label ready and Has the excluded label wip (this repository's setting) or " +
+        "Needs the label ready. Has the excluded label wip (this repository's setting) or " +
         "Needs a review requested from someone (this repository's setting)\n",
     );
   });

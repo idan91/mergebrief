@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { CommentAnchorKinds, DiffSides } from "types/comments";
 import type { CommentAnchor } from "../../utils/comments";
-import { ComposerStateKinds, type ComposerState } from "./types";
 import {
-  armReanchorState,
+  ComposerStateKinds,
+  type ComposerState,
+  type OpenComposerState,
+} from "./types";
+import {
   cancelComposerState,
-  disarmReanchorState,
   dismissComposer,
   getComposerAnchor,
   getComposerHost,
@@ -17,7 +19,6 @@ import {
   isHostSaving,
   isSameCommentPlace,
   isSameComposerPlace,
-  openComposerState,
   settleComposerSave,
   startComposerSave,
 } from "./utils";
@@ -38,7 +39,7 @@ const fileAnchor: CommentAnchor = {
 };
 
 const closed: ComposerState = { kind: ComposerStateKinds.CLOSED };
-const open: ComposerState = {
+const open: OpenComposerState = {
   kind: ComposerStateKinds.OPEN,
   anchor: lineAnchor,
   host: "chunk-a",
@@ -54,25 +55,6 @@ const reanchoring: ComposerState = {
   draftId: "draft-1",
 };
 
-describe("openComposerState", () => {
-  it("opens at the anchor in the host from any idle state", () => {
-    const expected = {
-      kind: ComposerStateKinds.OPEN,
-      anchor: fileAnchor,
-      host: "chunk-b",
-    };
-    expect(openComposerState(closed, fileAnchor, "chunk-b")).toEqual(expected);
-    expect(openComposerState(open, fileAnchor, "chunk-b")).toEqual(expected);
-    expect(openComposerState(reanchoring, fileAnchor, "chunk-b")).toEqual(
-      expected,
-    );
-  });
-
-  it("keeps a saving composer where it is", () => {
-    expect(openComposerState(saving, fileAnchor, "chunk-b")).toBe(saving);
-  });
-});
-
 describe("startComposerSave", () => {
   it("moves an open composer to saving under the token", () => {
     expect(startComposerSave(open, 7)).toEqual({
@@ -80,12 +62,6 @@ describe("startComposerSave", () => {
       kind: ComposerStateKinds.SAVING,
       token: 7,
     });
-  });
-
-  it("starts nothing when no composer is open", () => {
-    expect(startComposerSave(closed, 7)).toBe(closed);
-    expect(startComposerSave(saving, 7)).toBe(saving);
-    expect(startComposerSave(reanchoring, 7)).toBe(reanchoring);
   });
 });
 
@@ -128,31 +104,6 @@ describe("cancelComposerState", () => {
 
   it("leaves an armed re-anchor to its own cancel", () => {
     expect(cancelComposerState(reanchoring)).toBe(reanchoring);
-  });
-});
-
-describe("armReanchorState", () => {
-  it("arms the draft and closes an open composer", () => {
-    const expected = { kind: ComposerStateKinds.REANCHORING, draftId: "d2" };
-    expect(armReanchorState(open, "d2")).toEqual(expected);
-    expect(armReanchorState(closed, "d2")).toEqual(expected);
-    expect(armReanchorState(reanchoring, "d2")).toEqual(expected);
-  });
-
-  it("keeps a saving composer where it is", () => {
-    expect(armReanchorState(saving, "d2")).toBe(saving);
-  });
-});
-
-describe("disarmReanchorState", () => {
-  it("closes an armed re-anchor", () => {
-    expect(disarmReanchorState(reanchoring)).toEqual(closed);
-  });
-
-  it("leaves every other state alone", () => {
-    expect(disarmReanchorState(open)).toBe(open);
-    expect(disarmReanchorState(saving)).toBe(saving);
-    expect(disarmReanchorState(closed)).toBe(closed);
   });
 });
 

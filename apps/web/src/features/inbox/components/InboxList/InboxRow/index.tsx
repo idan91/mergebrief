@@ -49,7 +49,6 @@ export interface InboxRowProps {
   cursor: boolean;
   /** The row is ticked for a bulk action. */
   selected: boolean;
-  selecting?: boolean;
   /** `range` is a shift-click: the rows since the last tick take `checked`. */
   onSelectRow: (item: InboxItem, checked: boolean, range?: boolean) => void;
   /** The list holds the cursor row so it can scroll it into view. */
@@ -70,12 +69,6 @@ export interface InboxRowProps {
   onFocusRow: (item: InboxItem) => void;
 }
 
-/**
- * Two lines: the title with its chips, then the source, repository,
- * number, age and a held head's first reason; on a phone the title and the
- * reason take up to two lines each and the states and actions a line below.
- * The checkbox, review mark and actions are separate targets outside the link.
- */
 export function InboxRow({
   item,
   index,
@@ -83,7 +76,6 @@ export function InboxRow({
   now,
   cursor,
   selected,
-  selecting = false,
   onSelectRow,
   rowRef,
   archived,
@@ -142,7 +134,6 @@ export function InboxRow({
       data-opening={opening ? "" : undefined}
       data-needs-you={needsReviewer(item)}
       data-selected={selected}
-      data-selecting={selecting}
       data-testid="inbox-row"
       data-unreachable={item.unreachable}
       ref={rowRef}

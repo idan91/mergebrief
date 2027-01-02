@@ -1,25 +1,11 @@
-import { fileURLToPath } from "node:url";
-
-import stylelint from "stylelint";
 import { describe, expect, it } from "vitest";
 
-const CONFIG_FILE = fileURLToPath(
-  new URL("./.stylelintrc.json", import.meta.url),
-);
+import { lintScssProbe } from "@web/test/stylelint";
+
 const RULE = "house/hover-in-mixin";
 
-async function lintHoverRule(code: string): Promise<string[]> {
-  const { results } = await stylelint.lint({
-    code,
-    codeFilename: fileURLToPath(
-      new URL("./src/probe.module.scss", import.meta.url),
-    ),
-    configFile: CONFIG_FILE,
-  });
-  const rules = results.flatMap((result) =>
-    result.warnings.map((warning) => warning.rule),
-  );
-  return rules.filter((rule) => rule === RULE);
+function lintHoverRule(code: string): Promise<string[]> {
+  return lintScssProbe(code, [RULE]);
 }
 
 describe("house/hover-in-mixin", () => {

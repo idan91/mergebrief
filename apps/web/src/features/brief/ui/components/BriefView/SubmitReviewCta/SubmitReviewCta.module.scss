@@ -1,7 +1,5 @@
 @layer components {
   .cta {
-    display: inline-flex;
-    align-items: center;
     gap: var(--space-3);
     line-height: var(--line-height-control);
   }
@@ -20,6 +18,5 @@
     font-size: var(--font-size-1);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
-    line-height: var(--line-height-control);
   }
 }

@@ -44,25 +44,24 @@ function makePaddedPaths(prefix: string, count: number): string[] {
 
 describe("matchesAnyGlob", () => {
   it.each([
-    ["src/**", "src/a/b.ts"],
-    ["src/**", "other/x.ts"],
-    ["**/*.sql", "db/migrations/0001.sql"],
-    ["**/*.sql", "0001.sql"],
-    ["**/package.json", "package.json"],
-    ["**/package.json", "apps/web/package.json.bak"],
-    ["*.md", "docs/README.md"],
-    ["a?c/x.ts", "a/c/x.ts"],
-    ["src/**/fixtures/**", "src/notfixtures/a.json"],
-    ["[ab].ts", "[ab].ts"],
-    ["{a,b}/**", "{a,b}/x.ts"],
-    ["!src/**", "!src/x.ts"],
-    ["a\\b/*", "a\\b/c"],
-    ["exact/path.ts", "exact/path.ts"],
-    ["**", ""],
-  ])("reads %s against %s as matchesGlob does", (glob, path) => {
-    const matched = matchesAnyGlob([glob], [[path]], UNBOUNDED_STEPS);
-
-    expect(matched).toBe(matchesGlob(glob, path));
+    ["src/**", "src/a/b.ts", true],
+    ["src/**", "other/x.ts", false],
+    ["**/*.sql", "db/migrations/0001.sql", true],
+    ["**/*.sql", "0001.sql", true],
+    ["**/package.json", "package.json", true],
+    ["**/package.json", "apps/web/package.json.bak", false],
+    ["*.md", "docs/README.md", false],
+    ["a?c/x.ts", "a/c/x.ts", false],
+    ["src/**/fixtures/**", "src/notfixtures/a.json", false],
+    ["[ab].ts", "[ab].ts", true],
+    ["{a,b}/**", "{a,b}/x.ts", true],
+    ["!src/**", "!src/x.ts", true],
+    ["a\\b/*", "a\\b/c", true],
+    ["exact/path.ts", "exact/path.ts", true],
+    ["**", "", true],
+  ])("reads %s against %s as %s", (glob, path, matches) => {
+    expect(matchesAnyGlob([glob], [[path]], UNBOUNDED_STEPS)).toBe(matches);
+    expect(matchesGlob(glob, path)).toBe(matches);
   });
 
   it("agrees with matchesGlob on every short glob and path", () => {

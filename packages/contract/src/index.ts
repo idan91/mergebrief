@@ -18,6 +18,7 @@ export {
   parseAttachmentFileName,
   parseAttachmentSource,
   readAssetPathId,
+  sniffImageMediaType,
   VIDEO_ASSETS_MISSING_PARAM,
   type AssetAttachmentSource,
   type AttachmentAssetId,
@@ -77,7 +78,6 @@ export {
   InboxQueryKeys,
   type InboxCountsView,
   type InboxItem,
-  type InboxQueryKey,
   type InboxRepositoryView,
   type InboxResponse,
   type InboxStackView,
@@ -189,7 +189,6 @@ export {
   MentionBounds,
   MentionPatterns,
   MentionQueryKeys,
-  type MentionQueryKey,
   type MentionSuggestionsResponse,
   type MentionTargetsResponse,
   type MentionTeamView,
@@ -244,6 +243,7 @@ export {
 } from "./operations/types";
 export type { PullMetaView } from "./pull-meta";
 export type { ListReposResponse, RepoView } from "./repos";
+export { parseRetryAfterSeconds } from "./retry-after";
 export { EXPECTED_VIEWER_HEADER } from "./session";
 export type {
   PreviewReviewBody,

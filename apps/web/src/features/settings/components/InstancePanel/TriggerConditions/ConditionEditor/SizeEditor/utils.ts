@@ -1,14 +1,10 @@
 import type { SizeBounds } from "generators/trigger-conditions";
 import type { SizeMeasure } from "types";
 
+import { toNumberDraft } from "../../../knob-save/utils";
 import { readBound } from "../../stored-block";
 import type { ConditionValues } from "../../types";
 import { BoundEnds, type BoundEnd, type SizeValues } from "./types";
-
-/** A bound as its field shows it. */
-export function writeBound(bound: number | undefined): string {
-  return bound === undefined ? "" : String(bound);
-}
 
 function setEnd(
   bounds: SizeBounds,
@@ -44,7 +40,7 @@ export function readSizeText(
   end: BoundEnd,
 ): string {
   const typed = values.sizeText[`${measure}.${end}`];
-  return typed ?? writeBound(values.size[measure][end]);
+  return typed ?? toNumberDraft(values.size[measure][end]);
 }
 
 /** The Size row after one field is typed in; text that is not a whole number leaves its bound as it was. */

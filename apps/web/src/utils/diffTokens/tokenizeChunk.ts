@@ -40,7 +40,6 @@ export function tokenizeRows(
   return tokenizeChunkRows(highlighter, rows, grammar);
 }
 
-/** Colours one chunk's rows through both reconstructed hunk sides. */
 export function tokenizeChunkRows(
   highlighter: HighlighterCore,
   rows: TokenizableRow[],

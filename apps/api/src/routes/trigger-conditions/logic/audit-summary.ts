@@ -7,7 +7,6 @@ import type {
 } from "generators/trigger-conditions";
 import type { AuditSettingValue } from "../../../product-operations/audit";
 
-/** How the audit row writes an instance with no conditions stored. */
 const NONE_TOKEN = "none";
 const OFF_TOKEN = "off";
 const UNREADABLE_TOKEN = "unreadable";

@@ -138,6 +138,10 @@ function renderFileLines(
 }
 
 /**
+ * The diff as the grouping call reads it in `form`: every file under a
+ * `### <fileId>` title, every hunk of a file read in full behind a
+ * `[hunk <id>]` marker.
+ *
  * `redacted` holds the files `redactFile` already sanitized. No pass runs
  * over the join: the outline has no `@@` line starts, so a diff pass could
  * not reset at a hunk and a key block left open would swallow every later
@@ -155,9 +159,7 @@ function renderRedactedOutline(
   return blocks.join("\n\n");
 }
 
-function redactFiles(
-  input: Pick<OutlineInput, "files" | "shortened">,
-): IndexedFile[] {
+function redactFiles(input: OutlineInput): IndexedFile[] {
   return input.files.map((file) =>
     redactIndexedFile(file, input.shortened.has(file.id)),
   );
@@ -178,19 +180,6 @@ function countFullFormChars(
     }
   }
   return chars;
-}
-
-/**
- * The diff as the grouping call reads it in `form`: every file under a
- * `### <fileId>` title, every hunk of a file read in full behind a
- * `[hunk <id>]` marker. Secrets are redacted and the text sanitized as a
- * diff, so the estimate measures what the prompt carries.
- */
-export function renderOutline(
-  input: Pick<OutlineInput, "files" | "shortened">,
-  form: OutlineForm,
-): string {
-  return renderRedactedOutline(redactFiles(input), input.shortened, form);
 }
 
 function measureOutline(

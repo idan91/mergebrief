@@ -15,23 +15,21 @@ import {
   validateLinkFetchBlock,
 } from "generators/link-fetch";
 import type { Handler } from "hono";
-import {
-  createInstanceSettingsStore,
-  type InstanceSettingsStore,
-} from "persistence";
 import { HttpStatuses } from "types/http";
 import { InstanceConfigKeys } from "types/instance-config";
 import type { LinkFetchPolicy } from "types/link-fetch";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
 import { saveSettingsForRequest } from "../../instance-settings";
-import type { SaveSettingDeps } from "../../instance-settings/types";
+import { buildSettingSaveContext } from "../../instance-settings/save-context";
+import type { SettingSaveContext } from "../../instance-settings/types";
 import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
-import { NO_STORE, OPERATOR_POLICY } from "../setting-values/consts";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
 import { readBody } from "../setting-values/save-value";
 import type { SettingValuesRouteDeps } from "../setting-values/types";
@@ -42,17 +40,12 @@ const AUDIT_SETTING = "link-fetch";
 /** How the audit row writes a stored form that does not parse. */
 const UNREADABLE_TOKEN = "unreadable";
 
-interface RouteContext {
-  readonly store: InstanceSettingsStore;
-  readonly saveDeps: SaveSettingDeps;
-}
-
 /** Whether the form names its mode: the file's schema fills in `public` for a block that leaves it out, and a save never widens by omission. */
 function namesMode(value: unknown): boolean {
   return typeof value === "object" && value !== null && "mode" in value;
 }
 
-function createSaveHandler(route: RouteContext): Handler<AuthzEnv> {
+function createSaveHandler(route: SettingSaveContext): Handler<AuthzEnv> {
   return async (c) => {
     const body = await readBody(c);
     if (!namesMode(body.value)) {
@@ -107,15 +100,7 @@ export function linkFetchRoute(
   deps: SettingValuesRouteDeps,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const store = createInstanceSettingsStore(deps.handle);
-  const route: RouteContext = {
-    store,
-    saveDeps: {
-      store,
-      now: deps.now ?? (() => new Date()),
-      passphrase: deps.settingsPassphrase,
-    },
-  };
+  const route = buildSettingSaveContext(deps);
 
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.action(

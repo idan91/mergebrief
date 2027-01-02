@@ -19,7 +19,6 @@ export interface PagerProps {
   onPage: (next: PageStep) => void;
 }
 
-/** Numbered 30px squares, the current one in the accent, and the range in words. */
 export function Pager({ page, pageSize, total, onPage }: PagerProps) {
   const { t } = useTranslation();
   const last = Math.max(1, Math.ceil(total / pageSize));

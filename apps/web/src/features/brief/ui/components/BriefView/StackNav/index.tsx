@@ -9,7 +9,6 @@ export interface StackNavProps {
   repoId?: string | undefined;
 }
 
-/** The PR's place in its stack with arrows to its neighbours; nothing when it sits in none. */
 export function StackNav({ brief, livePrState, repoId }: StackNavProps) {
   const stackView = resolveStackView(
     brief.pr.stack,

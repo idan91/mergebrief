@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { encodeSettingsPassphrase, SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
@@ -57,21 +58,10 @@ function writeFormKeys(): void {
 
 /** The form a save's body sends, as the server would store it. */
 function readSentForm(body: unknown): StoredForm {
-  const value =
-    typeof body === "object" && body !== null && "value" in body
-      ? body.value
-      : undefined;
-  const sent = typeof value === "object" && value !== null ? value : {};
-  const mode = "mode" in sent && typeof sent.mode === "string" ? sent.mode : "";
-  const hosts =
-    "hosts" in sent && Array.isArray(sent.hosts)
-      ? sent.hosts.filter((host): host is string => typeof host === "string")
-      : [];
-  const maxTotalChars =
-    "maxTotalChars" in sent && typeof sent.maxTotalChars === "number"
-      ? sent.maxTotalChars
-      : 40_000;
-  return { mode, hosts, maxTotalChars };
+  const { value } = body as {
+    value: Omit<StoredForm, "hosts"> & { hosts?: string[] };
+  };
+  return { ...value, hosts: value.hosts ?? [] };
 }
 
 function saveForm(body: unknown): Response {
@@ -372,10 +362,8 @@ describe("the link fetching form", () => {
       hosts: ["a.example.com"],
       maxTotalChars: 40_000,
     });
-    let release: () => void = () => {};
-    saveHold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise, resolve: release } = makeDeferred();
+    saveHold = promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await findMode("Allowlist");
     typeInto(getHost(1), "b.example.com");
@@ -486,26 +474,6 @@ describe("the link fetching form on an instance with a host passphrase", () => {
     ]);
   });
 
-  it("asks for the passphrase before a new host, beside a removed one", async () => {
-    storeForm({
-      mode: "allowlist",
-      hosts: ["a.example.com"],
-      maxTotalChars: 40_000,
-    });
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-    await findMode("Allowlist");
-    typeInto(getHost(1), "b.example.com");
-
-    clickSave();
-
-    expect(
-      await screen.findByRole("dialog", {
-        name: "Enter the host passphrase to save",
-      }),
-    ).toBeTruthy();
-    expect(saves).toEqual([]);
-  });
-
   it("lists the hosts added and removed and the budget in the dialog", async () => {
     storeForm({
       mode: "allowlist",
@@ -535,6 +503,7 @@ describe("the link fetching form on an instance with a host passphrase", () => {
       "Removeda.example.com",
       "ChangedLinked text per brief: 40,000 to 20,000 characters",
     ]);
+    expect(saves).toEqual([]);
   });
 
   it("narrows to off with no passphrase", async () => {

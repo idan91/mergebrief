@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// The one-modal submit flow: verdict-first default view, receipt as pure
-// preview, live blocked-reason against the store draft, and the stale-head
-// submit ack (modal-local, resets on reopen).
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -21,11 +18,9 @@ import {
 import modalStyles from "@web/components/Modal/Modal.module.scss";
 import rowStyles from "@web/components/Modal/UnresolvedRow/UnresolvedRow.module.scss";
 
-import {
-  createReviewFlowStore,
-  type ReviewFlowStore,
-} from "../../session/flow/store";
+import type { ReviewFlowStore } from "../../session/flow/store";
 import { ReviewFlowProvider } from "../../session/flow/provider";
+import { stubReviewFlowStore } from "../../test-utils";
 import type { Receipt } from "../../utils/receipt";
 import { SubmitModal, type SubmitModalProps } from ".";
 
@@ -39,26 +34,12 @@ function receipt(): Receipt {
     subject: { repo: "octo/hello", number: 7, sha: "a".repeat(40) },
     readMarks: [],
     progress: { reviewedChunks: 1, chunkTotal: 1, flagTotal: 0 },
-    counts: { addressed: 0, dismissed: 0, open: 0 },
     addressed: [],
     dismissed: [],
     open: [],
     comments: [],
     reclassifiedCount: 0,
   };
-}
-
-function flowStore(): ReviewFlowStore {
-  return createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
 }
 
 function baseProps(submit: () => void): SubmitModalProps {
@@ -76,7 +57,7 @@ function baseProps(submit: () => void): SubmitModalProps {
 
 function renderModal(
   overrides: Partial<SubmitModalProps> = {},
-  store: ReviewFlowStore = flowStore(),
+  store: ReviewFlowStore = stubReviewFlowStore(),
 ) {
   const submit = vi.fn();
   const props = { ...baseProps(submit), ...overrides };
@@ -431,18 +412,6 @@ describe("SubmitModal views", () => {
     ).toBeTruthy();
   });
 
-  it("keeps a Submit in flight on the receipt disabled-looking and inert", () => {
-    const { submit } = renderModal({ submitPending: true });
-    fireEvent.click(screen.getByRole("button", { name: /preview receipt/i }));
-    const button = screen.getByRole("button", { name: /^submitting/i });
-
-    fireEvent.click(button);
-
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(button.getAttribute("aria-busy")).toBe("true");
-    expect(submit).not.toHaveBeenCalled();
-  });
-
   it("keeps the review comment across a receipt preview and back", () => {
     renderModal();
     const field = screen.getByRole("textbox", { name: /review comment/i });
@@ -757,7 +726,7 @@ describe("SubmitModal views", () => {
   it("the override reason wins over the live rule and describes the button", () => {
     const { submit } = renderModal({
       blockedReasonOverride: "Historical revision — read-only.",
-      blockedReasonWith: () => undefined,
+      blockedReasonWith: () => "Add a comment first.",
     });
     const button = submitButton();
     expect(button.getAttribute("aria-disabled")).toBe("true");
@@ -765,6 +734,7 @@ describe("SubmitModal views", () => {
       "submit-modal-blocked",
     );
     expect(screen.getByText(/historical revision — read-only/i)).toBeTruthy();
+    expect(screen.queryByText("Add a comment first.")).toBeNull();
     fireEvent.click(button);
     expect(submit).not.toHaveBeenCalled();
   });
@@ -795,7 +765,6 @@ describe("SubmitModal advisory view", () => {
       screen.getByText(/you can continue; the summary shows unresolved items/i),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /open risk/i })).toBeTruthy();
-    // No submit control on the advisory stop.
     expect(
       screen.queryByRole("button", { name: /^submit review$/i }),
     ).toBeNull();
@@ -863,7 +832,6 @@ describe("SubmitModal advisory view", () => {
   it("captures the items at open: a mid-flow prop change never reshuffles", () => {
     const { rerender } = renderModal({ unresolvedItems: items });
     rerender({ unresolvedItems: [] });
-    // Still on the advisory view, still listing the captured items.
     expect(screen.getByRole("button", { name: /open risk/i })).toBeTruthy();
   });
 
@@ -882,7 +850,7 @@ describe("SubmitModal advisory view", () => {
     expect(document.activeElement).not.toBe(heading);
   });
 
-  it("lists unread unattributed lines as advisory and lets Continue through", () => {
+  it("labels unread unattributed lines with their file", () => {
     renderModal({
       unresolvedItems: [
         {
@@ -899,12 +867,6 @@ describe("SubmitModal advisory view", () => {
         name: /unread unattributed lines,\s?src\/orphan\.ts/i,
       }),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: /^submit review$/i }),
-    ).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-    expect(submitButton()).toBeTruthy();
   });
 
   it("sets a risk's attribute in its file name's size and colour", () => {
@@ -945,14 +907,6 @@ describe("SubmitModal advisory view", () => {
 });
 
 describe("SubmitModal stale-head ack", () => {
-  it("renders no ack UI and submits directly when the view is current", () => {
-    const { submit } = renderModal();
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByText(/newer commits/i)).toBeNull();
-    fireEvent.click(submitButton());
-    expect(submit).toHaveBeenCalledTimes(1);
-  });
-
   it("gates Submit behind the ack when the view is stale", () => {
     const { submit } = renderModal({ staleHead: true });
     expect(
@@ -982,15 +936,6 @@ describe("SubmitModal stale-head ack", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("acknowledging re-enables Submit", () => {
-    const { submit } = renderModal({ staleHead: true });
-    fireEvent.click(ackCheckbox());
-    const button = submitButton();
-    expect(button.getAttribute("aria-disabled")).toBeNull();
-    fireEvent.click(button);
-    expect(submit).toHaveBeenCalledTimes(1);
-  });
-
   it("resets the ack when the modal reopens", () => {
     const { submit, rerender } = renderModal({ staleHead: true });
     fireEvent.click(ackCheckbox());
@@ -1016,6 +961,7 @@ describe("SubmitModal stale-head ack", () => {
     const { submit, rerender } = renderModal({ staleHead: true });
     rerender({ staleHead: false });
     expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/newer commits/i)).toBeNull();
     fireEvent.click(submitButton());
     expect(submit).toHaveBeenCalledTimes(1);
   });

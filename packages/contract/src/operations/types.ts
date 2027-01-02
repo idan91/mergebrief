@@ -1,7 +1,3 @@
-// The catalog's id vocabulary. Declaration sites reference these constants
-// instead of inline strings, and the router accepts ONLY the derived
-// unions, so an id outside the vocabulary is a compile error and adding an
-// operation starts here.
 import type {
   AccessLevel,
   AccessLevels,
@@ -68,7 +64,6 @@ export const ProductActionIds = {
   REQUEST_EXPLANATION: "request-explanation",
   PREVIEW_REVIEW: "preview-review",
   CONFIRM_REVIEW: "confirm-review",
-  SUBMIT_REVIEW: "submit-review",
   MARK_READY: "mark-ready",
   REGENERATE_BRIEF: "regenerate-brief",
   CREATE_INLINE_COMMENT: "create-inline-comment",
@@ -87,10 +82,6 @@ export const ProductActionIds = {
   REVOKE_SESSIONS: "revoke-sessions",
   UPLOAD_ATTACHMENT: "upload-attachment",
   PURGE_ATTACHMENTS: "purge-attachments",
-  // The Review Session writes. Declared here ahead of their routes because
-  // the Attention List's `clearedBy` names them: the vocabulary is what a
-  // client branches on, and an id it cannot resolve to a name is worse than
-  // one whose endpoint lands a PR later.
   CREATE_DRAFT_COMMENT: "create-draft-comment",
   UPDATE_DRAFT_COMMENT: "update-draft-comment",
   REANCHOR_DRAFT_COMMENT: "reanchor-draft-comment",

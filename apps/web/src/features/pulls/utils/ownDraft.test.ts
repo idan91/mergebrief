@@ -1,7 +1,3 @@
-// The own-draft derivation truth table. The state is derived at READ time
-// from two server-provided booleans, never stored, never self-declared. Both
-// must hold: someone else's draft and the viewer's own ready PR are both
-// plain reviewer views.
 import { describe, expect, it } from "vitest";
 import { appI18n } from "../../../i18n/I18nProvider";
 import { draftPolicyNotice, isOwnDraft } from "./ownDraft";
@@ -42,13 +38,11 @@ describe("draftPolicyNotice", () => {
 
   it("states the CONFIGURED damping window in minutes", () => {
     const notice = draftPolicyNotice(t, damped, ownDraft);
-    expect(notice).toEqual({ text: expect.stringContaining("15 minutes") });
+    expect(notice).toContain("15 minutes");
   });
 
   it("rounds sub-2-minute windows to 'about a minute'", () => {
     const notice = draftPolicyNotice(t, { debounceSeconds: 90 }, ownDraft);
-    expect(notice).toEqual({
-      text: expect.stringContaining("about a minute"),
-    });
+    expect(notice).toContain("about a minute");
   });
 });

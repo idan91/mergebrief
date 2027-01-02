@@ -68,7 +68,6 @@ const NO_PLACEMENTS: Record<InstanceConditionKind, ConditionPlacement> = {
 
 const NO_NAMES: NameListSetting = { include: [], exclude: [] };
 
-/** A block with no condition set and nothing typed. */
 export const EMPTY_DRAFT: TriggerConditionsDraft = {
   mode: TriggerModes.CONDITIONS,
   placements: NO_PLACEMENTS,

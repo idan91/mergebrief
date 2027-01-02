@@ -6,6 +6,7 @@ import type {
 } from "contract";
 import type { CommentAnchorKinds } from "types/comments";
 import type { BriefSpan } from "../../types";
+import type { SpanFlags, SpanSelection } from "../span/types";
 
 export interface ChunkMarks {
   readonly id:
@@ -74,6 +75,12 @@ export interface SessionOperation<Id extends ProductActionId> {
   readonly payload?: unknown;
 }
 
+/** The pull request a private write names, and the brief its span flags pick. */
+export interface PrivateWriteSelection {
+  readonly prNumber: number;
+  readonly selection: SpanSelection;
+}
+
 /** The three risk verbs `risk dismiss|address|reopen` send. */
 export type RiskOperationId =
   | typeof ProductActionIds.DISMISS_RISK
@@ -81,10 +88,7 @@ export type RiskOperationId =
   | typeof ProductActionIds.REOPEN_RISK;
 
 /** The flags every `risk` subcommand reads. */
-export interface RiskFlags {
-  payload?: string;
-  reason?: string;
-  revision?: string;
-  base?: string;
-  head?: string;
+export interface RiskFlags extends SpanFlags {
+  readonly payload?: string;
+  readonly reason?: string;
 }

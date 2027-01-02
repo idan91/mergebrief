@@ -13,6 +13,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   symlinkSync,
 } from "node:fs";
 import { createRequire, isBuiltin } from "node:module";
@@ -85,7 +86,7 @@ const CHECKED_FILES = {
   "packages/generators/src/harness/run.ts": [],
   // Resolved by package name, which the link beside the bundle answers.
   "packages/logging/src/tracing/import-hook.ts": [],
-  // Falls back to the `persistence` package, whose folder the image ships.
+  // Resolves the `persistence` package, whose folder the image ships.
   "packages/persistence/src/db/migrate.ts": [],
 };
 
@@ -191,6 +192,7 @@ function linkExternals(outDir, externals) {
     const link = join(outDir, "node_modules", packageName);
     mkdirSync(dirname(link), { recursive: true });
     const target = relative(dirname(link), installed);
+    rmSync(link, { force: true });
     symlinkSync(target, link);
   }
 }

@@ -7,11 +7,10 @@ import {
   useRef,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import type { RevisionEffect } from "brief-core/types";
 import { Button, ButtonSizes } from "@web/components/Button";
 import { useFileRows } from "../../../../../model/file-rows/useFileRows";
-import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import type { RevisionPresentation } from "../../../../../model/comparison/revision-explanation";
 import { Icon } from "@web/components/Icon";
 import {
@@ -33,7 +32,7 @@ import styles from "./SupportingCode.module.scss";
 
 export interface SupportingCodeProps {
   review?: EvidenceReview | undefined;
-  query: ComparisonQuery<string> | undefined;
+  query: UseQueryOptions<string> | undefined;
   view: RevisionPresentation;
   effect: RevisionEffect;
   headingId: string;

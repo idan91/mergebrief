@@ -1,12 +1,11 @@
 import type { FileRangeView } from "contract";
-import { RepoFileKinds } from "github";
 import type { Result } from "types/utils";
 import type { PullRequestAccess } from "../../../../access/types";
-import { parseOwnerAndName } from "../../utils";
+import { requireOwnerAndName } from "../../utils";
 import { FILE_BLOB_CACHE_TTL_MS, FILE_BLOB_MAX_BYTES } from "./consts";
 import {
   classifyFileReadFailure,
-  classifyRepoFile,
+  readServableText,
   sliceFileRange,
   splitFileLines,
 } from "./logic/file-range";
@@ -25,10 +24,7 @@ export async function readFileRange(
   access: PullRequestAccess,
   query: FileRangeQuery,
 ): Promise<Result<FileRangeView, FileRangeFailure>> {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return { ok: false, error: { kind: "not-found" } };
-  }
+  const repo = requireOwnerAndName(access.repoFullName);
 
   const cacheKey = buildFileBlobCacheKey({
     sessionTokenHash: access.session.sessionTokenHash,
@@ -51,16 +47,12 @@ export async function readFileRange(
     return { ok: false, error: classifyFileReadFailure(fetched.error) };
   }
 
-  const file = fetched.value;
-  const refused = classifyRepoFile(file);
-  if (refused !== undefined) {
-    return { ok: false, error: refused };
-  }
-  if (file.kind !== RepoFileKinds.FILE) {
-    return { ok: false, error: { kind: "file-absent" } };
+  const text = readServableText(fetched.value);
+  if (!text.ok) {
+    return text;
   }
 
-  const lines = splitFileLines(file.content);
+  const lines = splitFileLines(text.value);
   deps.fileCache.set(cacheKey, lines, now + FILE_BLOB_CACHE_TTL_MS, now);
   return { ok: true, value: sliceFileRange(lines, query) };
 }

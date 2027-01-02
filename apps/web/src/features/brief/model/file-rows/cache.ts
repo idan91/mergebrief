@@ -37,8 +37,7 @@ interface SliceableEntry extends ChunkRanges {
 /**
  * The entry with its `diff` sliced on first read and kept: a 3000-file brief
  * holds thousands of chunks and the page draws a few dozen, so neither the
- * parse nor the slice runs for a card nobody reads. A write replaces the
- * slice, as the remainder's own rows do.
+ * parse nor the slice runs for a card nobody reads.
  */
 function attachLazySlice<Entry extends SliceableEntry>(
   entry: Entry,
@@ -52,9 +51,6 @@ function attachLazySlice<Entry extends SliceableEntry>(
     get: () => {
       sliced ??= sliceChunkDiff(readFileRows(), entry);
       return sliced;
-    },
-    set: (next: DiffLine[] | undefined) => {
-      sliced = next;
     },
   });
   return lazy;

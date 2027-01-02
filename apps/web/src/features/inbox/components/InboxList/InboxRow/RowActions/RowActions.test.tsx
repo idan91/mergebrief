@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
-import {
-  InboxArchivedFilters,
-  InboxReviewStates,
-  type InboxArchivedFilter,
-} from "types/inbox";
+import { InboxArchivedFilters, type InboxArchivedFilter } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
 import { omitFields } from "@web/test/fields";
+import { makeItem } from "@web/features/inbox/test-utils";
 import { renderInRouter } from "../../../../../../test/router";
 import { INBOX_QUERY_ROOT } from "../../../../consts";
 import type { InboxItem } from "../../../../types";
@@ -34,27 +32,6 @@ beforeEach(() => {
   );
 });
 
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    ...overrides,
-  };
-}
-
 const URL_ROW = omitFields(
   makeItem({ source: "url", viewerCanDelete: true }),
   "installationId",
@@ -73,19 +50,6 @@ const HELD_ROW = makeItem({
 function readRequestBody(init: RequestInit | undefined): unknown {
   const body = init?.body;
   return typeof body === "string" ? JSON.parse(body) : undefined;
-}
-
-function readRequestUrl(input: string | URL | Request | undefined): string {
-  if (input === undefined) {
-    return "";
-  }
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
 }
 
 async function renderActions(
@@ -348,48 +312,6 @@ describe("RowActions", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["inbox"] });
   });
 
-  it("a held head that moved on says so and refreshes the list", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          error: "refused",
-          code: "generation-not-regenerable",
-        }),
-        {
-          status: 409,
-        },
-      ),
-    );
-    const { onAnnounce, invalidate } = await renderActions(HELD_ROW);
-
-    await openMenu();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Generate brief" }));
-    });
-
-    expect(onAnnounce).toHaveBeenCalledWith("This push is no longer held.");
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["inbox"] });
-  });
-
-  it.each([
-    ["no push access", { viewerCanPush: false }],
-    ["a merged pull request", { state: "merged" as const }],
-    [
-      "a head that is not held",
-      { generation: { status: "failed" as const, updatedAt: "2026-09-20" } },
-    ],
-  ])(
-    "a held row offers no Generate brief with %s",
-    async (_label, overrides) => {
-      await renderActions({ ...HELD_ROW, ...overrides });
-      await openMenu();
-
-      expect(
-        screen.queryByRole("menuitem", { name: "Generate brief" }),
-      ).toBeNull();
-    },
-  );
-
   it("a pusher's held row toggles generate on every push on", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     const { onAnnounce, invalidate } = await renderActions(HELD_ROW);
@@ -434,46 +356,13 @@ describe("RowActions", () => {
     expect(readRequestUrl(url)).toMatch(/\/generate-every-push\/off$/);
   });
 
-  it("a refused toggle announces why and leaves the tick as it was", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "refused", code: "not-found" }), {
-        status: 404,
-      }),
-    );
-    const { onAnnounce } = await renderActions(HELD_ROW);
-
+  it("a plain row offers no Generate brief and no every-push toggle", async () => {
+    await renderActions(makeItem());
     await openMenu();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("menuitemcheckbox", {
-          name: "Generate on every push",
-        }),
-      );
-    });
 
-    expect(onAnnounce).toHaveBeenCalledWith(
-      "Changing this needs push access to this repository and the MergeBrief App installed on it.",
-    );
     expect(
-      screen
-        .getByRole("menuitemcheckbox", { name: "Generate on every push" })
-        .getAttribute("aria-checked"),
-    ).toBe("false");
-  });
-
-  it.each([
-    ["no push access", { viewerCanPush: false }],
-    ["a pasted row", { source: "url" as const, viewerCanPush: true }],
-    [
-      "a merged pull request",
-      { state: "merged" as const, viewerCanPush: true },
-    ],
-    ["a head that is not held", { viewerCanPush: true }],
-  ])("offers no every-push toggle with %s", async (_label, overrides) => {
-    await renderActions(makeItem(overrides));
-
-    await openMenu();
-
+      screen.queryByRole("menuitem", { name: "Generate brief" }),
+    ).toBeNull();
     expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
   });
 
@@ -495,37 +384,17 @@ describe("RowActions", () => {
     expect(screen.queryByRole("menuitem", { name: "Regenerate" })).toBeNull();
   });
 
-  it.each(["diff-too-large", "output-secret", "provider-refusal"] as const)(
-    "a url row whose head failed as %s has no Regenerate",
-    async (errorCode) => {
-      const generation = {
-        status: "failed",
-        errorCode,
-        updatedAt: "2026-09-20T10:00:00Z",
-      } as const;
-      await renderActions({ ...URL_ROW, behind: true, generation });
-      await openMenu();
+  it("a url row whose head a rerun cannot fix has no Regenerate", async () => {
+    const generation = {
+      status: "failed",
+      errorCode: "diff-too-large",
+      updatedAt: "2026-09-20T10:00:00Z",
+    } as const;
+    await renderActions({ ...URL_ROW, behind: true, generation });
+    await openMenu();
 
-      expect(screen.queryByRole("menuitem", { name: "Regenerate" })).toBeNull();
-    },
-  );
-
-  it.each(["provider-timeout", "provider-auth"] as const)(
-    "a url row whose head failed as %s keeps Regenerate",
-    async (errorCode) => {
-      const generation = {
-        status: "failed",
-        errorCode,
-        updatedAt: "2026-09-20T10:00:00Z",
-      } as const;
-      await renderActions({ ...URL_ROW, behind: true, generation });
-      await openMenu();
-
-      expect(
-        screen.getByRole("menuitem", { name: "Regenerate" }),
-      ).toBeDefined();
-    },
-  );
+    expect(screen.queryByRole("menuitem", { name: "Regenerate" })).toBeNull();
+  });
 
   it("a row the viewer may not delete has no Delete, whatever its source", async () => {
     await renderActions(

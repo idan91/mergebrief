@@ -89,11 +89,6 @@ function classifyGitHubRefusal(
   }
 }
 
-/**
- * The GitHub rotation shared by both channels: decrypt the stored refresh
- * token, exchange it, seal the rotated pair. Returns the grant patch plus the
- * rotated plaintext access token for immediate use.
- */
 async function rotateGitHubTokens(
   deps: AuthRouteDeps,
   oauthApp: GitHubOAuthApp,
@@ -160,10 +155,7 @@ async function confirmReferentLive(
       grant.refreshExpiresAt,
     );
     if (touched === 0) {
-      return {
-        code: RefreshErrorCodes.NOT_FOUND,
-        message: "session not found",
-      };
+      return { code: RefreshErrorCodes.NOT_FOUND };
     }
     return undefined;
   }
@@ -179,10 +171,7 @@ async function confirmReferentLive(
     evt: "token.refresh.fail",
     reviewerId: String(session.reviewerId),
   });
-  return {
-    code: RefreshErrorCodes.REFRESH_FAILED,
-    message: "refresh failed; re-authentication required",
-  };
+  return { code: RefreshErrorCodes.REFRESH_FAILED };
 }
 
 /**
@@ -220,10 +209,7 @@ async function refuseUnlistedRotation(
       code: revoked.error.code,
     });
   }
-  return {
-    code: RefreshErrorCodes.GRANT_DEAD,
-    message: "the account is not allowed on this instance",
-  };
+  return { code: RefreshErrorCodes.GRANT_DEAD };
 }
 
 /**
@@ -299,13 +285,7 @@ export async function refreshSessionToken(
   if (!refreshed.ok) {
     // The grant's last referent was deleted concurrently; nothing to clean up.
     if (refreshed.error.code === GrantAuthErrorCodes.NOT_FOUND) {
-      return {
-        ok: false,
-        error: {
-          code: RefreshErrorCodes.NOT_FOUND,
-          message: "grant not found",
-        },
-      };
+      return { ok: false, error: { code: RefreshErrorCodes.NOT_FOUND } };
     }
     if (refreshed.error.code === GrantAuthErrorCodes.LOCK_TIMEOUT) {
       return answerRotationFailure(

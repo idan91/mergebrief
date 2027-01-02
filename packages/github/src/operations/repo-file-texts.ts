@@ -16,7 +16,6 @@ import { runWithinDeadline } from "./deadline";
 import { readPartialData } from "./partial-data";
 import type { RepositoryRef } from "./pull-request/types";
 
-/** Files per call. */
 export const REPO_FILE_TEXTS_PAGE_SIZE = 100;
 
 /**

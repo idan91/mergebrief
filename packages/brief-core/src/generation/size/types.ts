@@ -17,7 +17,6 @@ export interface CallPlan {
   readonly kind: CallPlanKind;
   readonly estimatedDiffTokens: number;
   readonly hunkCount: number;
-  readonly forced: boolean;
 }
 
 /** What GitHub's pull request read says about a diff before it is fetched. */

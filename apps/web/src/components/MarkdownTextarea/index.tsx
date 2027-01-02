@@ -22,13 +22,13 @@ import { ATTACHMENT_BRANCH, AttachmentMediaTypes } from "contract";
 import { IconButton } from "../IconButton";
 import { Markdown } from "../Markdown";
 import { ScreenReaderOnly } from "../ScreenReaderOnly";
+import { resolveNextIndex } from "../Tabs/utils";
 import { ToolbarIcons } from "./icons";
 import { MentionList } from "./MentionList";
 import { useMarkdownTextareaFacade } from "./useMarkdownTextareaFacade";
 import {
   MarkdownTextareaModes,
   type MarkdownTextareaMode,
-  type MentionCandidate,
   MentionListLayouts,
   type MentionListLayout,
   type MentionSuggestions,
@@ -56,8 +56,6 @@ export interface MarkdownTextareaProps {
   ariaInvalid?: boolean;
   /** id of the error/hint element associated with the textarea. */
   describedBy?: string | undefined;
-  /** Blur hook for consumers that persist drafts on focus loss. */
-  onBlur?: (() => void) | undefined;
   /**
    * Primary action for Cmd/Ctrl+Enter. The consumer's own submit guards
    * (empty body, pending, over-cap) apply, this only routes the shortcut.
@@ -68,17 +66,10 @@ export interface MarkdownTextareaProps {
   /** Enables the Insert-suggestion action, pre-filled with this text. */
   suggestionSeed?: string | undefined;
   /**
-   * Candidate pool for `@`-mention autocomplete; empty/absent disables it.
-   * The pool is injected, the component never fetches. Pool order IS the
-   * ranking: the hook prefix-filters in array order and caps the list.
-   * Unused when `mentionSuggestions` is present.
-   */
-  mentionCandidates?: readonly MentionCandidate[] | undefined;
-  /**
    * The caller's answer to the query reported through
-   * `onMentionQueryChange`, shown as given (capped, never filtered). Its
-   * presence puts the list in the caller's hands; see `MentionSuggestions`
-   * for what `query` and `pending` promise.
+   * `onMentionQueryChange`, shown as given (capped, never filtered). Absent
+   * turns `@`-mentions off; see `MentionSuggestions` for what `query` and
+   * `pending` promise.
    */
   mentionSuggestions?: MentionSuggestions | undefined;
   /**
@@ -112,7 +103,6 @@ export interface MarkdownTextareaProps {
 }
 
 const ATTACH_ACCEPT = Object.values(AttachmentMediaTypes).join(",");
-const EMPTY_CANDIDATES: readonly MentionCandidate[] = [];
 
 const MODES: MarkdownTextareaMode[] = Object.values(MarkdownTextareaModes);
 const MODE_LABEL_KEYS: Record<MarkdownTextareaMode, TranslationKey> = {
@@ -160,11 +150,9 @@ export function MarkdownTextarea({
   ariaBusy = false,
   ariaInvalid = false,
   describedBy,
-  onBlur,
   onSubmit,
   onEscape,
   suggestionSeed,
-  mentionCandidates,
   mentionSuggestions,
   onMentionQueryChange,
   mentionListLayout = MentionListLayouts.IN_FLOW,
@@ -187,8 +175,7 @@ export function MarkdownTextarea({
   const baseId = useId();
   const mentions = useMentionAutocomplete({
     value,
-    onChange,
-    candidates: mentionCandidates ?? EMPTY_CANDIDATES,
+    onChange: facade.onWriterChange,
     suggestions: mentionSuggestions,
     onQueryChange: onMentionQueryChange,
     readOnly,
@@ -219,16 +206,8 @@ export function MarkdownTextarea({
 
   const onTablistKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = MODES.indexOf(facade.mode);
-    let next = index;
-    if (event.key === "ArrowRight") {
-      next = (index + 1) % MODES.length;
-    } else if (event.key === "ArrowLeft") {
-      next = (index - 1 + MODES.length) % MODES.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = MODES.length - 1;
-    } else {
+    const next = resolveNextIndex(event.key, index, MODES.length);
+    if (next === -1) {
       return;
     }
     event.preventDefault();
@@ -264,16 +243,8 @@ export function MarkdownTextarea({
       (button) => button === document.activeElement,
     );
     const index = current === -1 ? toolbarTabStop : current;
-    let next = index;
-    if (event.key === "ArrowRight") {
-      next = (index + 1) % buttons.length;
-    } else if (event.key === "ArrowLeft") {
-      next = (index - 1 + buttons.length) % buttons.length;
-    } else if (event.key === "Home") {
-      next = 0;
-    } else if (event.key === "End") {
-      next = buttons.length - 1;
-    } else {
+    const next = resolveNextIndex(event.key, index, buttons.length);
+    if (next === -1) {
       return;
     }
     event.preventDefault();
@@ -341,8 +312,6 @@ export function MarkdownTextarea({
 
   return (
     <div
-      // Group role names the editor region for SR users; the keydown is a
-      // composite-widget shortcut scope, not a keyboard-only interaction.
       aria-label={t("shell.ariaLabelMarkdownEditor")}
       className={styles["markdownTextarea"]}
       data-roomy={roomy || undefined}
@@ -450,13 +419,10 @@ export function MarkdownTextarea({
             ref={attachTextarea}
             suppressHydrationWarning
             value={value}
-            onBlur={() => {
-              mentions.onBlur();
-              onBlur?.();
-            }}
+            onBlur={mentions.onBlur}
             onChange={(event) => {
               mentions.onCaretMove(event.target.selectionStart);
-              onChange(event.target.value);
+              facade.onWriterChange(event.target.value);
             }}
             onKeyDown={(event) => {
               // The open popup owns navigation/accept/dismiss keys; every

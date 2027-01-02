@@ -224,24 +224,6 @@ describe("approvePullRequestTrigger", () => {
     expect(approved?.triggerApprovedAt).toBeInstanceOf(Date);
     expect(again?.triggerApprovedBy).toBe(GATE_REVIEWER);
     expect(again?.triggerApprovedAt).toEqual(approved?.triggerApprovedAt);
-  });
-
-  it("writes nothing on a PR already approved", async () => {
-    const first = await trigger({ requiresTriggerApproval: true });
-    const approved = await approveTestTrigger(
-      shared.handle,
-      GATE_CTX,
-      first.pullRequest.id,
-      GATE_REVIEWER,
-    );
-
-    const again = await approveTestTrigger(
-      shared.handle,
-      GATE_CTX,
-      first.pullRequest.id,
-      brandWith(isReviewerId, 4242n),
-    );
-
     expect(again?.rowVersion).toBe(approved?.rowVersion);
     expect(again?.updatedAt).toEqual(approved?.updatedAt);
   });
@@ -277,21 +259,6 @@ describe("pull_request trigger approval shape", () => {
 });
 
 describe("generationProjection.markAwaitingTrigger", () => {
-  it("moves a pending row to awaiting-trigger without an attempt", async () => {
-    const first = await trigger();
-    const projection = createGenerationProjection(shared.handle, GATE_CTX);
-    const target = makeBriefTarget(first.pullRequest.id, GATE_HEAD_SHA);
-
-    const marked = await projection.markAwaitingTrigger(target);
-
-    if (!marked.ok) {
-      throw new Error(marked.error.message);
-    }
-    expect(marked.value.status).toBe(GenerationStatuses.AWAITING_TRIGGER);
-    expect(marked.value.attempts).toBe(readGeneration(first).attempts);
-    expect(marked.value.phase).toBeNull();
-  });
-
   it("refuses a row a live lease holds", async () => {
     const first = await trigger();
     const projection = createGenerationProjection(shared.handle, GATE_CTX);

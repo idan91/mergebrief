@@ -14,7 +14,6 @@ import { buildFailedNote, buildFailureLine } from "../../../../failed-head";
 import { deriveGenerationWait } from "@web/utils/generation-wait";
 import { GenerationWaits } from "@web/utils/generation-wait/types";
 import { isNoLongerOpen } from "../../../../../../utils/pr-state";
-import { hasStoredHeadBrief } from "../../../../../../utils/briefRouteState";
 import { LatestPushStates, type LatestPushState } from "./types";
 
 /** The latest push's states whose chip offers a run the route may take. */
@@ -45,7 +44,7 @@ export function readLatestPushState(
 ): LatestPushState | undefined {
   const status = meta.generation?.status;
   const offersRun = status !== undefined && OFFER_STATUSES.has(status);
-  const covered = offersRun ? meta.briefAvailable : hasStoredHeadBrief(meta);
+  const covered = offersRun ? meta.briefAvailable : meta.headBriefStored;
   if (covered) {
     return undefined;
   }
@@ -102,7 +101,7 @@ export function buildCappedPushDetail(
   if (units !== undefined && isPastDailyCap(units)) {
     const closed = appInstalled && isNoLongerOpen(prState);
     return closed
-      ? t("pulls.failed.notOpenNote")
+      ? t("pulls.notOpenCopy")
       : buildPastCapPushLines(t, units).join(" ");
   }
   const resumeLine = readCapResumeLine(t, readCapReset(cappedAt, now));
@@ -114,7 +113,7 @@ export function buildCappedPushDetail(
     return `${resume} ${t("pulls.latestPush.capped.repasteNote")}`;
   }
   if (isNoLongerOpen(prState)) {
-    return t("pulls.failed.notOpenNote");
+    return t("pulls.notOpenCopy");
   }
   return `${resume} ${t("pulls.latestPush.capped.nextPush")}`;
 }

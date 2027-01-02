@@ -1,12 +1,7 @@
 import { useTranslation } from "react-i18next";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { ReviewComment } from "@web/features/review/utils";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
 import type { BriefViewStore } from "../store";
@@ -101,83 +96,66 @@ export function useMarkReadyBatch(
   // passive effects flush reads the same render that stopped its batch. A
   // Brief switch swaps the live region with the store; a stopped batch still
   // reports the posts it made on the page now in view.
-  const latest = useRef<BatchStopSignals>({
+  const latest = useCommittedRef<BatchStopSignals>({
     ownDraftActive,
     markReadyAvailable,
     viewStore,
     announce,
   });
-  useLayoutEffect(() => {
-    latest.current = {
-      ownDraftActive,
-      markReadyAvailable,
-      viewStore,
-      announce,
-    };
-  });
 
-  const runMarkReadyBatch = useCallback(
-    async (drafts: readonly ReviewComment[]) => {
-      const total = drafts.length;
-      const token = startMarkReadyBatch(total);
-      if (token === undefined) {
+  async function runMarkReadyBatch(
+    drafts: readonly ReviewComment[],
+  ): Promise<void> {
+    const total = drafts.length;
+    const token = startMarkReadyBatch(total);
+    if (token === undefined) {
+      return;
+    }
+
+    let posted = 0;
+    for (const draft of drafts) {
+      advanceMarkReadyBatch(token, posted + 1);
+      // Sequential BY DESIGN: a stop must land before the next outward
+      // write and before mark-ready, Promise.all would defeat it.
+      // oxlint-disable-next-line no-await-in-loop
+      const outcome = await postDraft(draft, true);
+      if (outcome === PostDraftOutcomes.POSTED) {
+        posted += 1;
+      }
+      const current = isCurrentMarkReadyBatch(
+        viewStore.getState().markReadyFlow,
+        token,
+      );
+      if (!current) {
+        const signals = latest.current;
+        const reason = deriveMarkReadyStopReason({
+          briefLeft: signals.viewStore !== viewStore,
+          ownDraftActive: signals.ownDraftActive,
+          markReadyAvailable: signals.markReadyAvailable,
+        });
+        const stop: MarkReadyBatchStop = { reason, posted, total };
+        if (outcome !== PostDraftOutcomes.POSTED) {
+          stop.cause = outcome;
+        }
+        signals.announce(composeMarkReadyStopCopy(t, stop));
+        setBatchStopRescue(true);
         return;
       }
-
-      let posted = 0;
-      for (const draft of drafts) {
-        advanceMarkReadyBatch(token, posted + 1);
-        // Sequential BY DESIGN: a stop must land before the next outward
-        // write and before mark-ready, Promise.all would defeat it.
-        // oxlint-disable-next-line no-await-in-loop
-        const outcome = await postDraft(draft, true);
-        if (outcome === PostDraftOutcomes.POSTED) {
-          posted += 1;
-        }
-        const current = isCurrentMarkReadyBatch(
-          viewStore.getState().markReadyFlow,
-          token,
+      if (outcome !== PostDraftOutcomes.POSTED) {
+        closeMarkReadyGate();
+        // Per-comment copy is suppressed for the batch, so this summary
+        // is the run's only live-region write.
+        latest.current.announce(
+          markReadyBatchFailureCopy(t, posted, total, outcome),
         );
-        if (!current) {
-          const signals = latest.current;
-          const reason = deriveMarkReadyStopReason({
-            briefLeft: signals.viewStore !== viewStore,
-            ownDraftActive: signals.ownDraftActive,
-            markReadyAvailable: signals.markReadyAvailable,
-          });
-          const stop: MarkReadyBatchStop = { reason, posted, total };
-          if (outcome !== PostDraftOutcomes.POSTED) {
-            stop.cause = outcome;
-          }
-          signals.announce(composeMarkReadyStopCopy(t, stop));
-          setBatchStopRescue(true);
-          return;
-        }
-        if (outcome !== PostDraftOutcomes.POSTED) {
-          closeMarkReadyGate();
-          // Per-comment copy is suppressed for the batch, so this summary
-          // is the run's only live-region write.
-          latest.current.announce(
-            markReadyBatchFailureCopy(t, posted, total, outcome),
-          );
-          setBatchStopRescue(true);
-          return;
-        }
+        setBatchStopRescue(true);
+        return;
       }
+    }
 
-      closeMarkReadyGate();
-      markReady();
-    },
-    [
-      advanceMarkReadyBatch,
-      closeMarkReadyGate,
-      markReady,
-      postDraft,
-      startMarkReadyBatch,
-      t,
-      viewStore,
-    ],
-  );
+    closeMarkReadyGate();
+    markReady();
+  }
 
   return { runMarkReadyBatch };
 }

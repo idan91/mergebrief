@@ -51,12 +51,7 @@ export function DismissModal({
       {/* Conditionally rendered (not CSS-toggled) so its appearance is a DOM
           change role="alert" announces; visible timing is unchanged. */}
       {warned ? (
-        <div
-          className={styles["warn"]}
-          data-state="visible"
-          id={warningId}
-          role="alert"
-        >
+        <div className={styles["warn"]} id={warningId} role="alert">
           {t("review.dismiss.thinWarning")}
         </div>
       ) : null}

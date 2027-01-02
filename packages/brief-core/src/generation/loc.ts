@@ -124,18 +124,6 @@ export function mergeChangedFiles(
   return changedByFile;
 }
 
-function indexChanged(
-  files: RevisionChangeFile[],
-): Map<string, { added: LineRange[]; removed: LineRange[] }> {
-  const merged = [...mergeChangedFiles(files).values()];
-  return new Map(
-    merged.map((f) => [
-      f.file,
-      { added: normalize(f.addedRanges), removed: normalize(f.removedRanges) },
-    ]),
-  );
-}
-
 /**
  * Populate each chunk's `loc` as |chunk ranges ∩ the diff's changed lines|;
  * ranges spilling past the real change clamp to it, and a file absent from the
@@ -145,7 +133,7 @@ export function deriveChunkLoc<C extends ChunkRanges>(
   chunks: C[],
   changedFiles: RevisionChangeFile[],
 ): (C & { loc: LocCount })[] {
-  const byFile = indexChanged(changedFiles);
+  const byFile = mergeChangedFiles(changedFiles);
   return chunks.map((chunk) => {
     const changed = byFile.get(chunk.file);
     if (changed === undefined) {
@@ -154,9 +142,11 @@ export function deriveChunkLoc<C extends ChunkRanges>(
     return {
       ...chunk,
       loc: {
-        added: countLines(intersectRanges(chunk.addedRanges, changed.added)),
+        added: countLines(
+          intersectRanges(chunk.addedRanges, changed.addedRanges),
+        ),
         deleted: countLines(
-          intersectRanges(chunk.removedRanges, changed.removed),
+          intersectRanges(chunk.removedRanges, changed.removedRanges),
         ),
       },
     };
@@ -187,14 +177,6 @@ export function deriveUnattributed(
     }
     return [{ file: file.file, addedRanges, removedRanges }];
   });
-}
-
-/** Total added/deleted lines an unattributed remainder holds. */
-export function unattributedTotals(files: UnattributedFile[]): LocCount {
-  return {
-    added: files.reduce((sum, f) => sum + countLines(f.addedRanges), 0),
-    deleted: files.reduce((sum, f) => sum + countLines(f.removedRanges), 0),
-  };
 }
 
 /**
@@ -313,7 +295,7 @@ export function crossCheckFileTotals(
   return issues;
 }
 
-/** Whole-diff added/deleted totals: the header/core numbers. */
+/** Added and deleted totals of a file list: the whole diff, or its unattributed remainder. */
 export function diffLocTotals(changedFiles: RevisionChangeFile[]): LocCount {
   return {
     added: changedFiles.reduce((sum, f) => sum + countLines(f.addedRanges), 0),

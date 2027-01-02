@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-// The in-flow conversation section: verdict strip + digest over canned query
-// data. Pins the a11y contract (disclosure buttons carry aria-expanded),
-// expansion surviving refetch, the specific error states, the empty state,
-// and the reconciliation flip.
-import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -16,19 +11,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  buildBriefViewModel,
-  type Brief,
-  type BriefChunk,
-} from "@web/features/brief/model";
 import { type ReviewComment } from "@web/features/review/utils";
-import {
-  createReviewFlowStore,
-  ReviewSessionProvider,
-  ReviewFlowProvider,
-  useReviewSessionActions,
-  type ReviewSessionActions,
-} from "@web/features/review/session";
+import { ReviewFlowProvider } from "@web/features/review/session";
+import { stubReviewFlowStore } from "@web/features/review/test-utils";
 import type { ConversationResult } from "../../queries";
 import {
   CommentAnchorKinds,
@@ -38,6 +23,7 @@ import {
   ThreadSubjectTypes,
 } from "types";
 import { UnknownValues } from "@web/utils/open-enum/types";
+import { stubChunk } from "../../test-utils";
 import type { PrConversation } from "../../types";
 import {
   parseConversationFilter,
@@ -91,26 +77,6 @@ afterEach(() => {
 /** The composer's durable draft, read where it actually lives. */
 function getReplyDraft(threadId: number): string | null {
   return sessionStorage.getItem(`mergebrief.replyDraft.${threadId}`);
-}
-
-const BRIEF_ID = "db:42:7:base:head";
-
-function chunk(id: string, file: string): BriefChunk {
-  return {
-    id,
-    changeGroupId: "g1",
-    file,
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [
-      { kind: "ctx", content: "a", oldLine: 9, newLine: 9 },
-      { kind: "add", content: "b", newLine: 10 },
-    ],
-  } as BriefChunk;
 }
 
 function conversation(): PrConversation {
@@ -197,43 +163,6 @@ function plan(results: ConversationResult[]): ConversationPlan {
   };
 }
 
-const providerBrief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunk("c1", "src/a.ts")],
-  concernView: [],
-};
-const providerModel = buildBriefViewModel(providerBrief);
-
-/** Live handle into the session store's actions. */
-interface SessionTap {
-  actions: ReviewSessionActions | undefined;
-}
-
-function SessionTapProbe({ tap }: { tap: SessionTap }) {
-  tap.actions = useReviewSessionActions();
-  return null;
-}
-
 function renderSection(
   overrides: Partial<ConversationSectionProps> & {
     plan: ConversationPlan;
@@ -247,23 +176,13 @@ function renderSection(
   });
   // The reply composer reads announce from the ReviewFlow store, wrap the
   // real action so copy is observable as a call.
-  const flowStore = createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
+  const flowStore = stubReviewFlowStore();
   const announce = vi.fn(flowStore.getState().actions.announce);
   flowStore.setState({
     actions: { ...flowStore.getState().actions, announce },
   });
-  const tap: SessionTap = { actions: undefined };
   const props: ConversationSectionProps = {
-    chunks: [chunk("c1", "src/a.ts")],
+    chunks: [stubChunk()],
     localComments: [],
     submittedReviewIds: [],
     jumpToChunk: vi.fn(),
@@ -276,12 +195,9 @@ function renderSection(
   };
   const ui = (current: ConversationSectionProps | null) => (
     <QueryClientProvider client={client}>
-      <ReviewSessionProvider briefId={BRIEF_ID} model={providerModel}>
-        <ReviewFlowProvider store={flowStore}>
-          <SessionTapProbe tap={tap} />
-          {current === null ? null : <ConversationSection {...current} />}
-        </ReviewFlowProvider>
-      </ReviewSessionProvider>
+      <ReviewFlowProvider store={flowStore}>
+        {current === null ? null : <ConversationSection {...current} />}
+      </ReviewFlowProvider>
     </QueryClientProvider>
   );
   if (replyDrafts !== undefined) {
@@ -290,9 +206,7 @@ function renderSection(
     }
   }
   const view = render(ui(props));
-  // Unmounts ONLY the section: the probe stays mounted, so the composer's
-  // unmount write to the store is observable, which it would not be if the
-  // whole tree (the store with it) went away.
+  // Unmounts ONLY the section, so the stores around it stay mounted.
   const unmountSection = () => {
     act(() => {
       view.rerender(ui(null));
@@ -303,9 +217,7 @@ function renderSection(
   return {
     client,
     props,
-    view,
     announce,
-    tap,
     unmountSection,
     openSection,
     closeSection,
@@ -631,12 +543,8 @@ describe("ConversationSection", () => {
     fireEvent.click(row);
     expect(row.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Jump to comment" }));
-    // The jump carries the thread's diff-row target so the page can land on
-    // the comment's row, not the chunk top (post-smoke fix).
-    expect(props.jumpToChunk).toHaveBeenCalledWith("c1", {
-      rowId: "c1:1",
-      threadId: 9001,
-    });
+    // The thread lets the page land on the comment's row, not the chunk top.
+    expect(props.jumpToChunk).toHaveBeenCalledWith("c1", { threadId: 9001 });
   });
 
   it("keeps expansion across a refetch from state, not entry path", async () => {
@@ -897,6 +805,35 @@ describe("ConversationSection", () => {
     expect(screen.getByText(/beyond the budget/)).toBeDefined();
   });
 
+  it("reveals hidden threads and comments behind one button", async () => {
+    const base = conversation();
+    const thread = base.threads[0]!;
+    const threads = Array.from({ length: 60 }, (_, index) => ({
+      ...thread,
+      rootCommentId: 20_000 + index,
+      path: "src/not-in-brief.ts",
+      comments: [{ ...thread.comments[0]!, commentId: 20_000 + index }],
+    }));
+    const prComments = Array.from({ length: 5 }, (_, index) => ({
+      commentId: 30_000 + index,
+      author: { login: "carol", isBot: false },
+      body: "beyond the budget",
+      createdAt: "2026-07-02T09:00:00Z",
+      url: "https://example.test/i/30000",
+    }));
+    const payload: PrConversation = { ...base, threads, prComments };
+    renderSection({ plan: plan([{ kind: "ready", conversation: payload }]) });
+    await screen.findAllByRole("button", { name: /This null check/ });
+
+    const [more, ...others] = screen.getAllByRole("button", { name: /^Show/ });
+    expect(more?.textContent).toBe("Show 15 more");
+    expect(others).toEqual([]);
+
+    fireEvent.click(more!);
+    expect(screen.getAllByText(/beyond the budget/)).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /^Show/ })).toBeNull();
+  });
+
   it("flips drafts the reconciliation proved posted", async () => {
     const localDraft: ReviewComment = {
       id: "ghost-draft",
@@ -937,7 +874,6 @@ describe("ConversationSection", () => {
     await waitFor(() =>
       expect(props.markCommentsSubmitted).toHaveBeenCalledWith(["ghost-draft"]),
     );
-    // The own thread carries the "Yours" tag.
     expect(screen.getByText("Yours")).toBeDefined();
   });
 });
@@ -978,7 +914,6 @@ describe("thread resolution wiring", () => {
     const setResolved = vi.fn(async () => ({
       kind: "done" as const,
       resolved: true,
-      alreadyInTargetState: false,
     }));
     const refreshed = conversation();
     const resolved = { ...refreshed.threads[0]!, isResolved: true };
@@ -1004,9 +939,7 @@ describe("thread resolution wiring", () => {
     await screen.findByRole("button", { name: /Unresolve/ });
     expect(row.getAttribute("aria-expanded")).toBe("true");
     await waitFor(() =>
-      expect((planQueryCalls.count as () => number)()).toBeGreaterThanOrEqual(
-        2,
-      ),
+      expect(planQueryCalls.count()).toBeGreaterThanOrEqual(2),
     );
   });
 });
@@ -1025,7 +958,6 @@ describe("ReplyComposer", () => {
     await waitFor(() =>
       expect(props.plan.postReply).toHaveBeenCalledWith(9001, "a follow-up"),
     );
-    // The durable draft clears on the commit point.
     await waitFor(() => expect(getReplyDraft(9001)).toBeNull());
     expect(announce).toHaveBeenCalledWith(
       "Reply posted to GitHub under your account.",
@@ -1033,9 +965,7 @@ describe("ReplyComposer", () => {
     // The post-success refetch is the evict-on-write round trip: the query
     // must run again (two fetches total).
     await waitFor(() =>
-      expect((planQueryCalls.count as () => number)()).toBeGreaterThanOrEqual(
-        2,
-      ),
+      expect(planQueryCalls.count()).toBeGreaterThanOrEqual(2),
     );
   });
 });
@@ -1052,7 +982,6 @@ describe("disclosure and focus behaviour", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     const twist = toggle.querySelector('[data-icon="caret-down"]');
     expect(twist?.getAttribute("data-rotation")).toBe("270");
-    // Collapsed: the digest is hidden, the summary is not.
     expect(screen.queryByText("Changes requested")).toBeNull();
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledTimes(1);
@@ -1071,10 +1000,6 @@ describe("disclosure and focus behaviour", () => {
     expect(getReplyDraft(9001)).toBe("typed at the chunk twin");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Outdated-thread revision jump.
-// ---------------------------------------------------------------------------
 
 function outdatedHumanConversation(anchorSha: string): PrConversation {
   return {

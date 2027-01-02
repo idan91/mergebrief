@@ -6,7 +6,6 @@ import type { RetentionActionId } from "../../../writes";
 /** A retention window in whole days, or `null` to keep rows forever. */
 export type RetentionDays = number | null;
 
-/** One retention window's row: the key it edits, the save it sends, its floor, the windows its menu offers, and its words. */
 export interface RetentionSpec {
   readonly configKey: InstanceConfigKey;
   readonly actionId: RetentionActionId;

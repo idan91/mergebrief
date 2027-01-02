@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Full regeneration's row through the Instance panel that mounts it: the
-// real save and its dialogs over a stubbed server.
 import {
   act,
   fireEvent,
@@ -8,7 +6,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
@@ -90,9 +87,6 @@ describe("the full regeneration row", () => {
     const [save] = listSaves(server, buildKnobPath(KEY));
     expect(save?.body).toEqual({ value: "on-model-swap", readRevision: "12" });
     expect(save?.passphrase).toBeUndefined();
-    expect(server.sent).not.toContainEqual(
-      expect.objectContaining({ headers: SETTINGS_PASSPHRASE_HEADER }),
-    );
   });
 
   it("puts the saved word back on Cancel", async () => {

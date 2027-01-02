@@ -55,7 +55,6 @@ const callbackQuerySchema = z.object({
   state: z.string().min(1),
 });
 
-/** Mountable oauth route; deps injected so tests pass a PGlite handle + stubs. */
 export function oauthRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
   const app = new Hono<AuthzEnv>();
   const oauthApp = createOAuthApp({
@@ -80,7 +79,7 @@ export function oauthRoute(deps: AuthRouteDeps): Hono<AuthzEnv> {
     });
     storeReturnTo(c);
     storeSignInWindow(c);
-    const { url } = buildAuthorizationUrl(oauthApp, {
+    const url = buildAuthorizationUrl(oauthApp, {
       state,
       redirectUrl: `${deps.auth.publicBaseUrl}/api/auth/github/callback`,
     });

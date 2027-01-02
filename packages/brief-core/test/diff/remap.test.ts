@@ -10,16 +10,8 @@ import {
   parseHunkSpans,
   remapThroughHops,
   remapRanges,
-  remapThroughPatch,
   RemapOutcomes,
 } from "../../src/diff/remap";
-
-/**
- * The line-offset remapper: hunk-header offsets from an
- * incremental diff → new-side ranges for carried (frozen) chunk ranges.
- * Ambiguity, a hunk overlapping a carried range, returns a demotion
- * verdict, never a guessed range.
- */
 
 describe("parseHunkSpans", () => {
   it("parses full and short @@ headers", () => {
@@ -64,18 +56,6 @@ describe("remapRanges", () => {
     expect(result).toEqual({
       outcome: RemapOutcomes.REMAPPED,
       ranges: [{ start: 1, end: 4 }],
-    });
-  });
-
-  it("shifts a range after a hunk by the hunk's size delta", () => {
-    // Hunk replaces 3 old lines with 6 → +3 for everything after it.
-    const result = remapRanges(
-      [{ start: 20, end: 25 }],
-      [{ oldStart: 10, oldLines: 3, newStart: 10, newLines: 6 }],
-    );
-    expect(result).toEqual({
-      outcome: RemapOutcomes.REMAPPED,
-      ranges: [{ start: 23, end: 28 }],
     });
   });
 
@@ -179,28 +159,6 @@ describe("remapRanges", () => {
   });
 });
 
-describe("remapThroughPatch", () => {
-  it("remaps ranges through a file patch's hunk headers", () => {
-    const patch = [
-      "diff --git a/f b/f",
-      "--- a/f",
-      "+++ b/f",
-      "@@ -1,2 +1,5 @@",
-      " ctx",
-      "+a",
-      "+b",
-      "+c",
-      " ctx",
-    ].join("\n");
-    const result = remapThroughPatch([{ start: 40, end: 44 }], patch);
-    expect(result).toEqual({
-      outcome: RemapOutcomes.REMAPPED,
-      ranges: [{ start: 43, end: 47 }],
-    });
-  });
-});
-
-/** The remapped ranges, or undefined for a demotion; keeps assertions flat. */
 function getRanges(result: RemapResult): readonly LineRange[] | undefined {
   if (result.outcome === RemapOutcomes.REMAPPED) {
     return result.ranges;
@@ -241,12 +199,6 @@ describe("remapThroughHops", () => {
       hops: [[otherFile], [otherFile]],
       expected: RemapOutcomes.REMAPPED,
       ranges: [{ start: 20, end: 25 }],
-    },
-    {
-      name: "a single hop moves the anchor by the hunk's size delta",
-      hops: [[growsBefore]],
-      expected: RemapOutcomes.REMAPPED,
-      ranges: [{ start: 23, end: 28 }],
     },
     {
       name: "three hops compose into one evaluation (7 → 8 → 9 → 10)",

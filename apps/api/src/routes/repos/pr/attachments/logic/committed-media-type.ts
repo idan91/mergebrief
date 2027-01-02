@@ -3,9 +3,9 @@ import {
   readCommittedMediaExtension,
   type CommittedMediaExtension,
 } from "brief-core/media-address";
+import { sniffImageMediaType } from "contract";
 import { CommittedFileMediaTypes, type CommittedFileMediaType } from "../types";
 import { isVideoMediaType } from "./media-type";
-import { sniffImageMediaType } from "./sniff-image";
 import { sniffVideoMediaType } from "./sniff-video";
 
 const MEDIA_TYPE_BY_EXTENSION: Readonly<

@@ -13,7 +13,6 @@ const MINT_INPUT = {
   name: "cli",
   scope: AccessLevels.READ,
   expiresInDays: null,
-  tokenPrefix: "mergebrief_",
 } as const;
 
 describe("tokensController.mintToken", () => {

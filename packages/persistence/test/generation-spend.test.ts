@@ -1,5 +1,5 @@
 // Spend-cap counter: the instance-wide, UTC-day-windowed count of paid runs,
-// one `generation_attempt` row each, plus the terminal `capped` transition.
+// one `generation_attempt` row each.
 // The boundary cases (23:59:59.999 vs 00:00:00.000) are the whole point of
 // the half-open window, so `started_at` is backdated through the raw harness
 // client, since nothing in the store surface sets it.
@@ -7,7 +7,6 @@ import type { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import type { AppDatabase } from "../src/db/handle";
 import {
-  ClaimOutcomes,
   createGenerationProjection,
   createPurgeRoutines,
   createTenantRepository,
@@ -17,6 +16,7 @@ import {
   utcDayBounds,
 } from "../src/index";
 import {
+  claimTestRun,
   setTestDailyCap,
   TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
@@ -28,7 +28,7 @@ import {
   type PullRequestRowId,
   type RepoId,
 } from "../src/types";
-import { GenerationPhases, GenerationStatuses, PrStates } from "types";
+import { GenerationStatuses, PrStates } from "types";
 import { brandWith, makeBriefTarget, registerSharedPglite } from "./helpers";
 
 const TENANT: InstallationId = brandWith(isInstallationId, 1000n);
@@ -88,18 +88,9 @@ async function makeHarness(): Promise<Harness> {
     async spend(target, startedAt, ctx = CTX) {
       const projection = createGenerationProjection(handle, ctx);
       await projection.upsertPending(target);
-      const claimed = await projection.claimRun({
-        settingsRevision: TEST_SETTINGS_REVISION,
-        runModel: TEST_RUN_MODEL,
-        target,
-        leaseMs: LEASE_MS,
-        ...ALL_TIME,
-      });
-      if (!claimed.ok || claimed.value.kind !== ClaimOutcomes.CLAIMED) {
-        throw new Error("expected a claim");
-      }
-      await stampAttempt(client, claimed.value.runId, startedAt);
-      await projection.finishRun(target, claimed.value.runId, {
+      const runId = await claimTestRun(projection, target);
+      await stampAttempt(client, runId, startedAt);
+      await projection.finishRun(target, runId, {
         status: GenerationStatuses.SUCCEEDED,
       });
     },
@@ -142,8 +133,19 @@ describe("countStartedRuns", () => {
     await spend(capped, INSIDE);
 
     await projection.upsertPending(requeued);
-    await projection.markCapped(capped);
+    await projection.upsertPending(capped);
+    await setTestDailyCap(handle, 1);
+    await projection.claimRun({
+      settingsRevision: TEST_SETTINGS_REVISION,
+      runModel: TEST_RUN_MODEL,
+      target: capped,
+      leaseMs: LEASE_MS,
+      ...ALL_TIME,
+    });
 
+    expect((await projection.get(capped))?.status).toBe(
+      GenerationStatuses.CAPPED,
+    );
     expect(await countDay(DAY_START, DAY_END)).toBe(2);
   });
 
@@ -228,59 +230,5 @@ describe("readSpendBreakdown", () => {
     const breakdown = await readSpendBreakdown(handle, utcDayBounds(INSIDE));
 
     expect(breakdown.startedUnits).toBe(1);
-  });
-});
-
-describe("markCapped", () => {
-  it("is terminal, consumes no attempt, and carries no error", async () => {
-    const { handle, pullRequestId } = await makeHarness();
-    const projection = createGenerationProjection(handle, CTX);
-    const target = makeBriefTarget(pullRequestId, "capped-head");
-    const pending = await projection.upsertPending(target);
-
-    const capped = await projection.markCapped(target);
-    if (!capped.ok) {
-      throw new Error(capped.error.message);
-    }
-    expect(capped.value.status).toBe(GenerationStatuses.CAPPED);
-    expect(capped.value.attempts).toBe(pending.attempts);
-    expect(capped.value.phase).toBeNull();
-    expect(capped.value.errorCode).toBeNull();
-    expect(capped.value.id).toBe(pending.id);
-  });
-});
-
-describe("claimRun under the cap", () => {
-  const WINDOW = {
-    from: DAY_START,
-    to: new Date("2100-01-01T00:00:00.000Z"),
-    leaseMs: LEASE_MS,
-  };
-
-  it("claims under the cap and marks the row running with its created_at", async () => {
-    const { handle, pullRequestId } = await makeHarness();
-    const projection = createGenerationProjection(handle, CTX);
-    const target = makeBriefTarget(pullRequestId, "first");
-    await projection.upsertPending(target);
-    await setTestDailyCap(handle, 1);
-
-    const started = await projection.claimRun({
-      settingsRevision: TEST_SETTINGS_REVISION,
-      runModel: TEST_RUN_MODEL,
-      target,
-      phase: GenerationPhases.FETCHING,
-      ...WINDOW,
-    });
-
-    if (!started.ok) {
-      throw new Error(started.error.message);
-    }
-    if (started.value.kind !== ClaimOutcomes.CLAIMED) {
-      throw new Error(`expected a claim, got ${started.value.kind}`);
-    }
-    expect(started.value.createdAt).toBeInstanceOf(Date);
-    const row = await projection.get(target);
-    expect(row?.status).toBe(GenerationStatuses.RUNNING);
-    expect(row?.phase).toBe(GenerationPhases.FETCHING);
   });
 });

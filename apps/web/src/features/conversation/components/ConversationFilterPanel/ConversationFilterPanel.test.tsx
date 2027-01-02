@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// The filter UI as anchored-panel content: chips are aria-pressed toggle
-// buttons carrying text, counts split human/bot, and All/None act on the
-// reviewer family only. The trigger, the hidden-thread receipt and the live
-// region belong to the disclosure wrapper, not here.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,15 +36,12 @@ function renderPanel(overrides: Partial<ConversationFilterPanelProps> = {}) {
 describe("ConversationFilterPanel", () => {
   it("renders verdict chips with human counts and a bot secondary", () => {
     renderPanel();
+    expect(screen.getByText("Verdict")).not.toBeNull();
     const approved = screen.getByRole("button", { name: /Approved/ });
     expect(approved.textContent).toContain("Approved");
     expect(approved.textContent).toContain("2");
-    expect(approved.textContent).toContain("1 bot");
-    // Zero bots means no visible bot secondary, only the sr-only sentence
-    // mentions bots at all.
-    expect(
-      screen.getByRole("button", { name: /Changes requested/ }).textContent,
-    ).not.toContain("0 bot;");
+    expect(screen.getByText("1 bot")).not.toBeNull();
+    expect(screen.queryByText("0 bot")).toBeNull();
   });
 
   it("marks selection with aria-pressed, not colour alone", () => {
@@ -150,7 +143,7 @@ describe("ConversationFilterPanel", () => {
 
   it("drops the chip list entirely when it has no chips", () => {
     renderPanel({ verdicts: [] });
-    expect(screen.queryByRole("button", { name: /^Approved/ })).toBeNull();
+    expect(screen.queryByText("Verdict")).toBeNull();
     expect(screen.getByRole("button", { name: /@alice/ })).not.toBeNull();
     // The global toggle survives: it is not a verdict control.
     expect(

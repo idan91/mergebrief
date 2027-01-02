@@ -12,7 +12,6 @@ import "@tanstack/react-start/server-only";
 import { getApiTransport } from "./api/transport";
 
 export interface HealthDeps {
-  /** This tier's one dependency: `checkApiReadiness` below. */
   checkReadiness(): Promise<boolean>;
 }
 
@@ -20,7 +19,7 @@ export interface HealthDeps {
 const READINESS_TIMEOUT_MS = 2000;
 
 /**
- * The API's own `/readyz`, which is where the database check now lives. A
+ * The API's own `/readyz`, which checks the database. A
  * misconfigured origin, an unreachable API and a database the API cannot
  * reach are one answer here, leaking none of the three.
  */
@@ -45,10 +44,6 @@ function constantJson(ok: boolean, status: number): Response {
   return new Response(JSON.stringify({ ok }), { status, headers: NO_STORE });
 }
 
-/**
- * Answer a health path, or `undefined` for anything else (the entry falls
- * through to the Hono branch / page router).
- */
 export async function handleHealthRequest(
   pathname: string,
   deps: HealthDeps,

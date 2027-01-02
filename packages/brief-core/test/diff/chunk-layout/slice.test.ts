@@ -13,14 +13,11 @@ describe("sliceChunkDiff", () => {
       addedRanges: [{ start: 2, end: 3 }],
       removedRanges: [{ start: 2, end: 2 }],
     });
-    // First hunk header included; second hunk untouched.
     expect(sliced.filter((row) => row.kind === "hunk")).toHaveLength(1);
     expect(sliced[0]?.kind).toBe("hunk");
     expect(sliced.some((row) => row.content === "const b = 20;")).toBe(true);
     expect(sliced.some((row) => row.content === "const b = 2;")).toBe(true);
-    // Context within ±2 rides along.
     expect(sliced.some((row) => row.content === "const a = 1;")).toBe(true);
-    // Rows only in the second hunk are excluded.
     expect(sliced.some((row) => row.content === "  return 42;")).toBe(false);
   });
 

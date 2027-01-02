@@ -123,7 +123,7 @@ it(
       briefId: BigInt(row.id) as BriefRowId,
       pullRequestId: BigInt(row.pull) as PullRequestRowId,
     };
-    const results = await history.results(target, async () => true);
+    const results = await history.results(target);
     expect(results).toMatchObject([
       {
         ...RESULT,

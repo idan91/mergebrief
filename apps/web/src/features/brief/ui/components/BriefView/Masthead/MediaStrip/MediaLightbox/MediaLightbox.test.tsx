@@ -17,7 +17,6 @@ import {
 import {
   ATTACHMENT_ASSET_ID as ASSET_ID,
   ATTACHMENT_ASSET_URL as ASSET_URL,
-  OUTSIDE_IMAGE_URL as OUTSIDE_URL,
   requireAttachmentAssetId,
   UNSERVED_GITHUB_IMAGE_URL as GITHUB_IMAGE_URL,
 } from "@web/test/attachments";
@@ -184,17 +183,6 @@ describe("MediaLightbox", () => {
     expect(within(readDialog()).getByRole("img").getAttribute("src")).toBe(
       ASSET_READ,
     );
-  });
-
-  it("holds no item for an image on an outside host", () => {
-    renderMasthead(`![Before](${ASSET_URL})\n\n![Shot](${OUTSIDE_URL})`);
-
-    openTile("Open image: Before");
-
-    expect(readDialog().textContent).toContain("1 of 1");
-    expect(
-      screen.queryByRole("button", { name: "Open image: Shot" }),
-    ).toBeNull();
   });
 
   it("steps with the arrow keys and buttons, wrapping at either end", () => {
@@ -365,6 +353,23 @@ describe("MediaLightbox", () => {
     fireEvent.pointerDown(toggle, { pointerId: 2, button: 0, clientX: 500 });
     fireEvent.pointerUp(toggle, { pointerId: 2, clientX: 500 });
     fireEvent.click(toggle, { detail: 1 });
+    expect(readZoomItem().style.inlineSize).toBe("1200px");
+  });
+
+  it("returns to fit on a key after a drag that sent no click", () => {
+    stubStageSize(1200, 800);
+    stubPointerCapture();
+    renderMasthead();
+    openTile("Open image: Chart");
+    loadImage(within(readDialog()).getByRole("img"), 2880, 1800);
+    clickZoom("Show actual size");
+    const viewport = readZoomViewport();
+    fireEvent.pointerDown(viewport, { pointerId: 1, button: 0, clientX: 500 });
+    fireEvent.pointerMove(viewport, { pointerId: 1, clientX: 400 });
+    fireEvent.pointerCancel(viewport, { pointerId: 1, clientX: 400 });
+
+    clickZoom("Fit to screen");
+
     expect(readZoomItem().style.inlineSize).toBe("1200px");
   });
 

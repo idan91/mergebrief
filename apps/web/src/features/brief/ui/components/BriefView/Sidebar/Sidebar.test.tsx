@@ -30,7 +30,6 @@ import {
   writeSidebarPreference,
 } from "./storage";
 import { useSidebarState } from "./useSidebarState";
-import { CHUNK_ROW_SELECTOR } from "./Tabs/ThisPr/ChunkRows/consts";
 import type { RevisionTimelinePlan } from "../../../../model/types";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
 
@@ -102,7 +101,7 @@ function noop(): void {}
 function Harness({
   jumpToGroup = noop,
   jumpToGroupHeading = noop,
-  jumpToChunk,
+  jumpToChunk = noop,
   toggleShortcuts = noop,
   scrollToTop = noop,
   groupThreadCounts,
@@ -607,39 +606,6 @@ describe("Sidebar below the tablet breakpoint", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(chevronNarrow());
   });
-
-  it("centres the chunk being read when This PR follows Revisions", () => {
-    const scrollIntoView = vi
-      .spyOn(Element.prototype, "scrollIntoView")
-      .mockImplementation(noop);
-    renderSidebar(
-      { band: "narrow", jumpToChunk: vi.fn(), revisions: makeRevisionPlan() },
-      firstGroup.id,
-    );
-    fireEvent.click(chevronNarrow());
-    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
-    scrollIntoView.mockClear();
-
-    fireEvent.click(screen.getByRole("tab", { name: "This PR" }));
-
-    const currentRow = screen
-      .getByTestId("sidebar-sheet")
-      .querySelector(`${CHUNK_ROW_SELECTOR}[aria-current="true"]`);
-    expect(currentRow).not.toBeNull();
-    const rowScrolls = scrollIntoView.mock.contexts.filter(
-      (scrolled) =>
-        scrolled instanceof Element && scrolled.hasAttribute("data-chunk-row"),
-    );
-    expect(rowScrolls).toEqual([currentRow]);
-  });
-
-  it("never writes the sheet state", () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
-    renderSidebar({ band: "narrow" });
-    fireEvent.click(chevronNarrow());
-    fireEvent.click(chevronNarrow());
-    expect(setItem).not.toHaveBeenCalled();
-  });
 });
 
 describe("the split view control", () => {
@@ -770,8 +736,8 @@ describe("Sidebar tab content that cannot render", () => {
     fireEvent.click(within(sheet).getByRole("tab", { name: "This PR" }));
 
     expect(
-      within(within(sheet).getByRole("tabpanel")).getByRole("list"),
-    ).toBeTruthy();
+      within(within(sheet).getByRole("tabpanel")).getAllByRole("list"),
+    ).not.toHaveLength(0);
     expect(within(sheet).queryByTestId("failure-block")).toBeNull();
   });
 
@@ -787,7 +753,7 @@ describe("Sidebar tab content that cannot render", () => {
 
     fireEvent.click(within(sheet).getByRole("tab", { name: "This PR" }));
     expect(
-      within(within(sheet).getByRole("tabpanel")).getByRole("list"),
-    ).toBeTruthy();
+      within(within(sheet).getByRole("tabpanel")).getAllByRole("list"),
+    ).not.toHaveLength(0);
   });
 });

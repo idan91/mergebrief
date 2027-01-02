@@ -32,7 +32,6 @@ export interface ApiTokenView {
   readonly name: string;
   /** `unknown` for a scope this bundle predates. */
   readonly scope: AccessLevel | UnknownValue;
-  readonly userLogin?: string;
   /** ISO timestamp; absent on a no-expiry token. */
   readonly expiresAt?: string;
   readonly lastUsedAt?: string;

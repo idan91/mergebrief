@@ -5,6 +5,7 @@ import {
   createTenantRepository,
   isOwnerContext,
   type ArtifactStore,
+  type BriefSpanRow,
   type GenerationProjection,
   type GenerationRow,
   type PullRequestRow,
@@ -19,10 +20,7 @@ import { buildPrView } from "../../../pr-view";
 import {
   comparisonSpanSet,
   spanKey,
-  buildDeltaSpanSets,
   isBriefGenerationPending,
-  makeLatestPendingProbe,
-  buildNarrativeSpanSets,
 } from "./logic/revision-comparisons";
 import { buildRevisionViews } from "./logic/revision-views";
 import { readRunProgress } from "./logic/run-progress";
@@ -47,7 +45,7 @@ async function readLiveRow(
 ): Promise<PullRequestRow> {
   const scope = access.rowScope;
   const operator = isOwnerContext(scope) ? deps.operator : undefined;
-  const read = await readPullRequestRowLive(
+  return readPullRequestRowLive(
     {
       handle: deps.handle,
       github: access.github,
@@ -57,7 +55,6 @@ async function readLiveRow(
     },
     { scope, row: access.row, repoFullName: access.repoFullName },
   );
-  return read.row;
 }
 
 /** The queue is read only for a pending generation; any other poll costs no query. */
@@ -80,19 +77,18 @@ async function readWaitReason(
 
 /**
  * Per-revision comparison availability from ONE lean listing per artifact
- * kind, joined in memory. The generation-pending probe is wired for the
- * current head only, since history is never actively warming.
+ * kind, joined in memory.
  */
 async function readRevisions(
   stores: MetaStores,
   pr: PullRequestRow,
+  briefs: readonly BriefSpanRow[],
   headSha: string,
   latestGeneration: GenerationRow | undefined,
   reviewerId: ReviewerId,
 ): Promise<RevisionView[]> {
-  const [briefs, markRows, deltaRows, narrativeRows, checkpoint, generated] =
+  const [markRows, deltaRows, narrativeRows, checkpoint, generated] =
     await Promise.all([
-      stores.artifacts.briefs.listOpenForPullRequest(pr.id),
       stores.artifacts.comparisonMarks.listCertificates(pr.id),
       stores.artifacts.deltas.listForPullRequest(pr.id),
       stores.artifacts.revisionNarratives.listForPullRequest(pr.id),
@@ -106,28 +102,24 @@ async function readRevisions(
     generated.map((row) => [row.headSha, row.createdAt]),
   );
   const certified = comparisonSpanSet(markRows);
-  const unmarkedDeltas = deltaRows.filter(
-    (row) => !certified.has(spanKey(row.baselineSha, row.headSha)),
-  );
-  const unmarkedNarratives = narrativeRows.filter(
-    (row) => !certified.has(spanKey(row.prevHeadSha, row.headSha)),
-  );
+  const skippedDeltas = deltaRows
+    .filter((row) => row.skipped)
+    .map((row) => spanKey(row.baselineSha, row.headSha))
+    .filter((span) => !certified.has(span));
+  const skippedNarratives = narrativeRows
+    .filter((row) => row.skipped)
+    .map((row) => spanKey(row.prevHeadSha, row.headSha))
+    .filter((span) => !certified.has(span));
   const context = {
     briefs,
     certificates: Map.groupBy(markRows, (row) => row.headSha),
-    deltaSpans: buildDeltaSpanSets(unmarkedDeltas),
-    narrativeSpans: buildNarrativeSpanSets(unmarkedNarratives),
+    skippedDeltas: new Set(skippedDeltas),
+    skippedNarratives: new Set(skippedNarratives),
     checkpoint,
     generatedAtByHead,
     currentHeadSha: headSha,
     currentBaseSha: pr.baseSha,
     latestBriefPending: isBriefGenerationPending(latestGeneration, headSha),
-    latestPendingProbe: makeLatestPendingProbe(
-      stores.generations,
-      pr.id,
-      headSha,
-      latestGeneration,
-    ),
   };
   return buildRevisionViews(context);
 }
@@ -167,12 +159,11 @@ export async function readPull(
     generations: createGenerationProjection(deps.handle, access.rowScope),
   };
 
-  const ids = [pr.id];
-  const [latestBriefs, latestGenerations] = await Promise.all([
-    stores.artifacts.briefs.latestForPullRequests(ids),
-    stores.generations.latestBriefForPullRequests(ids),
+  const [briefs, latestGenerations] = await Promise.all([
+    stores.artifacts.briefs.listOpenForPullRequest(pr.id),
+    stores.generations.latestBriefForPullRequests([pr.id]),
   ]);
-  const latestBrief = latestBriefs.get(pr.id);
+  const latestBrief = briefs.at(-1);
   const latestGeneration = latestGenerations.get(pr.id);
   const [waitReason, progress] = await Promise.all([
     readWaitReason(stores.generations, latestGeneration),
@@ -198,6 +189,7 @@ export async function readPull(
     revisions = await readRevisions(
       stores,
       pr,
+      briefs,
       view.headSha,
       latestGeneration,
       reviewerId,

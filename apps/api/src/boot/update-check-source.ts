@@ -1,7 +1,7 @@
 import type { LoadedInstancePolicy } from "generators/instance-policy";
 import { isHttpUrl } from "persistence";
 import type { Result } from "types/utils";
-import { ConfigErrorCodes, type ConfigError } from "../config";
+import type { ConfigError } from "../config";
 import { DEFAULT_UPDATE_CHECK_URL } from "../update-check/consts";
 
 const UPDATE_CHECK_URL_NOT_HTTP =
@@ -18,13 +18,7 @@ export function resolveUpdateCheckSource(
 ): Result<UpdateCheckSource, ConfigError> {
   const url = settings.url ?? DEFAULT_UPDATE_CHECK_URL;
   if (!isHttpUrl(url)) {
-    return {
-      ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        issues: [UPDATE_CHECK_URL_NOT_HTTP],
-      },
-    };
+    return { ok: false, error: { issues: [UPDATE_CHECK_URL_NOT_HTTP] } };
   }
 
   return { ok: true, value: { url } };

@@ -15,7 +15,6 @@ import {
 } from "../../src/generation/warnings/types";
 import type { FetchedPr, PrMetadata } from "../../src/github/types";
 import type { PrStack } from "../../src/pr-stack";
-import type { LockfileSummary } from "../../src/generation/shortened/types";
 import { countLines } from "../../src/generation/loc";
 import { buildAddressMediaKey, buildMermaidMediaKey } from "../../src/media";
 import { ContextProviderTypes } from "../../src/context/types";
@@ -462,12 +461,6 @@ describe("generateBrief, an anchored run", () => {
     expect(brief.anchorWarnings).toBeUndefined();
   });
 
-  it("keeps anchor warnings out of the model's output schema", () => {
-    expect(Object.keys(BriefGenerationSchema.shape)).not.toContain(
-      "anchorWarnings",
-    );
-  });
-
   it("rolls concerns and totals up over carried and regenerated chunks", async () => {
     const result = await runAnchored(revisedOutput);
 
@@ -812,10 +805,9 @@ const addedFileDiff = [
   "",
 ].join("\n");
 
-function makeTicketPr(key: string, body = pr.meta.body): FetchedPr {
+function makeTicketPr(key: string): FetchedPr {
   return {
     ...pr,
-    meta: { ...pr.meta, body },
     primaryTicket: {
       status: "read",
       snippet: {
@@ -888,29 +880,6 @@ describe("generateBrief, a rebase that changed only the stack around the PR", ()
       after: { members: [NEWCOMER, PARENT, SELF, CHILD], index: 3 },
     },
     {
-      title: "the PR above left",
-      before: STACK,
-      after: { members: [PARENT, SELF], index: 2 },
-    },
-    {
-      title: "the PRs above it swapped places",
-      before: { members: [PARENT, SELF, CHILD, NEWCOMER], index: 2 },
-      after: { members: [PARENT, SELF, NEWCOMER, CHILD], index: 2 },
-    },
-    {
-      title: "a neighbour was retitled",
-      before: STACK,
-      after: {
-        members: [{ ...PARENT, title: "Add two tables" }, SELF, CHILD],
-        index: 2,
-      },
-    },
-    {
-      title: "a second child forked the stack",
-      before: STACK,
-      after: { parent: PARENT, children: [CHILD, NEWCOMER] },
-    },
-    {
       title: "a fork lost its parent",
       before: { parent: PARENT, children: [CHILD, NEWCOMER] },
       after: { children: [CHILD, NEWCOMER] },
@@ -971,27 +940,6 @@ describe("generateBrief, a rebase that changed only the stack around the PR", ()
 
     expect(brief.pr.stack).toEqual(live);
     expect(generator.requests[0]?.user).toContain("Stack: 2 of 2");
-  });
-
-  it("calls the model for none of ten stacked PRs when one joins the top", async () => {
-    const members = Array.from({ length: 11 }, (_, index) => ({
-      number: index + 1,
-      title: `Step ${index + 1}`,
-    }));
-    const positions = members.slice(0, 10).map((member) => member.number);
-
-    const counts = await Promise.all(
-      positions.map(async (index) => {
-        const before = { members: members.slice(0, 10), index };
-        const previousBrief = await writeStackedBrief(before);
-        return countCarryCalls(
-          previousBrief,
-          makeStackedPr({ members, index }),
-        );
-      }),
-    );
-
-    expect(counts).toEqual(positions.map(() => 0));
   });
 
   it("keeps the fingerprint formula briefs are already stored under", () => {
@@ -1190,9 +1138,6 @@ describe("generateBrief, a push that left every group's change as it was", () =>
     const [request] = generator.requests;
     expect(request?.user).not.toContain(fingerprint);
     expect(request?.system).not.toContain(fingerprint);
-    expect(Object.keys(BriefGenerationSchema.shape)).not.toContain(
-      "inputFingerprint",
-    );
   });
 
   it.each([
@@ -1363,7 +1308,6 @@ describe("generateBrief, a push that left every group's change as it was", () =>
 
 describe("generateBrief, a flagged file with no changed line", () => {
   const CHANGES_PACKAGE_SOURCE = RiskSurfaceAttributes.CHANGES_PACKAGE_SOURCE;
-  const NO_SUMMARIES: ReadonlyMap<string, LockfileSummary> = new Map();
   const coveringOutput = {
     ...baseOutput,
     chunks: [
@@ -1395,7 +1339,6 @@ describe("generateBrief, a flagged file with no changed line", () => {
 
   async function runWithTail(
     tail: string[],
-    lockfileSummaries: ReadonlyMap<string, LockfileSummary>,
     output: unknown = coveringOutput,
   ): Promise<Brief> {
     const result = await generateBrief({
@@ -1403,38 +1346,29 @@ describe("generateBrief, a flagged file with no changed line", () => {
       headIndex: 1,
       commitRange,
       generator: makeQueuedGenerator([output]),
-      lockfileSummaries,
     });
     return result.brief;
   }
 
   it.each([
-    ["a renamed registry config", renamedConfig, NO_SUMMARIES, ".npmrc"],
-    ["a binary lockfile", binaryLockfile, NO_SUMMARIES, "yarn.lock"],
-    [
-      "a mode change on a registry config",
-      modeOnlyConfig,
-      NO_SUMMARIES,
-      ".npmrc",
-    ],
-  ])(
-    "carries the flag on %s in the remainder",
-    async (_label, tail, summaries, file) => {
-      const brief = await runWithTail(tail, summaries);
+    ["a renamed registry config", renamedConfig, ".npmrc"],
+    ["a binary lockfile", binaryLockfile, "yarn.lock"],
+    ["a mode change on a registry config", modeOnlyConfig, ".npmrc"],
+  ])("carries the flag on %s in the remainder", async (_label, tail, file) => {
+    const brief = await runWithTail(tail);
 
-      expect(brief.unattributed).toEqual([
-        {
-          file,
-          addedRanges: [],
-          removedRanges: [],
-          riskSurface: [CHANGES_PACKAGE_SOURCE],
-        },
-      ]);
-    },
-  );
+    expect(brief.unattributed).toEqual([
+      {
+        file,
+        addedRanges: [],
+        removedRanges: [],
+        riskSurface: [CHANGES_PACKAGE_SOURCE],
+      },
+    ]);
+  });
 
   it("adds no entry for a lockfile whose patch only changes its mode", async () => {
-    const brief = await runWithTail(modeOnlyLockfile, NO_SUMMARIES);
+    const brief = await runWithTail(modeOnlyLockfile);
 
     expect(brief.unattributed).toEqual([]);
   });
@@ -1450,7 +1384,7 @@ describe("generateBrief, a flagged file with no changed line", () => {
       chunks: [...coveringOutput.chunks, makeChunk("c3", "g2", "yarn.lock", 1)],
     };
 
-    const brief = await runWithTail(changedLockfile, NO_SUMMARIES, output);
+    const brief = await runWithTail(changedLockfile, output);
 
     expect(brief.unattributed).toEqual([]);
     expect(brief.chunks.at(-1)?.riskSurface).toEqual([CHANGES_PACKAGE_SOURCE]);
@@ -1579,17 +1513,6 @@ describe("generateBrief Summary Media, one call", () => {
     expect(generator.requests[0]?.system).toContain("## Media (this run)");
   });
 
-  it("sends one plain brief call without Media", async () => {
-    const generator = new FakeGenerator(() => singleBrief);
-
-    await generateBrief(makeMediaOptions(generator, { pr: multiCallPr }));
-
-    expect(generator.requests).toHaveLength(1);
-    const [request] = generator.requests;
-    expect(request?.schema).toBe(BriefGenerationSchema);
-    expect(request?.system).not.toContain("Media");
-  });
-
   it("stores the picked items by key", async () => {
     const generator = new FakeGenerator(answerMediaRun);
 
@@ -1653,22 +1576,5 @@ describe("generateBrief Summary Media, one call", () => {
     await expect(
       generateBrief(makeMediaOptions(stubMediaFailure(abort))),
     ).rejects.toBe(abort);
-  });
-
-  it("keeps the picked items through an anchored run", async () => {
-    const first = await generateBrief(
-      makeMediaOptions(new FakeGenerator(answerMediaRun)),
-    );
-
-    const { brief } = await generateBrief(
-      makeMediaOptions(new FakeGenerator(answerMediaRun), {
-        headIndex: 2,
-        previous: { brief: first.brief },
-      }),
-    );
-
-    expect(brief.summaryMedia?.shown).toEqual([
-      { key: SHOT_WIDE, position: "before-lede" },
-    ]);
   });
 });

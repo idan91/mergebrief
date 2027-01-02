@@ -80,7 +80,7 @@ describe("useExpandedRows", () => {
     act(() => {
       expansion
         .getState()
-        .actions.expandEdge("c1:1:up", { start: 25, end: 29 });
+        .actions.expandEdge("c1:1:up", { start: 25, end: 29 }, "src/a.ts");
     });
 
     expect(result.current.rows.map((row) => row.kind)).toEqual([
@@ -126,7 +126,7 @@ describe("useExpandedRows", () => {
     act(() => {
       expansion
         .getState()
-        .actions.expandEdge("c1:1:up", { start: 25, end: 27 });
+        .actions.expandEdge("c1:1:up", { start: 25, end: 27 }, "src/a.ts");
     });
 
     expect(result.current.rows.map((row) => [row.kind, row.origin])).toEqual([

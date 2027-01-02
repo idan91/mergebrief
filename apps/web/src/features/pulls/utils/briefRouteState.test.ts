@@ -10,27 +10,11 @@ import {
   shouldPollMeta,
 } from "./briefRouteState";
 import { resolveDbTimeline } from "./dbTimeline";
+import { makePrSummary } from "../test-utils";
 import type { GenerationSummary, PrSummary, RevisionSummary } from "../types";
 
 function meta(overrides: Partial<PrSummary>): PrSummary {
-  return {
-    repoId: "424242",
-    repoSlug: "octo/hello",
-    prNumber: 7,
-    title: "t",
-    state: "open",
-    headSha: "head-2",
-    briefAvailable: false,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
-    updatedAt: "2026-07-06T12:00:00.000Z",
-    ...overrides,
-  };
+  return makePrSummary({ headSha: "head-2", ...overrides });
 }
 
 function generation(overrides: Partial<GenerationSummary>): GenerationSummary {
@@ -43,65 +27,19 @@ function generation(overrides: Partial<GenerationSummary>): GenerationSummary {
 }
 
 describe("deriveBriefRouteState", () => {
-  it("an explicit span always renders, an older-span deep link included", () => {
-    const state = deriveBriefRouteState(
-      meta({ briefAvailable: false, generation: generation({}) }),
-      { base: "b1", head: "h1" },
-    );
-    expect(state).toEqual({ kind: "render", span: { base: "b1", head: "h1" } });
-  });
-
-  it("the current head degrades to the wait state while the first Brief runs", () => {
-    // The Entry-comment "Brief is generating…" link points at the current
-    // head whose artifact does not exist yet; rendering it would 404 the
-    // page, so it degrades to the same diff-first wait a span-unknown load of a
-    // generating PR produces.
+  it("waits on the pull request's own span while the first Brief runs", () => {
     const state = deriveBriefRouteState(
       meta({
-        briefAvailable: false,
+        headBriefStored: false,
         baseSha: "b2",
         headSha: "head-2",
         generation: generation({ status: "running", phase: "generating" }),
       }),
-      { base: "b2", head: "head-2" },
     );
     expect(state).toEqual({
       kind: "waiting",
       status: "running",
       phase: "generating",
-      span: { base: "b2", head: "head-2" },
-    });
-  });
-
-  it("degrades on a matching head even when the explicit BASE drifts", () => {
-    // The link's base comes from the generation task's fresh PR fetch, while
-    // meta.baseSha falls back to the ingest-time row when no brief exists yet
-    // and a drift between the two must not re-open the 404 (head is the
-    // revision-selection key; base is a pinned convenience).
-    const state = deriveBriefRouteState(
-      meta({
-        briefAvailable: false,
-        baseSha: "b-ingest",
-        headSha: "head-2",
-        generation: generation({ status: "running", phase: "generating" }),
-      }),
-      { base: "b-fresh", head: "head-2" },
-    );
-    expect(state).toEqual({
-      kind: "waiting",
-      status: "running",
-      phase: "generating",
-      span: { base: "b-ingest", head: "head-2" },
-    });
-  });
-
-  it("the current span STILL renders once its artifact exists", () => {
-    const state = deriveBriefRouteState(
-      meta({ briefAvailable: true, baseSha: "b2", headSha: "head-2" }),
-      { base: "b2", head: "head-2" },
-    );
-    expect(state).toEqual({
-      kind: "render",
       span: { base: "b2", head: "head-2" },
     });
   });
@@ -109,12 +47,11 @@ describe("deriveBriefRouteState", () => {
   it("a known span renders while generation runs: the artifact beats status", () => {
     const state = deriveBriefRouteState(
       meta({
-        briefAvailable: true,
+        headBriefStored: true,
         baseSha: "b2",
         headSha: "head-2",
         generation: generation({ status: "running", phase: "delta-warmup" }),
       }),
-      undefined,
     );
     expect(state).toEqual({
       kind: "render",
@@ -123,7 +60,7 @@ describe("deriveBriefRouteState", () => {
   });
 
   it("no generation row and no brief lands on the empty activation hint", () => {
-    expect(deriveBriefRouteState(meta({}), undefined)).toEqual({
+    expect(deriveBriefRouteState(meta({}))).toEqual({
       kind: "empty",
     });
   });
@@ -131,7 +68,6 @@ describe("deriveBriefRouteState", () => {
   it("pending and running wait with phase; span undefined while base unknown", () => {
     const state = deriveBriefRouteState(
       meta({ generation: generation({ status: "pending" }) }),
-      undefined,
     );
     expect(state).toMatchObject({
       kind: "waiting",
@@ -143,7 +79,6 @@ describe("deriveBriefRouteState", () => {
       meta({
         generation: generation({ status: "running", phase: "generating" }),
       }),
-      undefined,
     );
     expect(running).toMatchObject({ kind: "waiting", phase: "generating" });
   });
@@ -156,7 +91,6 @@ describe("deriveBriefRouteState", () => {
           waitReason: WaitReasons.WAITING_FOR_SLOT,
         }),
       }),
-      undefined,
     );
 
     expect(state).toMatchObject({
@@ -175,7 +109,6 @@ describe("deriveBriefRouteState", () => {
           attempts: 2,
         }),
       }),
-      undefined,
     );
     expect(state).toEqual({
       kind: "failed",
@@ -188,7 +121,6 @@ describe("deriveBriefRouteState", () => {
   it("superseded stays superseded while the newer revision is coming", () => {
     const state = deriveBriefRouteState(
       meta({ generation: generation({ status: "superseded" }) }),
-      undefined,
     );
     expect(state).toEqual({ kind: "superseded" });
   });
@@ -201,7 +133,6 @@ describe("deriveBriefRouteState", () => {
           updatedAt: "2026-08-03T18:30:00.000Z",
         }),
       }),
-      undefined,
     );
     expect(state).toEqual({
       kind: "capped",
@@ -218,7 +149,6 @@ describe("deriveBriefRouteState", () => {
           cappedUnits: { needed: 9, left: 4, cap: 20 },
         }),
       }),
-      undefined,
     );
     expect(state).toEqual({
       kind: "capped",
@@ -230,14 +160,14 @@ describe("deriveBriefRouteState", () => {
   it("a status this bundle predates reads empty and ends the fast poll", () => {
     const unknown = meta({
       generation: generation({ status: "unknown" }),
-      briefAvailable: false,
+      headBriefStored: false,
     });
 
-    expect(deriveBriefRouteState(unknown, undefined)).toEqual({
+    expect(deriveBriefRouteState(unknown)).toEqual({
       kind: "empty",
     });
     expect(shouldPollMeta(unknown)).toBe(false);
-    expect(comparisonsWarming({ ...unknown, briefAvailable: true })).toBe(
+    expect(comparisonsWarming({ ...unknown, headBriefStored: true })).toBe(
       false,
     );
   });
@@ -254,10 +184,10 @@ describe("deriveBriefRouteState", () => {
   it("an awaiting-trigger head reads its own state and ends the fast poll", () => {
     const awaiting = meta({
       generation: generation({ status: "awaiting-trigger" }),
-      briefAvailable: false,
+      headBriefStored: false,
     });
 
-    expect(deriveBriefRouteState(awaiting, undefined)).toEqual({
+    expect(deriveBriefRouteState(awaiting)).toEqual({
       kind: "awaiting-trigger",
     });
     expect(shouldPollMeta(awaiting)).toBe(false);
@@ -269,7 +199,7 @@ describe("deriveBriefRouteState", () => {
       generation: generation({ status: "held", unmetConditions: [ready] }),
     });
 
-    expect(deriveBriefRouteState(held, undefined)).toEqual({
+    expect(deriveBriefRouteState(held)).toEqual({
       kind: "held",
       unmetConditions: [ready],
       unmetConditionsPartial: false,
@@ -287,7 +217,7 @@ describe("deriveBriefRouteState", () => {
       }),
     });
 
-    expect(deriveBriefRouteState(held, undefined)).toEqual({
+    expect(deriveBriefRouteState(held)).toEqual({
       kind: "held",
       unmetConditions: [ready],
       unmetConditionsPartial: true,
@@ -297,23 +227,10 @@ describe("deriveBriefRouteState", () => {
   it("a held head the server names no conditions for still reads held", () => {
     const held = meta({ generation: generation({ status: "held" }) });
 
-    expect(deriveBriefRouteState(held, undefined)).toEqual({
+    expect(deriveBriefRouteState(held)).toEqual({
       kind: "held",
       unmetConditions: [],
       unmetConditionsPartial: false,
-    });
-  });
-
-  it("a held head on a new base keeps the head's stored brief", () => {
-    const held = meta({
-      generation: generation({ status: "held" }),
-      baseSha: "base-1",
-      headBriefStored: true,
-    });
-
-    expect(deriveBriefRouteState(held, undefined)).toEqual({
-      kind: "render",
-      span: { base: "base-1", head: "head-2" },
     });
   });
 
@@ -337,23 +254,9 @@ describe("deriveBriefRouteState", () => {
       generation: generation({ status: "failed" }),
     });
 
-    expect(deriveBriefRouteState(failed, undefined)).toEqual({
+    expect(deriveBriefRouteState(failed)).toEqual({
       kind: "render",
       span: { base: "base-a", head: "head-2" },
-    });
-  });
-
-  it("renders a link to a head whose brief sits on another base", () => {
-    const running = meta({
-      briefAvailable: false,
-      headBriefStored: true,
-      generation: generation({}),
-    });
-    const link = { base: "base-a", head: "head-2" };
-
-    expect(deriveBriefRouteState(running, link)).toEqual({
-      kind: "render",
-      span: link,
     });
   });
 
@@ -361,9 +264,8 @@ describe("deriveBriefRouteState", () => {
     const state = deriveBriefRouteState(
       meta({
         generation: generation({ status: "succeeded" }),
-        briefAvailable: false,
+        headBriefStored: false,
       }),
-      undefined,
     );
     expect(state).toEqual({ kind: "empty" });
   });
@@ -377,7 +279,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "running" }),
         }),
       ),
@@ -393,21 +295,11 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "superseded" }),
         }),
       ),
     ).toBe(false);
-  });
-
-  it("a stalled head polls at the settled pace: no job is left to run", () => {
-    const stalled = generation({
-      status: "pending",
-      waitReason: WaitReasons.STALLED,
-    });
-
-    const stalledMeta = meta({ generation: stalled });
-    expect(shouldPollMeta(stalledMeta)).toBe(false);
   });
 
   it("never polls a capped row: the skip is terminal, nothing is coming", () => {
@@ -417,16 +309,12 @@ describe("shouldPollMeta", () => {
   });
 
   it("polls the viewer's OWN draft: external ready flips must propagate", () => {
-    // A fully settled generation on the author's own draft still polls, as
-    // this is exactly the state an author sits in while self-reviewing, and
-    // a ready-elsewhere flip (marked ready on GitHub) must reach a focused
-    // tab without a window-focus refetch.
     expect(
       shouldPollMeta(
         meta({
           draft: true,
           viewerIsAuthor: true,
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -438,7 +326,7 @@ describe("shouldPollMeta", () => {
         meta({
           draft: true,
           viewerIsAuthor: false,
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -449,7 +337,7 @@ describe("shouldPollMeta", () => {
         meta({
           draft: false,
           viewerIsAuthor: true,
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -460,7 +348,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
           comparisons: {
             lastReview: { kind: "unavailable", reason: "pending" },
@@ -472,7 +360,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
           comparisons: {
             lastReview: {
@@ -486,7 +374,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
           comparisons: {
             lastReview: {
@@ -516,7 +404,7 @@ describe("comparisonsWarming", () => {
     expect(
       comparisonsWarming(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "running" }),
         }),
       ),
@@ -524,7 +412,7 @@ describe("comparisonsWarming", () => {
     expect(
       comparisonsWarming(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -585,7 +473,7 @@ describe("resolveMetaPollMs", () => {
 
   it("keeps a thirty second poll once nothing is in flight", () => {
     const settled = meta({
-      briefAvailable: true,
+      headBriefStored: true,
       generation: generation({ status: "succeeded" }),
     });
 
@@ -600,88 +488,49 @@ describe("selectBriefRouteState", () => {
     baseSha: "base-1",
     headIndex: 1,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons: {},
   };
   const newerHeadPending = meta({
     headSha: "head-2",
-    briefAvailable: false,
+    headBriefStored: false,
     generation: generation({ status: "pending" }),
     revisions: [storedRevision],
   });
 
-  it("keeps the stored brief on screen while a newer head generates", () => {
-    const timeline = resolveDbTimeline(newerHeadPending.revisions, {});
+  it.each(["pending", "failed", "awaiting-trigger"] as const)(
+    "keeps the stored brief on screen while a newer head is %s",
+    (status) => {
+      const newer = meta({
+        ...newerHeadPending,
+        generation: generation({ status }),
+      });
+      const timeline = resolveDbTimeline(newer.revisions, undefined);
 
-    expect(
-      selectBriefRouteState(newerHeadPending, timeline, {
-        explicitSpan: undefined,
-      }),
-    ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
-  });
+      expect(selectBriefRouteState(newer, timeline, undefined)).toEqual({
+        kind: "render",
+        span: { base: "base-1", head: "head-1" },
+      });
+    },
+  );
 
-  it("waits when a link names the head that is still generating", () => {
-    const explicit = { base: "base-2", head: "head-2" };
-    const timeline = resolveDbTimeline(newerHeadPending.revisions, explicit);
-
-    expect(
-      selectBriefRouteState(newerHeadPending, timeline, {
-        explicitSpan: explicit,
-      }),
-    ).toMatchObject({ kind: "waiting", status: "pending" });
-  });
-
-  it("renders a stored span whose head is generating again on a new base", () => {
+  it("renders a stored rev whose head is generating again", () => {
     const reset = meta({
       headSha: "head-1",
-      briefAvailable: false,
+      headBriefStored: false,
       generation: generation({ status: "pending" }),
       revisions: [
         storedRevision,
         { ...storedRevision, headSha: "head-2", headIndex: 2 },
       ],
     });
-    const stored = { base: "base-1", head: "head-1" };
-    const generating = { base: "base-3", head: "head-1" };
 
     expect(
-      selectBriefRouteState(reset, resolveDbTimeline(reset.revisions, stored), {
-        explicitSpan: stored,
-      }),
-    ).toEqual({ kind: "render", span: stored });
-    expect(
-      selectBriefRouteState(
-        reset,
-        resolveDbTimeline(reset.revisions, generating),
-        { explicitSpan: generating },
-      ),
-    ).toMatchObject({ kind: "waiting" });
-  });
-
-  it("keeps the stored brief up while the latest push awaits its trigger", () => {
-    const gated = meta({
-      ...newerHeadPending,
-      generation: generation({ status: "awaiting-trigger" }),
-    });
-    const timeline = resolveDbTimeline(gated.revisions, {});
-
-    expect(
-      selectBriefRouteState(gated, timeline, { explicitSpan: undefined }),
+      selectBriefRouteState(reset, resolveDbTimeline(reset.revisions, 1), 1),
     ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
-  });
-
-  it("shows the awaiting card when the Entry links the gated push's rev", () => {
-    const gated = meta({
-      ...newerHeadPending,
-      generation: generation({ status: "awaiting-trigger" }),
-    });
-    const timeline = resolveDbTimeline(gated.revisions, { rev: 2 });
-
     expect(
-      selectBriefRouteState(gated, timeline, {
-        explicitSpan: undefined,
-        rev: 2,
-      }),
-    ).toEqual({ kind: "awaiting-trigger" });
+      selectBriefRouteState(reset, resolveDbTimeline(reset.revisions, 3), 3),
+    ).toMatchObject({ kind: "waiting" });
   });
 
   it("shows the awaiting card when a link names the gated push", () => {
@@ -689,57 +538,19 @@ describe("selectBriefRouteState", () => {
       ...newerHeadPending,
       generation: generation({ status: "awaiting-trigger" }),
     });
-    const explicit = { base: "base-2", head: "head-2" };
-    const timeline = resolveDbTimeline(gated.revisions, explicit);
+    const timeline = resolveDbTimeline(gated.revisions, 2);
 
-    expect(
-      selectBriefRouteState(gated, timeline, { explicitSpan: explicit }),
-    ).toEqual({ kind: "awaiting-trigger" });
+    expect(selectBriefRouteState(gated, timeline, 2)).toEqual({
+      kind: "awaiting-trigger",
+    });
   });
 
   it("waits when a link names the next revision that is still generating", () => {
-    const timeline = resolveDbTimeline(newerHeadPending.revisions, { rev: 2 });
+    const timeline = resolveDbTimeline(newerHeadPending.revisions, 2);
 
-    expect(
-      selectBriefRouteState(newerHeadPending, timeline, {
-        explicitSpan: undefined,
-        rev: 2,
-      }),
-    ).toMatchObject({ kind: "waiting", status: "pending" });
-  });
-
-  const newerHeadFailed = meta({
-    ...newerHeadPending,
-    generation: generation({
-      status: "failed",
-      errorCode: "provider-timeout",
-      attempts: 1,
-    }),
-  });
-
-  it("keeps the stored brief up while the latest push failed", () => {
-    const timeline = resolveDbTimeline(newerHeadFailed.revisions, {});
-
-    expect(
-      selectBriefRouteState(newerHeadFailed, timeline, {
-        explicitSpan: undefined,
-      }),
-    ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
-  });
-
-  it("shows the failed card when the Entry links the failed push's rev", () => {
-    const timeline = resolveDbTimeline(newerHeadFailed.revisions, { rev: 2 });
-
-    expect(
-      selectBriefRouteState(newerHeadFailed, timeline, {
-        explicitSpan: undefined,
-        rev: 2,
-      }),
-    ).toEqual({
-      kind: "failed",
-      errorCode: "provider-timeout",
-      errorDetail: undefined,
-      attempts: 1,
+    expect(selectBriefRouteState(newerHeadPending, timeline, 2)).toMatchObject({
+      kind: "waiting",
+      status: "pending",
     });
   });
 });

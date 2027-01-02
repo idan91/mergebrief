@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 import { makeDiff } from "./changed-files/test-utils";
 import {
@@ -88,10 +89,7 @@ function renderWait(diff: string | null = DIFF): WaitView {
 
 /** Holds the diff's read in flight; the returned function answers it. */
 function holdDiffRead(): (answer: Response) => void {
-  let answerRead: (answer: Response) => void = () => {};
-  const read = new Promise<Response>((resolve) => {
-    answerRead = resolve;
-  });
+  const { promise: read, resolve: answerRead } = makeDeferred<Response>();
   vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(read));
   return (answer) => {
     answerRead(answer);
@@ -339,14 +337,6 @@ describe("WaitCard while its diff loads", () => {
     expect(readCapStates()).toEqual([null, null, null]);
   });
 
-  it("names the keys between files from the start", () => {
-    renderWait(null);
-
-    const hints = screen.getByTestId("file-key-hints");
-
-    expect(hints.textContent).toContain("JKNext, previous file");
-  });
-
   it("keeps the key hints out of the files' arrival", async () => {
     const view = renderWait(null);
     const loading = screen.getByTestId("file-key-hints");
@@ -550,37 +540,35 @@ describe("WaitCard on a push mid-wait", () => {
     });
   });
 
-  it("hands the rail filter's focus to the retry when the push times out", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
-    );
-    const view = renderWait();
-    getRailFilter().focus();
+  it.each<[string, () => HTMLElement | null | undefined]>([
+    ["the rail filter", () => getRailFilter()],
+    ["the list filter", () => getListFilter()],
+    ["a rail file", () => getCurrentTreeRow()],
+    [
+      "a file toggle",
+      () => within(getListedFile(/app\.ts/)).getAllByRole("button")[0],
+    ],
+    ["the list", () => screen.getByTestId("diff-files")],
+  ])(
+    "hands focus on %s to the retry when the push times out",
+    async (_name, getHolder) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
+      );
+      const view = renderWait();
+      const holder = getHolder();
+      holder?.focus();
+      expect(document.activeElement).toBe(holder);
 
-    view.showSpan(PUSHED_SPAN);
+      view.showSpan(PUSHED_SPAN);
 
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(retry);
-    });
-  });
-
-  it("hands the list filter's focus to the retry when the push times out", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
-    );
-    const view = renderWait();
-    getListFilter()?.focus();
-
-    view.showSpan(PUSHED_SPAN);
-
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(retry);
-    });
-  });
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      await waitFor(() => {
+        expect(document.activeElement).toBe(retry);
+      });
+    },
+  );
 
   it("hands a filter's focus to the note when the push will not load", async () => {
     vi.stubGlobal(
@@ -611,41 +599,6 @@ describe("WaitCard on a push mid-wait", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("hands a rail file's focus to the retry when the push times out", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
-    );
-    const view = renderWait();
-    getCurrentTreeRow().focus();
-
-    view.showSpan(PUSHED_SPAN);
-
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(retry);
-    });
-  });
-
-  it("hands a file toggle's focus to the retry when the push times out", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
-    );
-    const view = renderWait();
-    within(getListedFile(/app\.ts/))
-      .getAllByRole("button")[0]
-      ?.focus();
-    expect(document.activeElement).not.toBe(document.body);
-
-    view.showSpan(PUSHED_SPAN);
-
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(retry);
-    });
-  });
-
   it("hands the fold-all switch's focus to the note when no diff comes", async () => {
     vi.stubGlobal(
       "fetch",
@@ -659,22 +612,6 @@ describe("WaitCard on a push mid-wait", () => {
     const note = await screen.findByText("The diff is not viewable right now.");
     await waitFor(() => {
       expect(document.activeElement).toBe(note);
-    });
-  });
-
-  it("hands the list's own focus to the retry when the push times out", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(answerDiffTimeout()),
-    );
-    const view = renderWait();
-    screen.getByTestId("diff-files").focus();
-
-    view.showSpan(PUSHED_SPAN);
-
-    const retry = await screen.findByRole("button", { name: "Try again" });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(retry);
     });
   });
 

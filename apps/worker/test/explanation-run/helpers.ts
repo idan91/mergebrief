@@ -34,7 +34,6 @@ index 3333333..4444444 100644
 `;
 
 export const meter = {
-  enforcesInputLimit: true,
   framingTokens: 10,
   measurePacket: (text: string) => Buffer.byteLength(text),
 };
@@ -101,7 +100,6 @@ export const inputs = {
 export const connection = {
   id: inputs.connectionId,
   host: "https://api.openai.com",
-  verified: true,
   apiKey: "synthetic-api-key",
   secrets: [{ envVar: "OTHER_KEY", value: "synthetic-guard-value" }],
 };
@@ -195,6 +193,7 @@ export interface StubbedDeps {
   readonly validating: Mock<ExplanationDeps["validating"]>;
   readonly settle: Mock<ExplanationDeps["settle"]>;
   readonly keepRejected: Mock<ExplanationDeps["keepRejected"]>;
+  readonly reportError: Mock<ExplanationDeps["reportError"]>;
 }
 
 export function makeDeps(): StubbedDeps {
@@ -230,5 +229,6 @@ export function makeDeps(): StubbedDeps {
     validating: vi.fn<ExplanationDeps["validating"]>().mockResolvedValue(true),
     settle: vi.fn<ExplanationDeps["settle"]>(),
     keepRejected: vi.fn<ExplanationDeps["keepRejected"]>(),
+    reportError: vi.fn<ExplanationDeps["reportError"]>(),
   } satisfies ExplanationDeps;
 }

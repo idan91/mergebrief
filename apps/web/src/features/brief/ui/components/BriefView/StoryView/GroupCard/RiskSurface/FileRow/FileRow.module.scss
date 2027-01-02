@@ -89,9 +89,7 @@
 
   // Keep the path above LinkButton's defaults in either stylesheet order.
   .identity > .path {
-    display: inline-block;
     max-inline-size: 100%;
-    min-inline-size: 0;
     overflow: hidden;
     padding-block: var(--space-2);
     line-height: functions.to-rem(18px);
@@ -152,7 +150,6 @@
   .noteAttr {
     display: block;
     color: var(--color-warning);
-    font-size: var(--font-size-2);
   }
 
   .reopen {

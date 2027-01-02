@@ -1,7 +1,6 @@
 import { z } from "zod/v4";
 
-// The dismissal lives for the browser session only: sessionStorage forgets it
-// with the tab, so the line comes back in the next one.
+// Session storage on purpose: the line comes back in a new tab.
 export const DISMISSED_STORAGE_KEY = "mergebrief.explanationsOffDismissed";
 
 const dismissedSchema = z.literal(true);

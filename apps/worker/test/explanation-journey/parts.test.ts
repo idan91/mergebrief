@@ -1,6 +1,6 @@
 import { createConnectionStore } from "persistence";
-import { setTestSettingValue } from "persistence/testing";
-import { InstanceConfigKeys, QueueTasks } from "types";
+import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
+import { InstanceConfigKeys } from "types";
 import { setTimeout } from "node:timers/promises";
 import { JOIN_PROMPT } from "brief-core/explanation-join";
 import {
@@ -14,7 +14,7 @@ import { z } from "zod/v4";
 import { makeResponse } from "../explanation-run/helpers";
 import { openJourney, type AddedFile } from "./helpers";
 
-const url = process.env["MERGEBRIEF_TEST_POSTGRES_URL"];
+const url = readTestPostgresUrl(process.env);
 const COUNT_URL = "https://api.openai.com/v1/responses/input_tokens";
 const ROW_COUNT = 600;
 const ROW_LENGTH = 1_000;
@@ -97,24 +97,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "leaves a request in parts to a worker that knows them",
-  async () => {
-    const { request, drain, status } = await openLargeJourney();
-    const { id } = await request();
-
-    expect(await drain([QueueTasks.EXPLANATION])).toEqual([]);
-    expect(await status(id)).toMatchObject({ state: "waiting" });
-
-    // A second click moves the job up and must not rename it.
-    await request();
-    expect(await drain([QueueTasks.EXPLANATION])).toEqual([]);
-    expect(await drain()).toEqual([id]);
-  },
-  TIMEOUT_MS,
-);
-
-it.skipIf(!url)(
-  "leaves one that names a file unread to a worker that can",
+  "names a file it cannot read in one request",
   async () => {
     const [first, second] = added;
     const lines = [...(first?.lines ?? []), ...(second?.lines ?? [])];
@@ -122,7 +105,6 @@ it.skipIf(!url)(
     expect(journey.inputs.parts).toBe(1);
     const { id } = await journey.request();
 
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.drain()).toEqual([id]);
 
     expect(await journey.countCharges()).toBe(1);
@@ -135,13 +117,12 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "leaves one request the previous release has no room for to a worker that can",
+  "sends one large file whole and charges it once",
   async () => {
     const journey = await openLargeJourney(added.slice(0, 1));
     expect(journey.inputs.parts).toBeUndefined();
     const { id } = await journey.request();
 
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.drain()).toEqual([id]);
 
     expect(await journey.countCharges()).toBe(1);
@@ -281,7 +262,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "charges nothing when counting uses up the time for the whole explanation",
+  "charges nothing when counting uses up the whole explanation's time",
   async () => {
     const { fetch, request, drain, countCharges } = await openLargeJourney();
     const now = Date.now;

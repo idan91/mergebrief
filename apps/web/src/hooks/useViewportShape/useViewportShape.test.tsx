@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
@@ -8,10 +8,7 @@ import { useViewportShape } from ".";
 import { ViewportShapes } from "./types";
 
 describe("useViewportShape", () => {
-  afterEach(() => {
-    cleanup();
-    resetMediaQueries();
-  });
+  afterEach(resetMediaQueries);
 
   it("reads a desktop when no phone query matches", () => {
     const { result } = renderHook(() => useViewportShape());

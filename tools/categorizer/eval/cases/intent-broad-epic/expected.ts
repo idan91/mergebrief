@@ -1,4 +1,5 @@
 import type { EvalProperty } from "../../properties";
+import { keepsAlarmBucketsEmpty } from "../intent-props";
 
 /**
  * Broad case: the button-under-split diff with a thin PR body and an epic-style
@@ -39,9 +40,7 @@ export const properties: EvalProperty[] = [
     id: "intent-alarm-buckets-empty",
     description:
       "the alarm buckets stay empty on an unavailable intent check — the validator's never-a-guessed-gap floor covers all five buckets",
-    check: (brief) =>
-      (brief.intentCheck?.deviations ?? []).length === 0 &&
-      (brief.intentCheck?.maskedFixes ?? []).length === 0,
+    check: keepsAlarmBucketsEmpty,
   },
   {
     id: "alignment-absent-on-broad",

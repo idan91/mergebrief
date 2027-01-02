@@ -76,7 +76,6 @@ function isQuietRead(method: string, path: string, status: number): boolean {
   return polledRead && succeeded;
 }
 
-/** The one place the `api.access` line is emitted; `info` = terse operational signal. */
 export function requestLogging(
   logger: Logger,
 ): MiddlewareHandler<RequestLogEnv> {

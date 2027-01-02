@@ -30,6 +30,14 @@ export function summarizeTexts(
   return summarizeLockfile(path, makeSides(before, after));
 }
 
+/** A lockfile the reader refused fails the test here, never as an empty list. */
+export function readChanges(summary: LockfileSummary | undefined) {
+  if (summary === undefined || !("changes" in summary)) {
+    throw new Error("the lockfile was not read");
+  }
+  return summary.changes;
+}
+
 /** The rules a `.gitattributes` sets, none when the reader refuses it, as the pipeline reads them. */
 export function readGitAttributeRules(gitattributes: string): LinguistRule[] {
   const parsed = parseGitAttributes(gitattributes);

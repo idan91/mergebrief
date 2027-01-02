@@ -27,11 +27,7 @@ describe("parseVersion", () => {
   it("drops a mistyped optional field and keeps the snapshot", () => {
     const parsed = parseVersion({ version: "1.4.0", latest: 5, breaking: "x" });
 
-    expect(parsed).toEqual({ ok: true, value: { version: "1.4.0" } });
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(Object.keys(parsed.value)).toEqual(["version"]);
+    expect(parsed).toStrictEqual({ ok: true, value: { version: "1.4.0" } });
   });
 
   it.each(UNSAFE_LINKS)("drops release notes url %j", (link) => {

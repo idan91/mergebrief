@@ -97,10 +97,6 @@ describe("parseBriefAddressSearch", () => {
     });
   });
 
-  it("reads focus spelled as the string true", () => {
-    expect(parseBriefAddressSearch({ focus: "true" })).toEqual({ focus: true });
-  });
-
   it("omits invalid values instead of defaulting them", () => {
     expect(
       parseBriefAddressSearch({
@@ -271,18 +267,6 @@ describe("stripDefaultSearch", () => {
     expect(
       stripDefaultSearch({ view: "full", compare: "off" }, "unified"),
     ).toEqual({});
-  });
-
-  it("resolves the stripped URL to what was written", () => {
-    const written: BriefSearchParams = { view: "full", compare: "off" };
-    const stripped = stripDefaultSearch(written, "unified");
-
-    expect(resolveBriefSearch(stripped, onlyPreviousBrief)).toEqual(
-      resolveBriefSearch(written, onlyPreviousBrief),
-    );
-    expect(resolveBriefSearch(stripped, both)).toEqual(
-      resolveBriefSearch(written, both),
-    );
   });
 
   it("keeps a chosen compare beside the default view", () => {

@@ -34,7 +34,7 @@ export function ReceiptTiles({ receipt, outcome }: ReceiptTilesProps) {
         </div>
         <div className={styles["tile"]}>
           <dt>{t("brief.mobile.flagsOpen")}</dt>
-          <dd>{receipt.counts.open}</dd>
+          <dd>{receipt.open.length}</dd>
         </div>
         <div className={styles["tile"]}>
           <dt>{t("review.summary.inlineComments")}</dt>

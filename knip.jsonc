@@ -101,6 +101,8 @@
       // The `.cjs` shims are spawned as real child processes by the contract
       // suites (path reference, never imported).
       "entry": ["src/index.ts", "smoke/generate-smoke.ts", "test/shims/*.cjs"],
+      // An entry export no other workspace imports is dead surface here.
+      "includeEntryExports": true,
     },
     "packages/github": { "entry": ["src/index.ts", "src/testing/index.ts"] },
     "packages/i18n": { "entry": ["src/index.ts"] },
@@ -132,7 +134,6 @@
     "packages/types": { "entry": ["src/index.ts"] },
     "apps/worker": {
       "entry": [
-        "src/index.ts",
         "src/main.ts",
         "src/instrument.ts",
         // Forked by path as the lockfile child process, never imported.

@@ -7,14 +7,12 @@ import { HeldChangeSummary } from "../HeldChangeSummary";
 import { PassphraseField } from "../PassphraseField";
 import { usePassphraseEntry } from "../PassphraseField/usePassphraseEntry";
 import { useOpenCount } from "../hooks/useOpenCount";
-import { PASSPHRASE_PROBLEM_COPY } from "../setting-save/consts";
 import type { PassphraseFlow } from "../setting-save/types";
 import styles from "./PassphraseDialog.module.scss";
 
 export interface PassphraseDialogProps {
   /** Absent while no change waits on the passphrase; the dialog is then closed. */
   flow: PassphraseFlow | undefined;
-  /** Sends the change with the passphrase typed. */
   onSubmit: (passphrase: string) => void;
   /** Drops the change; it stays unsaved in its field. */
   onCancel: () => void;
@@ -38,9 +36,7 @@ function PassphraseForm({
 }: PassphraseFormProps) {
   const { t } = useTranslation();
   const initialProblem =
-    flow.problem === undefined
-      ? undefined
-      : PASSPHRASE_PROBLEM_COPY[flow.problem];
+    flow.wrong === true ? "instance.passphrase.wrong" : undefined;
   const entry = usePassphraseEntry(fieldRef, initialProblem);
 
   return (

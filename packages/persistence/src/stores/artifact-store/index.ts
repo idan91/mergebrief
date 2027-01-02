@@ -82,7 +82,6 @@ interface BodyInput extends Origin {
   readonly bodyVersion: number;
 }
 
-/** The origin trio, the body, and the version stamp. */
 function shapeBodyColumns(input: BodyInput) {
   return {
     provider: input.provider,
@@ -122,11 +121,6 @@ function shapeBriefColumns(input: BriefWriteInput) {
   };
 }
 
-/**
- * Build a tenant-scoped `ArtifactStore` over the opaque `AppDatabase`.
- * Constructed alongside `createTenantRepository`; same containment rules: `ctx` is the one
- * place an `installation_id` enters.
- */
 export function createArtifactStore(
   handle: AppDatabase,
   ctx: ScopeContext,
@@ -269,8 +263,6 @@ export function createArtifactStore(
       if (pullRequestIds.length === 0) {
         return new Map();
       }
-      // DISTINCT ON (pull_request_id) + head_index DESC → one newest-brief row
-      // per PR in a single query (never the body).
       const scopedBriefs = and(
         scope.matchesChild(brief.installationId, brief.pullRequestId),
         inArray(brief.pullRequestId, [...pullRequestIds]),
@@ -285,16 +277,7 @@ export function createArtifactStore(
         .where(scopedBriefs)
         .orderBy(asc(brief.pullRequestId), desc(brief.headIndex));
       return new Map(
-        rows.map((row) => [
-          row.pullRequestId,
-          {
-            id: row.id,
-            baseSha: row.baseSha,
-            headSha: row.headSha,
-            headIndex: row.headIndex,
-            createdAt: row.createdAt,
-          },
-        ]),
+        rows.map(({ pullRequestId, ...span }) => [pullRequestId, span]),
       );
     },
   };
@@ -340,7 +323,6 @@ export function createArtifactStore(
             baselineSha: delta.baselineSha,
             headSha: delta.headSha,
             skipped: delta.skipped,
-            unchanged: delta.unchanged,
           })
           .from(delta)
           .$dynamic(),
@@ -385,7 +367,6 @@ export function createArtifactStore(
           .select({
             prevHeadSha: revisionNarrative.prevHeadSha,
             headSha: revisionNarrative.headSha,
-            unchanged: revisionNarrative.unchanged,
             skipped: revisionNarrative.skipped,
           })
           .from(revisionNarrative)
@@ -484,19 +465,6 @@ export function createArtifactStore(
       );
     },
 
-    listForPullRequest(pullRequestId) {
-      return marksSpans.list(
-        pullRequestId,
-        db
-          .select({
-            baselineSha: comparisonMarks.baselineSha,
-            headSha: comparisonMarks.headSha,
-          })
-          .from(comparisonMarks)
-          .$dynamic(),
-      );
-    },
-
     delete(pullRequestId, baselineSha, headSha) {
       return marksSpans.remove({
         pullRequestId,
@@ -538,7 +506,6 @@ export function createArtifactStore(
   const chunkLayouts = createChunkLayoutStore(db, scope, assertBriefAnchored);
 
   return {
-    ctx,
     briefs: traceStore("briefs", briefs),
     chunkLayouts: traceStore("chunkLayouts", chunkLayouts),
     deltas: traceStore("deltas", deltas),

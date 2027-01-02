@@ -56,14 +56,4 @@ describe("filterTriggerSegments", () => {
       ),
     ).toEqual(["1 reviewer", "1 hidden"]);
   });
-
-  it("omits a zero hidden count while other families are active", () => {
-    expect(
-      filterTriggerSegments(
-        t,
-        parseConversationFilter({ verdicts: "approved" }),
-        0,
-      ),
-    ).toEqual(["1 verdict"]);
-  });
 });

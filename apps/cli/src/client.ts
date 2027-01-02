@@ -2,9 +2,9 @@
 // Known wire codes use catalog templates and HTTP status; unknown ones relay server error text.
 // Inject fetch so CLI tests exercise the real Hono app without network calls.
 import { formatDisplayText } from "brief-core/hidden-chars";
-import { parseApiErrorBody, type ApiErrorCode } from "contract";
+import { parseApiErrorBody, parseRetryAfterSeconds } from "contract";
 import { createI18n } from "i18n";
-import { HttpMethods, type HttpMethod, type Mutable, type Result } from "types";
+import { HttpMethods, type HttpMethod, type Mutable } from "types";
 import { CliError, ExitCodes, exitCodeForStatus, type ExitCode } from "./exit";
 import { VERSION_HEADER } from "./version";
 import { isRecord } from "./utils";
@@ -13,22 +13,12 @@ import { isRecord } from "./utils";
 const i18n = createI18n();
 
 const RETRY_AFTER_HEADER = "retry-after";
-const WHOLE_SECONDS = /^\d+$/;
-const IMF_FIXDATE =
-  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
-const MS_PER_SECOND = 1000;
-const UNRECOGNIZED_RETRY_AFTER = "not delta-seconds or an IMF-fixdate";
 /** A 401, a 404 or a server failure can mean the wrong instance; the rest show this one answered. */
 const WRONG_INSTANCE_EXITS: ReadonlySet<ExitCode> = new Set([
   ExitCodes.GENERIC,
   ExitCodes.AUTH,
   ExitCodes.NOT_FOUND,
 ]);
-const RETRY_AFTER_OUT_OF_RANGE = "delta-seconds past the safe integer range";
-const INVALID_RETRY_AFTER_DATE = "an IMF-fixdate that is no calendar date";
-
-/** Whole seconds to wait, never negative. */
-type RetryAfterParse = Result<number, string>;
 
 /**
  * This CLI's version, stamped at build time from `package.json` (`0.0.0` in
@@ -39,7 +29,6 @@ type RetryAfterParse = Result<number, string>;
 export const CLI_VERSION: string =
   typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "0.0.0";
 
-/** The request options the client hands its fetch. */
 export interface FetchInit {
   readonly method?: string;
   readonly headers?: Record<string, string>;
@@ -89,11 +78,6 @@ export interface ApiResponse {
   readonly headers: Headers;
 }
 
-/**
- * Best-effort extraction of the server's one-line error text. Tolerant
- * probe: a known wire `code` renders its catalog line; an unknown or absent
- * code, or a render that comes back empty, relays the `error` field verbatim.
- */
 function resolveCatalogErrorLine(
   body: unknown,
   statusLabel: string,
@@ -111,72 +95,33 @@ function resolveCatalogErrorLine(
   return line;
 }
 
-function readWireCode(bodyText: string): ApiErrorCode | undefined {
+/** A proxy answers plain text, so a body that is not JSON reads as undefined. */
+function parseErrorBody(bodyText: string): unknown {
   try {
-    return parseApiErrorBody(JSON.parse(bodyText))?.code;
+    return JSON.parse(bodyText);
   } catch {
     return undefined;
   }
 }
 
 function serverErrorLine(
-  bodyText: string,
+  body: unknown,
   statusLabel: string,
   deployment: string,
 ): string {
-  try {
-    const parsed: unknown = JSON.parse(bodyText);
-    const catalogLine = resolveCatalogErrorLine(parsed, statusLabel);
-    if (catalogLine !== undefined) {
-      return catalogLine;
+  const catalogLine = resolveCatalogErrorLine(body, statusLabel);
+  if (catalogLine !== undefined) {
+    return catalogLine;
+  }
+  if (isRecord(body)) {
+    const error = body["error"];
+    if (typeof error === "string") {
+      const relayed = `${error} (${statusLabel})`;
+      return relayed;
     }
-    if (isRecord(parsed)) {
-      const error = parsed["error"];
-      if (typeof error === "string") {
-        const relayed = `${error} (${statusLabel})`;
-        return relayed;
-      }
-    }
-  } catch {
-    // Non-JSON error body, fall through to the generic line.
   }
   const fallback = `request failed (${statusLabel}) from ${deployment}`;
   return fallback;
-}
-
-/** Seconds until an IMF-fixdate, rounded up; a past date waits 0. */
-function parseRetryAfterDate(header: string, nowMs: number): RetryAfterParse {
-  const isFixdate = IMF_FIXDATE.test(header);
-  if (!isFixdate) {
-    return { ok: false, error: UNRECOGNIZED_RETRY_AFTER };
-  }
-  const retryAtMs = Date.parse(header);
-  const isCalendarDate = !Number.isNaN(retryAtMs);
-  if (!isCalendarDate) {
-    return { ok: false, error: INVALID_RETRY_AFTER_DATE };
-  }
-
-  const waitSeconds = Math.ceil((retryAtMs - nowMs) / MS_PER_SECOND);
-  const clampedSeconds = Math.max(0, waitSeconds);
-  return { ok: true, value: clampedSeconds };
-}
-
-/** Digits-only delta seconds or an IMF-fixdate; anything else is refused. */
-function parseRetryAfterSeconds(
-  header: string,
-  nowMs: number,
-): RetryAfterParse {
-  const isWholeSeconds = WHOLE_SECONDS.test(header);
-  if (!isWholeSeconds) {
-    return parseRetryAfterDate(header, nowMs);
-  }
-
-  const seconds = Number(header);
-  const isSafeSeconds = Number.isSafeInteger(seconds);
-  if (!isSafeSeconds) {
-    return { ok: false, error: RETRY_AFTER_OUT_OF_RANGE };
-  }
-  return { ok: true, value: seconds };
 }
 
 function describeStatus(
@@ -229,6 +174,11 @@ function assertSendableHeaders(
       );
     }
   }
+}
+
+/** A MergeBrief error code proves it even on a status a wrong instance could also send. */
+export function isInstanceAnswer(error: CliError): boolean {
+  return error.wireCode !== undefined || !WRONG_INSTANCE_EXITS.has(error.code);
 }
 
 export function describeOtherProfiles(names: readonly string[]): string {
@@ -319,9 +269,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (!response.ok) {
         const exitCode = exitCodeForStatus(response.status);
         const statusLabel = describeStatus(response, exitCode, now());
-        const line = serverErrorLine(bodyText, statusLabel, deployment);
+        const errorBody = parseErrorBody(bodyText);
+        const line = serverErrorLine(errorBody, statusLabel, deployment);
         const suffix = WRONG_INSTANCE_EXITS.has(exitCode) ? otherProfiles : "";
-        const wireCode = readWireCode(bodyText);
+        const wireCode = parseApiErrorBody(errorBody)?.code;
         throw new CliError(exitCode, `${line}${suffix}`, wireCode);
       }
       return { status: response.status, bodyText, headers: response.headers };

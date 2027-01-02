@@ -32,7 +32,7 @@ export function useAwaitingTriggerCardFacade({
       ? t("pulls.awaitingTrigger.notOpenHeading")
       : t("pulls.awaitingTrigger.heading"),
     detail: noLongerOpen
-      ? t("pulls.awaitingTrigger.notOpenCopy")
+      ? t("pulls.notOpenCopy")
       : t("pulls.awaitingTrigger.copy"),
     pending,
     announcement,

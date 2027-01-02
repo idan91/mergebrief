@@ -26,7 +26,6 @@ vi.mock("../../../src/generation/redaction", { spy: true });
 
 const meter: ExplanationInputMeter = {
   framingTokens: 0,
-  enforcesInputLimit: true,
   measurePacket: (packet) => Buffer.byteLength(packet),
 };
 
@@ -107,10 +106,7 @@ describe("buildExplanationPackets", () => {
       const groups = smallFirst
         ? [unrelated, small, both]
         : [unrelated, both, small];
-      const wire = createWireMeter(16_000, {
-        framingTokens: 0,
-        enforcesInputLimit: true,
-      });
+      const wire = createWireMeter(16_000, 0);
       const made = await buildExplanationPackets(
         makeInput(files, { groups }),
         EXPLANATION_PROMPT_SHA256,
@@ -189,7 +185,7 @@ describe("buildExplanationPackets", () => {
     expect(packets[0]).toMatchObject({ shortened: ["big.ts"] });
     expect(packets[0]?.packet).not.toContain('Shortened: [{"file":"big.ts"');
     expect(packets[0]?.packet).toContain("not read");
-    expect(packets[0]?.packet).not.toContain("of the pull request. Other");
+    expect(packets[0]?.packet).not.toContain("holds one part");
   });
 
   it("reads a file whole when only its own part can hold it", async () => {
@@ -401,10 +397,7 @@ describe("buildExplanationPackets", () => {
   it.each([3, SPLIT_EXPLANATION_LIMITS.PARTS + 1])(
     "packs %i files to the exact last token of each pair",
     async (count) => {
-      const wire = createWireMeter(1_000, {
-        framingTokens: 17,
-        enforcesInputLimit: true,
-      });
+      const wire = createWireMeter(1_000, 17);
       const paths = Array.from(
         { length: count },
         (_, index) => `${String(index).padStart(2, "0")}.ts`,
@@ -438,15 +431,6 @@ describe("buildExplanationPackets", () => {
       expect(result.value.packets[0]?.inputTokens).toBe(limit);
     },
   );
-
-  it("fills each part when its lists are short", async () => {
-    const { PARTS } = SPLIT_EXPLANATION_LIMITS;
-    const files = Array.from({ length: PARTS + 1 }, (_, index) =>
-      writeFile(`${index}.ts`, 250),
-    );
-    const { packets } = await buildPackets(makeInput(files));
-    expect(packets).toHaveLength(Math.ceil(files.length / 2));
-  });
 
   it.each([
     ["no file is left out", []],

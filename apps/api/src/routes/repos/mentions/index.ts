@@ -10,6 +10,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../product-operations/product-router";
+import { SERIALIZED_JSON } from "../../../response-headers";
 import { BadRequest } from "../../../shared-errors/api-error";
 import { createTtlCache, type TtlCache } from "../../ttl-cache";
 import { MENTIONS_CACHE_MAX_ENTRIES } from "./consts";
@@ -18,11 +19,6 @@ import { resolveMentionTargets } from "./resolve-mention-targets";
 import { mentionQuerySchema, mentionTargetsSchema } from "./schemas";
 import { searchMentionSuggestions } from "./search-mention-suggestions";
 import type { MentionsDeps } from "./types";
-
-const SERIALIZED_JSON = {
-  "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store",
-} as const;
 
 const REPO_LEVEL_POLICY = {
   browserSessionOnly: false,

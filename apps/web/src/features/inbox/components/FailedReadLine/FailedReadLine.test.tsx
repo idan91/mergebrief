@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { ApiErrorCodes } from "../../../../data/apiFetch";
 import { FailedReadLine } from ".";
 
@@ -16,6 +17,15 @@ const SERVER_LINE =
 
 function readSpoken(): string {
   return screen.getByRole("status").textContent ?? "";
+}
+
+function passFrame(): Promise<void> {
+  return act(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+      }),
+  );
 }
 
 describe("FailedReadLine", () => {
@@ -71,13 +81,8 @@ describe("FailedReadLine", () => {
   });
 
   it("asks again once and holds the button while the read runs", async () => {
-    let finish: (arrived: boolean) => void = () => {};
-    const onRetry = vi.fn(
-      () =>
-        new Promise<boolean>((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const { promise, resolve: finish } = makeDeferred<boolean>();
+    const onRetry = vi.fn(() => promise);
     render(
       <FailedReadLine code={ApiErrorCodes.INTERNAL_ERROR} onRetry={onRetry} />,
     );
@@ -92,6 +97,32 @@ describe("FailedReadLine", () => {
       finish(true);
     });
     expect(button.getAttribute("aria-busy")).not.toBe("true");
+  });
+
+  it("leaves focus in a field the reader moved to while the read ran", async () => {
+    const { promise: read, resolve: finish } = makeDeferred<boolean>();
+    render(
+      <>
+        <main id="main-content" tabIndex={-1} />
+        <input aria-label="Search" />
+        <FailedReadLine
+          code={ApiErrorCodes.INTERNAL_ERROR}
+          onRetry={() => read}
+        />
+      </>,
+    );
+    const field = screen.getByRole("textbox", { name: "Search" });
+    // The test before this one leaves a focus move waiting for its frame.
+    await passFrame();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    field.focus();
+
+    await act(async () => {
+      finish(true);
+    });
+    await passFrame();
+
+    expect(document.activeElement).toBe(field);
   });
 
   it("hands focus to main once a retry brings the list back", async () => {

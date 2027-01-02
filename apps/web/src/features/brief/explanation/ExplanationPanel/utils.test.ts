@@ -143,7 +143,7 @@ it("rests once a finished explanation is out of date", () => {
   expect(deriveRun(reading)).toEqual({ phase: "idle" });
 });
 
-it("says why an unconfirmed run ended and lets it be tried again", () => {
+it("says why an unconfirmed run ended", () => {
   const uncertain = {
     ...attempt,
     state: "uncertain",
@@ -153,7 +153,6 @@ it("says why an unconfirmed run ended and lets it be tried again", () => {
     phase: "failed",
     failure: "timeout",
   });
-  expect(canRetry("timeout")).toBe(true);
 });
 
 it("offers another try only where it can end differently", () => {

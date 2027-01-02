@@ -1,17 +1,8 @@
 // @vitest-environment jsdom
-// The in-place brief switch at the screen level: with the subtree no longer
-// keyed by brief id, screen-local overlay state and the reading session must
-// reset explicitly when briefId swaps, an open submit surface or a Viewed
-// mark surviving into the next brief is exactly the class of bug the old
-// remount masked. Ids collide across briefs on purpose (positional c1..cN).
+// Ids collide across briefs on purpose (positional c1..cN), so a mark that
+// survived the switch would look valid.
 import { QueryClient } from "@tanstack/react-query";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EXPANDED_ROW_SELECTOR } from "@web/components/DiffRows/consts";
@@ -24,7 +15,6 @@ import type { Brief, PostCommentResult } from "../../../model/types";
 import { briefFixture, mountBriefView } from "@web/features/brief/test-utils";
 
 afterEach(() => {
-  cleanup();
   window.sessionStorage.clear();
 });
 
@@ -143,6 +133,17 @@ function makeDraft(
   };
 }
 
+/** Opens the gate, opts in to posting the one draft and confirms. */
+function postDraftsFromGate(): void {
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mark ready for review" }),
+  );
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: /post my 1 draft comment/i }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Mark ready anyway" }));
+}
+
 describe("mark-ready gate across a brief switch", () => {
   it("closes the gate when the brief changes under it", async () => {
     const view = await mountBriefView({
@@ -190,6 +191,27 @@ describe("mark-ready gate across a brief switch", () => {
     expect(
       screen.queryByRole("button", { name: "Posting 1 of 2…" }),
     ).toBeNull();
+  });
+
+  it("posts no draft again while its post from the last brief runs", async () => {
+    const session = {
+      ...emptySessionPayload(),
+      draftComments: [makeDraft("d1")],
+    };
+    const postComment = vi.fn(() => new Promise<PostCommentResult>(() => {}));
+    const view = await mountBriefView({
+      briefId: "brief-a",
+      session,
+      ownDraft: { markReady: vi.fn(), postComment },
+    });
+    postDraftsFromGate();
+    await waitFor(() => expect(postComment).toHaveBeenCalledTimes(1));
+
+    view.rerender({ briefId: "brief-b", brief: briefB, session });
+    postDraftsFromGate();
+
+    expect(await screen.findByText(/may or may not have posted/)).toBeTruthy();
+    expect(postComment).toHaveBeenCalledTimes(1);
   });
 });
 

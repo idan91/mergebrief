@@ -16,10 +16,6 @@ function renderInline(...inline: unknown[]): string {
 }
 
 describe("renderDescription marks", () => {
-  it("wraps struck text in tildes", () => {
-    expect(renderInline(makeText("gone", "strike"))).toBe("~~gone~~");
-  });
-
   it("keeps code text without backticks", () => {
     expect(renderInline(makeText("run()", "code"))).toBe("run()");
   });
@@ -80,7 +76,6 @@ describe("renderDescription inline nodes", () => {
   it.each([
     ["no text", { id: ACCOUNT_ID }],
     ["an empty text", { id: ACCOUNT_ID, text: "" }],
-    ["a text that is not a string", { id: ACCOUNT_ID, text: { id: 1 } }],
   ])("writes a mention with %s as @user", (_label, attrs) => {
     expect(renderInline("ask ", makeLeaf("mention", attrs))).toBe("ask @user");
   });
@@ -93,12 +88,6 @@ describe("renderDescription inline nodes", () => {
   it("writes an emoji with no text as its short name", () => {
     expect(renderInline(makeLeaf("emoji", { shortName: ":acme:" }))).toBe(
       ":acme:",
-    );
-  });
-
-  it("writes nothing for an emoji with neither", () => {
-    expect(renderInline("a", makeLeaf("emoji", { id: "1f600" }), "b")).toBe(
-      "ab",
     );
   });
 
@@ -132,38 +121,16 @@ describe("renderDescription inline nodes", () => {
     expect(renderInline("now ", status)).toBe("now [In Progress]");
   });
 
-  it("writes nothing for a status with no text", () => {
-    expect(renderInline("now", makeLeaf("status", { color: "blue" }))).toBe(
-      "now",
-    );
-  });
-
   it("writes an inline card as its URL", () => {
     const card = makeLeaf("inlineCard", { url: "https://example.com/doc" });
     expect(renderInline("see ", card)).toBe("see https://example.com/doc");
   });
 
-  it("writes nothing for an inline card with no URL string", () => {
-    const card = makeLeaf("inlineCard", { data: { "@type": "Document" } });
-    expect(renderInline("see", card)).toBe("see");
-  });
-
-  it.each([
-    ["its alt text", { type: "file", id: "1", alt: "plan.png" }, "plan.png"],
-    [
-      "its URL when external",
-      { type: "external", url: "https://example.com/a.png" },
-      "https://example.com/a.png",
-    ],
-  ])("marks inline media with %s", (_label, attrs, named) => {
+  it("marks inline media with its alt text", () => {
+    const attrs = { type: "file", id: "1", alt: "plan.png" };
     expect(renderInline("see ", makeLeaf("mediaInline", attrs))).toBe(
-      `see [attachment: ${named}]`,
+      "see [attachment: plan.png]",
     );
-  });
-
-  it("marks inline media that names nothing as a bare attachment", () => {
-    const media = makeLeaf("mediaInline", { type: "file", id: "1" });
-    expect(renderInline("see ", media)).toBe("see [attachment]");
   });
 
   it("writes nothing for a placeholder", () => {

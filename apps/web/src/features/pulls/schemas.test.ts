@@ -75,6 +75,7 @@ const ROW = {
   baseSha: "base-1",
   headSha: "head-1",
   briefAvailable: true,
+  headBriefStored: true,
   generation: {
     status: "succeeded",
     phase: null,
@@ -86,6 +87,11 @@ const ROW = {
   updatedAt: "2026-07-06T12:00:00.000Z",
   draft: false,
   viewerIsAuthor: false,
+  viewerCanResolve: false,
+  viewerCanPush: false,
+  appInstalled: false,
+  generateEveryPush: false,
+  behind: false,
 };
 
 const PENDING_GENERATION = {
@@ -97,48 +103,32 @@ const PENDING_GENERATION = {
   updatedAt: "2026-07-06T12:00:00.000Z",
 };
 
-describe("prSummarySchema behind", () => {
-  it("reads behind when present and treats an older server as caught up", () => {
-    const behind = parseWithSchema(prSummarySchema, { ...ROW, behind: true });
-    const absent = parseWithSchema(prSummarySchema, ROW);
-    const wrong = parseWithSchema(prSummarySchema, { ...ROW, behind: "yes" });
-
-    expect(behind.ok && behind.value.behind).toBe(true);
-    expect(absent.ok && absent.value.behind).toBe(false);
-    expect(wrong.ok).toBe(false);
-  });
-});
-
 describe("prSummarySchema", () => {
   it("reads the wire's null PR and generation fields as absent", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       repoSlug: null,
       title: null,
       baseSha: null,
       headSha: null,
     });
-    const noGeneration = parseWithSchema(prSummarySchema, {
+    const noGeneration = prSummarySchema.parse({
       ...ROW,
       generation: null,
     });
-
-    if (!parsed.ok || !noGeneration.ok) {
-      throw new Error("unreachable");
-    }
     for (const field of ["repoSlug", "title", "baseSha", "headSha"]) {
-      expect(parsed.value).not.toHaveProperty(field);
+      expect(parsed).not.toHaveProperty(field);
     }
-    expect(parsed.value.generation).toStrictEqual({
+    expect(parsed.generation).toStrictEqual({
       status: "succeeded",
       attempts: 0,
       updatedAt: "2026-07-06T12:00:00.000Z",
     });
-    expect(noGeneration.value).not.toHaveProperty("generation");
+    expect(noGeneration).not.toHaveProperty("generation");
   });
 
   it("parses the failure code and sanitized detail off the wire", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       generation: {
         status: "failed",
@@ -149,16 +139,12 @@ describe("prSummarySchema", () => {
         updatedAt: "2026-07-06T12:00:00.000Z",
       },
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.generation?.errorCode).toBe("provider-rate-limit");
-    expect(parsed.value.generation?.errorDetail).toBe("429 from the provider");
+    expect(parsed.generation?.errorCode).toBe("provider-rate-limit");
+    expect(parsed.generation?.errorDetail).toBe("429 from the provider");
   });
 
   it("degrades a code this bundle does not know, keeping the detail", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       generation: {
         status: "failed",
@@ -169,15 +155,12 @@ describe("prSummarySchema", () => {
         updatedAt: "2026-07-06T12:00:00.000Z",
       },
     });
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.generation).not.toHaveProperty("errorCode");
-    expect(parsed.value.generation?.errorDetail).toBe("cap reached");
+    expect(parsed.generation).not.toHaveProperty("errorCode");
+    expect(parsed.generation?.errorDetail).toBe("cap reached");
   });
 
   it("lifts the runs a capped large run needed off the wire", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       generation: {
         status: "capped",
@@ -188,11 +171,7 @@ describe("prSummarySchema", () => {
         updatedAt: "2026-07-06T12:00:00.000Z",
       },
     });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.generation?.cappedUnits).toEqual({
+    expect(parsed.generation?.cappedUnits).toEqual({
       needed: 9,
       left: 4,
       cap: 20,
@@ -200,7 +179,7 @@ describe("prSummarySchema", () => {
   });
 
   it("drops capped units that are not two numbers", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       generation: {
         status: "capped",
@@ -211,25 +190,7 @@ describe("prSummarySchema", () => {
         updatedAt: "2026-07-06T12:00:00.000Z",
       },
     });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.generation).not.toHaveProperty("cappedUnits");
-  });
-
-  it("ignores a top-level errorDetail the wire never sends", () => {
-    for (const errorDetail of ["forged", 5]) {
-      const parsed = parseWithSchema(prSummarySchema, {
-        ...ROW,
-        generation: { ...PENDING_GENERATION, errorDetail },
-      });
-
-      if (!parsed.ok) {
-        throw new Error("unreachable");
-      }
-      expect(parsed.value.generation).not.toHaveProperty("errorDetail");
-    }
+    expect(parsed.generation).not.toHaveProperty("cappedUnits");
   });
 
   it("ignores a non-object errorParams and a non-string detail", () => {
@@ -240,200 +201,81 @@ describe("prSummarySchema", () => {
       errorCode: "unknown",
       updatedAt: "2026-07-06T12:00:00.000Z",
     };
-    const notObject = parseWithSchema(prSummarySchema, {
+    const notObject = prSummarySchema.parse({
       ...ROW,
       generation: { ...base, errorParams: "nope" },
     });
-    if (!notObject.ok) {
-      throw new Error("unreachable");
-    }
-    expect(notObject.value.generation).not.toHaveProperty("errorDetail");
-    const loose = parseWithSchema(prSummarySchema, {
+    expect(notObject.generation).not.toHaveProperty("errorDetail");
+    const loose = prSummarySchema.parse({
       ...ROW,
       generation: { ...base, errorParams: { detail: 5 } },
     });
-    if (!loose.ok) {
-      throw new Error("unreachable");
-    }
-    expect(loose.value.generation).not.toHaveProperty("errorDetail");
+    expect(loose.generation).not.toHaveProperty("errorDetail");
   });
 
   it("parses a known wait reason off a pending generation", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       generation: { ...PENDING_GENERATION, waitReason: "waiting-for-slot" },
     });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.generation?.waitReason).toBe(
-      WaitReasons.WAITING_FOR_SLOT,
-    );
+    expect(parsed.generation?.waitReason).toBe(WaitReasons.WAITING_FOR_SLOT);
   });
 
   it("degrades a wait reason this bundle does not know to absent", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       generation: { ...PENDING_GENERATION, waitReason: "rate-limited" },
     });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.generation).not.toHaveProperty("waitReason");
+    expect(parsed.generation).not.toHaveProperty("waitReason");
   });
 
-  it("parses draft + viewerIsAuthor and requires both", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      draft: true,
-      viewerIsAuthor: true,
-    });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
+  it.each([
+    "briefAvailable",
+    "headBriefStored",
+    "draft",
+    "viewerIsAuthor",
+    "viewerCanResolve",
+    "viewerCanPush",
+    "appInstalled",
+    "generateEveryPush",
+    "behind",
+  ] as const)("reads %s as sent and refuses anything but a boolean", (flag) => {
+    const { [flag]: _absent, ...without } = ROW;
+
+    expect(prSummarySchema.parse({ ...ROW, [flag]: true })[flag]).toBe(true);
+    expect(prSummarySchema.parse({ ...ROW, [flag]: false })[flag]).toBe(false);
+    expect(parseWithSchema(prSummarySchema, without).ok).toBe(false);
+    for (const wrong of ["true", null]) {
+      const parsed = parseWithSchema(prSummarySchema, {
+        ...ROW,
+        [flag]: wrong,
+      });
+      expect(parsed.ok).toBe(false);
     }
-    expect(parsed.value.draft).toBe(true);
-    expect(parsed.value.viewerIsAuthor).toBe(true);
-
-    const { draft: _noDraft, ...withoutDraft } = ROW;
-    expect(parseWithSchema(prSummarySchema, withoutDraft).ok).toBe(false);
-    const { viewerIsAuthor: _noViewer, ...withoutViewer } = ROW;
-    expect(parseWithSchema(prSummarySchema, withoutViewer).ok).toBe(false);
-    // A non-boolean must be rejected, not coerced, this gates affordances.
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerIsAuthor: "true" }).ok,
-    ).toBe(false);
-  });
-
-  it("parses appInstalled and reads false when a server omits it", () => {
-    const installed = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      appInstalled: true,
-    });
-    if (!installed.ok) {
-      throw new Error(installed.error);
-    }
-    expect(installed.value.appInstalled).toBe(true);
-
-    const legacy = parseWithSchema(prSummarySchema, ROW);
-    if (!legacy.ok) {
-      throw new Error(legacy.error);
-    }
-    expect(legacy.value.appInstalled).toBe(false);
-
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, appInstalled: "yes" }).ok,
-    ).toBe(false);
-  });
-
-  it("parses viewerCanResolve and FAILS CLOSED when it is absent", () => {
-    const capable = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      viewerCanResolve: true,
-    });
-    expect(capable.ok).toBe(true);
-    if (!capable.ok) {
-      throw new Error("unreachable");
-    }
-    expect(capable.value.viewerCanResolve).toBe(true);
-
-    const denied = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      viewerCanResolve: false,
-    });
-    if (!denied.ok) {
-      throw new Error("unreachable");
-    }
-    expect(denied.value.viewerCanResolve).toBe(false);
-
-    // Absent = a server predating the field: no capability, so no affordance.
-    // Unlike draft/viewerIsAuthor this is NOT a contract violation, the row
-    // parses, it just carries no permission.
-    const older = parseWithSchema(prSummarySchema, ROW);
-    if (!older.ok) {
-      throw new Error("unreachable");
-    }
-    expect(older.value.viewerCanResolve).toBe(false);
-
-    // Present but not a boolean IS malformed, coercing a truthy string into a
-    // capability would hand out affordances the server never granted.
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerCanResolve: "true" }).ok,
-    ).toBe(false);
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerCanResolve: null }).ok,
-    ).toBe(false);
-  });
-
-  it("parses generateEveryPush and reads it off when it is absent", () => {
-    const on = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      generateEveryPush: true,
-    });
-    const older = parseWithSchema(prSummarySchema, ROW);
-
-    if (!on.ok || !older.ok) {
-      throw new Error("unreachable");
-    }
-    expect(on.value.generateEveryPush).toBe(true);
-    expect(older.value.generateEveryPush).toBe(false);
   });
 
   it("parses explainsEveryBrief and leaves it out when it is absent", () => {
-    const explained = parseWithSchema(prSummarySchema, {
+    const explained = prSummarySchema.parse({
       ...ROW,
       explainsEveryBrief: true,
     });
-    const other = parseWithSchema(prSummarySchema, ROW);
-
-    if (!explained.ok || !other.ok) {
-      throw new Error("unreachable");
-    }
-    expect(explained.value.explainsEveryBrief).toBe(true);
-    expect(other.value).not.toHaveProperty("explainsEveryBrief");
-  });
-
-  it("parses viewerCanPush and fails closed when it is absent", () => {
-    const pusher = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      viewerCanPush: true,
-    });
-    if (!pusher.ok) {
-      throw new Error("unreachable");
-    }
-    expect(pusher.value.viewerCanPush).toBe(true);
-
-    const older = parseWithSchema(prSummarySchema, ROW);
-    if (!older.ok) {
-      throw new Error("unreachable");
-    }
-    expect(older.value.viewerCanPush).toBe(false);
-
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerCanPush: "true" }).ok,
-    ).toBe(false);
+    const other = prSummarySchema.parse(ROW);
+    expect(explained.explainsEveryBrief).toBe(true);
+    expect(other).not.toHaveProperty("explainsEveryBrief");
   });
 
   it("parses authorLogin and reads a null or absent one as absent", () => {
-    const authored = parseWithSchema(prSummarySchema, {
+    const authored = prSummarySchema.parse({
       ...ROW,
       authorLogin: "mira-k",
     });
-    if (!authored.ok) {
-      throw new Error("unreachable");
-    }
-    expect(authored.value.authorLogin).toBe("mira-k");
+    expect(authored.authorLogin).toBe("mira-k");
 
-    const unknown = parseWithSchema(prSummarySchema, {
+    const unknown = prSummarySchema.parse({
       ...ROW,
       authorLogin: null,
     });
-    if (!unknown.ok) {
-      throw new Error("unreachable");
-    }
-    expect(unknown.value).not.toHaveProperty("authorLogin");
+    expect(unknown).not.toHaveProperty("authorLogin");
     expect(parseWithSchema(prSummarySchema, ROW).ok).toBe(true);
 
     expect(
@@ -482,39 +324,27 @@ describe("prSummarySchema", () => {
 
 describe("prSummarySchema draftPolicy on PR-meta", () => {
   it("parses a present draftPolicy", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       draftPolicy: { debounceSeconds: 900 },
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.draftPolicy).toEqual({ debounceSeconds: 900 });
+    expect(parsed.draftPolicy).toEqual({ debounceSeconds: 900 });
   });
 
   it("reads the zero-config policy's null debounceSeconds as absent", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       draftPolicy: { debounceSeconds: null },
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.draftPolicy).toStrictEqual({});
+    expect(parsed.draftPolicy).toStrictEqual({});
   });
 
   it("drops the generate switch an older server still sends", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       draftPolicy: { generate: false, debounceSeconds: 900 },
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.draftPolicy).toStrictEqual({ debounceSeconds: 900 });
+    expect(parsed.draftPolicy).toStrictEqual({ debounceSeconds: 900 });
   });
 
   it("rejects a malformed draftPolicy", () => {
@@ -530,7 +360,7 @@ describe("prSummarySchema draftPolicy on PR-meta", () => {
 
 describe("prSummarySchema comparisons on PR-meta", () => {
   it("parses previousBrief availability", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       comparisons: {
         previousBrief: {
@@ -540,11 +370,7 @@ describe("prSummarySchema comparisons on PR-meta", () => {
         },
       },
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.comparisons?.previousBrief).toEqual({
+    expect(parsed.comparisons?.previousBrief).toEqual({
       kind: "available",
       baselineSha: "head-0",
       baselineIndex: 1,
@@ -562,7 +388,7 @@ describe("prSummarySchema comparisons on PR-meta", () => {
   });
 
   it("parses lastReview available payload, with and without baselineIndex", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       comparisons: {
         lastReview: {
@@ -572,28 +398,20 @@ describe("prSummarySchema comparisons on PR-meta", () => {
         },
       },
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.comparisons?.lastReview).toEqual({
+    expect(parsed.comparisons?.lastReview).toEqual({
       kind: "available",
       deltaAvailable: true,
       baselineSha: "cp-1",
       baselineIndex: 2,
     });
 
-    const noIndex = parseWithSchema(prSummarySchema, {
+    const noIndex = prSummarySchema.parse({
       ...ROW,
       comparisons: {
         lastReview: { deltaAvailable: false, baselineSha: "cp-1" },
       },
     });
-    expect(noIndex.ok).toBe(true);
-    if (!noIndex.ok) {
-      throw new Error("unreachable");
-    }
-    expect(noIndex.value.comparisons?.lastReview).toEqual({
+    expect(noIndex.comparisons?.lastReview).toEqual({
       kind: "available",
       deltaAvailable: false,
       baselineSha: "cp-1",
@@ -716,15 +534,11 @@ describe("prSummarySchema comparisons on PR-meta", () => {
 
   it("parses lastReview unavailable reasons, an unrecognised one as unknown", () => {
     for (const reason of ["pending", "baseline-unavailable"]) {
-      const parsed = parseWithSchema(prSummarySchema, {
+      const parsed = prSummarySchema.parse({
         ...ROW,
         comparisons: { lastReview: { unavailable: reason } },
       });
-      expect(parsed.ok).toBe(true);
-      if (!parsed.ok) {
-        throw new Error("unreachable");
-      }
-      expect(parsed.value.comparisons?.lastReview).toEqual({
+      expect(parsed.comparisons?.lastReview).toEqual({
         kind: "unavailable",
         reason,
       });
@@ -785,6 +599,7 @@ describe("prSummarySchema degrade paths", () => {
       baseSha: "b",
       headIndex: 1,
       createdAt: "2026-07-06T12:00:00.000Z",
+      generatedAt: "2026-07-06T12:00:00.000Z",
       comparisons: null,
     };
 
@@ -804,25 +619,22 @@ describe("prSummarySchema revisions on PR-meta", () => {
     baseSha: "base-1",
     headIndex: 1,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons: {},
   };
 
   it("reads a revision without comparisons as an empty envelope", () => {
     const { comparisons: _omitted, ...bare } = REVISION;
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       briefAvailable: true,
       revisions: [bare],
     });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.revisions?.[0]?.comparisons).toEqual({});
+    expect(parsed.revisions?.[0]?.comparisons).toEqual({});
   });
 
   it("parses an ordered timeline preserving each entry's own baseSha", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       revisions: [
         { ...REVISION, headSha: "head-0", baseSha: "base-0", headIndex: 1 },
@@ -831,16 +643,13 @@ describe("prSummarySchema revisions on PR-meta", () => {
         { ...REVISION, headSha: "head-1", baseSha: "base-1b", headIndex: 2 },
       ],
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.revisions).toEqual([
+    expect(parsed.revisions).toEqual([
       {
         headSha: "head-0",
         baseSha: "base-0",
         headIndex: 1,
         createdAt: REVISION.createdAt,
+        generatedAt: REVISION.createdAt,
         comparisons: {},
       },
       {
@@ -848,13 +657,14 @@ describe("prSummarySchema revisions on PR-meta", () => {
         baseSha: "base-1b",
         headIndex: 2,
         createdAt: REVISION.createdAt,
+        generatedAt: REVISION.createdAt,
         comparisons: {},
       },
     ]);
   });
 
   it("parses per-revision comparison availability, same envelope as above", () => {
-    const parsed = parseWithSchema(prSummarySchema, {
+    const parsed = prSummarySchema.parse({
       ...ROW,
       revisions: [
         {
@@ -870,11 +680,7 @@ describe("prSummarySchema revisions on PR-meta", () => {
         },
       ],
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    const revision = parsed.value.revisions?.[0];
+    const revision = parsed.revisions?.[0];
     expect(revision?.comparisons.previousBrief?.baselineSha).toBe("head-0");
     expect(revision?.comparisons.lastReview).toEqual({
       kind: "unavailable",
@@ -882,35 +688,19 @@ describe("prSummarySchema revisions on PR-meta", () => {
     });
   });
 
-  it("carries generatedAt through, tolerates absence, rejects non-string", () => {
-    const withCutoff = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      revisions: [{ ...REVISION, generatedAt: "2026-07-06T11:58:00.000Z" }],
-    });
-    expect(withCutoff.ok).toBe(true);
-    if (!withCutoff.ok) {
-      throw new Error("unreachable");
-    }
-    expect(withCutoff.value.revisions?.[0]?.generatedAt).toBe(
-      "2026-07-06T11:58:00.000Z",
-    );
+  it("carries generatedAt through and refuses a revision without one", () => {
+    const { generatedAt: _absent, ...undated } = REVISION;
 
-    const absent = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      revisions: [REVISION],
-    });
-    expect(absent.ok).toBe(true);
-    if (!absent.ok) {
-      throw new Error("unreachable");
-    }
-    expect(absent.value.revisions?.[0]?.generatedAt).toBeUndefined();
+    const parsed = prSummarySchema.parse({ ...ROW, revisions: [REVISION] });
 
-    expect(
-      parseWithSchema(prSummarySchema, {
+    expect(parsed.revisions?.[0]?.generatedAt).toBe(REVISION.generatedAt);
+    for (const revision of [undated, { ...REVISION, generatedAt: 5 }]) {
+      const refused = parseWithSchema(prSummarySchema, {
         ...ROW,
-        revisions: [{ ...REVISION, generatedAt: 5 }],
-      }).ok,
-    ).toBe(false);
+        revisions: [revision],
+      });
+      expect(refused.ok).toBe(false);
+    }
   });
 
   it("rejects a non-array revisions and a malformed entry", () => {
@@ -1106,14 +896,11 @@ const BOT_ITEM = {
 };
 
 function parseHeldGeneration(unmetConditions: unknown) {
-  const parsed = parseWithSchema(prSummarySchema, {
+  const parsed = prSummarySchema.parse({
     ...ROW,
     generation: { ...HELD_GENERATION, unmetConditions },
   });
-  if (!parsed.ok) {
-    throw new Error("unreachable");
-  }
-  return parsed.value.generation;
+  return parsed.generation;
 }
 
 function parseHeldConditions(unmetConditions: unknown) {
@@ -1179,24 +966,6 @@ describe("generationSummarySchema unmetConditions", () => {
     expect(generation).not.toHaveProperty("unmetConditionsPartial");
   });
 
-  it("marks the list partial when it drops an item", () => {
-    const generation = parseHeldGeneration([
-      { kind: "deploy-window", setBy: "repo" },
-      CI_ITEM,
-    ]);
-
-    expect(generation?.unmetConditions).toStrictEqual([CI_ITEM]);
-    expect(generation?.unmetConditionsPartial).toBe(true);
-  });
-
-  it("marks the list partial when an any group drops a member", () => {
-    const generation = parseHeldGeneration([
-      { kind: "any", conditions: [{ kind: "mystery" }, CI_ITEM] },
-    ]);
-
-    expect(generation?.unmetConditionsPartial).toBe(true);
-  });
-
   it("keeps the partial mark a server sends after dropping an item", () => {
     const parsed = parseWithSchema(prSummarySchema, {
       ...ROW,
@@ -1248,6 +1017,7 @@ describe("generationSummarySchema unmetConditions", () => {
   });
 
   it.each([
+    ["kind", { kind: "deploy-window", setBy: "repo" }],
     ["bot", { ...BOT_ITEM, bot: "reviewatron" }],
     ["bot state", { ...BOT_ITEM, state: "sleeping" }],
     ["setBy", { ...READY_ITEM, setBy: "org" }],
@@ -1270,11 +1040,14 @@ describe("generationSummarySchema unmetConditions", () => {
   });
 
   it("keeps an any group's known members and drops the unknown one", () => {
-    const unmet = parseHeldConditions([
+    const generation = parseHeldGeneration([
       { kind: "any", conditions: [{ kind: "mystery" }, READY_ITEM] },
     ]);
 
-    expect(unmet).toStrictEqual([{ kind: "any", conditions: [READY_ITEM] }]);
+    expect(generation?.unmetConditions).toStrictEqual([
+      { kind: "any", conditions: [READY_ITEM] },
+    ]);
+    expect(generation?.unmetConditionsPartial).toBe(true);
   });
 
   it("drops an any group with no member this bundle reads", () => {

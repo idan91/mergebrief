@@ -20,8 +20,6 @@ export interface SuggestionCardProps {
   rows: SuggestionDiffRow[];
   /** The file the comment sits on; the snippet's language follows it. */
   filePath?: string | undefined;
-  /** Anchored del plus add rows reconstruct; an addition-only block is one text. */
-  mode?: TokenizeMode | undefined;
 }
 
 const NO_FILE = "";
@@ -33,13 +31,9 @@ const NO_FILE = "";
 export function SuggestionCard({
   rows,
   filePath = NO_FILE,
-  mode,
 }: SuggestionCardProps) {
   const { t } = useTranslation();
   const plan = useTokenPlan();
-  // Rows carrying both sides are a hunk whatever the caller said: joining
-  // them into one text colours the removed and added lines as one file.
-  const tokenizeMode = mode ?? resolveTokenizeMode(rows);
   const snippetKey = useMemo(
     () => buildSnippetKey(filePath, rows),
     [filePath, rows],
@@ -50,7 +44,7 @@ export function SuggestionCard({
     filePath,
     rows,
     admitted: plan.admitted,
-    mode: tokenizeMode,
+    mode: resolveTokenizeMode(rows),
   });
   const withNumbers = rows.some(
     (row) => row.oldLine !== undefined || row.newLine !== undefined,
@@ -87,7 +81,7 @@ export function SuggestionCard({
   );
 }
 
-/** Both sides present means a hunk; one side alone is a standalone snippet. */
+/** Both sides present means a hunk: joined into one text, the removed and added lines would colour as one file. */
 function resolveTokenizeMode(rows: readonly DiffLine[]): TokenizeMode {
   const hasDeletes = rows.some((row) => row.kind === DiffLineKinds.DEL);
   const hasAdds = rows.some((row) => row.kind === DiffLineKinds.ADD);

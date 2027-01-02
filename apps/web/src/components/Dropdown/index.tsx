@@ -6,26 +6,19 @@ import { PopoverTrigger } from "../Popover/Trigger";
 import { PopoverFocusTargets } from "../Popover/types";
 import { usePopover, type PopoverOptions } from "../Popover/usePopover";
 import { DropdownContent } from "./Content";
-import {
-  DropdownContext,
-  type DropdownContextValue,
-  type DropdownSearchPresence,
-} from "./context";
+import { DropdownContext, type DropdownContextValue } from "./context";
 import { DropdownFieldTrigger } from "./FieldTrigger";
 import { DropdownGroup } from "./Group";
 import { DropdownItem } from "./Item";
-import { DropdownLabel } from "./Label";
 import { DropdownSearch } from "./Search";
-import { DropdownSeparator } from "./Separator";
 import {
   DropdownRoles,
   type DropdownMultipleSelection,
   type DropdownSingleSelection,
 } from "./types";
 import { useDropdownList } from "./useDropdownList";
-import { readSelection } from "./utils";
 
-type DropdownPopoverOptions = Omit<PopoverOptions, "focusOnOpen">;
+type DropdownPopoverOptions = Pick<PopoverOptions, "placement">;
 
 export interface DropdownSingleProps
   extends DropdownPopoverOptions, DropdownSingleSelection {
@@ -49,8 +42,6 @@ export type DropdownProps = DropdownSingleProps | DropdownMultipleProps;
 function DropdownRoot(props: DropdownProps) {
   const popover = usePopover({
     placement: props.placement,
-    offsetPx: props.offsetPx,
-    portal: props.portal,
     focusOnOpen: PopoverFocusTargets.LIST,
   });
   const [searchPresent, setSearchPresent] = useState(false);
@@ -58,8 +49,7 @@ function DropdownRoot(props: DropdownProps) {
     role: DropdownRoles.LISTBOX,
     searchable: searchPresent,
   });
-  const selection = readSelection(props);
-  const panelTakesMany = selection.multiple === true && !searchPresent;
+  const panelTakesMany = props.multiple === true && !searchPresent;
   const multiselectable: ElementProps = {
     floating: { "aria-multiselectable": panelTakesMany ? true : undefined },
   };
@@ -72,31 +62,26 @@ function DropdownRoot(props: DropdownProps) {
   );
   const { activeIndex, elementsRef, labelsRef, markSelected } = list;
   const { close } = popover;
-  const search = useMemo<DropdownSearchPresence>(
-    () => ({ present: searchPresent, setPresent: setSearchPresent }),
-    [searchPresent],
-  );
   const dropdownValue = useMemo<DropdownContextValue>(
     () => ({
-      role: DropdownRoles.LISTBOX,
-      selection,
+      selection: props,
       activeIndex,
       elementsRef,
       labelsRef,
       getItemProps,
       markSelected,
       close,
-      search,
+      search: { present: searchPresent, setPresent: setSearchPresent },
     }),
     [
-      selection,
+      props,
       activeIndex,
       elementsRef,
       labelsRef,
       getItemProps,
       markSelected,
       close,
-      search,
+      searchPresent,
     ],
   );
 
@@ -115,7 +100,5 @@ export const Dropdown = Object.assign(DropdownRoot, {
   Content: DropdownContent,
   Item: DropdownItem,
   Group: DropdownGroup,
-  Label: DropdownLabel,
-  Separator: DropdownSeparator,
   Search: DropdownSearch,
 });

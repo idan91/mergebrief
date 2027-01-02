@@ -11,7 +11,6 @@ export function collectChunks(model: BriefViewModel): BriefChunk[] {
   return model.groups.flatMap((group) => group.chunks);
 }
 
-/** The ref a stored evidence row carries: the kind decides which field. */
 export function getEvidenceRef(evidence: RiskEvidence): string {
   if (evidence.kind === DispositionEvidenceKinds.LINKED_COMMENT) {
     return evidence.commentId ?? "";
@@ -39,7 +38,6 @@ export function resolveDraftChunk(
   );
 }
 
-/** Same-side: every row whose line on the draft's side is inside the range. */
 function collectSameSideRows(
   rows: readonly DiffLine[],
   draft: SessionLineDraftComment,

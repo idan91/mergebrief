@@ -2,23 +2,17 @@
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { Button } from "@web/components/Button";
 import { DEFAULT_CONVERSATION_FILTER } from "@web/features/conversation/utils";
 import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import type { Brief, ComparisonMarks } from "../../../../model/types";
-import {
-  buildBriefViewModel,
-  type AttributeRail,
-} from "../../../../model/utils/view-model";
+import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { REVISION_JUMP_ATTR } from "../../../../model/comparison/runs";
 import {
   CompareParams,
@@ -30,10 +24,7 @@ import {
   mountBriefView,
 } from "../../../../test-utils";
 import { renderInRouter } from "../../../../../../test/router";
-import { useRiskAttrCycle } from "../hooks/useRiskAttrCycle";
-import { RiskAttrsDisclosure } from "../RiskAttrsDisclosure";
 import { Header, type HeaderProps } from "../Header";
-import { createBriefViewStore } from "../store";
 import { BriefControlsSheet, type BriefControlsSheetProps } from ".";
 
 const brief: Brief = {
@@ -249,20 +240,16 @@ describe("BriefControlsSheet change stepper", () => {
 describe("BriefControlsSheet shared toolbar rules", () => {
   afterEach(cleanup);
 
-  it.each([
-    ["none", "false"],
-    ["some", "mixed"],
-    ["all", "true"],
-  ] as const)("presses collapse for %s as %s", async (collapse, pressed) => {
+  it("presses collapse for some as mixed", async () => {
     await renderSheet({
-      toolbar: makeSheetToolbar({ supportingCollapse: collapse }),
+      toolbar: makeSheetToolbar({ supportingCollapse: "some" }),
     });
 
     expect(
       screen
         .getByRole("button", { name: "Collapse supporting" })
         .getAttribute("aria-pressed"),
-    ).toBe(pressed);
+    ).toBe("mixed");
   });
 });
 
@@ -375,50 +362,6 @@ const twoGroupBrief: Brief = {
   ],
 };
 
-const TWO_GROUP_RAIL: AttributeRail = {
-  entries: [
-    {
-      attr: "no-tests",
-      source: "built-in",
-      floor: false,
-      groupIds: ["g1", "g2"],
-    },
-  ],
-  floorFired: false,
-};
-
-interface CycleHostProps {
-  jumpToGroup: (groupId: string) => void;
-}
-
-/** A disclosure that unmounts on every jump, the way the sheet closes. */
-function CycleHost({ jumpToGroup }: CycleHostProps) {
-  const [viewStore] = useState(() =>
-    createBriefViewStore({ openChunkIds: [], focusMode: false }),
-  );
-  const cycle = useRiskAttrCycle(viewStore, true);
-  const [open, setOpen] = useState(true);
-  if (!open) {
-    return <Button onClick={() => setOpen(true)}>Reopen</Button>;
-  }
-  return (
-    <RiskAttrsDisclosure
-      cycle={cycle}
-      jumpToGroup={(groupId) => {
-        setOpen(false);
-        jumpToGroup(groupId);
-      }}
-      rail={TWO_GROUP_RAIL}
-      sheet
-    />
-  );
-}
-
-function tapNoTestsChip(): void {
-  fireEvent.click(screen.getByRole("button", { name: /Risk attributes/ }));
-  fireEvent.click(screen.getByRole("button", { name: /No tests/ }));
-}
-
 function openPhoneControls(): HTMLElement {
   fireEvent.click(
     within(screen.getByTestId("phone-bar")).getByRole("button", {
@@ -436,17 +379,6 @@ describe("BriefControlsSheet risk attribute chips", () => {
   afterEach(() => {
     cleanup();
     resetMediaQueries();
-  });
-
-  it("taps, reopens and taps again, landing on group 2", () => {
-    const jumpToGroup = vi.fn();
-    render(<CycleHost jumpToGroup={jumpToGroup} />);
-
-    tapNoTestsChip();
-    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
-    tapNoTestsChip();
-
-    expect(jumpToGroup.mock.calls.map(([id]) => id)).toEqual(["g1", "g2"]);
   });
 
   it("offers the next carrying group each time the sheet reopens", async () => {

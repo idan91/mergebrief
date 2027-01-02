@@ -1,5 +1,4 @@
 import { MAX_BRIEFED_CHANGED_FILES } from "brief-core/types";
-import { createGenerationProjection } from "persistence";
 import { FakeFailures } from "github/testing";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
@@ -7,19 +6,18 @@ import { TransientJobError } from "../../src/task/failure";
 import {
   arrangeCompare,
   BASE,
-  ctx,
-  harness,
   HEAD_1,
   makeGitHub,
   makeInOrderGrouping,
   makeLargePoolTask,
-  makeTarget,
   makeTask,
   PR_REF,
   setUpHarness,
   stubGenerator,
   stubThreeGroupGenerator,
   trigger,
+  readRow,
+  readRowStatus,
 } from "./helpers";
 
 setUpHarness();
@@ -63,12 +61,6 @@ const PAST_ONE_CALL_DIFF = PAST_ONE_CALL_PATHS.map((path) =>
   ].join("\n"),
 ).join("");
 
-async function readRow(pr: Awaited<ReturnType<typeof trigger>>["pr"]) {
-  return createGenerationProjection(harness.handle, ctx).get(
-    makeTarget(pr, HEAD_1),
-  );
-}
-
 describe("generate task, compare fallback on a 406", () => {
   it("briefs from the checked compare diff when the PR diff answers 406", async () => {
     const { pr, payload } = await trigger(HEAD_1);
@@ -80,7 +72,7 @@ describe("generate task, compare fallback on a 406", () => {
 
     await makeTask({ github, generator })(payload);
 
-    expect((await readRow(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(github.listCalls("fetchCheckedCompareDiff")).toMatchObject([
       { input: { base: BASE, head: HEAD_1, expectedFileCount: 2 } },
     ]);
@@ -95,7 +87,7 @@ describe("generate task, compare fallback on a 406", () => {
 
     await makeLargePoolTask({ github })(payload);
 
-    const row = await readRow(pr);
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.DIFF_TOO_LARGE);
     expect(github.listCalls("fetchCheckedCompareDiff")).toEqual([]);
@@ -109,7 +101,7 @@ describe("generate task, compare fallback on a 406", () => {
 
     await makeTask({ github })(payload);
 
-    const row = await readRow(pr);
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.DIFF_TOO_LARGE);
   });
@@ -134,7 +126,7 @@ describe("generate task, compare fallback on a 406", () => {
     expect(Buffer.byteLength(PAST_ONE_CALL_DIFF, "utf8")).toBeGreaterThan(
       ONE_CALL_DIFF_BYTES,
     );
-    expect((await readRow(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(generator.calls[0]).toBe("grouping");
   });
 
@@ -148,7 +140,7 @@ describe("generate task, compare fallback on a 406", () => {
       TransientJobError,
     );
 
-    const row = await readRow(pr);
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
   });

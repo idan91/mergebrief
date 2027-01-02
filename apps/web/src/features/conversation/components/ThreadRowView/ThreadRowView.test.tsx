@@ -1,84 +1,25 @@
 // @vitest-environment jsdom
-// Resolved rows retain a single disclosure and a distinct who/what accessible name.
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  buildBriefViewModel,
-  type Brief,
-  type BriefChunk,
-} from "@web/features/brief/model";
-import {
-  createReviewFlowStore,
-  ReviewSessionProvider,
-  ReviewFlowProvider,
-} from "@web/features/review/session";
+import { ReviewFlowProvider } from "@web/features/review/session";
+import { stubReviewFlowStore } from "@web/features/review/test-utils";
+import { stubThreadComposer } from "../../test-utils";
 import type { DigestThreadRow } from "../../utils/digest";
 import {
   type ConversationThread,
   type ThreadRowElement,
   ThreadRowElements,
 } from "../../types";
-import type { ThreadComposerWiring } from "../../wiring";
 import type { Mutable } from "types/utils";
 import { ThreadRowView } from ".";
 
-const BRIEF_ID = "db:42:7:base:head";
-
-// One ordered hook: cleanup() unmounts the ReviewSessionProvider, whose
-// teardown FLUSHES a pending snapshot write, the storage clear must run
-// after it, or one test's drafts hydrate into the next (every test shares a
-// briefId).
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
 });
-
-function chunk(): BriefChunk {
-  return {
-    id: "c1",
-    changeGroupId: "g1",
-    file: "src/a.ts",
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [
-      { kind: "ctx", content: "a", oldLine: 9, newLine: 9 },
-      { kind: "add", content: "b", newLine: 10 },
-    ],
-  } as BriefChunk;
-}
-
-const providerBrief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunk()],
-  concernView: [],
-};
 
 const DIGEST_LINE = "The guard clause landed.";
 
@@ -128,50 +69,29 @@ function threadRow(overrides: RowOverrides = {}): DigestThreadRow {
   return row;
 }
 
-function composer(): ThreadComposerWiring {
-  return {
-    post: vi.fn(async () => ({ kind: "posted", commentId: 1 }) as const),
-    onPosted: vi.fn(),
-  };
-}
-
 function renderRow(
   row: DigestThreadRow,
   expanded = false,
   element?: ThreadRowElement,
 ) {
   // The reply composer inside an expanded detail reads the session stores.
-  const flowStore = createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
+  const flowStore = stubReviewFlowStore();
   const toggle = vi.fn();
   const HostElement = element === ThreadRowElements.BLOCK ? "div" : "ul";
   const view = render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReviewSessionProvider
-        briefId={BRIEF_ID}
-        model={buildBriefViewModel(providerBrief)}
-      >
-        <ReviewFlowProvider store={flowStore}>
-          <HostElement>
-            <ThreadRowView
-              composer={composer()}
-              element={element}
-              expanded={expanded}
-              jumpToChunk={vi.fn()}
-              row={row}
-              toggle={toggle}
-            />
-          </HostElement>
-        </ReviewFlowProvider>
-      </ReviewSessionProvider>
+      <ReviewFlowProvider store={flowStore}>
+        <HostElement>
+          <ThreadRowView
+            composer={stubThreadComposer()}
+            element={element}
+            expanded={expanded}
+            jumpToChunk={vi.fn()}
+            row={row}
+            toggle={toggle}
+          />
+        </HostElement>
+      </ReviewFlowProvider>
     </QueryClientProvider>,
   );
   return { view, toggle };
@@ -221,11 +141,9 @@ describe("ThreadRowView, slim resolved rows", () => {
     expect(row.getAttribute("data-density")).toBe("slim");
     // The faint literal label, NOT the chip component (chips carry data-state).
     expect(view.container.querySelector("[data-state]")).toBeNull();
-    // No own-tag and no revision label crowd the settled line.
     const ownTag = appI18n.t("conversation.yours");
     expect(screen.queryByText(ownTag)).toBeNull();
     expect(screen.queryByText(/^at /)).toBeNull();
-    // The excerpt is the row's digest line.
     expect(row.textContent).toContain(DIGEST_LINE);
   });
 
@@ -256,7 +174,6 @@ describe("ThreadRowView, slim resolved rows", () => {
     const row = screen.getByTestId("thread-row");
     expect(row.getAttribute("data-density")).toBe("full");
     expect(row.getAttribute("aria-expanded")).toBe("true");
-    // The full ThreadDetail renders as it does for any expanded thread.
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(screen.getByLabelText(/Reply \(posts to GitHub/)).toBeDefined();
     expect(
@@ -293,35 +210,21 @@ describe("ThreadRowView, slim resolved rows", () => {
   });
 
   it("omits landing attributes from all inline hideJump rows", () => {
-    const flowStore = createReviewFlowStore(
-      {
-        saveComment: vi.fn(),
-        updateComment: vi.fn(),
-        deleteComment: vi.fn(),
-        toggleComment: vi.fn(),
-        reanchorComment: vi.fn(),
-      },
-      appI18n.t,
-    );
+    const flowStore = stubReviewFlowStore();
     const { container } = render(
       <QueryClientProvider client={new QueryClient()}>
-        <ReviewSessionProvider
-          briefId={BRIEF_ID}
-          model={buildBriefViewModel(providerBrief)}
-        >
-          <ReviewFlowProvider store={flowStore}>
-            <ul>
-              <ThreadRowView
-                composer={composer()}
-                expanded={false}
-                hideJump
-                jumpToChunk={vi.fn()}
-                row={threadRow({ isResolved: true })}
-                toggle={vi.fn()}
-              />
-            </ul>
-          </ReviewFlowProvider>
-        </ReviewSessionProvider>
+        <ReviewFlowProvider store={flowStore}>
+          <ul>
+            <ThreadRowView
+              composer={stubThreadComposer()}
+              expanded={false}
+              hideJump
+              jumpToChunk={vi.fn()}
+              row={threadRow({ isResolved: true })}
+              toggle={vi.fn()}
+            />
+          </ul>
+        </ReviewFlowProvider>
       </QueryClientProvider>,
     );
     expect(screen.getByTestId("thread-row").getAttribute("data-density")).toBe(

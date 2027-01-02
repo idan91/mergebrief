@@ -266,8 +266,6 @@ export function Header({
             size={IconSizes.LG}
           />
         </Link>
-        {/* Lead is inert on wide viewports (display: contents, one flex
-            line); at 880px and under it is the row's title cell. */}
         <div className={styles["lead"]}>
           <Link aria-label={PRODUCT_NAME} className={styles["home"]} to="/">
             <MergeBriefMark
@@ -291,9 +289,6 @@ export function Header({
               {ownDraft !== undefined ? <SelfReviewChip /> : null}
               <PrRef pr={brief.pr} />
             </div>
-            {/* PR identity: author, stack, branches. Never wraps above
-                880px: a second wrap would put the block at three lines at
-                rest and two collapsed, which moves --top-bar-h mid-scroll. */}
             <span className={styles["metaLine"]} ref={motion.metaLineRef}>
               {authorLogin !== undefined ? (
                 <AuthorChip login={authorLogin} />
@@ -344,9 +339,6 @@ export function Header({
           <AccountMenu onOpenShortcuts={toggleShortcuts} />
         </span>
       </div>
-      {/* Tier 2, the comparison toolbar: everything that changes WHAT is on
-          screen (Scope, Compare), flattened to one wrappable line, plus the
-          quiet stats group parked at the far end. */}
       <div className={styles["comparisonRow"]} ref={motion.comparisonRowRef}>
         {controlsSlot !== undefined ? (
           <div className={styles["comparisonCluster"]}>{controlsSlot}</div>

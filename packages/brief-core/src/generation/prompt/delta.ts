@@ -12,11 +12,6 @@ import {
   renderVocabularyBullets,
 } from "./sections";
 
-/**
- * Delta system prompt: what changed between a baseline SHA and the head SHA.
- * The per-reviewer carry-over overlay is NOT produced here: it needs reviewer
- * state this package does not have.
- */
 export function buildDeltaSystemPrompt(supported = false): string {
   return `You are a software engineer code-reviewer assistant. You turn the **incremental** diff between a baseline commit and the current head of a pull request into a structured **delta brief** — the "what changed since you last looked" reload for a reviewer returning to a PR. You describe the change factually — you never pass judgment, approve, or reject.
 

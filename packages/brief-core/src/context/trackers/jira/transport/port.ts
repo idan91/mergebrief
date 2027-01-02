@@ -42,7 +42,6 @@ export type JiraCloudIdFailureReason = ValueOf<
 
 export interface JiraCloudIdFailure {
   readonly reason: JiraCloudIdFailureReason;
-  readonly detail: string;
 }
 
 /** What `/myself` says a token can do. */

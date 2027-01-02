@@ -22,7 +22,7 @@ import {
   RUNNING_BRIEF_POLL_MS,
 } from "../consts";
 import type { DbTimelineSelection } from "./dbTimeline";
-import { readSupersededStop } from "./pr-state";
+import { isSupersededForGood } from "./pr-state";
 import { isOwnDraft } from "./ownDraft";
 import { resolvePollMs, type PollRead } from "./poll-backoff";
 import type { HeldCondition } from "@web/utils/unmet-conditions/types";
@@ -32,9 +32,6 @@ export interface Span {
   readonly base: string;
   readonly head: string;
 }
-
-/** URL-carried explicit span (deep link / pinned view), if any. */
-export type ExplicitSpan = Span | undefined;
 
 export type BriefRouteState =
   /** A brief for `span` should be fetched and rendered. */
@@ -81,16 +78,6 @@ export type BriefRouteState =
       readonly units?: GenerationUnitsParams | undefined;
     };
 
-/**
- * A brief is stored for the current head, on any base: what display, polling
- * and route state ask. Action offers read `briefAvailable`, the regenerate
- * route's test for a failed head. A server older than `headBriefStored`
- * meant this by `briefAvailable`.
- */
-export function hasStoredHeadBrief(meta: PrSummary): boolean {
-  return meta.headBriefStored ?? meta.briefAvailable;
-}
-
 const NO_UNMET_CONDITIONS: readonly HeldCondition[] = [];
 
 function isInFlight(status: GenerationSummary["status"] | undefined): boolean {
@@ -107,46 +94,9 @@ function metaSpan(meta: PrSummary): Span | undefined {
   return { base: meta.baseSha, head: meta.headSha };
 }
 
-/**
- * The explicit span names the PR's CURRENT head. Deliberately HEAD-only: the
- * head is the revision-selection key and both sides of the compare come from
- * the same source (latestGeneration.headSha). The BASE must not veto: the
- * Entry-comment link's base comes from the generation task's fresh PR fetch,
- * while `meta.baseSha` falls back to the ingest-time row when no brief exists
- * yet, so a base drift between ingest and generation start would make a
- * both-halves compare miss and 404 the generating link again.
- */
-function explicitNamesGeneratingHead(
-  meta: PrSummary,
-  explicitSpan: Span,
-): boolean {
-  return meta.headSha === explicitSpan.head;
-}
-
-/**
- * Derive what the route shows. An explicit span renders its brief (a deep link
- * to an older span shows that brief), EXCEPT while the PR's first Brief is
- * still generating: the Entry-comment "Brief is generating…" link names the
- * CURRENT head whose artifact does not exist yet, so a `render` there would
- * 404 the whole page. That one case degrades to the meta-derived wait state
- * (identical to a span-unknown load of a generating PR: diff-first wait with
- * the generation status). Otherwise the CURRENT span renders exactly when its
- * artifact exists; the generation summary picks the wait flavor.
- */
-export function deriveBriefRouteState(
-  meta: PrSummary,
-  explicitSpan: ExplicitSpan,
-): BriefRouteState {
-  const explicitAwaitsHead =
-    explicitSpan !== undefined &&
-    explicitNamesGeneratingHead(meta, explicitSpan) &&
-    !hasStoredHeadBrief(meta);
-  const rendersExplicitSpan = explicitSpan !== undefined && !explicitAwaitsHead;
-  if (rendersExplicitSpan) {
-    return { kind: "render", span: explicitSpan };
-  }
+export function deriveBriefRouteState(meta: PrSummary): BriefRouteState {
   const span = metaSpan(meta);
-  const rendersHeadBrief = hasStoredHeadBrief(meta) && span !== undefined;
+  const rendersHeadBrief = meta.headBriefStored && span !== undefined;
   if (rendersHeadBrief) {
     return { kind: "render", span };
   }
@@ -198,53 +148,24 @@ export function deriveBriefRouteState(
   }
 }
 
-/** What the address asks for: a legacy span, or a revision index. */
-export interface BriefRouteRequest {
-  readonly explicitSpan: ExplicitSpan;
-  readonly rev?: number | undefined;
-}
-
-function requestNamesUnstoredRevision(
-  meta: PrSummary,
-  timeline: DbTimelineSelection,
-  request: BriefRouteRequest,
-): boolean {
-  const { explicitSpan } = request;
-  if (explicitSpan !== undefined) {
-    const storedExactly =
-      timeline.selected.headSha === explicitSpan.head &&
-      timeline.selected.baseSha === explicitSpan.base;
-    if (storedExactly) {
-      return false;
-    }
-    return explicitNamesGeneratingHead(meta, explicitSpan);
-  }
-
-  const lastStoredIndex = timeline.points.at(-1)?.headIndex ?? 0;
-  const revPastStored =
-    request.rev !== undefined && request.rev > lastStoredIndex;
-  return revPastStored;
-}
-
 /**
  * A resolved revision renders, so a stored brief stays up while a newer head
- * generates. A link naming that generating head, by span or by the next
- * `rev` the entry comment links, waits on it instead of degrading to the
- * latest stored brief.
+ * generates. A link naming that generating head, by the next `rev` the entry
+ * comment links, waits on it instead of degrading to the latest stored brief.
  */
 export function selectBriefRouteState(
   meta: PrSummary,
   timeline: DbTimelineSelection | undefined,
-  request: BriefRouteRequest,
+  rev: number | undefined,
 ): BriefRouteState {
   if (timeline === undefined) {
-    return deriveBriefRouteState(meta, request.explicitSpan);
+    return deriveBriefRouteState(meta);
   }
-  const awaitsLinkedRevision =
-    !hasStoredHeadBrief(meta) &&
-    requestNamesUnstoredRevision(meta, timeline, request);
+  const lastStoredIndex = timeline.points.at(-1)?.headIndex ?? 0;
+  const revPastStored = rev !== undefined && rev > lastStoredIndex;
+  const awaitsLinkedRevision = !meta.headBriefStored && revPastStored;
   if (awaitsLinkedRevision) {
-    return deriveBriefRouteState(meta, request.explicitSpan);
+    return deriveBriefRouteState(meta);
   }
   return {
     kind: "render",
@@ -253,14 +174,8 @@ export function selectBriefRouteState(
 }
 
 /**
- * Poll the PR-meta while something is (or may be) in flight: a non-terminal
- * generation, a superseded row whose replacement is queued, a
- * rendered brief whose generation is still finishing (the "comparisons
- * warming" chip clears on the terminal refetch), or the viewer's OWN DRAFT:
- * the draft flag can flip externally (marked ready on GitHub) and the
- * own-draft affordances key on it, so a settled draft would otherwise only
- * propagate on a window-focus refetch. Scoped to the author: other viewers
- * carry no draft-keyed affordances, so no poll cost across every open draft.
+ * Own drafts poll too: marking ready on GitHub changes what their author sees.
+ * Other viewers see nothing tied to the draft state.
  */
 export function shouldPollMeta(meta: PrSummary): boolean {
   if (isOwnDraft(meta)) {
@@ -275,8 +190,8 @@ export function shouldPollMeta(meta: PrSummary): boolean {
   }
   const awaitsReplacement =
     status === GenerationStatuses.SUPERSEDED &&
-    !hasStoredHeadBrief(meta) &&
-    readSupersededStop(meta) === undefined;
+    !meta.headBriefStored &&
+    !isSupersededForGood(meta);
   if (awaitsReplacement) {
     return true;
   }
@@ -295,7 +210,7 @@ function isHeadBriefRunning(meta: PrSummary): boolean {
   const inFlight =
     deriveGenerationWait(generation) === GenerationWaits.IN_FLIGHT;
   const running = inFlight && generation?.status === GenerationStatuses.RUNNING;
-  return running && !hasStoredHeadBrief(meta);
+  return running && !meta.headBriefStored;
 }
 
 /**
@@ -326,7 +241,6 @@ export function resolveMetaPollMs(
  * comparison warmup after the artifact landed); show the warming chip.
  */
 export function comparisonsWarming(meta: PrSummary): boolean {
-  const warming =
-    hasStoredHeadBrief(meta) && isInFlight(meta.generation?.status);
+  const warming = meta.headBriefStored && isInFlight(meta.generation?.status);
   return warming;
 }

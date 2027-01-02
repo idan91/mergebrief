@@ -65,10 +65,8 @@ export function useMentionSuggestions(
     [activeQuery, candidates, pending],
   );
 
-  return useMemo(() => {
-    if (source === undefined) {
-      return NO_MENTIONS;
-    }
-    return { mentionSuggestions, onMentionQueryChange: setActiveQuery };
-  }, [mentionSuggestions, source]);
+  if (source === undefined) {
+    return NO_MENTIONS;
+  }
+  return { mentionSuggestions, onMentionQueryChange: setActiveQuery };
 }

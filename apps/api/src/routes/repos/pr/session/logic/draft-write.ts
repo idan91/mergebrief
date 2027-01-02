@@ -20,10 +20,12 @@ export function shapeDraftAnchor(parsed: AnchorParsed): DraftAnchor {
     startLine: parsed.startLine,
     endLine: parsed.endLine,
   };
-  if (parsed.startSide === null) {
+  // The database refuses a start side equal to the side: that range has one side.
+  const { startSide } = parsed;
+  if (startSide === undefined || startSide === parsed.side) {
     return line;
   }
-  return { ...line, startSide: parsed.startSide };
+  return { ...line, startSide };
 }
 
 export function shapeNewDraft(parsed: CreateDraftParsed): NewDraft {

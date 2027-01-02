@@ -10,7 +10,7 @@ import {
   getMiddle,
   readBox,
 } from "../support/geometry";
-import { waitForFirstLoad } from "../support/page";
+import { holdResponses, waitForFirstLoad } from "../support/page";
 
 const SEARCH_READS = "**/api/inbox?*q=*";
 /** Longer than the field's pause, so each burst of typing is written. */
@@ -33,14 +33,7 @@ test("Back onto an older search puts that search in the field", async ({
   await expect(field).toHaveValue("");
 
   // Hold every search read, so nothing the field writes arrives.
-  let releaseReads = (): void => undefined;
-  const held = new Promise<void>((resolve) => {
-    releaseReads = resolve;
-  });
-  await page.route(SEARCH_READS, async (route) => {
-    await held;
-    await route.continue();
-  });
+  const releaseReads = await holdResponses(page, SEARCH_READS);
   await page.keyboard.press("/");
   await page.keyboard.type("ledg");
   await page.waitForTimeout(PAST_THE_PAUSE_MS);

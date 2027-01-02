@@ -1,5 +1,3 @@
-// The two not-found pages through the real server: a 404 status, the shell
-// Header, a working way home, and nothing echoed from the address.
 import { expect, test } from "@playwright/test";
 
 import { MISSING_PR_PATH } from "../fixtures/ids";

@@ -79,7 +79,6 @@ export const auditLog = pgTable(
     /** User-agent-derived, forensic only; nothing may ever branch on it. */
     client: text("client"),
     targetType: text("target_type"),
-    /** Loose numeric ref to the target row, deliberately not an FK. */
     targetId: bigint("target_id", { mode: "bigint" }),
     /** Small semantic, non-PII detail only (e.g. {"decision":"403"}). */
     metadata: jsonb("metadata"),

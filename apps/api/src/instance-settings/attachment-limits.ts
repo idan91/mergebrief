@@ -35,32 +35,27 @@ export const attachmentLimitsFormSchema = z.strictObject({
   mediaMaxMb: limitSchema,
 });
 
-/** Each field's row, its rule and the default a missing or broken row reads as. */
+/** Each field's row. */
 const LIMIT_ROWS = [
   {
     field: "quotaFiles",
     key: InstanceConfigKeys.ATTACHMENT_FILES,
-    fallback: DEFAULT_UPLOAD_QUOTA_FILES,
   },
   {
     field: "quotaMb",
     key: InstanceConfigKeys.ATTACHMENT_MEGABYTES,
-    fallback: DEFAULT_UPLOAD_QUOTA_MB,
   },
   {
     field: "quotaWindowMinutes",
     key: InstanceConfigKeys.ATTACHMENT_WINDOW,
-    fallback: DEFAULT_UPLOAD_QUOTA_WINDOW_MINUTES,
   },
   {
     field: "mediaMaxMb",
     key: InstanceConfigKeys.MEDIA_MAX_MEGABYTES,
-    fallback: DEFAULT_MEDIA_MAX_MB,
   },
 ] as const satisfies readonly {
   readonly field: keyof AttachmentLimitsForm;
   readonly key: InstanceConfigKey;
-  readonly fallback: number;
 }[];
 
 /**

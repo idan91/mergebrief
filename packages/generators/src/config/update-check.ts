@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import type { Mutable, Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
-import { renderKey } from "./render-key";
+import { describeBlockIssues } from "./render-key";
 
 /**
  * The instance `updateCheck` block: the api's hourly fetch of the release
@@ -29,18 +29,7 @@ export function validateUpdateCheckBlock(
 ): Result<UpdateCheckSettings, ConfigError> {
   const parsed = updateCheckBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        if (issue.code === "unrecognized_keys") {
-          return `updateCheck: unrecognized key${issue.keys.length > 1 ? "s" : ""} ${issue.keys
-            .map(renderKey)
-            .join(", ")}`;
-        }
-        const path = issue.path.map(String).join(".");
-        const where = path.length > 0 ? `${path}: ` : "";
-        return `updateCheck: ${where}${issue.message}`;
-      }),
-    );
+    return configError(describeBlockIssues("updateCheck", parsed.error));
   }
 
   const settings: Mutable<UpdateCheckSettings> = {

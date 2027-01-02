@@ -9,11 +9,7 @@ import {
   type AllowedEntryRemovedResponse,
 } from "contract";
 import type { Context, Handler } from "hono";
-import {
-  SettingChangeKinds,
-  createInstanceSettingsStore,
-  type InstanceSettingsStore,
-} from "persistence";
+import { SettingChangeKinds } from "persistence";
 import { HttpStatuses } from "types/http";
 import { SaveEffects } from "types/instance-settings";
 import { bindRequestGitHub } from "../../access/reviewer-binding";
@@ -23,12 +19,15 @@ import {
   refuseDisallowedSave,
   saveSettingForRequest,
 } from "../../instance-settings";
-import type { SaveSettingDeps } from "../../instance-settings/types";
+import { buildSettingSaveContext } from "../../instance-settings/save-context";
+import type { SettingSaveContext } from "../../instance-settings/types";
 import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest, NotFound } from "../../shared-errors/api-error";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import { wireIdSchema, wireRevisionSchema } from "../wire-bounds";
 import { LIST_KEY_BY_KIND } from "./consts";
 import { findAllowedEntry } from "./find-entry";
@@ -49,20 +48,8 @@ import {
   type NewAllowedEntry,
 } from "./types";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
-
-const OPERATOR_POLICY = {
-  browserSessionOnly: true,
-  requiresOperator: true,
-  requiresPushAccess: false,
-  requiresInstallation: false,
-  requiresStoredPullRequest: false,
-} as const;
-
-interface RouteContext {
+interface RouteContext extends SettingSaveContext {
   readonly deps: AllowedListsRouteDeps;
-  readonly store: InstanceSettingsStore;
-  readonly saveDeps: SaveSettingDeps;
 }
 
 function createReadListsHandler(route: RouteContext): Handler<AuthzEnv> {
@@ -253,14 +240,7 @@ export function allowedListsRoute(
   deps: AllowedListsRouteDeps,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const store = createInstanceSettingsStore(deps.handle);
-  const now = deps.now ?? (() => new Date());
-  const saveDeps: SaveSettingDeps = {
-    store,
-    now,
-    passphrase: deps.settingsPassphrase,
-  };
-  const route: RouteContext = { deps, store, saveDeps };
+  const route: RouteContext = { deps, ...buildSettingSaveContext(deps) };
 
   app.use("*", sessionLayer(deps), accessStampLayer());
   app.query(

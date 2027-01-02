@@ -1,5 +1,3 @@
-// The host passphrase on the wire: base64url of its UTF-8, in one header,
-// decoded back exactly or not at all.
 import { describe, expect, it } from "vitest";
 import {
   SETTINGS_PASSPHRASE_HEADER,
@@ -54,10 +52,6 @@ describe("the settings passphrase header", () => {
 });
 
 describe("the longest settings passphrase", () => {
-  it("is 256 UTF-16 units", () => {
-    expect(SETTINGS_PASSPHRASE_MAX_LENGTH).toBe(256);
-  });
-
   it.each([
     ["three-byte units", "€"],
     ["surrogate pairs", "🔑"],

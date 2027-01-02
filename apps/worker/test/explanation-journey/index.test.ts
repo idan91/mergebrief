@@ -9,18 +9,13 @@ import {
   dispatchExplanation,
   readExplanationJob,
 } from "persistence";
-import {
-  EXPLANATION_INPUT_TOKENS,
-  EXPLANATION_SETTING_KEY,
-  ExplanationModes,
-} from "brief-core/explanation-policy";
-import { GENERATED_FILE, GENERATED_ROW, policy, pull } from "./consts";
-import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
+import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import { GENERATED_FILE, GENERATED_ROW, pull } from "./consts";
+import { readTestPostgresUrl } from "persistence/testing";
 import { ExplanationAttemptStates } from "types/explanation";
 import { expect, it, vi } from "vitest";
 
 import { openJourney, type Journey } from "./helpers";
-import { QueueTasks } from "types";
 import { ctx, PR_REF } from "../generate/helpers";
 import { PrStates } from "types/pull-requests";
 
@@ -70,7 +65,7 @@ async function mergePullRequest(journey: Journey) {
 }
 
 it.skipIf(!url).each(["new", "waiting"])(
-  "keeps a %s merged request away from the previous worker",
+  "runs a %s merged request once",
   async (state) => {
     const journey = await openJourney(url);
     const waiting = state === "waiting" ? await journey.request() : undefined;
@@ -81,12 +76,10 @@ it.skipIf(!url).each(["new", "waiting"])(
       : { disposition: "queued" };
     expect(receipt).toMatchObject(expected);
     const { id } = receipt;
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.request()).toMatchObject({
       id,
       disposition: "joined",
     });
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.status(id)).toMatchObject({ state: "completed" });
     expect(await journey.countCharges()).toBe(1);
@@ -94,46 +87,38 @@ it.skipIf(!url).each(["new", "waiting"])(
 );
 
 it.skipIf(!url)(
-  "replaces a claimed ordinary job before the old worker can send",
+  "finishes the running attempt when the pull request merges mid count",
   async () => {
     const journey = await openJourney(url);
-    const first = await journey.request();
-    let replacement: bigint | undefined;
+    const { id } = await journey.request();
     journey.fetch.mockImplementationOnce(async () => {
       await mergePullRequest(journey);
-      const next = await journey.request();
-      replacement = next.id;
+      expect(await journey.request()).toMatchObject({
+        id,
+        disposition: "joined",
+      });
       return Response.json({
         object: "response.input_tokens",
         input_tokens: 700,
       });
     });
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([first.id]);
-    expect(replacement).toBeDefined();
-    expect(replacement).not.toBe(first.id);
-    expect(await journey.status(first.id)).toMatchObject({ state: "failed" });
-    expect(await journey.countCharges()).toBe(0);
-    expect(await journey.request()).toMatchObject({
-      id: replacement,
-      disposition: "joined",
-    });
-    expect(await journey.drain()).toEqual([replacement]);
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.drain()).toEqual([]);
+    expect(await journey.status(id)).toMatchObject({ state: "completed" });
     expect(await journey.readAnswers()).toHaveLength(1);
     expect(await journey.countCharges()).toBe(1);
   },
 );
 
 it.skipIf(!url)(
-  "keeps a live merge on the new worker when an older read joins",
+  "finishes a live merge confirmed before its webhook",
   async () => {
     const journey = await openJourney(url);
     const { id } = await journey.request(journey.inputs, true);
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     expect(await journey.request()).toMatchObject({
       id,
       disposition: "joined",
     });
-    expect(await journey.drain([QueueTasks.EXPLANATION])).toEqual([]);
     await mergePullRequest(journey);
     expect(await journey.drain()).toEqual([id]);
     expect(await journey.status(id)).toMatchObject({ state: "completed" });
@@ -153,7 +138,7 @@ async function renameMergedRepository(journey: Journey, repoSlug: string) {
 }
 
 it.skipIf(!url).each(["confirmation", "webhook"])(
-  "finishes one merged request when a %s renames the repository during measurement",
+  "finishes one merged request when a %s renames the repository midway",
   async (source) => {
     const journey = await openJourney(url);
     await mergePullRequest(journey);
@@ -191,7 +176,7 @@ it.skipIf(!url).each(["confirmation", "webhook"])(
 );
 
 it.skipIf(!url).each(["active", "revoked"])(
-  "rechecks an %s session when the repository changes name before measurement",
+  "rechecks an %s session when the repository is renamed while it waits",
   async (session) => {
     const journey = await openJourney(url);
     await mergePullRequest(journey);
@@ -339,7 +324,7 @@ it.skipIf(!url).each(["replaced", "retained"])(
 );
 
 it.skipIf(!url)(
-  "finishes a reviewer request when the quoted revision merges before dispatch",
+  "finishes a request when the quoted revision merges before dispatch",
   async () => {
     const journey = await openJourney(url);
     const { id } = await journey.request();
@@ -354,7 +339,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "joins concurrent requests and reuses the answer after one Graphile delivery",
+  "joins concurrent requests and reuses the answer of one delivery",
   async () => {
     const {
       request,
@@ -478,7 +463,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "retains one charge and sends nothing when a worker restarts after dispatch but before the POST",
+  "keeps one charge and sends nothing after a restart ahead of the POST",
   async () => {
     const { handle, request, drain, countCharges, fetch, readAnswers } =
       await openJourney(url);
@@ -502,7 +487,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "refuses an excessive provider input count before charging or generating",
+  "refuses an excessive input count before charging or generating",
   async () => {
     const journey = await openJourney(url);
     const { request, drain, fetch, countCharges, readAnswers } = journey;
@@ -532,7 +517,7 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "sends a request the provider counts above the estimate but under the limit",
+  "sends a request counted above the estimate but under the limit",
   async () => {
     const { request, drain, fetch, countCharges, inputs, readAnswers } =
       await openJourney(url);
@@ -565,25 +550,34 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "rechecks the waiting attempt after counting and before reserving",
+  "names a failed access check apart from a missing pull request",
   async () => {
-    const { request, drain, fetch, countCharges, handle, readAnswers } =
-      await openJourney(url);
-    const { id } = await request();
-    fetch.mockImplementationOnce(async () => {
-      await setTestSettingValue(handle, EXPLANATION_SETTING_KEY, {
-        ...policy,
-        mode: ExplanationModes.OFF,
-      });
-      return Response.json({
-        object: "response.input_tokens",
-        input_tokens: 700,
-      });
-    });
-    expect(await drain()).toEqual([id]);
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(await countCharges()).toBe(0);
-    expect(await readAnswers()).toEqual([]);
+    const journey = await openJourney(url);
+    const reader = await journey.openReader();
+    const { id } = await journey.request();
+    journey.authorize
+      .mockResolvedValueOnce(reader)
+      .mockResolvedValueOnce(reader)
+      .mockResolvedValueOnce(reader)
+      .mockRejectedValueOnce(new Error("connection terminated"));
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.countCharges()).toBe(0);
+    const line = { attemptId: String(id) };
+    expect(journey.readLogs()).toEqual([
+      expect.objectContaining({
+        ...line,
+        level: "warn",
+        evt: "explanation.step.fail",
+        headSha: journey.inputs.headSha,
+        step: "access-check",
+        error: "connection terminated",
+      }),
+      expect.objectContaining({
+        ...line,
+        evt: "explanation.skip",
+        reason: "access-check-failed",
+      }),
+    ]);
   },
 );
 

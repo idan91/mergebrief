@@ -5,39 +5,37 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { BriefAddressPort } from "@web/features/brief";
 import type { BriefSearchParams } from "@web/features/brief/model";
 import type { ThreadRevisionJump } from "@web/features/conversation";
 import type { ConversationFilter } from "@web/features/conversation/utils";
 import type { deriveBriefRouteState } from "../../../utils/briefRouteState";
 import { comparisonsWarming } from "../../../utils/briefRouteState";
-import type {
-  DbTimelinePoint,
-  DbTimelineSelection,
-} from "../../../utils/dbTimeline";
-import { isNoLongerOpen, readSupersededStop } from "../../../utils/pr-state";
+import type { DbTimelineSelection } from "../../../utils/dbTimeline";
+import { isNoLongerOpen, isSupersededForGood } from "../../../utils/pr-state";
 import { draftPolicyNotice } from "../../../utils/ownDraft";
-import type { PrSummary } from "../../../types";
+import { buildPullRequestKey } from "../../../utils/pull-request-key";
+import type { PrSummary, RevisionSummary } from "../../../types";
 import { AwaitingTriggerCard } from "../AwaitingTriggerCard";
 import { CappedCard } from "../CappedCard";
 import { buildCappedLabel } from "../capped-head";
 import { EmptyCard } from "../EmptyCard";
+import { buildEmptyCopyOverride } from "../EmptyCard/utils";
 import { FailedCard } from "../FailedCard";
 import { HeldCard } from "../HeldCard";
 import { PrBriefContent } from "../PrBriefContent";
 import { SupersededCard } from "../SupersededCard";
 import { WaitCard } from "../WaitCard";
 import { waitLabel } from "../waiting-head";
-import { readEmptyCopyOverride, readSupersededAnnouncementKey } from "./utils";
+import { readSupersededAnnouncementKey } from "./utils";
 
 type BriefRouteState = ReturnType<typeof deriveBriefRouteState>;
 
-/** The draft-policy notice for this meta (absent for non-authors/defaults). */
 function metaPolicyNotice(t: TFunction, meta: PrSummary) {
   return draftPolicyNotice(t, meta.draftPolicy, meta);
 }
 
-/** The polite revision-selection announcement. */
 export function timelineAnnouncement(
   t: TFunction,
   timeline: DbTimelineSelection,
@@ -74,7 +72,7 @@ export function stateAnnouncement(
         status: state.status,
         phase: state.phase,
         waitReason: state.waitReason,
-        pendingNotice: notice?.text,
+        pendingNotice: notice,
       });
     case "failed":
       return t("pulls.announce.failed");
@@ -91,7 +89,7 @@ export function stateAnnouncement(
     case "capped":
       return buildCappedLabel(t, state);
     case "empty":
-      return readEmptyCopyOverride(t, meta) ?? t("pulls.announce.noBrief");
+      return buildEmptyCopyOverride(t, meta) ?? t("pulls.announce.noBrief");
   }
 }
 
@@ -101,7 +99,6 @@ export interface PrBriefBodyProps {
   meta: PrSummary;
   state: BriefRouteState;
   searchParams: BriefSearchParams;
-  /** The route's URL writes. */
   address: BriefAddressPort;
   /** Hard read-only posture + reason (base drift only). */
   readOnly?: { reason: string } | undefined;
@@ -116,7 +113,7 @@ export interface PrBriefBodyProps {
   onGoToNewest?: (() => void) | undefined;
   /** The resolved revision timeline; absent on legacy metas. */
   timeline?: DbTimelineSelection | undefined;
-  onSelectRevision?: ((point: DbTimelinePoint) => void) | undefined;
+  onSelectRevision?: ((point: RevisionSummary) => void) | undefined;
   /** Outdated-thread revision jump; absent when there is no timeline. */
   revisionJump?: ThreadRevisionJump | undefined;
   /** `?thread=` landing target. */
@@ -154,8 +151,11 @@ function PrBriefBodyState({
   onAnnounce,
 }: PrBriefBodyStateProps) {
   const { t } = useTranslation();
+  // What a card holds, such as the files the wait keeps on screen, the
+  // reader's filter or a run in flight, never follows the page to another
+  // pull request.
+  const cardKey = buildPullRequestKey(repoId, prNumber);
   const policyNotice = metaPolicyNotice(t, meta);
-  const supersededStop = readSupersededStop(meta);
   switch (state.kind) {
     case "render":
       return (
@@ -182,10 +182,7 @@ function PrBriefBodyState({
     case "waiting":
       return (
         <WaitCard
-          // Per pull request: the files kept on screen across a pushed head,
-          // and the reader's filter and open folders, never follow the page
-          // to another pull request.
-          key={`${repoId}/${String(prNumber)}`}
+          key={cardKey}
           clearDiffParam={address.clearDiffParam}
           diffSearch={searchParams.diff}
           explainsEveryBrief={meta.explainsEveryBrief}
@@ -193,7 +190,7 @@ function PrBriefBodyState({
           phase={state.phase}
           prNumber={prNumber}
           prTitle={meta.title}
-          pendingNotice={policyNotice?.text}
+          pendingNotice={policyNotice}
           repoId={repoId}
           repoSlug={meta.repoSlug}
           rerun={{
@@ -210,6 +207,7 @@ function PrBriefBodyState({
       return (
         <main className="main" id="main-content" tabIndex={-1}>
           <FailedCard
+            key={cardKey}
             attempts={state.attempts}
             appInstalled={meta.appInstalled}
             errorCode={state.errorCode}
@@ -225,6 +223,7 @@ function PrBriefBodyState({
       return (
         <main className="main" id="main-content" tabIndex={-1}>
           <AwaitingTriggerCard
+            key={cardKey}
             appInstalled={meta.appInstalled}
             prNumber={prNumber}
             prState={meta.state}
@@ -237,6 +236,7 @@ function PrBriefBodyState({
       return (
         <main className="main" id="main-content" tabIndex={-1}>
           <HeldCard
+            key={cardKey}
             appInstalled={meta.appInstalled}
             generateEveryPush={meta.generateEveryPush}
             prNumber={prNumber}
@@ -253,7 +253,7 @@ function PrBriefBodyState({
     case "superseded":
       return (
         <main className="main" id="main-content" tabIndex={-1}>
-          <SupersededCard stop={supersededStop} />
+          <SupersededCard stopped={isSupersededForGood(meta)} />
         </main>
       );
     case "capped":
@@ -270,16 +270,24 @@ function PrBriefBodyState({
     case "empty":
       return (
         <main className="main" id="main-content" tabIndex={-1}>
-          <EmptyCard copyOverride={readEmptyCopyOverride(t, meta)} />
+          <EmptyCard copyOverride={buildEmptyCopyOverride(t, meta)} />
         </main>
       );
   }
 }
 
 export function PrBriefBody(props: PrBriefBodyProps) {
-  const { state, meta, timeline, readOnly, staleHead } = props;
+  const { repoId, prNumber, state, meta, timeline, readOnly, staleHead } =
+    props;
   const { t } = useTranslation();
   const actions = useAnnouncer();
+  const pullRequest = buildPullRequestKey(repoId, prNumber);
+  const shownPullRequest = useCommittedRef(pullRequest);
+  const announceAction = (message: string) => {
+    if (shownPullRequest.current === pullRequest) {
+      actions.announce(message);
+    }
+  };
   const announcesRevision = timeline !== undefined && state.kind === "render";
   const announcement = announcesRevision
     ? timelineAnnouncement(t, timeline, readOnly === undefined)
@@ -305,7 +313,7 @@ export function PrBriefBody(props: PrBriefBodyProps) {
       >
         {actions.text}
       </span>
-      <PrBriefBodyState {...props} onAnnounce={actions.announce} />
+      <PrBriefBodyState {...props} onAnnounce={announceAction} />
     </>
   );
 }

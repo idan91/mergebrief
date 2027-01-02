@@ -263,7 +263,7 @@ switch(process.argv[2]) {
 );
 
 it.skipIf(!url)(
-  "refuses an unlisted repository removed from its installation before generation",
+  "refuses an unlisted repository no longer in its installation",
   async () => {
     const journey = await openJourney(
       url,

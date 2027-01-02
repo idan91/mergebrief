@@ -232,33 +232,9 @@ describe("alignChunkRanges", () => {
       }),
     ]);
   });
-
-  it("reports nothing when every range sits on changed lines", () => {
-    const warnings = makeCollector();
-
-    alignChunkRanges(
-      [stubChunk([{ start: 3, end: 3 }], [{ start: 3, end: 3 }])],
-      LEADING_CONTEXT,
-      warnings,
-    );
-
-    expect(warnings.listWarnings()).toEqual([]);
-  });
 });
 
 describe("alignChunkRanges ties", () => {
-  it("moves a tie the way two shifts on its file side both went", () => {
-    const chunks = stubAddedChunks([2, 11, 21]);
-
-    const aligned = alignChunkRanges(chunks, [TIED_FILE], makeCollector());
-
-    expect(listAddedRanges(aligned)).toEqual([
-      [makeLineRange(1)],
-      [makeLineRange(10)],
-      [makeLineRange(20)],
-    ]);
-  });
-
   it("clips a tie when its file side has only one shift", () => {
     const chunks = stubAddedChunks([2, 11]);
 

@@ -1,11 +1,9 @@
 import type en from "./locales/en.json";
 import type { Catalog } from "./catalog.generated";
 
-// Typed keys for every consumer: an unknown catalog key fails to compile.
-// The barrel's type-only re-export pulls this augmentation into any program
-// that imports the package. JSON imports widen values to `string`, so
-// Parameterized leaves are literal-preserved by the generated Catalog type,
-// so i18next also infers replacement names and formatted value types.
+// The barrel's type-only re-export pulls this augmentation into every program that
+// imports the package. A JSON import widens values to `string`, so the generated
+// Catalog keeps parameterized leaves literal and i18next can infer their values.
 declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: "translation";

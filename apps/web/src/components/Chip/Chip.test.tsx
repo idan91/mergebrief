@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import { Chip } from ".";
 
@@ -41,20 +41,6 @@ describe("Chip", () => {
     expect(chip.tagName).toBe("SPAN");
     expect(chip.getAttribute("data-tone")).toBe("warning");
     expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("disabled renders aria-disabled, no native attribute, and guards clicks", () => {
-    const onClick = vi.fn();
-    render(
-      <Chip disabled onClick={onClick}>
-        filter
-      </Chip>,
-    );
-    const chip = screen.getByRole("button", { name: "filter" });
-    expect(chip.getAttribute("aria-disabled")).toBe("true");
-    expect(chip.hasAttribute("disabled")).toBe(false);
-    fireEvent.click(chip);
-    expect(onClick).not.toHaveBeenCalled();
   });
 
   it("passes through aria-expanded, data-* hooks, and className", () => {

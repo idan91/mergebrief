@@ -3,7 +3,6 @@ import type { ArtifactIssue } from "brief-core/artifact";
 import type { Logger } from "logging";
 import type { GenerationKind } from "persistence";
 import type { Result } from "types/utils";
-import type { AllowedRiskNames } from "../types";
 
 type RiskBearingChunk = Pick<
   Brief["chunks"][number],
@@ -19,7 +18,7 @@ export function collectAllowedRiskNames(
   customNames: readonly string[],
   chunks: readonly RiskBearingChunk[],
   carriedChunkIds: readonly string[],
-): AllowedRiskNames {
+): readonly string[] {
   const carriedIds = new Set(carriedChunkIds);
   const allowed = new Set(customNames);
 

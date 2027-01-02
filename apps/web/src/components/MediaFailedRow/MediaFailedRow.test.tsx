@@ -115,21 +115,6 @@ describe("MediaFailedRow for an image on an outside host", () => {
     expect(screen.getByText("Image on i.imgur.com, not loaded")).toBeTruthy();
   });
 
-  it("leads with the author's alt text when there is one", () => {
-    render(
-      <MediaFailedRow
-        alt="Checkout page after"
-        kind={MediaFailedRowKinds.IMAGE}
-        originalAddress={ADDRESS}
-        outsideHost="i.imgur.com"
-      />,
-    );
-
-    expect(
-      screen.getByText("Checkout page after: image on i.imgur.com, not loaded"),
-    ).toBeTruthy();
-  });
-
   it("links the image's own address in a new tab, with no referrer", () => {
     render(
       <MediaFailedRow

@@ -1,17 +1,15 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Efforts, Providers } from "types/generator-config";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { CURSOR_CWD_FILES } from "../../../src/adapters/cursor";
 import { sendExplanationSubscription } from "../../../src/explanation/subscription";
-import { expectEmptyRemovedCwds, stubShimCommand } from "../../helpers";
+import type { ExplanationAttempt } from "../../../src/explanation/types";
+import {
+  expectEmptyRemovedCwds,
+  makeTempDir,
+  stubShimCommand,
+} from "../../helpers";
 
 const request = {
   packet: 'Instructions\r\n"change"\n1 +é\n',
@@ -31,8 +29,7 @@ function makeShim(
   turn: Record<string, unknown> = {},
   settings: Record<string, string> = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), "explanation-subscription-"));
-  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = makeTempDir("explanation-subscription-");
   const log = join(dir, "calls");
   const file = join(import.meta.dirname, "../../shims", `fake-${name}.cjs`);
   const turns = [{ output: answer, ...turn }];
@@ -47,16 +44,25 @@ function makeShim(
   return { dir, log, command, env, isOutputSafe: vi.fn(() => true) };
 }
 
-it("sends the packet once through Claude Code and screens its raw answer", async () => {
-  const shim = makeShim("claude");
-  const result = await sendExplanationSubscription(
-    { ...request, route: claude },
+/** Sends the shared request over `route`, whose command is the shim. */
+function sendThroughShim(
+  shim: ReturnType<typeof makeShim>,
+  route: NonNullable<ExplanationAttempt["route"]>,
+  overrides: Partial<ExplanationAttempt> = {},
+) {
+  return sendExplanationSubscription(
+    { ...request, route, ...overrides },
     {
-      config: { ...claude, command: shim.command },
+      config: { ...route, command: shim.command },
       env: shim.env,
       isOutputSafe: shim.isOutputSafe,
     },
   );
+}
+
+it("sends the packet once through Claude Code and screens its raw answer", async () => {
+  const shim = makeShim("claude");
+  const result = await sendThroughShim(shim, claude);
 
   expect(result).toEqual({
     ok: true,
@@ -97,14 +103,7 @@ const codex = {
 it("returns the last Codex message with tools and user config disabled", async () => {
   const text = "  text outside JSON\n{}\n";
   const shim = makeShim("codex", { output: text });
-  const result = await sendExplanationSubscription(
-    { ...request, route: codex },
-    {
-      config: { ...codex, command: shim.command },
-      env: shim.env,
-      isOutputSafe: shim.isOutputSafe,
-    },
-  );
+  const result = await sendThroughShim(shim, codex);
 
   expect(result).toEqual({
     ok: true,
@@ -148,14 +147,7 @@ const cursor = {
 it("keeps the full Cursor answer with plan mode and deny-all permissions", async () => {
   const text = "narration\n{}\n";
   const shim = makeShim("cursor", { output: text });
-  const result = await sendExplanationSubscription(
-    { ...request, route: cursor },
-    {
-      config: { ...cursor, command: shim.command },
-      env: shim.env,
-      isOutputSafe: shim.isOutputSafe,
-    },
-  );
+  const result = await sendThroughShim(shim, cursor);
 
   expect(result).toEqual({
     ok: true,
@@ -210,14 +202,7 @@ it.each(["refuses", "throws"])(
 
 it("rejects a Codex failure even after a later answer and clean exit", async () => {
   const shim = makeShim("codex", { fatalBeforeAnswerExitZero: true });
-  const result = await sendExplanationSubscription(
-    { ...request, route: codex },
-    {
-      config: { ...codex, command: shim.command },
-      env: shim.env,
-      isOutputSafe: shim.isOutputSafe,
-    },
-  );
+  const result = await sendThroughShim(shim, codex);
   expect(result).toMatchObject({
     ok: false,
     error: { reason: "invalid-response" },
@@ -236,14 +221,7 @@ it.each([
   "rejects a Claude answer $name without requesting a replacement",
   async ({ envelopeFields }) => {
     const shim = makeShim("claude", { envelopeFields });
-    const result = await sendExplanationSubscription(
-      { ...request, route: claude },
-      {
-        config: { ...claude, command: shim.command },
-        env: shim.env,
-        isOutputSafe: shim.isOutputSafe,
-      },
-    );
+    const result = await sendThroughShim(shim, claude);
     expect(result).toMatchObject({
       ok: false,
       error: {
@@ -259,14 +237,7 @@ it.each([
 it("keeps a finished Claude answer that read more than the estimate", async () => {
   const usage = { input_tokens: request.maxInputTokens + 1, output_tokens: 20 };
   const shim = makeShim("claude", { envelopeFields: { usage } });
-  const result = await sendExplanationSubscription(
-    { ...request, route: claude },
-    {
-      config: { ...claude, command: shim.command },
-      env: shim.env,
-      isOutputSafe: shim.isOutputSafe,
-    },
-  );
+  const result = await sendThroughShim(shim, claude);
   expect(result).toMatchObject({
     ok: true,
     value: { usage: { inputTokens: request.maxInputTokens + 1 } },
@@ -279,14 +250,7 @@ it.each([
 ])("keeps a long $name answer, which was given no limit", async (run) => {
   const { name, route } = run;
   const shim = makeShim(name);
-  const result = await sendExplanationSubscription(
-    { ...request, route, maxOutputTokens: 1 },
-    {
-      config: { ...route, command: shim.command },
-      env: shim.env,
-      isOutputSafe: shim.isOutputSafe,
-    },
-  );
+  const result = await sendThroughShim(shim, route, { maxOutputTokens: 1 });
   expect(result).toMatchObject({ ok: true });
 });
 
@@ -316,14 +280,10 @@ it.each(["timeout", "cancelled"])(
     const shim = makeShim("codex", { hang: true });
     const controller = new AbortController();
     const timeoutMs = reason === "timeout" ? 1_000 : request.timeoutMs;
-    const pending = sendExplanationSubscription(
-      { ...request, route: codex, signal: controller.signal, timeoutMs },
-      {
-        config: { ...codex, command: shim.command },
-        env: shim.env,
-        isOutputSafe: shim.isOutputSafe,
-      },
-    );
+    const pending = sendThroughShim(shim, codex, {
+      signal: controller.signal,
+      timeoutMs,
+    });
     if (reason === "cancelled") {
       await vi.waitUntil(() => existsSync(shim.log));
       controller.abort(new Error("private cancellation"));
@@ -345,13 +305,7 @@ it("counts Claude cache reads, writes and reported reasoning", async () => {
     output_tokens_details: { thinking_tokens: 8 },
   };
   const shim = makeShim("claude", { envelopeFields: { usage } });
-  const result = await sendExplanationSubscription(
-    { ...request, route: claude },
-    {
-      ...shim,
-      config: { ...claude, command: shim.command },
-    },
-  );
+  const result = await sendThroughShim(shim, claude);
   expect(result).toEqual({
     ok: true,
     value: {
@@ -378,13 +332,7 @@ it("reports an unavailable command without exposing the executable path", async 
 
 it("rejects a Cursor session outside plan mode", async () => {
   const shim = makeShim("cursor", {}, { SHIM_PERMISSION_MODE: "agent" });
-  const result = await sendExplanationSubscription(
-    { ...request, route: cursor },
-    {
-      ...shim,
-      config: { ...cursor, command: shim.command },
-    },
-  );
+  const result = await sendThroughShim(shim, cursor);
   expect(result).toMatchObject({
     ok: false,
     error: { reason: "invalid-response" },
@@ -404,13 +352,7 @@ it("passes only the Cursor login and harness environment to the CLI", async () =
       CLAUDE_CODE_OAUTH_TOKEN: "discard",
     },
   );
-  const result = await sendExplanationSubscription(
-    { ...request, route: cursor },
-    {
-      ...shim,
-      config: { ...cursor, command: shim.command },
-    },
-  );
+  const result = await sendThroughShim(shim, cursor);
   expect(result).toMatchObject({
     ok: true,
     value: { text: expect.stringContaining("CURSOR_API_KEY") },
@@ -439,13 +381,7 @@ it("rejects a Claude refusal even with a success envelope", async () => {
   const shim = makeShim("claude", {
     envelopeFields: { stop_reason: "refusal" },
   });
-  const result = await sendExplanationSubscription(
-    { ...request, route: claude },
-    {
-      ...shim,
-      config: { ...claude, command: shim.command },
-    },
-  );
+  const result = await sendThroughShim(shim, claude);
   expect(result).toMatchObject({
     ok: false,
     error: {
@@ -481,13 +417,7 @@ it("never launches an API route or a different provider's command", async () => 
 
 it("discards private CLI errors without retrying", async () => {
   const shim = makeShim("cursor", { stderr: "private diagnostic" });
-  const result = await sendExplanationSubscription(
-    { ...request, route: cursor },
-    {
-      ...shim,
-      config: { ...cursor, command: shim.command },
-    },
-  );
+  const result = await sendThroughShim(shim, cursor);
   expect(result).toEqual({
     ok: false,
     error: { dispatch: "uncertain", reason: "transport" },
@@ -498,8 +428,7 @@ it("discards private CLI errors without retrying", async () => {
 });
 
 it("bounds forced shutdown when a CLI ignores interrupts", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "explanation-stalled-"));
-  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = makeTempDir("explanation-stalled-");
   const command = join(dir, "slow");
   writeFileSync(
     command,
@@ -530,14 +459,7 @@ it.each([codex, cursor])(
   async (provider) => {
     const shim = makeShim(provider.provider);
     const route = { ...provider, model: provider.provider + "-default" };
-    const result = await sendExplanationSubscription(
-      { ...request, route },
-      {
-        config: { ...route, command: shim.command },
-        env: shim.env,
-        isOutputSafe: shim.isOutputSafe,
-      },
-    );
+    const result = await sendThroughShim(shim, route);
     expect(result.ok).toBe(true);
     const [call] = expectEmptyRemovedCwds(
       shim.log,

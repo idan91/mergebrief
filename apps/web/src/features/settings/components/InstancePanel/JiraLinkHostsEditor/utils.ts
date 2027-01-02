@@ -7,24 +7,13 @@ import {
 } from "types";
 
 import type { InstanceConfigEntry } from "../../../types";
-import { SAVED_HOST_ID_PREFIX } from "../HostList/consts";
-import { CLEAN_ROW } from "../value-save/consts";
-import {
-  RowOutcomeKinds,
-  type RowState,
-  type SavedValue,
-  type ValueEdit,
-  type ValueReading,
-} from "../value-save/types";
+import type { SavedValue } from "../value-save/types";
 import { ATLASSIAN_HOST_PATTERN, LINK_HOST_PATTERN } from "./consts";
 import type {
   CheckedLinkHosts,
   LinkHostsDraft,
   LinkHostsProblems,
 } from "./types";
-
-type LinkHostsEdit = ValueEdit<LinkHostsDraft, readonly string[]>;
-type LinkHostsRow = RowState<LinkHostsDraft, readonly string[]>;
 
 /** The list the config read holds; absent when the read sends no such key or holds what this bundle cannot read. No value is an empty list. */
 export function readJiraLinkHosts(
@@ -58,27 +47,6 @@ export function writeJiraLinkHosts(
       ? kept
       : { ...kept, value: { type: ConfigValueTypes.LIST, items: hosts } };
   });
-}
-
-/** Whether two lists name the same hosts: the list is a set, so its order is no change. */
-export function isSameHosts(
-  one: readonly string[],
-  other: readonly string[],
-): boolean {
-  const hosts = new Set(one);
-  const otherHosts = new Set(other);
-  return (
-    hosts.size === otherHosts.size &&
-    [...hosts].every((host) => otherHosts.has(host))
-  );
-}
-
-export function toLinkHostsDraft(hosts: readonly string[]): LinkHostsDraft {
-  // A stored host is listed once, so its text names its row.
-  return hosts.map((host) => ({
-    id: `${SAVED_HOST_ID_PREFIX}${host}`,
-    text: host,
-  }));
 }
 
 function isHostName(host: string): boolean {
@@ -150,49 +118,9 @@ export function describeLinkHostsProblem(
     : undefined;
 }
 
-/** A list in words, for the line that names a change. */
 export function describeLinkHosts(
   t: TFunction,
   hosts: readonly string[],
 ): string {
   return t("instance.jiraLinkHosts.describe", { count: hosts.length });
-}
-
-// The row-state steps below follow value-save's, comparing two lists as
-// `isSameHosts` does instead of by identity.
-
-/** Whether the draft would change the list its edit started from; a draft that cannot be saved counts. */
-export function isDirtyLinkHostsEdit(edit: LinkHostsEdit): boolean {
-  const checked = checkLinkHostsDraft(edit.draft);
-  return !checked.ok || !isSameHosts(checked.value, edit.base.value);
-}
-
-/** The edit that still stands against the latest read: a draft that changes nothing stands only while the read holds the list it began on. */
-export function pickLiveLinkHostsEdit(
-  edit: LinkHostsEdit | undefined,
-  read: ValueReading<readonly string[]>,
-): LinkHostsEdit | undefined {
-  if (edit === undefined) {
-    return undefined;
-  }
-  const unmoved = isSameHosts(read.value, edit.base.value);
-  return unmoved || isDirtyLinkHostsEdit(edit) ? edit : undefined;
-}
-
-/** A save refused as stale, once the config is read again: the draft moves onto the fresh list, and a draft it already holds is clean. */
-export function markLinkHostsStale(
-  state: LinkHostsRow,
-  fresh: ValueReading<readonly string[]>,
-): LinkHostsRow {
-  if (state.edit === undefined) {
-    return state;
-  }
-  const rebased = { draft: state.edit.draft, base: fresh };
-  if (!isDirtyLinkHostsEdit(rebased)) {
-    return CLEAN_ROW;
-  }
-  return {
-    edit: rebased,
-    outcome: { kind: RowOutcomeKinds.STALE, theirs: fresh.value },
-  };
 }

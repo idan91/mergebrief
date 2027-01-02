@@ -1,19 +1,14 @@
 // Persistence env config, Zod-parsed from an INJECTED env map; this module
 // NEVER reads `process.env`. `DATABASE_URL_FILE` wins over `DATABASE_URL`
 // with a warning (see `dsn.ts`). The retention windows and the audit switch
-// come from the instance config, never from here; the floors below are the
-// sweeps' own guard.
+// come from the instance config, never from here.
 // MERGEBRIEF_AUTO_MIGRATE=false is check-only, for a runtime role without DDL
-// (see db/migrate.ts). The minimization defaults encode the SELF-HOST posture.
+// (see db/migrate.ts).
 import { parse } from "pg-connection-string";
 import { z } from "zod/v4";
-import type { Result, ValueOf } from "types/utils";
+import type { Result } from "types/utils";
 import { resolveDatabaseUrl, type ResolveDsnOptions } from "./dsn";
 import { checkDsnTls, isLoopbackHost } from "./tls";
-
-// ---------------------------------------------------------------------------
-// Public config shape.
-// ---------------------------------------------------------------------------
 
 export interface PersistenceConfig {
   /** Postgres connection URL (`pg` driver, one pool for data + queue). */
@@ -25,28 +20,13 @@ export interface PersistenceConfig {
   readonly poolMax: number;
 }
 
-// ---------------------------------------------------------------------------
-// Errors: expected failure (bad/missing env). Never throws.
-// ---------------------------------------------------------------------------
-
-export const ConfigErrorCodes = {
-  INVALID: "invalid",
-} as const;
-export type ConfigErrorCode = ValueOf<typeof ConfigErrorCodes>;
-
 export interface ConfigError {
-  readonly code: ConfigErrorCode;
-  readonly message: string;
   /**
    * Per-field problems as `field: reason`. Deliberately excludes the offending
    * VALUES: `DATABASE_URL` may carry a password, which must not reach a log.
    */
   readonly issues: readonly string[];
 }
-
-// ---------------------------------------------------------------------------
-// Env-value parsers.
-// ---------------------------------------------------------------------------
 
 const TRUE_TOKENS = new Set(["true", "1", "yes", "on"]);
 const FALSE_TOKENS = new Set(["false", "0", "no", "off", ""]);
@@ -144,10 +124,6 @@ const ConfigSchema = z.object({
   DATABASE_POOL_MAX: poolMaxSchema,
 });
 
-// ---------------------------------------------------------------------------
-// Loader.
-// ---------------------------------------------------------------------------
-
 /**
  * Parse persistence config from an injected env map into a `PersistenceConfig`,
  * or a `ConfigError` listing the invalid fields, values omitted because a
@@ -162,14 +138,7 @@ export function loadConfig(
 ): Result<PersistenceConfig, ConfigError> {
   const dsn = resolveDatabaseUrl(env, options);
   if (!dsn.ok) {
-    return {
-      ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid persistence configuration",
-        issues: [dsn.error],
-      },
-    };
+    return { ok: false, error: { issues: [dsn.error] } };
   }
 
   const parsed = ConfigSchema.safeParse({ ...env, DATABASE_URL: dsn.value });
@@ -178,27 +147,13 @@ export function loadConfig(
       const field = issue.path.join(".") || "(root)";
       return `${field}: ${issue.message}`;
     });
-    return {
-      ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid persistence configuration",
-        issues,
-      },
-    };
+    return { ok: false, error: { issues } };
   }
   // TLS allowlist: runs on the RESOLVED DSN (env or file), after
   // scheme validation; see `tls/` for the rule and its loopback exemption.
   const tls = checkDsnTls(parsed.data.DATABASE_URL);
   if (!tls.ok) {
-    return {
-      ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid persistence configuration",
-        issues: [tls.error],
-      },
-    };
+    return { ok: false, error: { issues: [tls.error] } };
   }
 
   warnOnShippedPassword(parsed.data.DATABASE_URL, options.onWarning);

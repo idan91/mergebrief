@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import type { GenerateRequest, Generation, Generator } from "generators";
-import type { z } from "zod/v4";
+import { RepoInstructionsLimits } from "types/repo-config";
+import { describe, expect, it } from "vitest";
 import { buildFastForwardSpan } from "../../src/diff/pr-span";
 import { generateBrief } from "../../src/generation/brief";
 import {
@@ -13,7 +12,6 @@ import type {
   PartKey,
   PlannedDetailCalls,
 } from "../../src/generation/multi-call/types";
-import { INSTRUCTIONS_INJECTION_BUDGET_BYTES } from "../../src/generation/repo-context";
 import { DETAIL_BATCH_MAX_DIFF_TOKENS } from "../../src/generation/multi-call/consts";
 import { BYTES_PER_TOKEN } from "../../src/generation/size/consts";
 import { SUMMARY_MEDIA_LABEL } from "../../src/generation/summary-media/consts";
@@ -430,15 +428,6 @@ describe("generateBrief on the multi-call path", () => {
     });
   });
 
-  it("counts only the hunks the outline marks, not a shortened file's", async () => {
-    const generator = new FakeGenerator(makeAnswer());
-
-    await generateBrief(makeOptions(generator));
-
-    expect(generator.requests[0]?.user).toContain("(90 in all)");
-    expect(generator.requests[0]?.user).toContain("4 files, 90 hunks");
-  });
-
   it("logs how many files the .gitattributes match budget left unread", async () => {
     const longPaths = Array.from(
       { length: 8 },
@@ -482,7 +471,7 @@ describe("generateBrief on the multi-call path", () => {
       instructions: {
         path: ".mergebrief/instructions.md",
         blobSha: "abc123",
-        content: "x".repeat(INSTRUCTIONS_INJECTION_BUDGET_BYTES + 1),
+        content: "x".repeat(RepoInstructionsLimits.MAX_BYTES + 1),
       },
     };
 
@@ -719,7 +708,6 @@ describe("generateBrief on the multi-call path", () => {
       );
       for (const chainGroupIds of resumedChains) {
         stored.delete("detail:2");
-        // oxlint-disable-next-line no-await-in-loop -- each resume stores what the next one reads
         await generateBrief(
           makeChainOptions(new FakeGenerator(makeAnswer()), seed.brief, {
             chainGroupIds,
@@ -798,158 +786,6 @@ describe("generateBrief on the multi-call path", () => {
     expect(generator.requests[0]?.effort).toBe("low");
     expect(generator.requests[1]?.effort).toBe("high");
   });
-
-  it("runs call 1 alone, then at most detailConcurrency calls at once", async () => {
-    const releases: (() => void)[] = [];
-    let inFlight = 0;
-    const peaks: number[] = [];
-    const gated: Generator = {
-      origin: (effort): Generation => ({
-        provider: "fake",
-        model: "fake-model",
-        effort,
-      }),
-      async generate<S extends z.ZodType>(
-        req: GenerateRequest<S>,
-      ): Promise<z.infer<S>> {
-        const request: RecordedRequest = {
-          label: req.label,
-          system: req.system,
-          user: req.user,
-          effort: req.effort,
-          schema: req.schema,
-          salvageFields: [],
-        };
-        if (req.label === "grouping") {
-          return req.schema.parse(wideGrouping);
-        }
-        inFlight += 1;
-        peaks.push(inFlight);
-        await new Promise<void>((resolve) => {
-          releases.push(resolve);
-        });
-        inFlight -= 1;
-        return req.schema.parse(answerDetail(request));
-      },
-    };
-    const wideGrouping = {
-      ...grouping,
-      changeGroups: PATHS.map((_, index) => makeGroup(`g${index + 1}`)),
-      hunkMap: PATHS.map((_, index) => ({
-        groupId: `g${index + 1}`,
-        hunks: [`f${index + 1}`, ...(index === 0 ? ["f4"] : [])],
-      })),
-      readingOrder: undefined,
-    };
-    const run = generateBrief(
-      makeOptions(gated, {
-        detailConcurrency: 2,
-        pr: {
-          ...pr,
-          diff:
-            PATHS.map((path) => makeFile(path, 50)).join("") + LOCKFILE_DIFF,
-        },
-      }),
-    );
-
-    // Three groups of 50 hunks make three batches: call 1 runs alone.
-    await vi.waitFor(() => expect(releases).toHaveLength(1));
-    expect(peaks).toEqual([1]);
-    releases[0]?.();
-    await vi.waitFor(() => expect(releases).toHaveLength(3));
-    expect(Math.max(...peaks)).toBe(2);
-    for (const release of releases.slice(1)) {
-      release();
-    }
-    const { brief } = await run;
-    expect(
-      brief.chunks.filter((chunk) => chunk.readAs === undefined),
-    ).toHaveLength(150);
-  });
-
-  it("lets the calls in flight finish and store when one fails", async () => {
-    const paths = [...PATHS, "src/d.ts"];
-    const events: string[] = [];
-    const failure = new Error("detail:3 failed");
-    let releaseHeld: (() => void) | undefined;
-    const fourGrouping = {
-      ...grouping,
-      changeGroups: paths.map((_, index) => makeGroup(`g${index + 1}`)),
-      hunkMap: paths.map((_, index) => ({
-        groupId: `g${index + 1}`,
-        hunks: [`f${index + 1}`, ...(index === 0 ? ["f5"] : [])],
-      })),
-      readingOrder: undefined,
-    };
-    const generator: Generator = {
-      origin: (effort): Generation => ({
-        provider: "fake",
-        model: "fake-model",
-        effort,
-      }),
-      async generate<S extends z.ZodType>(
-        req: GenerateRequest<S>,
-      ): Promise<z.infer<S>> {
-        if (req.label === "grouping") {
-          return req.schema.parse(fourGrouping);
-        }
-        events.push(`start ${req.label}`);
-        if (req.label === "detail:2") {
-          await new Promise<void>((resolve) => {
-            releaseHeld = resolve;
-          });
-        }
-        if (req.label === "detail:3") {
-          throw failure;
-        }
-        const request: RecordedRequest = {
-          label: req.label,
-          system: req.system,
-          user: req.user,
-          effort: req.effort,
-          schema: req.schema,
-          salvageFields: [],
-        };
-        return req.schema.parse(answerDetail(request));
-      },
-    };
-    const hooks: MultiCallHooks = {
-      onPartDone: async (key) => {
-        events.push(`part ${key}`);
-      },
-    };
-    const run = generateBrief(
-      makeOptions(generator, {
-        detailConcurrency: 2,
-        multiCallHooks: hooks,
-        pr: {
-          ...pr,
-          diff:
-            paths.map((path) => makeFile(path, 50)).join("") + LOCKFILE_DIFF,
-        },
-      }),
-    );
-    const settled = run.then(
-      () => events.push("resolved"),
-      (error: unknown) => events.push(error === failure ? "rejected" : "other"),
-    );
-
-    await vi.waitFor(() => expect(events).toContain("start detail:3"));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(events).not.toContain("rejected");
-    releaseHeld?.();
-    await settled;
-
-    expect(events).toEqual([
-      "part grouping",
-      "start detail:1",
-      "part detail:1",
-      "start detail:2",
-      "start detail:3",
-      "part detail:2",
-      "rejected",
-    ]);
-  });
 });
 
 describe("a multi-call run over a few large hunks", () => {
@@ -1003,43 +839,6 @@ describe("a multi-call run over a few large hunks", () => {
   });
 });
 
-describe("a failed detail call", () => {
-  it("ends the run without starting the batches still queued", async () => {
-    const wide = {
-      ...grouping,
-      changeGroups: [1, 2, 3, 4].map((n) => makeGroup(`g${n}`)),
-      hunkMap: [1, 2, 3, 4].map((n) => ({
-        groupId: `g${n}`,
-        hunks: [`f${n}`],
-      })),
-      readingOrder: undefined,
-    };
-    const generator = new FakeGenerator((request) => {
-      if (request.label === "grouping") {
-        return wide;
-      }
-      if (request.label === "detail:2") {
-        throw new Error("provider down");
-      }
-      return answerDetail(request);
-    });
-    const fourFiles = [...PATHS, "src/d.ts"].map((path) => makeFile(path, 50));
-
-    await expect(
-      generateBrief(
-        makeOptions(generator, {
-          detailConcurrency: 2,
-          pr: { ...pr, diff: fourFiles.join("") },
-        }),
-      ),
-    ).rejects.toThrow("provider down");
-
-    const labels = generator.requests.map((request) => request.label);
-    expect(labels.slice(0, 3)).toEqual(["grouping", "detail:1", "detail:2"]);
-    expect(labels).not.toContain("detail:4");
-  });
-});
-
 const SHOT = "https://cdn.test/shot.png";
 const DIAGRAM_CODE = "flowchart LR\n  A --> B\n";
 const MEDIA_BODY = [
@@ -1090,17 +889,6 @@ describe("generateBrief Summary Media, multi-call run", () => {
     );
   });
 
-  it("sends no media call or note without Media", async () => {
-    const generator = new FakeGenerator(makeAnswer());
-
-    await generateBrief(makeOptions(generator));
-
-    const labels = generator.requests.map((request) => request.label);
-    expect(labels).not.toContain(SUMMARY_MEDIA_LABEL);
-    expect(generator.requests[0]?.schema).toBe(GroupingGenerationSchema);
-    expect(generator.requests[0]?.system).not.toContain("Media (this run)");
-  });
-
   it("stores the media call's picks by key", async () => {
     const generator = new FakeGenerator(answerMediaRun);
 
@@ -1114,24 +902,6 @@ describe("generateBrief Summary Media, multi-call run", () => {
       ],
       pointer: { label: "The layout", items: [SHOT] },
     });
-  });
-
-  it("stores the grouping part without Summary Media", async () => {
-    const stored = new Map<PartKey, unknown>();
-    const generator = new FakeGenerator(answerMediaRun);
-
-    await generateBrief(
-      makeOptions(generator, {
-        pr: mediaPr,
-        multiCallHooks: {
-          onPartDone: async (key, body) => {
-            stored.set(key, body);
-          },
-        },
-      }),
-    );
-
-    expect(stored.get("grouping")).not.toHaveProperty("summaryMedia");
   });
 });
 

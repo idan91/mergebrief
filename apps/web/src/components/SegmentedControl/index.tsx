@@ -8,7 +8,7 @@ import {
   shift,
   useFloating,
 } from "@floating-ui/react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ValueOf } from "types/utils";
 
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
@@ -51,7 +51,6 @@ export interface SegmentedControlProps<T extends string> {
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
   className?: string | undefined;
-  /** Horizontal weight; the two surfaces had different padding before. */
   density?: SegmentedDensity | undefined;
 }
 
@@ -66,7 +65,7 @@ export function SegmentedControl<T extends string>({
   density = SegmentedDensities.COMPACT,
 }: SegmentedControlProps<T>) {
   const groupId = useId();
-  // Escape hides the focused option's reason until focus/pointer leaves and
+  // Escape hides the shown reason until focus/pointer leaves and
   // re-enters (WAI-ARIA tooltip pattern).
   const [dismissedTip, setDismissedTip] = useState<string | null>(null);
   // State, not `:hover`: a touch tap on iOS fires mouseenter but never
@@ -75,6 +74,22 @@ export function SegmentedControl<T extends string>({
 
   const [focusedTip, setFocusedTip] = useState<T>();
   const activeTip = hoveredTip ?? focusedTip;
+  const shownTip = activeTip === dismissedTip ? undefined : activeTip;
+  useEffect(() => {
+    if (shownTip === undefined) {
+      return;
+    }
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDismissedTip(shownTip);
+      }
+    };
+    // Captured: a sheet around the control stops Escape before it bubbles here.
+    window.addEventListener("keydown", dismissOnEscape, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", dismissOnEscape, { capture: true });
+    };
+  }, [shownTip]);
   const { refs, floatingStyles } = useFloating({
     whileElementsMounted: autoUpdate,
     middleware: [
@@ -96,10 +111,7 @@ export function SegmentedControl<T extends string>({
           const optionId = `${groupId}-${option.value}`;
           const reasonId = `${optionId}-reason`;
           const unavailable = option.unavailableReason !== undefined;
-          const showTip =
-            unavailable &&
-            activeTip === option.value &&
-            dismissedTip !== option.value;
+          const showTip = unavailable && shownTip === option.value;
           return (
             <span
               ref={showTip ? refs.setReference : undefined}
@@ -140,11 +152,6 @@ export function SegmentedControl<T extends string>({
                   // refusing here reverts it on the next render.
                   if (!unavailable) {
                     onChange(option.value);
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && unavailable) {
-                    setDismissedTip(option.value);
                   }
                 }}
               />

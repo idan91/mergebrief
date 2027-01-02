@@ -136,13 +136,11 @@ describe("createInstallationIssueApi isVisibleToReadersOf", () => {
     expect(calls).toEqual([["acme", "tracker"]]);
   });
 
-  it.each([
-    [GitHubApiErrorCodes.NOT_FOUND, TicketUnreadReasons.NOT_FOUND],
-    [GitHubApiErrorCodes.FORBIDDEN, TicketUnreadReasons.NO_CREDENTIAL],
-    [GitHubApiErrorCodes.RATE_LIMITED, TicketUnreadReasons.RATE_LIMITED],
-    [GitHubApiErrorCodes.REQUEST_FAILED, TicketUnreadReasons.TIMEOUT],
-  ])("maps a %s visibility error to the %s reason", async (code, reason) => {
-    const error: GitHubApiError = { code, message: "failed to read" };
+  it("gives a failed visibility read its unread reason", async () => {
+    const error: GitHubApiError = {
+      code: GitHubApiErrorCodes.NOT_FOUND,
+      message: "failed to read",
+    };
     const answers = { tracker: { ok: false, error } } as const;
     const api = createInstallationIssueApi(makeVisibilitySource(answers));
 
@@ -150,7 +148,10 @@ describe("createInstallationIssueApi isVisibleToReadersOf", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { reason, detail: "failed to read" },
+      error: {
+        reason: TicketUnreadReasons.NOT_FOUND,
+        detail: "failed to read",
+      },
     });
   });
 

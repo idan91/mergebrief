@@ -41,10 +41,7 @@ export function buildContextQuery(input: ContextQueryInput): ContextQuery {
   );
 
   const query: Mutable<ContextQuery> = {
-    title: visible.title,
     body: visible.body,
-    headRef: visible.branch,
-    repo: input.repo,
     trackers: input.trackers,
     references,
   };

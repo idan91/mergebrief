@@ -34,7 +34,7 @@ export interface MentionTargetBatcherOptions {
 }
 
 /** The targets in lookups of at most the api's per-call bound. */
-export function chunkMentionTargets(
+function chunkMentionTargets(
   targets: readonly string[],
 ): readonly (readonly string[])[] {
   const chunks: string[][] = [];
@@ -48,9 +48,7 @@ export function chunkMentionTargets(
   return chunks;
 }
 
-export function readFoundTargets(
-  found: MentionTargetsResponse,
-): ReadonlySet<string> {
+function readFoundTargets(found: MentionTargetsResponse): ReadonlySet<string> {
   const targets = [...found.users, ...found.teams];
   const foundTargets = new Set(targets.map((target) => target.toLowerCase()));
   return foundTargets;

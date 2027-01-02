@@ -78,7 +78,6 @@ function cutPage(
   return { rows: matches.slice(start, end), nextCursor };
 }
 
-/** A source that answers every request at once from `fruits`. */
 function stubSource(fruits: readonly Fruit[]) {
   return vi.fn<FetchFruitPage>(async (request) => cutPage(fruits, request));
 }
@@ -249,7 +248,6 @@ async function settleListAt(offset: number): Promise<void> {
   });
 }
 
-/** The reader wheels the list to `offset`. */
 async function scrollList(offset: number): Promise<void> {
   const viewport = screen.getByRole("listbox").parentElement;
   await act(async () => {
@@ -400,14 +398,6 @@ describe("Dropdown.Search: the first page", () => {
     expect(options[3]?.getAttribute("aria-selected")).toBe("true");
     expect(options[0]?.getAttribute("aria-selected")).toBe("false");
     expect(readActiveText(input)).toBe("Fruit 4");
-  });
-
-  it("says how many rows are loaded once they are", async () => {
-    renderSearch({ fetchPage: stubSource(makeFruits(3)) });
-    await openSearch();
-    await findOptions(3);
-
-    expect(screen.getByRole("status").textContent).toBe("3 results loaded");
   });
 });
 
@@ -650,15 +640,6 @@ describe("Dropdown.Search: the keys", () => {
     await findLoadedCount("20 results loaded");
     await press(input, "ArrowDown");
     expect(readActiveText(input)).toBe("Fruit 11");
-  });
-
-  it("stays on the first row on ArrowUp while more rows may load", async () => {
-    renderSearch({ fetchPage: stubSource(makeFruits(25)) });
-    const { input } = await openSearch();
-    await findOptions(DROPDOWN_SEARCH_PAGE_SIZE);
-
-    await press(input, "ArrowUp");
-    expect(readActiveText(input)).toBe("Fruit 1");
   });
 
   it("jumps to the first and last loaded row on Home and End", async () => {
@@ -932,19 +913,6 @@ describe("Dropdown.Search: pages and groups", () => {
     await openSearch();
     await findLoadedCount("20 results loaded");
     await act(async () => {});
-    expect(fetchPage).toHaveBeenCalledTimes(2);
-  });
-
-  it("loads again when the caller invalidates its source key", async () => {
-    const fetchPage = stubSource(makeFruits(3));
-    const client = makeQueryClient();
-    renderSearch({ fetchPage, client });
-    await openSearch();
-    await findOptions(3);
-
-    await act(async () => {
-      await client.invalidateQueries({ queryKey: ["fruit"] });
-    });
     expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 

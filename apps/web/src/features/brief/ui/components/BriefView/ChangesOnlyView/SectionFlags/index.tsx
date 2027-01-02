@@ -45,18 +45,11 @@ export function SectionFlags({
   return (
     <div className={styles["sectionFlags"]}>
       <RiskSurface
-        dispositions={surface.dispositions}
         fileOrder={fileOrder}
-        flagsReadOnly={surface.flagsReadOnly}
-        flagsReadOnlyReason={surface.flagsReadOnlyReason}
         group={group}
         groupFlags={sectionFlags}
         jumpToChunk={jumpToChunk}
-        reopenFlag={surface.reopenFlag}
-        selectedFlagSet={surface.selectedFlagSet}
-        setDismissTarget={surface.setDismissTarget}
-        setEvidenceTarget={surface.setEvidenceTarget}
-        toggleRiskGroup={surface.toggleRiskGroup}
+        surface={surface}
       />
     </div>
   );

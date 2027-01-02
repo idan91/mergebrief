@@ -6,9 +6,9 @@ import { buildEmptyCopyOverride, type EmptyCopyFacts } from "./utils";
 const t = appI18n.t;
 const OPEN_INSTALLED: EmptyCopyFacts = {
   appInstalled: true,
-  prState: PrStates.OPEN,
+  state: PrStates.OPEN,
 };
-const NOT_OPEN = t("pulls.empty.notOpenCopy");
+const NOT_OPEN = t("pulls.notOpenCopy");
 
 interface OverrideCase {
   readonly name: string;
@@ -24,12 +24,12 @@ const CASES: readonly OverrideCase[] = [
   },
   {
     name: "a merged PR promises no brief",
-    facts: { ...OPEN_INSTALLED, prState: PrStates.MERGED },
+    facts: { ...OPEN_INSTALLED, state: PrStates.MERGED },
     expected: NOT_OPEN,
   },
   {
     name: "a url row keeps the default, which names installed repositories",
-    facts: { appInstalled: false, prState: PrStates.CLOSED },
+    facts: { appInstalled: false, state: PrStates.CLOSED },
     expected: undefined,
   },
 ];

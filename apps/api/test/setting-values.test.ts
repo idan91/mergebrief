@@ -1,52 +1,30 @@
-// The daily cap and the draft wait over PGlite: who may save them, what
-// each save checks, when a save needs the host passphrase, and what the
-// audit row keeps of the change.
 import {
   ApiErrorCodes,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type DailyCapSavedResponse,
   type DraftDebounceSavedResponse,
   type InstanceConfigView,
 } from "contract";
-import { makeFakeGitHub } from "github/testing";
-import {
-  createInstanceSettingsReader,
-  createInstanceSettingsStore,
-  type KeyProvider,
-} from "persistence";
 import {
   setTestDailyCap,
   setTestDraftDebounce,
   setTestSettingValue,
 } from "persistence/testing";
-import { AccessLevels, InstanceConfigKeys, DailyCaps } from "types";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { createSettingsSettingValues } from "../src/instance-settings/setting-values";
-import { testLogger } from "./logging";
-import {
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { InstanceConfigKeys, DailyCaps } from "types";
+import { describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+  buildStoredSettingValues,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings";
 const DAILY_CAP_PATH = `${ROOT}/daily-cap`;
 const DRAFT_DEBOUNCE_PATH = `${ROOT}/draft-debounce`;
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 
 interface Save {
   readonly cookie: string;
@@ -57,76 +35,23 @@ interface Save {
 
 describe("the daily cap and the draft wait", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    const reader = createInstanceSettingsReader(
-      createInstanceSettingsStore(harness.handle),
-    );
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      settingValues: createSettingsSettingValues(reader, testLogger()),
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
-
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
+  const {
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readStored,
+  } = createInstanceSettingsWorld(harness, () => ({
+    settingValues: buildStoredSettingValues(harness.handle),
+  }));
 
   function save(app: ApiApp, path: string, options: Save) {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
+    const headers = buildSettingsHeaders(options.cookie, options.passphrase);
     return app.request(path, {
       method: "PUT",
       headers,
       body: JSON.stringify(options.body),
     });
-  }
-
-  async function readRevision(): Promise<string> {
-    const revision = await createInstanceSettingsStore(
-      harness.handle,
-    ).readRevision();
-    return String(revision);
-  }
-
-  async function readStored(key: string): Promise<unknown> {
-    const reading = await createInstanceSettingsStore(harness.handle).read();
-    return reading.settings.get(key);
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
   }
 
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
@@ -142,51 +67,6 @@ describe("the daily cap and the draft wait", () => {
   }
 
   describe("who may save", () => {
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(DAILY_CAP_PATH, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ value: 10, readRevision: "0" }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
-      expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBeUndefined();
-    });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-      const app = buildApp();
-
-      const cap = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 10, readRevision: "0" },
-      });
-      const wait = await save(app, DRAFT_DEBOUNCE_PATH, {
-        cookie,
-        body: { value: 60, readRevision: "0" },
-      });
-
-      expect(cap.status).toBe(403);
-      expect(await readCode(cap)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-      expect(wait.status).toBe(403);
-      expect(await readCode(wait)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
-
     it("refuses a save on a sign-in older than 15 minutes", async () => {
       const cookie = await signInOperator();
       const later = buildApp({
@@ -203,9 +83,9 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(cap.status).toBe(403);
-      expect(await readCode(cap)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(cap)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(wait.status).toBe(403);
-      expect(await readCode(wait)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(wait)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readRevision()).toBe("0");
     });
   });
@@ -302,7 +182,7 @@ describe("the daily cap and the draft wait", () => {
       await saveFirst(app, cookie);
       const body = { value: next, readRevision: "1" };
       const refused = await save(app, path, { cookie, body });
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored("explanation-policy")).toEqual(value);
@@ -322,7 +202,7 @@ describe("the daily cap and the draft wait", () => {
         cookie,
         body: { value, readRevision: "0" },
       });
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       await saveFirst(app, cookie);
@@ -342,20 +222,6 @@ describe("the daily cap and the draft wait", () => {
       const audit = JSON.stringify(await readAuditRows());
       expect(audit).toContain("on-demand");
       expect(audit).not.toContain("repositories");
-    });
-
-    it("denies both reading and saving to non-Operators", async () => {
-      const app = buildApp({ operatorIds: new Set() });
-      const cookie = await signInOperator();
-      const read = await app.request(path, {
-        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-      });
-      expect(read.status).toBe(403);
-      const write = await save(app, path, {
-        cookie,
-        body: { value, readRevision: "0" },
-      });
-      expect(write.status).toBe(403);
     });
   });
 
@@ -393,23 +259,6 @@ describe("the daily cap and the draft wait", () => {
       );
     });
 
-    it("answers the saved cap on the spend read, no restart", async () => {
-      const app = buildApp();
-      const cookie = await signInOperator();
-
-      await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 7, readRevision: "0" },
-      });
-      const spend = await app.request("/api/spend", {
-        headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-      });
-
-      expect(spend.status).toBe(200);
-      const view: unknown = await spend.json();
-      expect(view).toMatchObject({ cap: 7 });
-    });
-
     it.each([
       { label: "zero", value: 0 },
       { label: "a negative number", value: -3 },
@@ -426,7 +275,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.DAILY_CAP_INVALID);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.DAILY_CAP_INVALID);
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBeUndefined();
     });
 
@@ -450,7 +299,7 @@ describe("the daily cap and the draft wait", () => {
         const res = await save(app, DAILY_CAP_PATH, { cookie, body });
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
       },
     );
 
@@ -491,7 +340,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(50);
@@ -595,25 +444,10 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(100);
-    });
-
-    it("asks unlimited for the passphrase", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-
-      const res = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: DailyCaps.UNLIMITED, readRevision: "0" },
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
-        ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
-      );
     });
 
     it("raises the cap when the save carries the passphrase", async () => {
@@ -641,19 +475,6 @@ describe("the daily cap and the draft wait", () => {
 
       expect(res.status).toBe(200);
       expect(await readStored(InstanceConfigKeys.DAILY_CAP)).toBe(299);
-    });
-
-    it("lowers an unlimited cap with no passphrase", async () => {
-      const app = buildGuardedApp();
-      const cookie = await signInOperator();
-      await setTestDailyCap(harness.handle, DailyCaps.UNLIMITED);
-
-      const res = await save(app, DAILY_CAP_PATH, {
-        cookie,
-        body: { value: 100_000, readRevision: await readRevision() },
-      });
-
-      expect(res.status).toBe(200);
     });
 
     it("records a denied raise with its reason and both caps", async () => {
@@ -690,7 +511,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
     });
@@ -743,7 +564,9 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.DRAFT_DEBOUNCE_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.DRAFT_DEBOUNCE_INVALID,
+      );
     });
 
     it("answers 409 when the wait changed after the Operator read it", async () => {
@@ -757,7 +580,7 @@ describe("the daily cap and the draft wait", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
     });

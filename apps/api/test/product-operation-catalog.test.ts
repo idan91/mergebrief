@@ -8,14 +8,7 @@ import {
   ProductQueryIds,
   type ProductOperationId,
 } from "contract";
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  expectTypeOf,
-  it,
-} from "vitest";
+import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 import { HttpMethods } from "types";
 import { productOperationRegistry } from "../src/product-operations/registry";
 import { SESSION_COOKIE } from "../src/routes/auth/session/consts";
@@ -23,7 +16,11 @@ import type {
   OperationPolicy,
   ProductOperationDescriptor,
 } from "../src/product-operations/types";
-import { composeCatalog, type ComposedCatalog } from "./compose-catalog";
+import { createApp, type ApiApp } from "../src/index";
+import { buildAuthDeps, createKeyProvider, SECRET } from "./fixtures";
+import { testLogger } from "./logging";
+import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
+import { registerSharedPglite } from "./shared-pglite";
 import { seedSignIn } from "./sign-in";
 
 type PolicyFlag = keyof OperationPolicy;
@@ -278,7 +275,6 @@ const EXPECTED_POLICY = {
   [ProductActionIds.PREVIEW_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.REQUEST_EXPLANATION]: ["requiresStoredPullRequest"],
   [ProductActionIds.CONFIRM_REVIEW]: ["requiresStoredPullRequest"],
-  [ProductActionIds.SUBMIT_REVIEW]: ["requiresStoredPullRequest"],
   [ProductActionIds.UNARCHIVE_PULL]: ["requiresStoredPullRequest"],
   [ProductActionIds.TURN_ON_GENERATE_EVERY_PUSH]: [
     "browserSessionOnly",
@@ -324,12 +320,17 @@ function splitEndpoint(endpoint: string): [method: string, path: string] {
 }
 
 describe("product operation catalog", () => {
-  let composed: ComposedCatalog;
-  beforeAll(async () => {
-    composed = await composeCatalog();
-  });
-  afterAll(async () => {
-    await composed.harness.close();
+  const harness = registerSharedPglite();
+  const keyProvider = createKeyProvider();
+  let app: ApiApp;
+  beforeAll(() => {
+    app = createApp({
+      logger: testLogger(),
+      handle: harness.handle,
+      webhookSecret: SECRET,
+      auth: buildAuthDeps(keyProvider),
+      ...UNUSED_INSTALLATION_DEPS,
+    });
   });
 
   it("lists every policy flag the router declares", () => {
@@ -364,13 +365,10 @@ describe("product operation catalog", () => {
   });
 
   it("every non-exempt endpoint is registered: the derived backstop", () => {
-    const mounted = composed.app.routes
+    const mounted = app.routes
       .filter((route) => route.method !== "ALL")
       .map((route) => `${route.method} ${route.path}`)
       .filter((endpoint) => !EXEMPT_ENDPOINTS.has(endpoint));
-    // The mounted surface (minus the ADR-listed exempt set) must equal the
-    // registry's stamped endpoints EXACTLY: an unregistered route or a
-    // stamped path that drifts from the real mount both fail here.
     expect(new Set(mounted).size).toBe(mounted.length);
     expect(mounted.toSorted()).toEqual(
       productOperationRegistry
@@ -381,10 +379,7 @@ describe("product operation catalog", () => {
   });
 
   it("every exempt unsafe endpoint refuses a cross-site cookie", async () => {
-    const { cookie } = await seedSignIn(
-      composed.harness.handle,
-      composed.keyProvider,
-    );
+    const { cookie } = await seedSignIn(harness.handle, keyProvider);
     const unsafe = [...EXEMPT_ENDPOINTS].filter(
       (endpoint) => splitEndpoint(endpoint)[0] !== HttpMethods.GET,
     );
@@ -392,7 +387,7 @@ describe("product operation catalog", () => {
     const answers: Record<string, number> = {};
     for (const endpoint of unsafe) {
       const [method, path] = splitEndpoint(endpoint);
-      const res = await composed.app.request(path, {
+      const res = await app.request(path, {
         method,
         headers: {
           ...CROSS_SITE_HEADERS,
@@ -403,7 +398,7 @@ describe("product operation catalog", () => {
     }
 
     expect(answers).toEqual(EXEMPT_CROSS_SITE_REFUSALS);
-    const sessions = await composed.harness.raw("select 1 from auth_session");
+    const sessions = await harness.raw("select 1 from auth_session");
     expect(sessions).toHaveLength(1);
   });
 });

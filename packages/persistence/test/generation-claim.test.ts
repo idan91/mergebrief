@@ -105,20 +105,7 @@ function readRunId(outcome: ClaimRunOutcome): string {
   return outcome.runId;
 }
 
-async function claim(world: ClaimWorld): Promise<ClaimRunOutcome> {
-  return unwrap(
-    await world.gen.claimRun({
-      settingsRevision: TEST_SETTINGS_REVISION,
-      runModel: TEST_RUN_MODEL,
-      target: world.target,
-      leaseMs: LEASE_MS,
-      ...WINDOW,
-    }),
-  );
-}
-
-/** A claim as the worker makes it: the Entry sync named, and the stored brief when the run stands on one. */
-async function claimAsRun(
+async function claim(
   world: ClaimWorld,
   extra: Partial<ClaimRunInput> = {},
 ): Promise<ClaimRunOutcome> {
@@ -128,11 +115,21 @@ async function claimAsRun(
       runModel: TEST_RUN_MODEL,
       target: world.target,
       leaseMs: LEASE_MS,
-      entrySync: { delaySeconds: ENTRY_SYNC_DELAY_SECONDS },
       ...WINDOW,
       ...extra,
     }),
   );
+}
+
+/** A claim as the worker makes it: the Entry sync named, and the stored brief when the run stands on one. */
+async function claimAsRun(
+  world: ClaimWorld,
+  extra: Partial<ClaimRunInput> = {},
+): Promise<ClaimRunOutcome> {
+  return claim(world, {
+    entrySync: { delaySeconds: ENTRY_SYNC_DELAY_SECONDS },
+    ...extra,
+  });
 }
 
 async function listJobKeys(world: ClaimWorld): Promise<unknown[]> {
@@ -171,16 +168,7 @@ describe("claimRun", () => {
   it("claims a pending row with a run id, a lease and one attempt", async () => {
     const world = await makeClaimWorld();
 
-    const outcome = unwrap(
-      await world.gen.claimRun({
-        settingsRevision: TEST_SETTINGS_REVISION,
-        runModel: TEST_RUN_MODEL,
-        target: world.target,
-        phase: GenerationPhases.FETCHING,
-        leaseMs: LEASE_MS,
-        ...WINDOW,
-      }),
-    );
+    const outcome = await claim(world, { phase: GenerationPhases.FETCHING });
 
     const runId = readRunId(outcome);
     const row = await world.gen.get(world.target);
@@ -438,18 +426,7 @@ describe("claimRun attempt budget and recovery job", () => {
   it("queues the head's recovery job in the claim's transaction", async () => {
     const world = await makeClaimWorld();
 
-    readRunId(
-      unwrap(
-        await world.gen.claimRun({
-          settingsRevision: TEST_SETTINGS_REVISION,
-          runModel: TEST_RUN_MODEL,
-          target: world.target,
-          leaseMs: LEASE_MS,
-          recovery: { delaySeconds: 125 },
-          ...WINDOW,
-        }),
-      ),
-    );
+    readRunId(await claim(world, { recovery: { delaySeconds: 125 } }));
 
     const jobs = await world.harness.raw(
       "select task_identifier, key from graphile_worker.jobs",
@@ -466,14 +443,7 @@ describe("claimRun attempt budget and recovery job", () => {
     const world = await makeClaimWorld();
     readRunId(await claim(world));
 
-    await world.gen.claimRun({
-      settingsRevision: TEST_SETTINGS_REVISION,
-      runModel: TEST_RUN_MODEL,
-      target: world.target,
-      leaseMs: LEASE_MS,
-      recovery: { delaySeconds: 125 },
-      ...WINDOW,
-    });
+    await claim(world, { recovery: { delaySeconds: 125 } });
 
     expect(
       await world.harness.raw("select key from graphile_worker.jobs"),
@@ -752,7 +722,6 @@ describe("a pull request deleted under a claimed row", () => {
       await gen.releaseClaim(target, runId),
       await gen.markFailed(target, FAILED_RUN.failure),
       await gen.markSuperseded(target),
-      await gen.markCapped(target),
       await gen.claimRun({
         settingsRevision: TEST_SETTINGS_REVISION,
         runModel: TEST_RUN_MODEL,
@@ -790,17 +759,15 @@ describe("unclaimed transitions", () => {
     expect((await world.gen.get(world.target))?.runId).toBe(runId);
   });
 
-  it("markSuperseded and markCapped land once the lease has lapsed", async () => {
+  it("markSuperseded lands once the lease has lapsed", async () => {
     const world = await makeClaimWorld();
     readRunId(await claim(world));
     await expireLease(world);
 
     const superseded = unwrap(await world.gen.markSuperseded(world.target));
-    const capped = unwrap(await world.gen.markCapped(world.target));
 
     expect(superseded.status).toBe(GenerationStatuses.SUPERSEDED);
-    expect(capped.status).toBe(GenerationStatuses.CAPPED);
-    expect(capped.runId).toBeNull();
+    expect(superseded.runId).toBeNull();
   });
 
   it.each([GenerationStatuses.AWAITING_TRIGGER, GenerationStatuses.SUCCEEDED])(
@@ -813,11 +780,9 @@ describe("unclaimed transitions", () => {
       const marks = [
         await gen.markFailed(target, FAILED_RUN.failure),
         await gen.markSuperseded(target),
-        await gen.markCapped(target),
       ];
 
       expect(marks.map((mark) => !mark.ok && mark.error.code)).toEqual([
-        GenerationErrorCodes.STATUS_KEPT,
         GenerationErrorCodes.STATUS_KEPT,
         GenerationErrorCodes.STATUS_KEPT,
       ]);
@@ -913,6 +878,7 @@ describe("endReleasedClaim", () => {
     const world = await makeClaimWorld();
     const runId = readRunId(await claim(world));
     await expireLease(world);
+    await world.harness.raw("update generation set awaits_recovery = true");
 
     expectClaimLost(await world.gen.endReleasedClaim(world.target, FAILED_RUN));
     expect((await world.gen.get(world.target))?.runId).toBe(runId);
@@ -921,7 +887,7 @@ describe("endReleasedClaim", () => {
   it("refuses an awaiting-trigger row", async () => {
     const world = await makeClaimWorld();
     await world.harness.raw(
-      "update generation set status = 'awaiting-trigger'",
+      "update generation set status = 'awaiting-trigger', awaits_recovery = true",
     );
 
     expectClaimLost(await world.gen.endReleasedClaim(world.target, FAILED_RUN));
@@ -983,15 +949,6 @@ describe("settleStoredBrief", () => {
     );
 
     expect(settled?.status).toBe(GenerationStatuses.SUCCEEDED);
-    expect(
-      await world.gen.settleStoredBrief(world.target, await readLater(world)),
-    ).toBeUndefined();
-  });
-
-  it("leaves a running row of the previous release alone", async () => {
-    const world = await makeClaimWorld();
-    await world.harness.raw("update generation set status = 'running'");
-
     expect(
       await world.gen.settleStoredBrief(world.target, await readLater(world)),
     ).toBeUndefined();

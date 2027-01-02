@@ -1,7 +1,6 @@
 import { certifiesBody } from "./logic/comparison-selection";
 import { createArtifactStore, type AppDatabase } from "persistence";
 import type { PullRequestAccess } from "../../../../access/types";
-import { composeBriefContextBody } from "./logic/keys";
 import type {
   BriefQuery,
   DeltaQuery,
@@ -28,7 +27,6 @@ function answerBody(stored: StoredBody | undefined): ReadArtifactResult {
   return { ok: true, value: stored.body };
 }
 
-/** The whole-PR span artifact body for (base, head). */
 export async function readBrief(
   handle: AppDatabase,
   access: PullRequestAccess,
@@ -114,7 +112,6 @@ export async function readDelta(
   return answerBody(stored);
 }
 
-/** The revision narrative for (prevHead, head). */
 export async function readNarrative(
   handle: AppDatabase,
   access: PullRequestAccess,
@@ -158,5 +155,5 @@ export async function readBriefContext(
   if (repoConfig === undefined) {
     return NOT_FOUND;
   }
-  return { ok: true, value: composeBriefContextBody(repoConfig) };
+  return { ok: true, value: `{"repoConfig":${repoConfig ?? "null"}}` };
 }

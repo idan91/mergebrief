@@ -34,6 +34,7 @@ import {
   type ExplanationPackets,
 } from "brief-core/explanation-packet";
 import {
+  ExplanationSteps,
   ExplanationStops,
   type ExplanationSettlement,
   type ExplanationDeps,
@@ -71,17 +72,14 @@ export async function runExplanation(
 ): Promise<void> {
   try {
     await processAttempt(id, deps);
-  } catch {
-    // Graphile persists thrown messages. A lost commit acknowledgement must never trigger another write.
-    throw new Error("Explanation storage failed");
+  } catch (error) {
+    // Graphile persists thrown messages, never a cause. A lost commit acknowledgement must never trigger another write.
+    throw new Error("Explanation storage failed", { cause: error });
   }
 }
 
 async function processAttempt(id: string, deps: ExplanationDeps) {
   const queued = await deps.readQueued(id);
-  if (!queued) {
-    return;
-  }
   const prepared = await prepareAttempt(id, queued, deps);
   if (!prepared.ok) {
     return deps.stop(id, prepared.error);
@@ -140,7 +138,8 @@ async function prepareAttempt(
     return access.value.current
       ? ({ ok: true, value: packets } as const)
       : stale;
-  } catch {
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.PREPARE, error);
     return unavailable;
   }
 }
@@ -173,12 +172,11 @@ async function runAttempt(
       maxOutputTokens,
       timeoutMs,
     };
-    const wire =
-      route && selectExplanationWireRoute(route, deps.providerRouting);
-    if (route && !wire) {
+    const wire = selectExplanationWireRoute(route, deps.providerRouting);
+    if (!wire) {
       return failure;
     }
-    const selected = wire ? { ...request, route: wire } : request;
+    const selected = { ...request, route: wire };
     let sentAt = Date.now();
     function onSend() {
       sentAt = Date.now();
@@ -245,9 +243,9 @@ async function runAttempt(
     if (!after.ok) {
       return failure;
     }
-    const historical = !before.value.current || !after.value.current;
-    return { ...terminal, answer, historical };
-  } catch {
+    return { ...terminal, answer };
+  } catch (error) {
+    deps.reportError(id, ExplanationSteps.ANSWER, error);
     return failure;
   }
 }
@@ -284,8 +282,13 @@ async function sendWhole(
 ): ReturnType<ExplanationSend> {
   let isHeldBack = false;
   async function canResend() {
-    const access = await deps.checkAccess(id, inputs).catch(() => undefined);
-    isHeldBack = !access?.ok;
+    try {
+      const access = await deps.checkAccess(id, inputs);
+      isHeldBack = !access.ok;
+    } catch (error) {
+      deps.reportError(id, ExplanationSteps.ACCESS, error);
+      isHeldBack = true;
+    }
     return !isHeldBack;
   }
 

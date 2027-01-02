@@ -17,12 +17,10 @@ export interface LocalBriefsRouteDeps extends AuthRouteDeps {
 
 /** The log is the request's own, so it joins per request, not here. */
 export interface LocalBriefsHandlerDeps {
-  /** Absolute: the composition root resolves it. */
   readonly dir: string;
 }
 
 export interface LocalBriefsControllerDeps {
-  /** Absolute: the composition root resolves it. */
   readonly dir: string;
   readonly log: Logger;
 }

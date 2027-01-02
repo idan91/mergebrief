@@ -2,7 +2,6 @@
   .path {
     display: flex;
     overflow: hidden;
-    min-inline-size: 0;
     flex: 1 1 auto;
     white-space: nowrap;
   }
@@ -17,9 +16,6 @@
 
   .name {
     overflow: hidden;
-    min-inline-size: 0;
-    flex: 0 1 auto;
-    max-inline-size: 100%;
     text-overflow: ellipsis;
   }
 

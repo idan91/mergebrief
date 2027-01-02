@@ -7,11 +7,7 @@ import {
   STEM,
 } from "../../../../test/local-briefs-fixtures";
 import type { ComparisonSources } from "../types";
-import {
-  attachComparisons,
-  buildComparisonAvailability,
-  deriveBriefStem,
-} from "./comparisons";
+import { buildComparisonAvailability, deriveBriefStem } from "./comparisons";
 
 const SECOND: LocalBriefSummary = {
   id: SECOND_ID,
@@ -44,10 +40,6 @@ describe("deriveBriefStem", () => {
 });
 
 describe("buildComparisonAvailability", () => {
-  it("offers nothing without marks or a legacy sidecar", () => {
-    expect(buildComparisonAvailability(SECOND, NO_SOURCES)).toBeUndefined();
-  });
-
   it("ignores Previous Brief marks with no baseline index", () => {
     const sources: ComparisonSources = {
       ...NO_SOURCES,
@@ -63,13 +55,5 @@ describe("buildComparisonAvailability", () => {
     };
 
     expect(buildComparisonAvailability(SECOND, sources)).toBeUndefined();
-  });
-});
-
-describe("attachComparisons", () => {
-  it("leaves a Delta row untouched", () => {
-    const delta: LocalBriefSummary = { ...SECOND, artifactKind: "delta" };
-
-    expect(attachComparisons(delta, NO_SOURCES)).toBe(delta);
   });
 });

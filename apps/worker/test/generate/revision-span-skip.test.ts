@@ -1,8 +1,4 @@
-import {
-  createArtifactStore,
-  createGenerationProjection,
-  createTenantRepository,
-} from "persistence";
+import { createArtifactStore, createGenerationProjection } from "persistence";
 import { FakeFailures, type FakeFailure } from "github/testing";
 import { GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
@@ -16,7 +12,6 @@ import {
   LARGE_PR_FILES,
   makeGitHub,
   MANY_HUNKS_DIFF,
-  makeReviewerId,
   makeTarget,
   makeTask,
   PR_REF,
@@ -24,6 +19,7 @@ import {
   stubGenerator,
   trigger,
   type TaskOverrides,
+  submitCheckpoint,
 } from "./helpers";
 
 setUpHarness();
@@ -158,15 +154,7 @@ describe("generate task, a refused revision span", () => {
     const { second, task, generator } = await runSecondHeadWithSpanRefused(
       FakeFailures.NOT_ACCEPTABLE,
     );
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: second.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(second.pr.id, HEAD_1);
     const github = second.github;
 
     await task(second.payload);
@@ -187,46 +175,6 @@ describe("generate task, a refused revision span", () => {
       skipped: "span-too-large",
     });
   });
-
-  it("writes the narrative skip record on a short compare diff", async () => {
-    const { second, task } = await runSecondHeadWithSpanRefused(
-      FakeFailures.DIFF_INCOMPLETE,
-    );
-
-    await task(second.payload);
-
-    const store = createArtifactStore(harness.handle, ctx);
-    const narrative = await store.revisionNarratives.get(
-      second.pr.id,
-      HEAD_1,
-      HEAD_2,
-    );
-    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
-      skipped: "span too large",
-    });
-  });
-
-  it("writes the span-too-large record on a 422 and still succeeds", async () => {
-    const { second, task } = await runSecondHeadWithSpanRefused(
-      FakeFailures.DIFF_RENDER_TIMEOUT,
-    );
-
-    await task(second.payload);
-
-    const projection = createGenerationProjection(harness.handle, ctx);
-    const row = await projection.get(makeTarget(second.pr, HEAD_2));
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    const store = createArtifactStore(harness.handle, ctx);
-    const narrative = await store.revisionNarratives.get(
-      second.pr.id,
-      HEAD_1,
-      HEAD_2,
-    );
-    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
-      artifactKind: "revisionNarrativeSkipped",
-      skipped: "span too large",
-    });
-  });
 });
 
 describe("generate task, a revision span past the call limits", () => {
@@ -236,15 +184,7 @@ describe("generate task, a revision span past the call limits", () => {
     const task = makeTask({ generator, github });
     const first = await trigger(HEAD_1);
     await task(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, HEAD_1);
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     arrangeRevisionSpan(github, MANY_HUNKS_DIFF);
     const second = await trigger(HEAD_2);

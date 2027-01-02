@@ -60,13 +60,11 @@ export interface HunkMapInput {
   readonly warnings: WarningCollector;
 }
 
-/** Which group owns each hunk and each shortened file; what no group claimed is unlisted. */
+/** Which group owns each hunk and each shortened file; what no group claimed is absent. */
 export interface ResolvedHunkMap {
   readonly groupByShortenedFile: ReadonlyMap<FileId, string>;
   /** Each group's hunks in diff order; a group that owns none is absent. */
   readonly hunksByGroup: ReadonlyMap<string, readonly HunkId[]>;
-  readonly unlistedHunkIds: readonly HunkId[];
-  readonly unlistedFileIds: readonly FileId[];
 }
 
 /** One group's hunks inside a detail batch, in diff order. */
@@ -153,15 +151,6 @@ export interface PlannedDetailCalls {
   readonly detailCalls: number;
   /** Each `detail:<n>` number the run pays a call for, by the engine's reuse rule. */
   readonly missingDetailCalls: readonly number[];
-}
-
-/**
- * Every stored part names groups by the stored grouping's ids, minted past
- * the chain of the run that stored it; this run's ids may differ.
- */
-export interface StoredGroupIds {
-  readonly toRun: ReadonlyMap<string, string>;
-  readonly toStored: ReadonlyMap<string, string>;
 }
 
 /** What a caller hooks into a multi-call run; every hook is optional and awaited. */

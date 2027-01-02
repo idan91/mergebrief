@@ -25,7 +25,6 @@ export interface StatsCardProps {
   framed?: boolean;
 }
 
-/** The masthead's card: concern Split, review progress and generation details. */
 export function StatsCard({
   totals,
   ownDraft,
@@ -44,7 +43,6 @@ export function StatsCard({
     deriveBriefProgress({
       ownDraftActive: ownDraft,
       totals,
-      flagCount: totals.flagTotal,
     }) === COMPLETE_PERCENT;
   const progressLabel = ownDraft
     ? t("brief.masthead.optionalReviewProgress")

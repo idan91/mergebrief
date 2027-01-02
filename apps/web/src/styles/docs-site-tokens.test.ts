@@ -18,9 +18,6 @@ const ROOT_BLOCK = /^:root \{([^}]*)\}/m;
 const DARK_BLOCK = /^\.dark \{([^}]*)\}/m;
 
 const RESTATED_COLOURS = [
-  ["--mb-brand", "--color-brand"],
-  ["--mb-brand-strong", "--color-brand-strong"],
-  ["--mb-on-brand", "--color-on-brand"],
   ["--mb-ground", "--color-ground"],
   ["--mb-surface-1", "--color-surface-1"],
   ["--mb-surface-2", "--color-surface-2"],

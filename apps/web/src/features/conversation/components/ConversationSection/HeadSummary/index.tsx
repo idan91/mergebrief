@@ -6,7 +6,6 @@ export interface HeadSummaryProps {
   parts: readonly HeadSummaryPart[];
 }
 
-/** The bar head's totals, each count set apart from its noun. */
 export function HeadSummary({ parts }: HeadSummaryProps) {
   return (
     <span className={styles["parts"]}>

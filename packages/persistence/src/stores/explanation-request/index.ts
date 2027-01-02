@@ -19,7 +19,7 @@ import {
   explanationResult,
 } from "../../schema/explanation";
 import { pullRequest } from "../../schema/pull-request";
-import { ExplanationOrigins, type ExplanationOrigin } from "../../types";
+import { ExplanationOrigins } from "../../types";
 import { readPublicReason } from "../explanation-completion/reasons";
 import { insertResult } from "../explanation-completion/result";
 import { ExplanationCompletionReasons } from "../explanation-completion/types";
@@ -42,24 +42,12 @@ import {
   type AttributedExplanationRequest,
   type ConfirmedExplanationMerge,
   type ExplanationCaller,
-  type ExplanationInputs,
   type ExplanationStatus,
-  type ExplanationQueueOptions,
   type ExplanationRequestDetails,
   type ExplanationRequests,
   type ExplanationRequestResult,
   type StoredExplanationRequest,
 } from "./types";
-
-/** The largest stored size the previous release sends, in one request. */
-const PREVIOUS_MAX_SIZE = 272_000;
-
-function isLargeRequest({ inputTokens, parts }: ExplanationInputs): boolean {
-  const isSplit = parts !== undefined;
-  const isOverPrevious = inputTokens > PREVIOUS_MAX_SIZE;
-  const large = isSplit || isOverPrevious;
-  return large;
-}
 
 function deriveRequestKey(scope: RowScope, request: ExplanationRequestDetails) {
   const { pullRequestId, briefId, inputs } = request;
@@ -224,12 +212,11 @@ function listJoinable({ origin }: ExplanationCaller) {
 }
 
 // The parent lock also fences dispatch. A worker holding the old job must lose its measurement claim.
-async function retireWaitingAttempt(
+async function retireAutomaticAttempt(
   tx: Tx,
   scope: RowScope,
   request: ExplanationRequestDetails,
   key: string,
-  origin: ExplanationOrigin,
 ) {
   const scoped = scope.matchesChild(
     explanationAttempt.installationId,
@@ -249,7 +236,7 @@ async function retireWaitingAttempt(
         eq(explanationAttempt.pullRequestId, request.pullRequestId),
         eq(explanationAttempt.briefId, request.briefId),
         eq(explanationAttempt.requestKey, key),
-        eq(explanationAttempt.origin, origin),
+        eq(explanationAttempt.origin, ExplanationOrigins.AUTOMATIC),
         eq(explanationAttempt.state, ExplanationAttemptStates.WAITING),
         isNull(explanationAttempt.dispatchedAt),
       ),
@@ -354,38 +341,20 @@ async function findCompatibleAttempt(
   scope: RowScope,
   request: AttributedExplanationRequest,
   key: string,
-  mergedRequest: boolean,
 ) {
   const existing = await findEquivalent(tx, scope, request, key);
   const promote =
     request.caller.origin === ExplanationOrigins.REVIEWER &&
     existing?.state === ExplanationAttemptStates.WAITING;
-  if (!promote) {
-    return existing;
+  if (promote) {
+    await promoteExplanationJob(tx, existing.id);
   }
-
-  // Equal inputs already have the same size. Only a merge can require a transfer.
-  const compatible = await promoteExplanationJob(tx, {
-    id: existing.id,
-    requiresCurrentWorker: mergedRequest,
-  });
-  if (compatible) {
-    return existing;
-  }
-  await retireWaitingAttempt(
-    tx,
-    scope,
-    request,
-    key,
-    ExplanationOrigins.REVIEWER,
-  );
-  return undefined;
+  return existing;
 }
 
 export function createExplanationRequests(
   handle: AppDatabase,
   ctx: ScopeContext,
-  options?: ExplanationQueueOptions,
 ): ExplanationRequests {
   const db = internal(handle);
   const scope = resolveScope(ctx);
@@ -393,7 +362,7 @@ export function createExplanationRequests(
     read(id) {
       return readAttempt(db, scope, id);
     },
-    async status(target, selection, check) {
+    async status(target, selection) {
       const row = await readAttempt(
         db,
         scope,
@@ -422,10 +391,6 @@ export function createExplanationRequests(
         return undefined;
       }
 
-      const access = await Promise.all(row.inputs.sources.map(check));
-      if (!access.every(Boolean)) {
-        return undefined;
-      }
       if (
         !isDeepStrictEqual(await readSourceIds(db, scope, row), row.sourceIds)
       ) {
@@ -443,9 +408,6 @@ export function createExplanationRequests(
       return status;
     },
     async request(input) {
-      if (!options?.consumerAvailable) {
-        return { ok: false, error: ExplanationRequestErrors.DISABLED };
-      }
       const { pullRequestId, briefId, inputs, expiresAt } = input;
       const { reviewerId, grantId, credential } = input;
       const origin = ExplanationOrigins.REVIEWER;
@@ -496,10 +458,8 @@ export async function enqueueRequest(
   }
 
   const { sourceIds, merged } = checked;
-  const asked = caller.origin === ExplanationOrigins.REVIEWER;
-  const mergedRequest = asked && (merged || confirmedMerge !== undefined);
+  const mergedRequest = merged || confirmedMerge !== undefined;
   if (mergedRequest) {
-    // The old API must see the merge before it can move this job to an open-only worker.
     const refresh =
       confirmedMerge &&
       (!merged || checked.repoSlug !== confirmedMerge.facts.repoSlug);
@@ -522,22 +482,10 @@ export async function enqueueRequest(
         return { ok: false, error: ExplanationRequestErrors.STALE };
       }
     }
-    await retireWaitingAttempt(
-      tx,
-      scope,
-      request,
-      requestKey,
-      ExplanationOrigins.AUTOMATIC,
-    );
+    await retireAutomaticAttempt(tx, scope, request, requestKey);
   }
 
-  const existing = await findCompatibleAttempt(
-    tx,
-    scope,
-    request,
-    requestKey,
-    mergedRequest,
-  );
+  const existing = await findCompatibleAttempt(tx, scope, request, requestKey);
   if (existing) {
     const disposition =
       existing.state === ExplanationAttemptStates.COMPLETED
@@ -574,13 +522,7 @@ export async function enqueueRequest(
     const disposition = ExplanationRequestDispositions.REUSED;
     return { ok: true, value: { ...row, disposition } };
   }
-  const requiresCurrentWorker = mergedRequest || isLargeRequest(request.inputs);
-  await addExplanationJob(
-    tx,
-    { id: row.id, requiresCurrentWorker },
-    caller.origin,
-    options.delaySeconds ?? 0,
-  );
+  await addExplanationJob(tx, row.id, caller.origin, options.delaySeconds ?? 0);
   return {
     ok: true,
     value: { ...row, disposition: ExplanationRequestDispositions.QUEUED },

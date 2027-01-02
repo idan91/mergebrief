@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type * as AnthropicModule from "@anthropic-ai/sdk";
 import type * as OpenAiModule from "openai";
 import { Providers } from "types/generator-config";
@@ -8,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiCore } from "../src/adapters/openai";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
 import { createGenerator } from "../src/config/registry";
-import { stubAmbientOpenAiEnv, stubCapturingFetch } from "./helpers";
+import {
+  expectErr,
+  makeTempDir,
+  stubAmbientOpenAiEnv,
+  stubCapturingFetch,
+} from "./helpers";
 
 /**
  * The constructed SDK client shows what each adapter resolved: the admin key
@@ -64,13 +66,6 @@ vi.mock("openai", async (importOriginal) => {
   return { ...actual, default: RecordingOpenAI, OpenAI: RecordingOpenAI };
 });
 
-const tempDirs: string[] = [];
-function makeTempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-
 function stubRejectingFetch(): typeof fetch {
   return stubCapturingFetch(() => new Response("{}", { status: 401 })).fetch;
 }
@@ -85,32 +80,30 @@ beforeEach(() => {
   vi.stubEnv("OPENAI_LOG", "debug");
 });
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-const PINNED_ACCOUNT = { adminAPIKey: null, organization: null, project: null };
+const PINNED_OPTIONS = {
+  adminAPIKey: null,
+  organization: null,
+  project: null,
+  logLevel: "warn",
+};
 
 describe("OpenAI SDK clients ignore ambient env", () => {
-  it("builds the openai client with no admin key, org or project", async () => {
+  it("builds the openai client with no account env, logging at warn", async () => {
     await createOpenAiCore({
       apiKey: "test-key",
       model: "gpt-test-1",
       failureDir: makeTempDir("ambient-openai-"),
-      provider: "openai",
       fetch: stubRejectingFetch(),
     });
 
     expect(constructedClients).toHaveLength(1);
     expect(constructedClients[0]).toMatchObject({
-      ...PINNED_ACCOUNT,
+      ...PINNED_OPTIONS,
       baseURL: "https://api.openai.com/v1",
     });
   });
 
-  it("builds the openrouter client with no admin key, org or project", async () => {
+  it("builds the openrouter client with no account env, logging at warn", async () => {
     await createOpenRouterCore({
       apiKey: "test-key",
       model: "test-lab/test-model-1",
@@ -120,7 +113,7 @@ describe("OpenAI SDK clients ignore ambient env", () => {
 
     expect(constructedClients).toHaveLength(1);
     expect(constructedClients[0]).toMatchObject({
-      ...PINNED_ACCOUNT,
+      ...PINNED_OPTIONS,
       baseURL: "https://openrouter.ai/api/v1",
     });
   });
@@ -147,7 +140,7 @@ describe("anthropic registry entry host", () => {
     ]);
   });
 
-  it("builds the client on the canonical host when baseUrl is unset", async () => {
+  it("builds the client on the canonical host, logging at warn", async () => {
     const result = await createGenerator(
       { provider: Providers.ANTHROPIC },
       deps,
@@ -158,42 +151,9 @@ describe("anthropic registry entry host", () => {
       expect.objectContaining({
         baseURL: "https://api.anthropic.com",
         authToken: null,
+        logLevel: "warn",
       }),
     ]);
-  });
-});
-
-describe("SDK clients log at warn whatever the env asks", () => {
-  it("pins the openai client's log level", async () => {
-    await createOpenAiCore({
-      apiKey: "test-key",
-      model: "gpt-test-1",
-      failureDir: makeTempDir("log-openai-"),
-      provider: "openai",
-      fetch: stubRejectingFetch(),
-    });
-
-    expect(constructedClients[0]?.logLevel).toBe("warn");
-  });
-
-  it("pins the openrouter client's log level", async () => {
-    await createOpenRouterCore({
-      apiKey: "test-key",
-      model: "test-lab/test-model-1",
-      failureDir: makeTempDir("log-openrouter-"),
-      fetch: stubRejectingFetch(),
-    });
-
-    expect(constructedClients[0]?.logLevel).toBe("warn");
-  });
-
-  it("pins the anthropic client's log level", async () => {
-    await createGenerator(
-      { provider: Providers.ANTHROPIC },
-      { env: { ANTHROPIC_API_KEY: "test-key" }, failureDir: "out" },
-    );
-
-    expect(constructedAnthropicClients[0]?.logLevel).toBe("warn");
   });
 });
 
@@ -277,10 +237,7 @@ describe("a generator handed its API key", () => {
       { env: {}, failureDir: makeTempDir("handed-refused-"), apiKey },
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("rejected");
     expect(text).toContain("save a new key for the test Connection");
@@ -299,10 +256,7 @@ describe("a generator handed its API key", () => {
       },
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("apiKeyEnv");
   });
 

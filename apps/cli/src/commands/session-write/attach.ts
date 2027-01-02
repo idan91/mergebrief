@@ -2,10 +2,10 @@
 // the branch URL a comment carries. With `--draft` the URL is also appended
 // to a held draft's body, so an agent can attach in one call.
 import {
-  AttachmentMediaTypes,
   ProductActionIds,
   ProductOperations,
   ProductQueryIds,
+  sniffImageMediaType,
   type UploadAttachmentResponse,
 } from "contract";
 import { z } from "zod/v4";
@@ -14,6 +14,7 @@ import { CliError, ExitCodes } from "../../exit";
 import type { BriefSpan, CliDeps, CommandIo } from "../../types";
 import { buildRequestPath } from "../request-path";
 import { isRecord } from "../../utils";
+import { relayReceipt } from "./run";
 
 /**
  * The server validates the bytes; the leading bytes only pick the declared
@@ -21,12 +22,6 @@ import { isRecord } from "../../utils";
  * relays, like every other 4xx.
  */
 const OCTET_STREAM = "application/octet-stream";
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
-const GIF_SIGNATURE = [0x47, 0x49, 0x46, 0x38];
-const RIFF_SIGNATURE = [0x52, 0x49, 0x46, 0x46];
-const WEBP_TAG = [0x57, 0x45, 0x42, 0x50];
-const WEBP_TAG_OFFSET = 8;
 
 const uploadReceiptSchema = z.object({
   url: z.string(),
@@ -49,38 +44,6 @@ export interface AttachOptions {
   readonly draft?: AttachDraftTarget | undefined;
 }
 
-function startsWith(
-  bytes: Uint8Array,
-  signature: readonly number[],
-  offset = 0,
-): boolean {
-  const signatureFits = offset + signature.length <= bytes.byteLength;
-  if (!signatureFits) {
-    return false;
-  }
-  return signature.every((byte, index) => bytes[offset + index] === byte);
-}
-
-/** The image type the leading bytes declare; anything else goes up untyped. */
-export function resolveAttachmentMediaType(bytes: Uint8Array): string {
-  if (startsWith(bytes, PNG_SIGNATURE)) {
-    return AttachmentMediaTypes.PNG;
-  }
-  if (startsWith(bytes, JPEG_SIGNATURE)) {
-    return AttachmentMediaTypes.JPEG;
-  }
-  if (startsWith(bytes, GIF_SIGNATURE)) {
-    return AttachmentMediaTypes.GIF;
-  }
-  if (
-    startsWith(bytes, RIFF_SIGNATURE) &&
-    startsWith(bytes, WEBP_TAG, WEBP_TAG_OFFSET)
-  ) {
-    return AttachmentMediaTypes.WEBP;
-  }
-  return OCTET_STREAM;
-}
-
 /** Read the image `draft attach` posts; its leading bytes name its type. */
 export function readAttachmentFile(
   deps: CliDeps,
@@ -99,7 +62,8 @@ export function readAttachmentFile(
   } catch {
     throw new CliError(ExitCodes.USAGE, `could not read file: ${path}`);
   }
-  return { bytes, mediaType: resolveAttachmentMediaType(bytes) };
+  const mediaType = sniffImageMediaType(bytes) ?? OCTET_STREAM;
+  return { bytes, mediaType };
 }
 
 /** The markdown line that puts the image in a comment. */
@@ -226,9 +190,5 @@ export async function runAttach(
     await appendToDraft(client, options, options.draft, url);
   }
 
-  if (io.json) {
-    io.stdout(uploaded.bodyText); // verbatim receipt: {url}
-    return;
-  }
-  io.stdout(`${uploaded.bodyText}\n`);
+  relayReceipt(uploaded.bodyText, io);
 }

@@ -131,10 +131,7 @@ function readExtension(basename: string): GrammarName | undefined {
     return undefined;
   }
 
-  return readOwnGrammar(
-    EXTENSION_GRAMMARS,
-    basename.slice(dot + 1).toLowerCase(),
-  );
+  return readOwnGrammar(EXTENSION_GRAMMARS, basename.slice(dot + 1));
 }
 
 function readOwnGrammar(

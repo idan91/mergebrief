@@ -31,7 +31,6 @@ export interface WaitCardProps {
   span: Span | undefined;
   repoId: string;
   prNumber: number;
-  /** The PR's title, when its meta carries one. */
   prTitle?: string | undefined;
   /** `owner/name`, when its meta carries one. */
   repoSlug?: string | undefined;

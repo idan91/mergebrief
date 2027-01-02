@@ -7,7 +7,6 @@ import type {
 } from "@web/features/brief/model";
 import styles from "./AddressedComments.module.scss";
 
-/** Formats the line range suffix for an addressed (shipped) review comment. */
 export function addressedCommentRange(comment: AddressedReviewComment): string {
   if (comment.startLine !== undefined && comment.line !== undefined) {
     return `:${comment.startLine}-${comment.line}`;

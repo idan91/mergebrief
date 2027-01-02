@@ -90,8 +90,6 @@ const { fetchContextSnippets, SINGLE_CALL_MAX_HUNKS } =
 const { generateAndWrite } = await import("../../src/cli/categorize");
 const { generateAndWriteDelta } = await import("../../src/cli/delta");
 
-// --- Fixtures ---------------------------------------------------------------
-
 const URL = "https://github.com/o/r/pull/1";
 const HEAD_1 = "aaaa111100000000";
 const HEAD_2 = "bbbb222200000000";
@@ -189,16 +187,13 @@ const briefGen = {
       file: "src/a.ts",
       concern: "implementation",
       role: "core",
-      loc: { added: 10, deleted: 0 },
       addedRanges: [{ start: 2, end: 11 }],
       removedRanges: [],
       riskSurface: [],
     },
   ],
-  concernView: [{ concern: "implementation", added: 10, deleted: 0 }],
 };
 
-/** What the model "generates" for a revision narrative. */
 const narrativeGen = {
   overview: "In this revision, two lines were added to the module.",
   chunks: [
@@ -213,7 +208,6 @@ const narrativeGen = {
   ],
 };
 
-/** What the model "generates" for a delta core. */
 const deltaGen = {
   summary: "since you last looked, two lines were added",
   commentsAddressed: "",
@@ -235,7 +229,6 @@ const deltaGen = {
       file: "src/a.ts",
       concern: "implementation",
       role: "core",
-      loc: { added: 2, deleted: 0 },
       addedRanges: [{ start: 6, end: 7 }],
       removedRanges: [],
       riskSurface: [],
@@ -254,8 +247,6 @@ const deltaGen = {
  */
 class FakeGenerator implements Generator {
   readonly labels: string[] = [];
-  /** Effort of each request, in call order. */
-  readonly efforts: (Effort | undefined)[] = [];
   private readonly failLabels: Set<string>;
   private readonly onCall: ((label: string) => void) | undefined;
 
@@ -275,7 +266,6 @@ class FakeGenerator implements Generator {
       return req.schema.parse(NO_PRODUCT_CHANGE_ANSWER);
     }
     this.labels.push(req.label);
-    this.efforts.push(req.effort);
     this.onCall?.(req.label);
     if (this.failLabels.has(req.label)) {
       throw new Error(`simulated ${req.label} failure`);
@@ -296,8 +286,6 @@ class FakeGenerator implements Generator {
 async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8"));
 }
-
-// --- generateAndWrite wiring --------------------------------------------------
 
 describe("generateAndWrite comparison artifacts", () => {
   let dir: string;
@@ -376,6 +364,19 @@ describe("generateAndWrite comparison artifacts", () => {
         newBase: "base111111111111",
         newHead: HEAD_2,
       },
+    ]);
+  });
+
+  it("reads an explicit span from its own base, not the PR's", async () => {
+    const generator = new FakeGenerator();
+    const base = "dddd444400000000";
+    fetched.meta = makeMeta(HEAD_2);
+    for (const head of [HEAD_1, HEAD_2]) {
+      await generateAndWrite(dir, URL, { base, head }, generator, () => {});
+    }
+
+    expect(span.refs).toEqual([
+      { prevBase: base, prevHead: HEAD_1, newBase: base, newHead: HEAD_2 },
     ]);
   });
 
@@ -602,8 +603,6 @@ describe("generateAndWrite comparison artifacts", () => {
   });
 });
 
-// --- delta-cli checkpoint marks -------------------------------------------------
-
 describe("generateAndWriteDelta checkpoint marks", () => {
   let dir: string;
 
@@ -786,8 +785,6 @@ describe("generateAndWriteDelta checkpoint marks", () => {
     expect(files.some((f) => f.endsWith(".delta.json"))).toBe(false);
   });
 });
-
-// --- the context query both CLIs build -----------------------------------------
 
 describe("the CLIs' context query", () => {
   const JIRA_TRACKERS = [JIRA_TRACKER];

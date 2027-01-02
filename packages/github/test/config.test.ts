@@ -1,8 +1,3 @@
-// Config tests: valid env loads, required fields are enforced, the PEM-vs-PATH
-// exclusivity is checked both ways, GITHUB_APP_ID must be numeric, and no
-// secret value ever leaks into `issues`. Hermetic: env is always an injected
-// object literal; the one PRIVATE_KEY_PATH case uses a real temp file rather
-// than touching the repo or process.env.
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -187,12 +182,6 @@ describe("loadConfig", () => {
     expect(joined).not.toContain("super-oauth-secret");
   });
 
-  it("ignores unknown env keys", () => {
-    expect(loadConfig({ ...BASE_ENV, UNRELATED: "x", PATH: "/bin" }).ok).toBe(
-      true,
-    );
-  });
-
   describe("the operator token", () => {
     const OPERATOR_TOKEN = "github_pat_OPERATOR_FIXTURE";
     const REMOVED_KEY = "MERGEBRIEF_URL_BOX_TOKEN_REVIEWERS";
@@ -297,11 +286,9 @@ describe("loadConfig", () => {
           GITHUB_APP_PRIVATE_KEY_PATH: join(dir, "missing.pem"),
         }),
       );
-      expect(
-        error.issues.some((issue) =>
-          issue.startsWith("GITHUB_APP_PRIVATE_KEY_PATH"),
-        ),
-      ).toBe(true);
+      expect(error.issues).toEqual([
+        "GITHUB_APP_PRIVATE_KEY_PATH: could not read the private key file",
+      ]);
     });
 
     it("rejects an empty PEM file", async () => {

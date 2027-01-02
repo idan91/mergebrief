@@ -19,7 +19,11 @@ import type { BriefChunk, GuestRowReason } from "../../../../model/types";
 import type { GuestRowsInput } from "../../../utils/guest-rows";
 import type { DiffRowView } from "./diff-row-view";
 import { REANCHOR_HINT_ID } from "../consts";
-import { COMMENT_ANCHOR_SELECTOR, SELECT_ANCHOR_SELECTOR } from "./consts";
+import {
+  COMMENT_ANCHOR_SELECTOR,
+  PRIMARY_MOUSE_BUTTON,
+  SELECT_ANCHOR_SELECTOR,
+} from "./consts";
 import { deriveRowIntent } from "./gestures";
 import {
   type DragMode,
@@ -170,6 +174,7 @@ function readKeyGesture(event: KeyboardEvent<HTMLElement>): RowGesture {
 function readPressGesture(event: MouseEvent<HTMLElement>): RowGesture {
   return {
     kind: RowGestureKinds.MOUSE_DOWN,
+    primary: event.button === PRIMARY_MOUSE_BUTTON,
     shift: event.shiftKey,
     target: readRowTarget(event.target),
   };
@@ -178,7 +183,7 @@ function readPressGesture(event: MouseEvent<HTMLElement>): RowGesture {
 function readReleaseGesture(event: MouseEvent<HTMLElement>): RowGesture {
   return {
     kind: RowGestureKinds.MOUSE_UP,
-    primary: event.button === 0,
+    primary: event.button === PRIMARY_MOUSE_BUTTON,
     shift: event.shiftKey,
     target: readRowTarget(event.target),
     textSelected: hasTextSelectionIn(event.currentTarget),

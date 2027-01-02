@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 import { DailyCaps } from "types/instance-settings";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
-import { renderKey } from "./render-key";
+import { renderKey, renderPathSegment } from "./render-key";
 
 /**
  * The instance spend policy: the operator's daily generation cap, parsed out
@@ -52,11 +52,7 @@ export function validateSpendBlock(
             .map(renderKey)
             .join(", ")}`;
         }
-        const path = issue.path
-          .map((segment) =>
-            typeof segment === "string" ? renderKey(segment) : String(segment),
-          )
-          .join(".");
+        const path = issue.path.map(renderPathSegment).join(".");
         return `spend: ${path.length > 0 ? `${path}: ` : ""}${issue.message}`;
       }),
     );

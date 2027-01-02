@@ -35,7 +35,6 @@ export interface OperatorTokenSourceDeps extends FallbackTokenKeyDeps {
   readonly requestCheck: ConnectionRecheck;
 }
 
-/** What binding the operator's reader needs: the token's source and the binder. */
 export interface OperatorReaderDeps {
   readonly operatorToken?: OperatorTokenSource | undefined;
   readonly auth: { readonly bindOperatorGitHub: typeof bindOperatorGitHub };

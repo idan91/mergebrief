@@ -48,7 +48,6 @@ export type SpanStep =
       readonly input: FastForwardSpanInput;
     };
 
-/** One step posted to the thread. */
 export interface SpanStepRequest {
   readonly id: number;
   readonly step: SpanStep;
@@ -89,10 +88,8 @@ export interface SpanThreadData {
 export interface SpanThreadOptions {
   /** The thread's module; tests point it at a stand-in. */
   readonly entry?: URL;
-  /** jsdiff's time limit on the thread, which the default answer limit then follows; tests shorten it. */
+  /** jsdiff's time limit on the thread, which the answer limit then follows; tests shorten it. */
   readonly lineDiffTimeoutMs?: number;
-  /** How long one step may go unanswered before the thread is stopped as stuck. */
-  readonly answerLimitMs?: number;
   /** The wait before a restart after the second stop in a row, doubling per further stop. */
   readonly respawnBackoffMs?: number;
   /** The process logger: one line per stop and per malformed answer, since no request owns the thread. */

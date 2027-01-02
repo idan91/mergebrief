@@ -25,7 +25,6 @@ import type { DemoSessionSpan } from "./types";
 
 const PATH_PARAM = /:([A-Za-z]+)/g;
 
-/** What one matched session request hands its answer. */
 interface SessionCall {
   readonly store: DemoSessionStore;
   readonly span: DemoSessionSpan;

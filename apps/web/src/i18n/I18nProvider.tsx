@@ -9,7 +9,7 @@ import { I18nextProvider, setI18n } from "react-i18next";
 import { persistLocale, renderedLocale, resolveInitialLocale } from "./locale";
 
 /**
- * THE instance — exported so tests build expectations from the same catalog
+ * THE instance, exported so tests build expectations from the same catalog
  * the app renders (never a second `createI18n`). Also registered as
  * react-i18next's default so hooks resolve it in bare-rendered subtrees.
  */
@@ -29,22 +29,11 @@ export function I18nProvider({ children }: I18nProviderProps) {
 
 async function applyLocale(locale: string): Promise<void> {
   await appI18n.changeLanguage(locale);
-  if (typeof document !== "undefined") {
-    document.documentElement.lang = renderedLocale(appI18n.resolvedLanguage);
-  }
+  document.documentElement.lang = renderedLocale(appI18n.resolvedLanguage);
 }
 
 /** The picker's one entry point: switch, persist, and stamp <html lang>. */
 export async function changeLocale(locale: string): Promise<void> {
   await applyLocale(locale);
   persistLocale(locale);
-}
-
-/**
- * The active locale (the fallback chain may render a broader one).
- * NON-REACTIVE — a component rendering it must subscribe via
- * `useTranslation().i18n.language` instead.
- */
-export function activeLocale(): string {
-  return appI18n.language;
 }

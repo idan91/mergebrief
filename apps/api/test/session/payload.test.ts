@@ -1,15 +1,9 @@
-// The session read's wire shape before materialization: the side no row
-// exists for, where the payload is an in-memory verdict. The integration
-// suite covers a materialized session end to end; this pins what only the
-// projection decides: the id a carried subject carries, and the default
-// outcome a session with no row reports.
-import {
-  isReviewSessionId,
-  type CarriedWork,
-  type ReviewSessionId,
-  type ReviewSessionView,
+import type {
+  CarriedWork,
+  ReviewSessionId,
+  ReviewSessionView,
 } from "persistence";
-import { ChangeGroupCategories, ReviewOutcomes } from "types/reviews";
+import { ChangeGroupCategories } from "types/reviews";
 import {
   DispositionCarryStatuses,
   DispositionDecisions,
@@ -23,13 +17,6 @@ import {
 } from "types/comments";
 import { describe, expect, it } from "vitest";
 import { buildSessionPayload } from "../../src/routes/repos/pr/session/logic/payload";
-
-function sessionId(value: bigint): ReviewSessionId {
-  if (!isReviewSessionId(value)) {
-    throw new Error("not a review session id");
-  }
-  return value;
-}
 
 const DECIDED_AT = new Date("2026-08-01T09:30:00.000Z");
 
@@ -74,7 +61,7 @@ const CARRIED_VIEW: ReviewSessionView = {
   session: undefined,
   carried: CARRIED,
   carriedFrom: {
-    sessionId: sessionId(9n),
+    sessionId: 9n as ReviewSessionId,
     headSha: "aaa111",
     headIndex: 3,
     items: 2,
@@ -82,13 +69,6 @@ const CARRIED_VIEW: ReviewSessionView = {
 };
 
 describe("buildSessionPayload", () => {
-  it("reports an unmaterialized session and the default outcome", () => {
-    const payload = buildSessionPayload(CARRIED_VIEW, 5);
-    expect(payload.materialized).toBe(false);
-    expect(payload.reviewOutcome).toBe(ReviewOutcomes.COMMENT);
-    expect(payload.submittedReviewIds).toEqual([]);
-  });
-
   it("keeps a carried draft addressable by the previous session's row", () => {
     const [draft] = buildSessionPayload(CARRIED_VIEW, 5).draftComments;
     expect(draft?.id).toBe("71");

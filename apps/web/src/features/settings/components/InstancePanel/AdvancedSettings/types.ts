@@ -16,7 +16,6 @@ export type SwitchKnobRow = KnobRow<boolean | undefined, HTMLInputElement>;
 
 interface AdvancedRowBase {
   readonly configKey: InstanceConfigKey;
-  readonly entry: InstanceConfigEntry;
 }
 
 export interface NumberAdvancedRow extends AdvancedRowBase {
@@ -33,15 +32,9 @@ export interface SwitchAdvancedRow extends AdvancedRowBase {
 
 export interface ReadOnlyAdvancedRow extends AdvancedRowBase {
   readonly kind: typeof AdvancedRowKinds.READ_ONLY;
+  readonly entry: InstanceConfigEntry;
 }
 
-/** One row the disclosure opens, in the group's key order. */
-export type AdvancedRow =
-  | NumberAdvancedRow
-  | SwitchAdvancedRow
-  | ReadOnlyAdvancedRow;
+export type KnobEditor = NumberAdvancedRow | SwitchAdvancedRow;
 
-/** An editable row before the read's entry joins it. */
-export type KnobEditor =
-  | Omit<NumberAdvancedRow, "entry">
-  | Omit<SwitchAdvancedRow, "entry">;
+export type AdvancedRow = KnobEditor | ReadOnlyAdvancedRow;

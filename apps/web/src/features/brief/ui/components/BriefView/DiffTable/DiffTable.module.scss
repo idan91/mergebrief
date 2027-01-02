@@ -13,7 +13,6 @@
       display: block;
       margin-block-end: var(--space-2-5);
       color: var(--color-text-1);
-      font-size: var(--font-size-2);
     }
   }
 
@@ -52,7 +51,7 @@
       );
 
     // `content-visibility: auto` always applies paint containment, which would
-    // clip the table where `white-space: pre` code pushes it past this box;
+    // clip the table where a `white-space: pre` cell pushes it past this box;
     // `overflow-x: auto` turns that clipping into a scroll region instead.
     overflow-x: auto;
 

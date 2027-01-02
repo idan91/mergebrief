@@ -95,17 +95,6 @@ describe("spliceAllExpandedRows on one gap from both sides", () => {
     ];
   }
 
-  it("drops the header when the two reads meet", () => {
-    const rows = spliceAllExpandedRows(diff, readsFor(29));
-
-    expect(rows.filter((row) => row.kind === DiffLineKinds.HUNK)).toHaveLength(
-      0,
-    );
-    expect(
-      rows.filter((row) => row.origin === DiffRowOrigins.EXPANDED),
-    ).toHaveLength(46);
-  });
-
   it("renders an overlap once", () => {
     const rows = spliceAllExpandedRows(diff, readsFor(43));
     const shown = rows
@@ -205,13 +194,13 @@ describe("resolveExpansionRange", () => {
 
   it("stops where the other edge of the gap already read", () => {
     expect(
-      resolveExpansionRange({ gap, blocked: [{ start: 15, end: 40 }] }),
+      resolveExpansionRange({ gap, blocked: { start: 15, end: 40 } }),
     ).toEqual({ start: 10, end: 14 });
   });
 
   it("refuses an edge whose every line the other edge read", () => {
     expect(
-      resolveExpansionRange({ gap, blocked: [{ start: 1, end: 400 }] }),
+      resolveExpansionRange({ gap, blocked: { start: 1, end: 400 } }),
     ).toBeUndefined();
   });
 
@@ -338,24 +327,6 @@ describe("spliceExpandedRows", () => {
     ]);
   });
 
-  it("keeps the header while the gap stays open", () => {
-    const diff = [makeHunk(1, 1), makeCtx(1, 1), makeHunk(9, 9), makeCtx(9, 9)];
-    const gap: ExpansionGap = {
-      edge: { rowIndex: 2, direction: ExpansionDirections.DOWN },
-      start: 2,
-      end: 8,
-      offset: 0,
-    };
-
-    const rows = spliceExpandedRows({
-      diff,
-      gap,
-      slice: { start: 2, end: 3, lines: makeLines(2, 3) },
-    });
-
-    expect(rows.some((row) => row.kind === DiffLineKinds.HUNK)).toBe(true);
-  });
-
   it("returns the same rows when the range holds nothing new", () => {
     const diff = [makeCtx(1, 1), makeCtx(9, 9)];
     const gap: ExpansionGap = {
@@ -372,28 +343,6 @@ describe("spliceExpandedRows", () => {
     });
 
     expect(rows).toEqual(diff);
-  });
-
-  it("walks through lines another chunk of the file renders", () => {
-    const diff = [makeCtx(1, 1), makeCtx(30, 30)];
-    const gap: ExpansionGap = {
-      edge: { rowIndex: 1, direction: ExpansionDirections.DOWN },
-      start: 2,
-      end: 29,
-      offset: 0,
-    };
-
-    const rows = spliceExpandedRows({
-      diff,
-      gap,
-      slice: { start: 2, end: 21, lines: makeLines(2, 21) },
-    });
-
-    expect(rows.map((row) => row.newLine)).toEqual([
-      1,
-      ...Array.from({ length: 20 }, (_unused, offset) => 2 + offset),
-      30,
-    ]);
   });
 });
 
@@ -516,8 +465,6 @@ describe("spliceExpandedRows from the file's own rows", () => {
   });
 
   it("takes each side of a gap through a hunk once and drops the seam", () => {
-    const gaps = findExpansionGaps(diff);
-    const up = gaps.find((gap) => gap.start === 1)!;
     const gappedDiff = [makeHunk(1, 1), makeCtx(1, 1), ...diff];
     const gapEdges = findExpansionGaps(gappedDiff);
     const down = gapEdges.find(
@@ -540,7 +487,6 @@ describe("spliceExpandedRows from the file's own rows", () => {
       },
     ]);
 
-    expect(up.start).toBe(1);
     expect(rows.filter((row) => row.kind === DiffLineKinds.HUNK)).toHaveLength(
       1,
     );

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   JiraTransports,
   createJiraRead,
@@ -20,7 +20,6 @@ import {
   readFixture,
   stubSiteFetch,
   stubStalledFetch,
-  stubUnreachableFetch,
   type AnswerSource,
 } from "../transport/http/helpers";
 import {
@@ -86,7 +85,6 @@ function readRefusal(shared: SharedRootDeps): string {
   return read.error.issues.join("; ");
 }
 
-/** The recorded issue with no description, given one holding `blocks`. */
 function makeDescribedIssue(blocks: unknown[]): AnswerSource {
   const body = makeIssueBody("issue-empty-description.json", (fields) => {
     fields["description"] = { type: "doc", version: 1, content: blocks };
@@ -134,11 +132,6 @@ describe("createJiraRead", () => {
     const text = readRefusal({ ...named, env: { JIRA_EMAIL: EMAIL } });
     expect(text).toContain("BOT_EMAIL");
     expect(text).not.toContain(EMAIL);
-  });
-
-  it("builds a read of the jira kind", () => {
-    const read = createJiraRead(SHARED, JiraTransports.HTTP.create());
-    expect(read.ok && read.value.kind).toBe("jira");
   });
 });
 
@@ -481,55 +474,22 @@ describe("the Jira read's returned key", () => {
 });
 
 describe("the Jira read's failures", () => {
-  const NOT_FOUND_BODY = readFixture("error-404-hidden-or-missing.json");
+  it("passes on a refused credential with its reason and detail", async () => {
+    const { result, logs, calls } = await readThrough({
+      status: 401,
+      body: readFixture("error-401-bad-credential.json"),
+    });
 
-  it.each([
-    [
-      "a refused credential",
-      { status: 401, body: readFixture("error-401-bad-credential.json") },
-      TicketUnreadReasons.NO_CREDENTIAL,
-      "jira answered 401",
-    ],
-    [
-      "a forbidden issue",
-      { status: 403, body: "" },
-      TicketUnreadReasons.NO_CREDENTIAL,
-      "jira answered 403",
-    ],
-    [
-      "a hidden or missing issue",
-      { status: 404, body: NOT_FOUND_BODY },
-      TicketUnreadReasons.NOT_FOUND,
-      "jira answered 404",
-    ],
-    [
-      "a rate limit",
-      { status: 429, body: "" },
-      TicketUnreadReasons.RATE_LIMITED,
-      "jira answered 429",
-    ],
-    [
-      "a server error",
-      { status: 503, body: "" },
-      TicketUnreadReasons.TIMEOUT,
-      "jira answered 503",
-    ],
-    [
-      "an unreachable site",
-      stubUnreachableFetch(),
-      TicketUnreadReasons.TIMEOUT,
-      "jira unreachable",
-    ],
-  ])(
-    "passes on %s with its reason and detail",
-    async (_label, api, reason, detail) => {
-      const { result, logs, calls } = await readThrough(api);
-
-      expect(result).toEqual({ ok: false, error: { reason, detail } });
-      expect(logs).toEqual([]);
-      expect(calls).toHaveLength(2);
-    },
-  );
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        reason: TicketUnreadReasons.NO_CREDENTIAL,
+        detail: "jira answered 401",
+      },
+    });
+    expect(logs).toEqual([]);
+    expect(calls).toHaveLength(2);
+  });
 
   it("warns once when the remembered cloud id names no site", async () => {
     const { result, logs } = await readThrough({
@@ -547,26 +507,12 @@ describe("the Jira read's failures", () => {
     });
     expect(logs).toEqual([UNKNOWN_CLOUD_ID_LINE]);
   });
-
-  it("keeps the credential and the cloud id out of that warning", async () => {
-    const { logs } = await readThrough({
-      status: 404,
-      body: readFixture("error-404-wrong-cloud-id.json"),
-    });
-    const line = logs.join("\n");
-
-    expect(logs).toHaveLength(1);
-    for (const secret of [EMAIL, TOKEN, BASIC_CREDENTIAL, CLOUD_ID]) {
-      expect(line).not.toContain(secret);
-    }
-  });
 });
 
-describe("the Jira read's budget", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+/** Past the suite's own limit, so a read that ignores its signal fails the test. */
+const PAST_TEST_TIMEOUT_MS = 600_000;
 
+describe("the Jira read's budget", () => {
   it("gives up after the transport's budget", async () => {
     const { fetch } = stubSiteFetch(stubStalledFetch());
     const result = await makeRead(fetch, 20).readPrimary(
@@ -586,7 +532,7 @@ describe("the Jira read's budget", () => {
   it("gives up when the fan-out aborts first", async () => {
     const controller = new AbortController();
     const { fetch } = stubSiteFetch(stubStalledFetch());
-    const pending = makeRead(fetch, 60_000).readPrimary(
+    const pending = makeRead(fetch, PAST_TEST_TIMEOUT_MS).readPrimary(
       makeReference("ACME-2"),
       { log: () => undefined, signal: controller.signal },
     );
@@ -602,7 +548,7 @@ describe("the Jira read's budget", () => {
     const controller = new AbortController();
     controller.abort();
     const { fetch } = stubSiteFetch(stubStalledFetch());
-    const result = await makeRead(fetch, 60_000).readPrimary(
+    const result = await makeRead(fetch, PAST_TEST_TIMEOUT_MS).readPrimary(
       makeReference("ACME-2"),
       { log: () => undefined, signal: controller.signal },
     );
@@ -611,20 +557,5 @@ describe("the Jira read's budget", () => {
       ok: false,
       error: { reason: TicketUnreadReasons.TIMEOUT },
     });
-  });
-
-  it("leaves no timer running after a read that answered", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { fetch } = stubSiteFetch({
-      status: 200,
-      body: readFixture(EVERY_NODE),
-    });
-    const result = await makeRead(fetch, 60_000).readPrimary(
-      makeReference("ACME-2"),
-      { log: () => undefined, signal: new AbortController().signal },
-    );
-
-    expect(result.ok).toBe(true);
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

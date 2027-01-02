@@ -1,11 +1,5 @@
-// The `generation` status-projection write helpers: a mutable CQRS mirror of a
-// worker job, never a queue or a domain entity. graphile-worker deletes
-// succeeded jobs, so the web tier polls this; retries live in graphile. A run
-// claims the row (`run_id` under a lease the database clock judges); each
-// claimed or paid run leaves a `generation_attempt` row the daily cap sums.
-// The natural key `(installation_id, pull_request_id, kind, head_sha,
-// baseline_sha)` is NULLS NOT DISTINCT, because `baseline_sha` is null for
-// briefs and every brief upsert would otherwise insert a second row.
+// A run claims its row under a lease the database clock judges. Each claimed or
+// paid run leaves a `generation_attempt` row the daily cap sums.
 import { randomUUID } from "node:crypto";
 import {
   and,
@@ -32,7 +26,12 @@ import { explanationAttempt } from "../schema/explanation";
 import { generation } from "../schema/generation";
 import { generationAttempt } from "../schema/generation-attempt";
 import { pullRequest } from "../schema/pull-request";
-import { resolveScope, ScopeViolationError, type RowScope } from "./scope";
+import {
+  isPullRequestInScope,
+  resolveScope,
+  ScopeViolationError,
+  type RowScope,
+} from "./scope";
 import type { ScopeContext } from "./scope-context";
 import {
   addEntrySyncJob,
@@ -109,24 +108,14 @@ export interface BriefClaims {
   readonly exhausted: boolean;
 }
 
-export interface ScheduledTakeoverJob {
-  readonly state: typeof TakeoverJobStates.SCHEDULED;
-  readonly runsAt: Date;
-}
-
-export interface RunningTakeoverJob {
-  readonly state: typeof TakeoverJobStates.RUNNING;
-}
-
-export interface SpentTakeoverJob {
-  readonly state: typeof TakeoverJobStates.SPENT;
-}
-
 /** The head's recovery job, as the Operator reads it. */
 export type TakeoverJob =
-  | ScheduledTakeoverJob
-  | RunningTakeoverJob
-  | SpentTakeoverJob;
+  | {
+      readonly state: typeof TakeoverJobStates.SCHEDULED;
+      readonly runsAt: Date;
+    }
+  | { readonly state: typeof TakeoverJobStates.RUNNING }
+  | { readonly state: typeof TakeoverJobStates.SPENT };
 
 /** The graphile job key: one queued `generate` job per PR. */
 export function getGenerateJobKey(pullRequestId: PullRequestRowId): string {
@@ -327,10 +316,6 @@ export interface ProjectedGeneration {
   readonly inFlight: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Errors: expected failures. Programmer errors still `throw`.
-// ---------------------------------------------------------------------------
-
 export const GenerationErrorCodes = {
   /** The row is claimed by another run, by none when a holder was named, or is gone. */
   CLAIM_LOST: "claim-lost",
@@ -353,9 +338,7 @@ function fail(
   return { ok: false, error: { code, message } };
 }
 
-// ---------------------------------------------------------------------------
 // The projection natural key (minus the ctx-supplied installation_id).
-// ---------------------------------------------------------------------------
 
 interface BaseGenerationTarget {
   readonly pullRequestId: PullRequestRowId;
@@ -385,12 +368,7 @@ interface SpanGenerationTarget extends BaseGenerationTarget {
 
 export type GenerationTarget = BriefGenerationTarget | SpanGenerationTarget;
 
-// ---------------------------------------------------------------------------
-// Surface.
-// ---------------------------------------------------------------------------
-
 export interface GenerationProjection {
-  readonly ctx: ScopeContext;
   /**
    * Project a job as `pending` through `projectPendingGeneration`, the one
    * projection SQL ingest shares. A parent PR outside ctx's scope throws
@@ -410,18 +388,9 @@ export interface GenerationProjection {
     target: GenerationTarget,
   ): Promise<Result<GenerationRow, GenerationError>>;
   /**
-   * Reflect `capped`, the terminal skip the instance's daily generation cap
-   * produces. Like `markSuperseded` this is NOT a failure:
-   * `attempts` is untouched and `phase` + error columns are cleared, so a capped run
-   * consumes no retry and shows no error text.
-   */
-  markCapped(
-    target: GenerationTarget,
-  ): Promise<Result<GenerationRow, GenerationError>>;
-  /**
    * Reflect `awaiting-trigger`, the terminal hold a PR waits in until a
    * collaborator approves its runs. Not a failure: `attempts` is untouched
-   * and `phase` + error columns are cleared, like `markCapped`. It holds the
+   * and `phase` + error columns are cleared, like `markSuperseded`. It holds the
    * pull request's row lock, as an approval does, and reads the approval
    * under it: an approved PR answers `trigger-approved`, a `succeeded` row
    * `status-kept`, a row a live lease holds `claim-lost`.
@@ -666,10 +635,6 @@ export interface GenerationProjection {
   ): Promise<TakeoverJob | undefined>;
 }
 
-// ---------------------------------------------------------------------------
-// Factory.
-// ---------------------------------------------------------------------------
-
 const INSTANCE_CAP_LOCK_KEY = "generation-cap";
 
 async function countStartedRuns(
@@ -802,6 +767,15 @@ function keyWhere(scope: RowScope, target: GenerationTarget) {
   );
 }
 
+function briefHeadWhere(
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+  headSha: string,
+) {
+  const kind = GenerationKinds.BRIEF;
+  return keyWhere(scope, { kind, pullRequestId, headSha, baselineSha: null });
+}
+
 /** No row the key and guard both match: another run holds it, or it is gone. */
 function failClaimLost(
   target: GenerationTarget,
@@ -900,23 +874,14 @@ function computeLeaseRemainingMs(): SQL<number> {
 }
 
 /**
- * What the projection keeps as it is: a live lease, or a `running` row with no
- * claim, which the previous release's worker leaves behind while it runs.
- */
-function isProjectionInFlight(): SQL {
-  return sql`(${isLeaseLive()} or (${generation.runId} is null and ${generation.status} = ${GenerationStatuses.RUNNING}))`;
-}
-
-/**
- * What a trigger keeps as it is: a row the projection keeps in flight, and a
- * `held` one, which the worker checks again on the queued job instead of a
- * reset.
+ * What a trigger keeps as it is: a row under a live lease, and a `held` one,
+ * which the worker checks again on the queued job instead of a reset.
  */
 function keepWhileInFlightOrHeld(
   column: PgColumn,
   reset: SQL | string | null,
 ): SQL {
-  return sql`case when ${isProjectionInFlight()} or ${generation.status} = ${GenerationStatuses.HELD} then ${column} else ${reset} end`;
+  return sql`case when ${isLeaseLive()} or ${generation.status} = ${GenerationStatuses.HELD} then ${column} else ${reset} end`;
 }
 
 /** Every writer clears these, so a row it moves out of `held` drops its conditions. */
@@ -1059,7 +1024,7 @@ async function projectTriggeredRow(
     })
     .returning({
       ...getTableColumns(generation),
-      inFlight: sql<boolean>`${isProjectionInFlight()}`,
+      inFlight: sql<boolean>`${isLeaseLive()}`,
     });
   const projected = rows[0];
   if (projected === undefined) {
@@ -1129,11 +1094,7 @@ export async function releaseAwaitingTrigger(
     .set(buildTriggerReset(pending, requeued))
     .where(
       and(
-        scope.matchesChild(generation.installationId, generation.pullRequestId),
-        eq(generation.pullRequestId, pullRequestId),
-        eq(generation.kind, GenerationKinds.BRIEF),
-        eq(generation.headSha, headSha),
-        isNull(generation.baselineSha),
+        briefHeadWhere(scope, pullRequestId, headSha),
         eq(generation.status, GenerationStatuses.AWAITING_TRIGGER),
       ),
     )
@@ -1165,11 +1126,7 @@ export async function releaseHeldHead(
     })
     .where(
       and(
-        scope.matchesChild(generation.installationId, generation.pullRequestId),
-        eq(generation.pullRequestId, pullRequestId),
-        eq(generation.kind, GenerationKinds.BRIEF),
-        eq(generation.headSha, headSha),
-        isNull(generation.baselineSha),
+        briefHeadWhere(scope, pullRequestId, headSha),
         eq(generation.status, GenerationStatuses.HELD),
       ),
     )
@@ -1190,15 +1147,7 @@ export async function stampGenerateRequested(
   await executor
     .update(generation)
     .set({ generateRequestedAt: sql`clock_timestamp()` })
-    .where(
-      and(
-        scope.matchesChild(generation.installationId, generation.pullRequestId),
-        eq(generation.pullRequestId, pullRequestId),
-        eq(generation.kind, GenerationKinds.BRIEF),
-        eq(generation.headSha, headSha),
-        isNull(generation.baselineSha),
-      ),
-    );
+    .where(briefHeadWhere(scope, pullRequestId, headSha));
 }
 
 /**
@@ -1214,16 +1163,10 @@ export async function stampBriefTriggered(
   pullRequestId: PullRequestRowId,
   headSha: string,
 ): Promise<void> {
-  const sameHead = and(
-    scope.matchesChild(generation.installationId, generation.pullRequestId),
-    eq(generation.pullRequestId, pullRequestId),
-    eq(generation.kind, GenerationKinds.BRIEF),
-    eq(generation.headSha, headSha),
-  );
   await executor
     .update(generation)
     .set({ triggeredAt: sql`clock_timestamp()` })
-    .where(sameHead);
+    .where(briefHeadWhere(scope, pullRequestId, headSha));
 }
 
 /**
@@ -1238,7 +1181,7 @@ export async function readCurrentBriefHead(
   const rows = await executor
     .select({
       row: getTableColumns(generation),
-      inFlight: sql<boolean>`${isProjectionInFlight()}`,
+      inFlight: sql<boolean>`${isLeaseLive()}`,
     })
     .from(generation)
     .where(
@@ -1295,11 +1238,7 @@ function shapeRunEnd(outcome: RunOutcome): GenerationSet {
     return {
       ...TERMINAL_CLEARED,
       status: outcome.status,
-      errorParams: {
-        needed: outcome.units.needed,
-        left: outcome.units.left,
-        cap: outcome.units.cap,
-      },
+      errorParams: outcome.units,
     };
   }
   return { ...TERMINAL_CLEARED, status: outcome.status };
@@ -1312,21 +1251,6 @@ export function createGenerationProjection(
 ): GenerationProjection {
   const db = internal(handle);
   const scope = resolveScope(ctx);
-
-  async function isPullRequestInScope(
-    pullRequestId: PullRequestRowId,
-  ): Promise<boolean> {
-    const ownRow = and(
-      scope.matchesPullRequest(),
-      eq(pullRequest.id, pullRequestId),
-    );
-    const inScope = await db
-      .select({ id: pullRequest.id })
-      .from(pullRequest)
-      .where(ownRow)
-      .limit(1);
-    return inScope[0] !== undefined;
-  }
 
   async function transition(
     target: GenerationTarget,
@@ -1518,17 +1442,6 @@ export function createGenerationProjection(
     return readKeptStatus(db, target, marked);
   }
 
-  async function readRow(
-    target: GenerationTarget,
-  ): Promise<GenerationRow | undefined> {
-    const rows = await db
-      .select()
-      .from(generation)
-      .where(keyWhere(scope, target))
-      .limit(1);
-    return rows[0];
-  }
-
   /**
    * A refused claim's end, under the claim's row lock: a stored brief settles
    * the row, an earlier failure stays, anything else takes `mark`. The Entry
@@ -1611,7 +1524,7 @@ export function createGenerationProjection(
         and(
           keyWhere(scope, target),
           ne(generation.status, GenerationStatuses.SUCCEEDED),
-          not(isProjectionInFlight()),
+          not(isLeaseLive()),
           isWrittenBy(pickedUpAt),
         ),
       )
@@ -1796,7 +1709,6 @@ export function createGenerationProjection(
     const crossedMidnight = attempt.startedAt < input.from;
     const carriedUnits = crossedMidnight ? attempt.units : 0;
     const cap = await selectDailyCap(executor);
-    // An unlimited instance never pays for the count.
     if (cap !== DailyCaps.UNLIMITED) {
       const started = await countStartedRuns(executor, input);
       const left = Math.max(0, cap - started - carriedUnits);
@@ -1827,8 +1739,6 @@ export function createGenerationProjection(
   }
 
   return traceStore("generationProjection", {
-    ctx,
-
     async upsertPending(target) {
       return db.transaction(async (tx) => {
         const parents = await tx
@@ -1854,19 +1764,9 @@ export function createGenerationProjection(
     },
 
     async markSuperseded(target) {
-      // Not a failure, so `attempts` is deliberately left untouched.
       return applyUnclaimedMark(target, {
         ...TERMINAL_CLEARED,
         status: GenerationStatuses.SUPERSEDED,
-      });
-    },
-
-    async markCapped(target) {
-      // Same abort semantics as markSuperseded: the run never started, so
-      // `attempts` stays untouched and nothing is retried.
-      return applyUnclaimedMark(target, {
-        ...TERMINAL_CLEARED,
-        status: GenerationStatuses.CAPPED,
       });
     },
 
@@ -1890,7 +1790,12 @@ export function createGenerationProjection(
     },
 
     async get(target) {
-      return readRow(target);
+      const rows = await db
+        .select()
+        .from(generation)
+        .where(keyWhere(scope, target))
+        .limit(1);
+      return rows[0];
     },
 
     async countStartedRuns(input) {
@@ -2176,7 +2081,7 @@ export function createGenerationProjection(
     },
 
     async getGenerateJobTiming(pullRequestId) {
-      if (!(await isPullRequestInScope(pullRequestId))) {
+      if (!(await isPullRequestInScope(db, scope, pullRequestId))) {
         return undefined;
       }
 
@@ -2218,7 +2123,7 @@ export function createGenerationProjection(
     },
 
     async readTakeoverJob(pullRequestId, headSha) {
-      if (!(await isPullRequestInScope(pullRequestId))) {
+      if (!(await isPullRequestInScope(db, scope, pullRequestId))) {
         return undefined;
       }
 

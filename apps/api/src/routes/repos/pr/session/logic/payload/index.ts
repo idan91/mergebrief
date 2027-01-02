@@ -1,6 +1,3 @@
-// Compose the session payload from the store snapshot (or the carried
-// preview), the one entry the controller reads.
-export * from "./types";
 // The session read's wire shape, built from either side of materialization: a
 // session's own rows, or the carry-over verdicts held in memory. The two
 // differ only in whether a subject has a row id yet, so one payload type

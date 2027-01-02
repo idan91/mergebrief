@@ -1,14 +1,8 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -22,13 +16,13 @@ import {
 } from "../features/brief/queries";
 import { buildViewerQueryOptions } from "../features/account/queries";
 import { ViewerStates, type ViewerState } from "../features/account/types";
+import { mountRoute } from "@web/test/route-tree";
 import {
   briefFixture,
   briefSummaryFixture,
   mountBriefView,
 } from "@web/features/brief/test-utils";
 import { readCookieValue } from "../utils/preference-cookie";
-import { routeTree } from "../routeTree.gen";
 import { emptySessionPayload } from "../features/review/session";
 
 const SIGNED_IN_VIEWER: ViewerState = {
@@ -92,17 +86,7 @@ async function renderBriefView(
     briefSummaryFixture,
   ]);
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [`/briefs/${BRIEF_ID}`] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  await mountRoute(queryClient, `/briefs/${BRIEF_ID}`);
   await waitFor(() =>
     expect(
       screen.getAllByRole("heading", { level: 1, name: brief.pr.title }),
@@ -111,10 +95,6 @@ async function renderBriefView(
   return { queryClient };
 }
 
-/**
- * Characterization suite for the screen's critical couplings. Asserts
- * behaviour observable through the rendered screen, not store internals.
- */
 function statText(label: string): string | null {
   const stat = screen.getByText(label).closest(".stat");
   return stat?.querySelector("b")?.textContent ?? null;
@@ -206,7 +186,11 @@ describe("brief screen characterization", () => {
         y: 360,
         toJSON: () => undefined,
       }) as DOMRect;
-    await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ behavior: "smooth" }),
+      ),
+    );
     scrollTo.mockClear();
 
     fireEvent.keyDown(window, { key: "j" });
@@ -230,41 +214,13 @@ describe("brief screen characterization", () => {
     expect(lastArg.top).toBeLessThan(1260);
   });
 
-  it("entering focus mode scrolls the active chunk clear of the focus banner", async () => {
-    await renderBriefView();
-    const scrollTo = vi
-      .spyOn(window, "scrollTo")
-      .mockImplementation(() => undefined);
-    scrollTo.mockClear();
-
-    fireEvent.keyDown(window, { key: "z" });
-    await screen.findByRole("complementary", {
-      name: "Focused change-group context",
-    });
-
-    // Regression: toggleFocusMode/startReadThrough used to scroll with the
-    // default "native" alignment (plain scrollIntoView), which doesn't
-    // reserve space for the focus banner that only mounts once focus mode is
-    // active, and the banner then rendered on top of the chunk just scrolled
-    // to. Entering focus mode must use the offset-aware "top" alignment,
-    // same as J/K navigation while focus mode is already active.
-    await waitFor(() =>
-      expect(scrollTo).toHaveBeenCalledWith(
-        expect.objectContaining({
-          behavior: "smooth",
-          top: expect.any(Number),
-        }),
-      ),
-    );
-  });
-
   it("offers no composer or disposition controls on a file-backed brief", async () => {
     // No `brief` row, no installation and no reviewer, so there is no session
     // to save a comment or a dismissal into.
     await renderBriefView();
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     expect(statText("Flags")).toBe("0/2");
-    expect(screen.queryByText("Dismiss…")).toBeNull();
+    expect(screen.queryByText("Dismiss selected…")).toBeNull();
 
     fireEvent.keyDown(window, { key: "z" });
     await screen.findByRole("complementary", {
@@ -430,10 +386,6 @@ describe("brief screen characterization", () => {
     );
     expect(document.activeElement).toBe(screen.getByRole("main"));
   });
-
-  // Changes-only's summary-only column is not reachable here: the
-  // single-artifact local fixture has no comparison baseline, so `changes`
-  // normalizes back to `full`. That cell is pinned by regions.test.
 
   it("keeps the split-intent categories bolded inside the sentence", async () => {
     // One <Trans> sentence: a short components array would drop the <b> and

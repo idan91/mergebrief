@@ -1,6 +1,3 @@
-// The API tokens section opens its create form from a button on the
-// heading's line. Opening hands focus to the token name; Escape closes the
-// form, hands focus back to the button and keeps the draft.
 import { expect, test } from "@playwright/test";
 
 import {

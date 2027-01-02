@@ -1,7 +1,4 @@
-import {
-  CUSTOM_ATTRIBUTE_NAME_MAX_CHARS,
-  CUSTOM_ATTRIBUTE_NAME_PATTERN,
-} from "../../types";
+import { CustomAttributeNameRules } from "types/repo-config";
 import {
   ArtifactIssueCodes,
   type ArtifactIssue,
@@ -9,11 +6,11 @@ import {
   type StoredChunkRead,
 } from "../types";
 
-const MALFORMED_TOKEN = `Not a kebab-case risk name of at most ${CUSTOM_ATTRIBUTE_NAME_MAX_CHARS} characters`;
+const MALFORMED_TOKEN = `Not a kebab-case risk name of at most ${CustomAttributeNameRules.MAX_CHARS} characters`;
 
 function isWellFormedToken(token: string): boolean {
-  const fits = token.length <= CUSTOM_ATTRIBUTE_NAME_MAX_CHARS;
-  const isWellFormed = fits && CUSTOM_ATTRIBUTE_NAME_PATTERN.test(token);
+  const fits = token.length <= CustomAttributeNameRules.MAX_CHARS;
+  const isWellFormed = fits && CustomAttributeNameRules.PATTERN.test(token);
   return isWellFormed;
 }
 

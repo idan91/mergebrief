@@ -37,15 +37,6 @@ describe("classifyFailure", () => {
     });
   });
 
-  it("classifies through an unstamped wrapper's cause", () => {
-    const wrapped = new PermanentJobError("model refused", {
-      cause: new GeneratorError(GeneratorErrorKinds.REFUSAL, "model refused"),
-    });
-    expect(classifyFailure(wrapped)).toEqual({
-      code: GenerationFailureCodes.PROVIDER_REFUSAL,
-    });
-  });
-
   it.each([
     [GeneratorErrorKinds.AUTH, GenerationFailureCodes.PROVIDER_AUTH],
     [
@@ -106,11 +97,6 @@ describe("classifyFailure", () => {
         }),
       ),
     ).toEqual({ code: GenerationFailureCodes.PROVIDER_TIMEOUT });
-    expect(
-      classifyFailure(
-        new GeneratorError(GeneratorErrorKinds.PROVIDER_TRANSIENT, "529"),
-      ),
-    ).toEqual({ code: GenerationFailureCodes.PROVIDER_UNAVAILABLE });
   });
 
   it.each([

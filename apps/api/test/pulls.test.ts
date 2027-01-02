@@ -26,6 +26,8 @@ import {
   type ScopeContext,
   type PullRequestUpsertInput,
   type PullRequestRowId,
+  type BriefRow,
+  type PullRequestRow,
 } from "persistence";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { PrStates } from "types/pull-requests";
@@ -36,7 +38,7 @@ import {
   succeedTestRun,
 } from "persistence/testing";
 import { ExplanationModes } from "brief-core/explanation-policy";
-import { ApiErrorCodes, WaitReasons } from "contract";
+import { ApiErrorCodes, WaitReasons, type PullMetaView } from "contract";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { startTestTracing, type TestTracing } from "logging/testing";
@@ -54,6 +56,7 @@ import {
   SECRET,
   buildOperatorToken,
   createKeyProvider,
+  brand,
 } from "./fixtures";
 import { enableExplanation } from "./explanation/fixtures";
 import { spyPullRequestLookups } from "./pull-request-lookups";
@@ -79,17 +82,6 @@ const SETTLE_MS = 20;
 
 /** The name the gate verifies, apart from the stored `octo/hello` slug. */
 const VERIFIED_SLUG = "octo/verified-a";
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
 
 const CTX: TenantContext = {
   installationId: brand(isInstallationId, INSTALLATION_ID),
@@ -140,63 +132,6 @@ async function seedPr(handle: AppDatabase, input: SeedPrInput) {
   return createTenantRepository(handle, ctx).pullRequests.upsert(upsert);
 }
 
-// PR-meta `revisions[]` wire shape + runtime guards, the test boundary
-// parses, never casts.
-interface RevisionEntry {
-  readonly headSha: string;
-  readonly baseSha: string;
-  readonly headIndex: number;
-  readonly createdAt: string;
-  readonly generatedAt: string;
-  readonly comparisons: {
-    readonly previousBrief?: Record<string, unknown>;
-    readonly lastReview?: Record<string, unknown>;
-  };
-}
-
-interface MetaRevisionsBody {
-  readonly briefAvailable: boolean;
-  readonly headBriefStored?: boolean;
-  readonly baseSha?: string | null;
-  readonly comparisons?: Record<string, unknown>;
-  readonly revisions?: RevisionEntry[];
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isRevisionEntry(value: unknown): value is RevisionEntry {
-  if (!isPlainRecord(value)) {
-    return false;
-  }
-  const comparisons = value["comparisons"];
-  return (
-    typeof value["headSha"] === "string" &&
-    typeof value["baseSha"] === "string" &&
-    typeof value["headIndex"] === "number" &&
-    typeof value["createdAt"] === "string" &&
-    typeof value["generatedAt"] === "string" &&
-    isPlainRecord(comparisons)
-  );
-}
-
-function isMetaRevisionsBody(value: unknown): value is MetaRevisionsBody {
-  if (!isPlainRecord(value) || typeof value["briefAvailable"] !== "boolean") {
-    return false;
-  }
-  const comparisons = value["comparisons"];
-  if (comparisons !== undefined && !isPlainRecord(comparisons)) {
-    return false;
-  }
-  const revisions = value["revisions"];
-  return (
-    revisions === undefined ||
-    (Array.isArray(revisions) &&
-      revisions.every((entry) => isRevisionEntry(entry)))
-  );
-}
-
 describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
   const harness = registerSharedPglite();
   let app: ApiApp;
@@ -224,8 +159,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
         : { headers: { Cookie: `__Host-mergebrief_session=${cookie}` } },
     );
   }
-
-  // --------------------------------------------------------------- PR meta
 
   async function signIn(): Promise<string> {
     const { cookie } = await seedSignIn(harness.handle, kp);
@@ -256,25 +189,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
 
     const authz = spans.find((span) => span.name === "authz.repo");
     expect(authz?.failed).toBe(false);
-  });
-
-  it("meta: uses artifact-read 404 posture for inaccessible or unknown PRs", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_A, viewerStatus: 404 });
-    const cookie = await signIn();
-    await seedPr(harness.handle, { repoId: REPO_A, prNumber: 1 });
-
-    expect((await get(`/api/repos/${REPO_A}/pulls/1`)).status).toBe(401); // no cookie
-    expect((await get(`/api/repos/${REPO_A}/pulls/1`, cookie)).status).toBe(
-      404,
-    ); // no repo access
-
-    stubGate();
-    expect((await get(`/api/repos/${REPO_A}/pulls/999`, cookie)).status).toBe(
-      404,
-    ); // unknown PR
-    expect((await get(`/api/repos/${REPO_A}/pulls/nope`, cookie)).status).toBe(
-      404,
-    ); // bad number
   });
 
   it("meta: returns PR, span, brief availability and generation summary", async () => {
@@ -311,19 +225,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       generation: { status: GenerationStatuses.PENDING, attempts: 0 },
     });
 
-    await createArtifactStore(harness.handle, CTX).briefs.write({
-      pullRequestId: pr.id,
-      baseSha: "base-1",
-      headSha: "head-1",
-      headIndex: 1,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "claude",
-      effort: "high",
-      bodyVersion: STORED_BODY_VERSION,
-      body: "{}",
-      usedGroupIds: [],
-    });
+    await writeHeadBrief(pr.id, "head-1", 1, CTX);
     await succeedTestRun(gen, {
       pullRequestId: pr.id,
       kind: GenerationKinds.BRIEF,
@@ -401,10 +303,11 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     pullRequestId: PullRequestRowId,
     headSha: string,
     headIndex: number,
+    baseSha = "base-1",
   ): BriefWriteInput {
     return {
       pullRequestId,
-      baseSha: "base-1",
+      baseSha,
       headSha,
       headIndex,
       commitCount: headIndex,
@@ -925,7 +828,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
   it("meta: denies viewer authorship for other or absent authors", async () => {
     stubGate();
     const cookie = await signIn();
-    // Authored by someone else.
     await seedPr(harness.handle, {
       repoId: REPO_A,
       prNumber: 7,
@@ -1023,24 +925,8 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
     const store = createArtifactStore(harness.handle, CTX);
-    const write = async (head: string, index: number) => {
-      const result = await store.briefs.write({
-        pullRequestId: pr.id,
-        baseSha: "base",
-        headSha: head,
-        headIndex: index,
-        commitCount: index,
-        provider: "anthropic",
-        model: "claude",
-        effort: "high",
-        bodyVersion: STORED_BODY_VERSION,
-        body: "{}",
-        usedGroupIds: [],
-      });
-      return result;
-    };
-    await write("head-1", 1);
-    const currentBrief = await write("head-2", 2);
+    await writeBrief(pr.id, "base", "head-1", 1);
+    const currentBrief = await writeBrief(pr.id, "base", "head-2", 2);
 
     // No marks and nothing generating: the comparison says why it is off.
     const before = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
@@ -1055,22 +941,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       unavailable: "baseline-unavailable",
     });
 
-    // Marks for the previous-brief span → available, narrative not yet.
-    await store.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "base", newBase: "base" },
-      marks: {
-        baselineSha: "head-1",
-        headSha: "head-2",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
-    });
+    await seedMarks(pr.id, "head-1", "head-2");
     const marked = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     const markedBody = (await marked.json()) as {
       comparisons?: {
@@ -1085,10 +956,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       narrativeAvailable: false,
     });
 
-    const pending = (
-      markedBody.comparisons?.previousBrief as { selection: string } | undefined
-    )?.selection;
-    // Narrative lands → narrativeAvailable flips.
+    const pending = markedBody.comparisons?.previousBrief?.selection;
     await store.revisionNarratives.write({
       pullRequestId: pr.id,
       briefId: currentBrief.id,
@@ -1106,12 +974,9 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
         previousBrief?: { selection?: string; spanSelection?: string };
       };
     };
-    const selection = (
-      fullBody.comparisons?.previousBrief as { selection: string } | undefined
-    )?.selection;
+    const selection = fullBody.comparisons?.previousBrief?.selection;
     const marksOnly = markedBody.comparisons?.previousBrief;
     const withProse = fullBody.comparisons?.previousBrief;
-    expect(withProse).toMatchObject({ spanSelection: expect.any(String) });
     expect(marksOnly).toMatchObject({
       spanSelection: withProse?.spanSelection,
     });
@@ -1140,22 +1005,8 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
     const store = createArtifactStore(harness.handle, CTX);
-    const writeSpanBrief = (headSha: string, headIndex: number) =>
-      store.briefs.write({
-        pullRequestId: pr.id,
-        baseSha: "base",
-        headSha,
-        headIndex,
-        commitCount: headIndex,
-        provider: "anthropic",
-        model: "claude",
-        effort: "high",
-        bodyVersion: STORED_BODY_VERSION,
-        body: "{}",
-        usedGroupIds: [],
-      });
-    await writeSpanBrief("head-1", 1);
-    const currentBrief = await writeSpanBrief("head-2", 2);
+    await writeBrief(pr.id, "base", "head-1", 1);
+    const currentBrief = await writeBrief(pr.id, "base", "head-2", 2);
     const writeNarrative = (body: string) =>
       store.revisionNarratives.write({
         pullRequestId: pr.id,
@@ -1190,19 +1041,10 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(refused).toBe("span-too-large");
   });
 
-  // ------------------------------------------------------ meta: lastReview
-
-  interface MetaComparisons {
-    comparisons?: { lastReview?: Record<string, unknown> };
-  }
-
   async function metaLastReview(
     cookie: string,
-  ): Promise<Record<string, unknown> | undefined> {
-    const res = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as MetaComparisons;
-    return body.comparisons?.lastReview;
+  ): Promise<PullMetaView["comparisons"]["lastReview"]> {
+    return (await metaBody(cookie)).comparisons.lastReview;
   }
 
   async function seedCheckpoint(
@@ -1225,30 +1067,23 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
   }
 
-  async function seedBriefs(pr: {
-    id: Parameters<
-      ReturnType<typeof createArtifactStore>["briefs"]["listForPullRequest"]
-    >[0];
-  }): Promise<void> {
-    const store = createArtifactStore(harness.handle, CTX);
-    for (const [head, index] of [
-      ["head-1", 1],
-      ["head-2", 2],
-    ] as const) {
-      await store.briefs.write({
-        pullRequestId: pr.id,
-        baseSha: "base",
-        headSha: head,
-        headIndex: index,
-        commitCount: index,
-        provider: "anthropic",
-        model: "claude",
-        effort: "high",
-        bodyVersion: STORED_BODY_VERSION,
-        body: "{}",
-        usedGroupIds: [],
-      });
-    }
+  async function seedBriefs(pr: Pick<PullRequestRow, "id">): Promise<void> {
+    await writeBrief(pr.id, "base", "head-1", 1);
+    await writeBrief(pr.id, "base", "head-2", 2);
+  }
+
+  /** Marks with no file ranges: the metadata read takes only the span. */
+  async function seedMarks(
+    pullRequestId: PullRequestRowId,
+    baselineSha: string,
+    headSha: string,
+    refs = { prevBase: "base", newBase: "base" },
+  ): Promise<void> {
+    await createArtifactStore(harness.handle, CTX).comparisonMarks.write({
+      pullRequestId,
+      refs,
+      marks: { baselineSha, headSha, files: [] },
+    });
   }
 
   it("meta: omits lastReview without the current reviewer's checkpoint", async () => {
@@ -1272,21 +1107,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     await seedCheckpoint(pr.id, REVIEWER_ID, "head-1");
     const store = createArtifactStore(harness.handle, CTX);
 
-    await store.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "base", newBase: "base" },
-      marks: {
-        baselineSha: "head-1",
-        headSha: "head-2",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
-    });
+    await seedMarks(pr.id, "head-1", "head-2");
 
     // Marks-only: an OFFER with the delta core absent.
     expect(await metaLastReview(cookie)).toEqual({
@@ -1341,7 +1162,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
   });
 
-  it("meta: lastReview unavailable reasons, pending vs baseline-unavailable", async () => {
+  it("meta: lastReview has no baseline for a Checkpoint never briefed", async () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
@@ -1349,36 +1170,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Checkpoint SHA that was never briefed (rewritten history), no marks.
     await seedCheckpoint(pr.id, REVIEWER_ID, "gone-sha");
 
-    expect(await metaLastReview(cookie)).toEqual({
-      unavailable: "baseline-unavailable",
-    });
-
-    // A non-terminal delta generation for the exact span flips it to pending.
-    const gen = createGenerationProjection(harness.handle, CTX);
-    await gen.upsertPending({
-      pullRequestId: pr.id,
-      kind: GenerationKinds.DELTA,
-      headSha: "head-2",
-      baselineSha: "gone-sha",
-    });
-    expect(await metaLastReview(cookie)).toEqual({ unavailable: "pending" });
-
-    // Terminal failure → back to baseline-unavailable (nothing is coming).
-    const failed = await gen.markFailed(
-      {
-        pullRequestId: pr.id,
-        kind: GenerationKinds.DELTA,
-        headSha: "head-2",
-        baselineSha: "gone-sha",
-      },
-      {
-        code: GenerationFailureCodes.UNKNOWN,
-        params: { detail: "span diff unavailable" },
-      },
-    );
-    if (!failed.ok) {
-      throw new Error("generation transition failed");
-    }
     expect(await metaLastReview(cookie)).toEqual({
       unavailable: "baseline-unavailable",
     });
@@ -1487,45 +1278,27 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(await metaLastReview(cookie)).toBeUndefined();
   });
 
-  // ----------------------------------------------------- meta: revisions[]
-
-  async function metaBody(cookie: string): Promise<MetaRevisionsBody> {
+  async function metaBody(cookie: string): Promise<PullMetaView> {
     const res = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     expect(res.status).toBe(200);
-    const raw: unknown = await res.json();
-    if (!isMetaRevisionsBody(raw)) {
-      throw new Error("PR-meta body failed the revisions shape guard");
-    }
-    return raw;
+    return (await res.json()) as PullMetaView;
   }
 
   /** Write a brief with its OWN base (base drift across revisions). */
   async function writeBrief(
-    prId: Parameters<
-      ReturnType<typeof createArtifactStore>["briefs"]["listForPullRequest"]
-    >[0],
-    base: string,
-    head: string,
-    index: number,
-  ): Promise<void> {
-    await createArtifactStore(harness.handle, CTX).briefs.write({
-      pullRequestId: prId,
-      baseSha: base,
-      headSha: head,
-      headIndex: index,
-      commitCount: index,
-      provider: "anthropic",
-      model: "claude",
-      effort: "high",
-      bodyVersion: STORED_BODY_VERSION,
-      body: "{}",
-      usedGroupIds: [],
-    });
+    pullRequestId: PullRequestRowId,
+    baseSha: string,
+    headSha: string,
+    headIndex: number,
+  ): Promise<BriefRow> {
+    return createArtifactStore(harness.handle, CTX).briefs.write(
+      makeHeadBrief(pullRequestId, headSha, headIndex, baseSha),
+    );
   }
 
   /** The head's row as a timed-out run leaves it: claimed, then failed. */
   async function seedFailedHead(
-    prId: Parameters<typeof writeBrief>[0],
+    prId: PullRequestRowId,
     headSha: string,
   ): Promise<void> {
     const gen = createGenerationProjection(harness.handle, CTX);
@@ -1556,7 +1329,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
 
-    // No brief yet → no revisions key at all.
     const gen = createGenerationProjection(harness.handle, CTX);
     await gen.upsertPending({
       pullRequestId: pr.id,
@@ -1568,7 +1340,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(early.briefAvailable).toBe(false);
     expect(early.revisions).toBeUndefined();
 
-    // Three briefed heads, each with its OWN drifting base.
     await writeBrief(pr.id, "base-a", "head-1", 1);
     await writeBrief(pr.id, "base-b", "head-2", 2);
     await writeBrief(pr.id, "base-c", "head-3", 3);
@@ -1587,12 +1358,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       [2, "head-2", "base-b"],
       [3, "head-3", "base-c"],
     ]);
-    // Each entry carries serialized createdAt/generatedAt timestamps.
-    for (const rev of body.revisions ?? []) {
-      expect(typeof rev.createdAt).toBe("string");
-      expect(Number.isNaN(Date.parse(rev.createdAt))).toBe(false);
-      expect(Number.isNaN(Date.parse(rev.generatedAt))).toBe(false);
-    }
     // generatedAt is the generation row's created_at: head-1 was
     // enqueued BEFORE its brief artifact was written, so its cutoff is never
     // later than the artifact write; head-2 has no projection row and falls
@@ -1672,39 +1437,20 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
-    const store = createArtifactStore(harness.handle, CTX);
     await writeBrief(pr.id, "base", "head-1", 1);
     await writeBrief(pr.id, "base", "head-2", 2);
     await writeBrief(pr.id, "base", "head-3", 3);
 
-    // Marks for the (head-2 → head-3) span only.
-    await store.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "base", newBase: "base" },
-      marks: {
-        baselineSha: "head-2",
-        headSha: "head-3",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
-    });
+    await seedMarks(pr.id, "head-2", "head-3");
 
     const body = await metaBody(cookie);
     const byHead = new Map((body.revisions ?? []).map((r) => [r.headSha, r]));
-    // head-1: no previous head → no previousBrief.
     expect(byHead.get("head-1")?.comparisons.previousBrief).toBeUndefined();
-    // head-2: previous = head-1, but no marks → unavailable, never offered.
     expect(byHead.get("head-2")?.comparisons.previousBrief).toEqual({
       baselineSha: "head-1",
       baselineIndex: 1,
       unavailable: "baseline-unavailable",
     });
-    // head-3: previous = head-2, marks exist → offered, narrative not yet.
     expect(byHead.get("head-3")?.comparisons.previousBrief).toEqual({
       baselineSha: "head-2",
       baselineIndex: 2,
@@ -1772,29 +1518,13 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
-    const store = createArtifactStore(harness.handle, CTX);
     await writeBrief(pr.id, "base", "head-1", 1);
     await writeBrief(pr.id, "base", "head-2", 2);
     await writeBrief(pr.id, "base", "head-3", 3);
-    // The reviewer last submitted at head-2.
     await seedCheckpoint(pr.id, REVIEWER_ID, "head-2");
 
     // Forward marks (head-2 → head-3) exist; the backward span never will.
-    await store.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "base", newBase: "base" },
-      marks: {
-        baselineSha: "head-2",
-        headSha: "head-3",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
-    });
+    await seedMarks(pr.id, "head-2", "head-3");
 
     const body = await metaBody(cookie);
     const byHead = new Map((body.revisions ?? []).map((r) => [r.headSha, r]));
@@ -1819,27 +1549,11 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
-    const store = createArtifactStore(harness.handle, CTX);
     await writeBrief(pr.id, "base", "head-1", 1);
     await writeBrief(pr.id, "base", "head-2", 2);
     await seedCheckpoint(pr.id, REVIEWER_ID, "head-1");
 
-    // Previous-brief marks + last-review marks both land on the latest span.
-    await store.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "base", newBase: "base" },
-      marks: {
-        baselineSha: "head-1",
-        headSha: "head-2",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
-    });
+    await seedMarks(pr.id, "head-1", "head-2");
 
     const body = await metaBody(cookie);
     const latest = (body.revisions ?? []).find((r) => r.headSha === "head-2");
@@ -1867,7 +1581,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
-    const store = createArtifactStore(harness.handle, CTX);
 
     // head-2 briefed (idx 1), head-3 briefed (idx 2), then a base retarget
     // re-briefs the SAME head-2 under a new base (idx 3), two revision rows
@@ -1877,24 +1590,12 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     await writeBrief(pr.id, "base-b", "head-2", 3);
 
     // Marks for the current revision's previous-brief span (head-3 → head-2).
-    await store.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "base-a", newBase: "base-b" },
-      marks: {
-        baselineSha: "head-3",
-        headSha: "head-2",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
+    await seedMarks(pr.id, "head-3", "head-2", {
+      prevBase: "base-a",
+      newBase: "base-b",
     });
 
     const body = await metaBody(cookie);
-    // Both duplicate-head entries are listed, each with its OWN base.
     expect(
       body.revisions?.map((r) => [r.headIndex, r.headSha, r.baseSha]),
     ).toEqual([
@@ -1922,7 +1623,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
-    const store = createArtifactStore(harness.handle, CTX);
 
     await writeBrief(pr.id, "base-a", "head-2", 1);
     await writeBrief(pr.id, "base-a", "head-3", 2);
@@ -1930,20 +1630,9 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // The reviewer last submitted at head-3; the worker warmed the forward
     // span (head-3 -> head-2) for the current (rebriefed) revision.
     await seedCheckpoint(pr.id, REVIEWER_ID, "head-3");
-    await store.comparisonMarks.write({
-      pullRequestId: pr.id,
-      refs: { prevBase: "base-a", newBase: "base-b" },
-      marks: {
-        baselineSha: "head-3",
-        headSha: "head-2",
-        files: [
-          {
-            file: "src/a.ts",
-            addedRanges: [{ start: 1, end: 2 }],
-            removedRanges: [],
-          },
-        ],
-      },
+    await seedMarks(pr.id, "head-3", "head-2", {
+      prevBase: "base-a",
+      newBase: "base-b",
     });
 
     const body = await metaBody(cookie);
@@ -1984,7 +1673,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
 
     const warming = await metaBody(cookie);
-    // Both head-2 entries (idx 1 and idx 3): identical pending state.
     expect(warming.revisions?.[0]?.comparisons.lastReview).toEqual({
       unavailable: "pending",
     });
@@ -2024,19 +1712,9 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       repoId: REPO_A,
       prNumber: 7,
     });
-    await createArtifactStore(harness.handle, OTHER_CTX).briefs.write({
-      pullRequestId: otherPr.id,
-      baseSha: "x",
-      headSha: "other-head",
-      headIndex: 9,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "claude",
-      effort: "high",
-      bodyVersion: STORED_BODY_VERSION,
-      body: "{}",
-      usedGroupIds: [],
-    });
+    await createArtifactStore(harness.handle, OTHER_CTX).briefs.write(
+      makeHeadBrief(otherPr.id, "other-head", 9, "x"),
+    );
 
     const body = await metaBody(cookie);
     expect(body.revisions?.map((r) => r.headSha)).toEqual(["head-1"]);

@@ -9,9 +9,7 @@ import {
   checkLinkFetchDraft,
   describeLinkFetchChange,
   isSameLinkFetch,
-  markLinkFetchStale,
   readLinkFetchValue,
-  toLinkFetchDraft,
   toLinkFetchForm,
   writeLinkFetchValue,
 } from "./utils";
@@ -204,42 +202,6 @@ describe("toLinkFetchForm", () => {
     expect(toLinkFetchForm(PUBLIC)).toEqual({
       mode: LinkFetchModes.PUBLIC,
       maxTotalChars: 40_000,
-    });
-  });
-});
-
-describe("markLinkFetchStale", () => {
-  it("is clean when the fresh form is the one in the draft", () => {
-    const state = {
-      edit: {
-        draft: toLinkFetchDraft(DOCS),
-        base: { value: PUBLIC, revision: "1" },
-      },
-      outcome: undefined,
-    };
-
-    expect(markLinkFetchStale(state, { value: DOCS, revision: "2" })).toEqual({
-      edit: undefined,
-      outcome: undefined,
-    });
-  });
-
-  it("names the fresh form when the draft still differs", () => {
-    const state = {
-      edit: {
-        draft: toLinkFetchDraft(DOCS),
-        base: { value: PUBLIC, revision: "1" },
-      },
-      outcome: undefined,
-    };
-    const fresh = {
-      value: { ...PUBLIC, mode: LinkFetchModes.OFF },
-      revision: "2",
-    };
-
-    expect(markLinkFetchStale(state, fresh)).toEqual({
-      edit: { draft: toLinkFetchDraft(DOCS), base: fresh },
-      outcome: { kind: "stale", theirs: fresh.value },
     });
   });
 });

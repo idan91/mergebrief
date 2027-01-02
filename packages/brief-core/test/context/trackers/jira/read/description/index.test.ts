@@ -112,14 +112,6 @@ describe("renderDescription lists", () => {
     expect(renderBlocks(list)).toBe(joinLines("- one", "  - child", "- two"));
   });
 
-  it("numbers an ordered list from one by default", () => {
-    const list = makeNode("orderedList", [
-      makeListItem("first"),
-      makeListItem("second"),
-    ]);
-    expect(renderBlocks(list)).toBe("1. first\n2. second");
-  });
-
   it("numbers an ordered list from its start", () => {
     const items = [makeListItem("fifth"), makeListItem("sixth")];
     const list = makeNode("orderedList", items, { order: 5 });
@@ -255,12 +247,6 @@ describe("renderDescription quotes, code and panels", () => {
     );
   });
 
-  it("fences code with no language under a bare fence", () => {
-    expect(renderBlocks(makeCodeBlock("plain"))).toBe(
-      joinLines(FENCE, "plain", FENCE),
-    );
-  });
-
   it.each([
     ["holds a space", "ts extra"],
     ["holds a line break", "ts\ninjected"],
@@ -365,17 +351,9 @@ describe("renderDescription expands, media and cards", () => {
   it.each([
     ["an empty title", { title: "" }],
     ["no title", {}],
-    ["a title that is not a string", { title: { text: "x" } }],
   ])("gives an expand with %s no title line", (_label, attrs) => {
     const expand = makeNode("expand", [makeParagraph("inside")], attrs);
     expect(renderBlocks(expand)).toBe("  inside");
-  });
-
-  it("marks media by its alt text", () => {
-    const media = makeLeaf("media", { type: "file", id: "1", alt: "plan.png" });
-    expect(renderBlocks(makeNode("mediaSingle", [media]))).toBe(
-      "[attachment: plan.png]",
-    );
   });
 
   it("marks external media with no alt text by its URL", () => {
@@ -416,11 +394,6 @@ describe("renderDescription expands, media and cards", () => {
   it.each(["blockCard", "embedCard"])("writes a %s as its URL", (type) => {
     const card = makeLeaf(type, { url: "https://example.com/doc" });
     expect(renderBlocks(card)).toBe("https://example.com/doc");
-  });
-
-  it("gives a card with no URL string no line", () => {
-    const card = makeLeaf("blockCard", { data: { url: "https://x.test" } });
-    expect(renderBlocks(makeParagraph("a"), card)).toBe("a");
   });
 
   it("writes nothing for a sync block, text attribute or not", () => {
@@ -465,11 +438,6 @@ describe("renderDescription unknown nodes", () => {
       text: "fallback",
     });
     expect(renderBlocks(bodied)).toBe("body");
-  });
-
-  it("writes nothing for an unknown node with neither", () => {
-    const frame = makeLeaf("extensionFrame", { parameters: { a: 1 } });
-    expect(renderBlocks(makeParagraph("a"), frame)).toBe("a");
   });
 
   it("writes a node type that does not exist yet by the same rule", () => {

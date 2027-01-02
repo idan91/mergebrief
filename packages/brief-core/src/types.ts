@@ -1,6 +1,11 @@
 import { z } from "zod/v4";
 import { AnchorSchema, GenerationSchema } from "generators/generation";
-import { ChangeGroupCategories, TicketTrackers, type ValueOf } from "types";
+import {
+  ChangeGroupCategories,
+  CustomAttributeNameRules,
+  TicketTrackers,
+  type ValueOf,
+} from "types";
 import { PrStackSchema } from "./pr-stack";
 import { isMediaKey } from "./media/key";
 import type { MediaKey } from "./media/types";
@@ -117,20 +122,8 @@ export const FLOOR_ATTRIBUTES = [
   RiskSurfaceAttributes.CHANGES_PACKAGE_SOURCE,
 ] as const;
 
-/**
- * Custom-attribute names double as json_schema enum tokens and prompt text,
- * so their charset is a security control, not a style preference: kebab-case
- * identifiers only, ≤ 50 chars. `repo-config` enforces the same shape at the
- * YAML boundary; this is the categorizer's own floor (never trust upstream).
- * Every built-in name fits it too, so the stored-Brief reader checks any risk
- * token against it.
- */
-export const CUSTOM_ATTRIBUTE_NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-
 /** A Brief's input fingerprint: sha-256 in lowercase hex. */
 export const INPUT_FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
-
-export const CUSTOM_ATTRIBUTE_NAME_MAX_CHARS = 50;
 
 /**
  * MergeBrief's own cap, not GitHub's: past GitHub's pull request diff limit
@@ -376,8 +369,8 @@ export type ChunkGeneration = z.infer<typeof ChunkGenerationSchema>;
 /** Any attribute name a run may have offered: the built-ins and a repo's custom names share this shape. */
 const partRiskToken: z.ZodType<string> = z
   .string()
-  .regex(CUSTOM_ATTRIBUTE_NAME_PATTERN)
-  .max(CUSTOM_ATTRIBUTE_NAME_MAX_CHARS);
+  .regex(CustomAttributeNameRules.PATTERN)
+  .max(CustomAttributeNameRules.MAX_CHARS);
 
 /**
  * A detail call's chunk as a multi-call run stores it between calls: the
@@ -614,11 +607,7 @@ const ALIGNMENT_RESPONSE_DESCRIPTION =
 
 /** The stored alignment read: present only when the model quoted a goal that verified. */
 export const TicketAlignmentSchema = z.object({
-  read: z.enum([
-    AlignmentReads.ALIGNED,
-    AlignmentReads.PARTIAL,
-    AlignmentReads.MISALIGNED,
-  ]),
+  read: z.enum(AlignmentReads),
   goal: z.string().describe(ALIGNMENT_GOAL_DESCRIPTION),
   response: z.string().describe(ALIGNMENT_RESPONSE_DESCRIPTION),
 });
@@ -630,12 +619,7 @@ export type TicketAlignment = z.infer<typeof TicketAlignmentSchema>;
  */
 export const TicketAlignmentGenerationSchema = z.object({
   read: z
-    .enum([
-      AlignmentReads.ALIGNED,
-      AlignmentReads.PARTIAL,
-      AlignmentReads.MISALIGNED,
-      "",
-    ])
+    .enum([...Object.values(AlignmentReads), ""])
     .describe(
       'aligned: the diff delivers the goal as the ticket states it. partial: the diff serves the goal and delivers one slice of it — an ordinary outcome. misaligned: the diff does not serve the goal, or serves it in a way the ticket explicitly rules out. "" when no Primary ticket is present or it states no goal you can quote',
     ),
@@ -656,32 +640,17 @@ export const PrimaryTicketSchema = z.object({
     .string()
     .describe('the tracker key, e.g. "ACME-239"; "" for a URL-only reference'),
   url: z.string().describe("canonical ticket URL"),
-  tracker: z.enum([
-    TicketTrackers.GITHUB,
-    TicketTrackers.NOTION,
-    TicketTrackers.JIRA,
-  ]),
-  foundIn: z.enum([
-    ReferenceLocations.DESCRIPTION,
-    ReferenceLocations.TITLE,
-    ReferenceLocations.BRANCH,
-  ]),
+  tracker: z.enum(TicketTrackers),
+  foundIn: z.enum(ReferenceLocations),
   title: z.string().describe('the ticket title; "" when unread'),
   header: z
     .string()
     .describe(
       'the tracker header line, title first (then status, type, priority; or state, labels, milestone); "" when none',
     ),
-  status: z.enum([PrimaryTicketStatuses.READ, PrimaryTicketStatuses.UNREAD]),
+  status: z.enum(PrimaryTicketStatuses),
   reason: z
-    .enum([
-      TicketUnreadReasons.NOT_FOUND,
-      TicketUnreadReasons.NO_CREDENTIAL,
-      TicketUnreadReasons.TIMEOUT,
-      TicketUnreadReasons.RATE_LIMITED,
-      TicketUnreadReasons.UNSUPPORTED,
-      "",
-    ])
+    .enum([...Object.values(TicketUnreadReasons), ""])
     .describe('why the ticket went unread; "" when read'),
 });
 export type PrimaryTicket = z.infer<typeof PrimaryTicketSchema>;
@@ -702,14 +671,9 @@ export const IntentCheckSchema = z.object({
     .describe(
       "the linked-context URLs treated as ticket-like intent sources — ONLY URLs present in the Linked context section, never invented",
     ),
-  // `.default([])` is stored-side back-compat only: pre-title artifacts parse
-  // as title-less. The generation schema requires the field.
-  ticketTitles: z
-    .array(z.string())
-    .default([])
-    .describe(TICKET_TITLES_DESCRIPTION),
+  ticketTitles: z.array(z.string()).describe(TICKET_TITLES_DESCRIPTION),
   specificity: z
-    .enum([Specificities.PRECISE, Specificities.BROAD, Specificities.NONE])
+    .enum(Specificities)
     .describe(
       "how actionable the combined intent sources are: precise (defines this change), broad (epic/parent/support — too general), none (no usable stated intent). broad/none ⇒ all five buckets empty",
     ),
@@ -965,13 +929,7 @@ export type TextSurface = ValueOf<typeof TextSurfaces>;
  * live in the prompt and the schema stays cap-free.
  */
 export const LengthViolationSchema = z.object({
-  surface: z.enum([
-    TextSurfaces.GROUP_TITLE,
-    TextSurfaces.GROUP_SUMMARY,
-    TextSurfaces.NARRATIVE_OVERVIEW,
-    TextSurfaces.NARRATIVE_CHUNK_SUMMARY,
-    TextSurfaces.RISK_NOTE,
-  ]),
+  surface: z.enum(TextSurfaces),
   field: z
     .string()
     .describe('which field, e.g. "group g2 summary" — human-readable anchor'),
@@ -1676,56 +1634,64 @@ export const SupportedNarrativeSchema =
  * - huge-span fallback or config gate. Lets the FE distinguish "deliberately
  * skipped, retry won't help" from "generation failed, retry might help".
  */
-export interface RevisionNarrativeSkipped {
-  artifactKind: "revisionNarrativeSkipped";
-  pr: PrRef;
-  prevHeadSha: string;
-  headSha: string;
-  prevIndex: number;
-  headIndex: number;
-  skipped: RevisionNarrativeSkipReason;
-}
+export const RevisionNarrativeSkippedSchema = z.strictObject({
+  artifactKind: z.literal("revisionNarrativeSkipped"),
+  pr: PrRefSchema,
+  prevHeadSha: z.string(),
+  headSha: z.string(),
+  prevIndex: z.number().int(),
+  headIndex: z.number().int(),
+  skipped: z.enum(RevisionNarrativeSkipReasons),
+});
+export type RevisionNarrativeSkipped = z.infer<
+  typeof RevisionNarrativeSkippedSchema
+>;
 
 /**
  * The stored record for a checkpoint span that never got a Delta Brief: the
  * span is too large for one call, or the call was cut at its output cap. A
  * retry would meet the same limit, so the view says why instead of waiting.
  */
-export interface DeltaSkipped {
-  artifactKind: "deltaSkipped";
-  pr: PrRef;
-  baselineSha: string;
-  headSha: string;
-  baselineIndex: number | null;
-  headIndex: number | null;
-  skipped: DeltaSkipReason;
-}
+export const DeltaSkippedSchema = z.strictObject({
+  artifactKind: z.literal("deltaSkipped"),
+  pr: PrRefSchema,
+  baselineSha: z.string(),
+  headSha: z.string(),
+  baselineIndex: z.number().int().nullable(),
+  headIndex: z.number().int().nullable(),
+  skipped: z.enum(DeltaSkipReasons),
+});
+export type DeltaSkipped = z.infer<typeof DeltaSkippedSchema>;
 
 /**
  * The stored record for a revision span in which the PR's own change did not
  * move: no narrative call ran, and none is owed.
  */
-export interface RevisionNarrativeUnchanged {
-  artifactKind: "revisionNarrativeUnchanged";
-  pr: PrRef;
-  prevHeadSha: string;
-  headSha: string;
-  prevIndex: number;
-  headIndex: number;
-}
+export const RevisionNarrativeUnchangedSchema = z.strictObject({
+  artifactKind: z.literal("revisionNarrativeUnchanged"),
+  pr: PrRefSchema,
+  prevHeadSha: z.string(),
+  headSha: z.string(),
+  prevIndex: z.number().int(),
+  headIndex: z.number().int(),
+});
+export type RevisionNarrativeUnchanged = z.infer<
+  typeof RevisionNarrativeUnchangedSchema
+>;
 
 /**
  * The stored record for a checkpoint span in which the PR's own change did
  * not move: no Delta Brief call ran, and the view says nothing changed.
  */
-export interface DeltaUnchanged {
-  artifactKind: "deltaUnchanged";
-  pr: PrRef;
-  baselineSha: string;
-  headSha: string;
-  baselineIndex: number | null;
-  headIndex: number | null;
-}
+export const DeltaUnchangedSchema = z.strictObject({
+  artifactKind: z.literal("deltaUnchanged"),
+  pr: PrRefSchema,
+  baselineSha: z.string(),
+  headSha: z.string(),
+  baselineIndex: z.number().int().nullable(),
+  headIndex: z.number().int().nullable(),
+});
+export type DeltaUnchanged = z.infer<typeof DeltaUnchangedSchema>;
 
 export type PrRef = z.infer<typeof PrRefSchema>;
 export type IntentItem = z.infer<typeof IntentItemSchema>;

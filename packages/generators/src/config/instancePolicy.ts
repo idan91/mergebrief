@@ -29,7 +29,7 @@ import {
   resolveEnvConfigPath,
   type ConfigRoot,
 } from "./readRoot";
-import { renderKey } from "./render-key";
+import { describeBlockIssues } from "./render-key";
 import {
   DEFAULT_SPEND_POLICY,
   validateSpendBlock,
@@ -49,19 +49,6 @@ import {
  */
 export const RUNTIME_MARKER_VAR = "MERGEBRIEF_RUNTIME";
 
-/**
- * The narrow instance-policy loader: the api startup wiring reads ONLY the
- * `drafts`, `spend`, `operators`, `allowed`, `attachments`, `audit` and
- * `updateCheck` blocks out of `mergebrief.config.yaml`.
- * Deliberately tolerant of everything else in the file. An invalid generator
- * block or an unknown root key is the FULL loader's (worker's) problem; the
- * api process must boot without adapter validation and without provider
- * keys. Its own keys are strict: bad values refuse boot here exactly as they
- * do in the full loader.
- */
-
-/** The zero-config draft policy: no damping. Lives here (not `types`).
- * That package holds vocab maps, not defaults. */
 export const DEFAULT_DRAFT_POLICY: DraftPolicy = {
   debounceSeconds: null,
 };
@@ -120,19 +107,7 @@ export function validateDraftsBlock(
 
   const parsed = draftsBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        // Zod's unrecognized_keys message interpolates the raw key text.
-        // A pasted credential used as a stray key must not echo (same
-        // token-gated posture as the root-key strictness in the loader).
-        if (issue.code === "unrecognized_keys") {
-          return `drafts: unrecognized key${issue.keys.length > 1 ? "s" : ""} ${issue.keys
-            .map(renderKey)
-            .join(", ")}`;
-        }
-        return `drafts: ${issue.path.length > 0 ? `${issue.path.join(".")}: ` : ""}${issue.message}`;
-      }),
-    );
+    return configError(describeBlockIssues("drafts", parsed.error));
   }
   return { ok: true, value: parsed.data };
 }
@@ -195,7 +170,7 @@ export function loadInstancePolicy(
 /** Parse the policy blocks of a root `readConfigRoot` read from `source`. */
 export function parseInstancePolicyRoot(
   root: ConfigRoot,
-  source: string,
+  source: string | null,
 ): Result<LoadedInstancePolicy, ConfigError> {
   const blocks = root ?? {};
   const draftPolicy = readBlock(

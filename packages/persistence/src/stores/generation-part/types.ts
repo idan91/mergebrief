@@ -5,7 +5,6 @@ import type { RunModel } from "types/generations";
 import type { PullRequestRowId } from "../../types";
 import type { GenerationPartBody } from "./schemas";
 
-/** What a stored part holds: the grouping call's output, or one detail call's chunks. */
 export const GenerationPartKinds = {
   GROUPING: "grouping",
   DETAIL: "detail",

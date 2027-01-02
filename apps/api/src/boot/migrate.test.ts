@@ -66,11 +66,7 @@ describe("migrate entry runMigrate", () => {
     const { deps, recorded, lines } = makeDeps({
       ensure: async () => ({
         ok: false,
-        error: {
-          code: "pending-migrations",
-          message: "behind",
-          pendingCount: 2,
-        },
+        error: { message: "behind" },
       }),
     });
     const code = await runMigrate(deps);

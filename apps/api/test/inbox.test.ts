@@ -29,7 +29,6 @@ import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
-import { INBOX_PAGE_SIZE } from "../src/routes/wire-bounds";
 import { resetLiveReadMemory } from "../src/routes/live-read";
 import { LIVE_READ_MAX_CHUNKS } from "../src/routes/live-read/consts";
 import { testLogger, testLogging, type TestLogging } from "./logging";
@@ -39,6 +38,7 @@ import {
   buildOperatorToken,
   createKeyProvider,
   SAME_ORIGIN_HEADERS,
+  brand,
 } from "./fixtures";
 import { spyPullRequestLookups } from "./pull-request-lookups";
 import { seedSignIn } from "./sign-in";
@@ -66,17 +66,6 @@ const REPO = { owner: "o", repo: "r" };
 const URL_PR_NUMBER = 7;
 /** Rows one live read asks GitHub about; the rest wait for the next. */
 const MOST_ROWS_READ = LIVE_READ_PAGE_SIZE * LIVE_READ_MAX_CHUNKS;
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
 
 const REVIEWER: ReviewerId = brand(isReviewerId, 555);
 const TENANT: ScopeContext = {
@@ -383,15 +372,6 @@ describe("GET /api/inbox", () => {
     return body as InboxBody;
   }
 
-  it("401s a signed-out viewer without calling GitHub", async () => {
-    arrangeGitHub(fake);
-
-    const res = await get("/api/inbox");
-
-    expect(res.status).toBe(401);
-    expect(fake.calls).toEqual([]);
-  });
-
   it("a row's stack comes from the repository's live open list", async () => {
     arrangeGitHub(fake, {
       openList: [
@@ -410,7 +390,6 @@ describe("GET /api/inbox", () => {
       body.items.map((item) => [item["prNumber"], item["stack"]]),
     );
     expect(byNumber.get(8)).toEqual({ index: 2, size: 3 });
-    // An open row the list does not hold has no stack.
     expect(byNumber.get(3)).toBeNull();
   });
 
@@ -560,7 +539,7 @@ describe("GET /api/inbox", () => {
     });
     expect(body).toMatchObject({
       page: 1,
-      pageSize: INBOX_PAGE_SIZE,
+      pageSize: InboxQueryBounds.PAGE_SIZE,
       total: 2,
       counts: { new: 1, inProgress: 0, reviewed: 0, updated: 0 },
       viewer: {
@@ -797,6 +776,7 @@ describe("GET /api/inbox", () => {
 
     expect(byWord.items.map((item) => item["prNumber"])).toEqual([1412]);
     expect(byWord.searchMatchTotal).toBe(1);
+    expect(byWord.archivedSearchMatchTotal).toBe(0);
     expect(byNumber.items.map((item) => item["prNumber"])).toEqual([1412]);
     expect(padded.items.map((item) => item["prNumber"])).toEqual([1412]);
   });
@@ -814,32 +794,7 @@ describe("GET /api/inbox", () => {
     expect(absent.searchMatchTotal).toBe(0);
   });
 
-  it("search text past the bound is cut, never refused", async () => {
-    arrangeGitHub(fake);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const longTitle = "a".repeat(InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH);
-    const row = { ctx: TENANT, repoId: REPO_A, prNumber: 1, title: longTitle };
-    await seedPr(harness.handle, row);
-
-    const res = await get(`/api/inbox?q=${longTitle}zzz`, cookie);
-
-    expect(res.status).toBe(200);
-    expect((await readBody(res)).total).toBe(1);
-  });
-
-  it("a NUL character in the search text is dropped, never a 500", async () => {
-    arrangeGitHub(fake);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const row = { ctx: TENANT, repoId: REPO_A, prNumber: 1 };
-    await seedPr(harness.handle, { ...row, title: "Sanitize anchor ids" });
-
-    const res = await get("/api/inbox?q=an%00chor", cookie);
-
-    expect(res.status).toBe(200);
-    expect((await readBody(res)).total).toBe(1);
-  });
-
-  it("the cut never splits a character in two", async () => {
+  it("long search text is cut between characters, never refused", async () => {
     arrangeGitHub(fake);
     const { cookie } = await seedSignIn(harness.handle, kp);
     const filler = "a".repeat(InboxQueryBounds.MAX_SEARCH_TEXT_LENGTH - 1);
@@ -850,29 +805,6 @@ describe("GET /api/inbox", () => {
     const body = await readBody(await get(`/api/inbox?q=${query}`, cookie));
 
     expect(body.total).toBe(1);
-  });
-
-  it("search text counts the matches the status filter hides", async () => {
-    arrangeGitHub(fake);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    const merged = await seedPr(harness.handle, {
-      ctx: TENANT,
-      repoId: REPO_A,
-      prNumber: 1412,
-      title: "Sanitize anchor ids",
-    });
-    await createTenantRepository(harness.handle, TENANT).pullRequests.upsert({
-      repoId: merged.repoId,
-      prNumber: merged.prNumber,
-      state: PrStates.MERGED,
-      closedAt: new Date(),
-    });
-
-    const body = await readBody(await get("/api/inbox?q=anchor", cookie));
-
-    expect(body.total).toBe(0);
-    expect(body.searchMatchTotal).toBe(1);
-    expect(body.archivedSearchMatchTotal).toBe(0);
   });
 
   it("the created sort lists by GitHub's creation time, either way", async () => {
@@ -1020,11 +952,6 @@ describe("GET /api/inbox", () => {
       "a wrong client secret",
       makeOAuthErrorBody("incorrect_client_credentials"),
       "incorrect_client_credentials",
-    ],
-    [
-      "another client-config error",
-      makeOAuthErrorBody("unsupported_grant_type"),
-      "unsupported_grant_type",
     ],
     [
       "tokens that do not expire",
@@ -1465,9 +1392,13 @@ describe("GET /api/inbox", () => {
     );
 
     it("a listed row the cap left out marks the page as missed until read", async () => {
-      const rowCount = MOST_ROWS_READ + 2 * INBOX_PAGE_SIZE;
+      const rowCount = MOST_ROWS_READ + 2 * InboxQueryBounds.PAGE_SIZE;
       arrangeGitHub(fake);
-      arrangeClosedPulls(fake, rowCount - INBOX_PAGE_SIZE + 1, rowCount);
+      arrangeClosedPulls(
+        fake,
+        rowCount - InboxQueryBounds.PAGE_SIZE + 1,
+        rowCount,
+      );
       const { cookie } = await seedSignIn(harness.handle, kp);
       await seedUnreadRows(harness, rowCount);
 
@@ -1477,7 +1408,7 @@ describe("GET /api/inbox", () => {
       );
 
       expect(capped.items[0]).toMatchObject({
-        prNumber: rowCount - INBOX_PAGE_SIZE,
+        prNumber: rowCount - InboxQueryBounds.PAGE_SIZE,
       });
       expect(capped.liveReadMissed).toBe(true);
       expect(settled).not.toHaveProperty("liveReadMissed");

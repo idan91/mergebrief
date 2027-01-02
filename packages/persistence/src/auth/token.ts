@@ -19,7 +19,6 @@ import {
   type ReviewerId,
 } from "../types";
 import { PullRequestSources, type AccessLevel, type Result } from "types";
-import { TokenMintErrorCodes, type TokenMintErrorCode } from "./types";
 import {
   type GithubGrantRow,
   type OrphanedGrant,
@@ -32,11 +31,6 @@ import {
 const AUDIT_OPERATION_MINT = "issue-api-token";
 
 export type ApiTokenRow = typeof apiToken.$inferSelect;
-
-export interface TokenMintError {
-  readonly code: TokenMintErrorCode;
-  readonly message: string;
-}
 
 /**
  * The settings-facing projection: everything the mint/list/revoke surfaces
@@ -80,10 +74,6 @@ function isTokenLive(row: ApiTokenRow, now: Date): boolean {
   return row.expiresAt.getTime() > now.getTime();
 }
 
-// ---------------------------------------------------------------------------
-// The surface.
-// ---------------------------------------------------------------------------
-
 /** Everything a mint persists. `tokenHash` only, plaintext never enters. */
 export interface TokenMintInput {
   readonly userId: ReviewerId;
@@ -114,12 +104,12 @@ export interface TokenAuth {
   /**
    * The browser mint: `mintToken` behind a lock on the minting session, so a
    * concurrent logout cannot orphan the grant under a fresh token. A session
-   * gone by the time the lock is taken is `SESSION_GONE`, nothing inserted.
+   * gone by the time the lock is taken is `session-gone`, nothing inserted.
    */
   mintTokenFromSession(
     sessionTokenHash: string,
     input: TokenMintInput,
-  ): Promise<Result<ApiTokenMetadataRow, TokenMintError>>;
+  ): Promise<Result<ApiTokenMetadataRow, "session-gone">>;
   /**
    * The Bearer-path resolver: hash → row (JOINed to its grant) → liveness.
    * An unknown, revoked or expired token is `undefined`, one answer, so the
@@ -190,11 +180,6 @@ async function insertMintedToken(
   return row;
 }
 
-/**
- * Build the pre-tenant, hash-keyed token resolver over the opaque
- * `AppDatabase`. Uses the in-package `internal()` unwrap; never exposes a raw
- * query surface, and is intentionally NOT ctx-bound (see the file header).
- */
 export function createTokenAuth(handle: AppDatabase): TokenAuth {
   const db = internal(handle);
 
@@ -222,13 +207,7 @@ export function createTokenAuth(handle: AppDatabase): TokenAuth {
           )
           .for("share");
         if (held.length === 0) {
-          return {
-            ok: false,
-            error: {
-              code: TokenMintErrorCodes.SESSION_GONE,
-              message: "the minting session no longer exists",
-            },
-          };
+          return { ok: false, error: "session-gone" };
         }
         return { ok: true, value: await insertMintedToken(tx, input) };
       });

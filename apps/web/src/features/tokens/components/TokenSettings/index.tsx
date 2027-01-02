@@ -1,5 +1,3 @@
-// API-token settings section. All flow state lives in `useTokenSettings` -
-// this component only wires it to the DOM.
 import { Trans, useTranslation } from "react-i18next";
 import { RequestBounds } from "contract";
 import { useTokenSettings, SCOPE_UNCHOSEN } from "../../hooks/useTokenSettings";
@@ -15,11 +13,6 @@ import styles from "./TokenSettings.module.scss";
 import { ExpiryChoices, MintFields } from "../../types";
 import { describeToken, parseExpiryChoice, parseScopeChoice } from "./utils";
 
-export interface TokenSettingsProps {
-  /** Only fetch/render once the viewer is known to be signed in. */
-  enabled: boolean;
-}
-
 // An identifier, never copy: a translated binary name would be a broken instruction.
 const CLI_BINARY = "mergebrief";
 const HEADING_ID = "token-settings-heading";
@@ -27,15 +20,11 @@ const SCOPE_HINT_ID = "token-scope-hint";
 const CREATE_BLOCKED_ID = "token-create-blocked";
 const CREATE_FORM_ID = "token-create-form";
 
-export function TokenSettings({ enabled }: TokenSettingsProps) {
+export function TokenSettings() {
   const { i18n, t } = useTranslation();
-  const state = useTokenSettings(enabled);
+  const state = useTokenSettings();
   const locale = renderedLocale(i18n.resolvedLanguage);
   const disclosure = useCreateFormDisclosure();
-
-  if (!enabled) {
-    return null;
-  }
 
   function finishWithToken() {
     state.dismissMintedToken();

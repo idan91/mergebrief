@@ -10,11 +10,10 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import { NotFound } from "../../../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { archivePull, unarchivePull } from "./archive-pull";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 type ArchiveOperation = typeof archivePull;
 

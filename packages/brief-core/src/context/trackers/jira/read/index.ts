@@ -113,27 +113,19 @@ function resolveListedKey(
 }
 
 /** One call under one budget: the transport's own, or the fan-out's signal when that aborts first. */
-async function readIssueWithinBudget(
+function readIssueWithinBudget(
   client: JiraClient,
   key: string,
   signal: AbortSignal,
 ): Promise<Result<JiraIssue, JiraReadFailure>> {
   const { transport, site, email, token } = client;
-  const controller = new AbortController();
-  const abort = (): void => controller.abort();
-  const timer = setTimeout(abort, transport.timeoutMs);
-  signal.addEventListener("abort", abort, { once: true });
-  if (signal.aborted) {
-    abort();
-  }
-
-  try {
-    const session = { site, email, token, signal: controller.signal };
-    return await transport.readIssue(session, key);
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", abort);
-  }
+  const session = {
+    site,
+    email,
+    token,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(transport.timeoutMs)]),
+  };
+  return transport.readIssue(session, key);
 }
 
 /** A transport failure with its reason and detail; a cloud id that names no site is logged once. */
@@ -236,7 +228,6 @@ export function resolveJiraAccount(
   }
   const email = resolveCredentialByName(shared.env, {
     owner: "jira",
-    field: "emailEnv",
     name: entry.emailEnv ?? DEFAULT_JIRA_EMAIL_ENV,
     holds: "account email",
   });
@@ -245,7 +236,6 @@ export function resolveJiraAccount(
   }
   const token = resolveCredentialByName(shared.env, {
     owner: "jira",
-    field: "tokenEnv",
     name: entry.tokenEnv ?? DEFAULT_JIRA_TOKEN_ENV,
     holds: "API token",
   });
@@ -281,7 +271,6 @@ export function createJiraRead(
   return {
     ok: true,
     value: {
-      kind: TicketTrackers.JIRA,
       readPrimary: (reference, deps) =>
         readJiraPrimary(client, reference, deps),
     },

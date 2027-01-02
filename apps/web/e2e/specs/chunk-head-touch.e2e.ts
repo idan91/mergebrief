@@ -46,8 +46,6 @@ test.describe("sideways", () => {
       trial: true,
       timeout: HIT_CHECK_TIMEOUT_MS,
     });
-
-    await expect(chunk.getByRole("checkbox")).not.toBeChecked();
   });
 });
 

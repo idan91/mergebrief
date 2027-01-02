@@ -4,6 +4,7 @@
 // validate.ts); these schemas own STRUCTURAL validity only.
 
 import { FLOOR_ATTRIBUTES } from "brief-core/types";
+import { CustomAttributeNameRules } from "types/repo-config";
 import { z } from "zod/v4";
 import {
   parseRepoTriggerConditions,
@@ -15,8 +16,6 @@ import {
   TrackerListSchema,
 } from "generators/trackers";
 import {
-  ATTRIBUTE_NAME_MAX_CHARS,
-  ATTRIBUTE_NAME_PATTERN,
   CRITERIA_MAX_CHARS,
   IMPLICATION_MAX_CHARS,
   MAX_CUSTOM_ATTRIBUTES,
@@ -110,17 +109,11 @@ const UNSAFE_ATTRIBUTE_NAME_SET: ReadonlySet<string> = new Set(
   UNSAFE_ATTRIBUTE_NAMES,
 );
 
-/**
- * Custom attribute NAME schema: lower-kebab charset + length cap. These names
- * later extend a model json_schema enum per generation, so the charset
- * restriction is a SECURITY CONTROL: anything off-charset is rejected
- * (whole-file invalid), never sanitized.
- */
 export const attributeNameSchema = z
   .string()
   .min(1)
-  .max(ATTRIBUTE_NAME_MAX_CHARS)
-  .regex(ATTRIBUTE_NAME_PATTERN)
+  .max(CustomAttributeNameRules.MAX_CHARS)
+  .regex(CustomAttributeNameRules.PATTERN)
   .refine((name) => !UNSAFE_ATTRIBUTE_NAME_SET.has(name), {
     error: "reserved attribute name",
   });
@@ -143,12 +136,6 @@ export type DeEmphasisRule = z.infer<typeof deEmphasisRuleSchema>;
 
 const FLOOR_ATTRIBUTE_SET: ReadonlySet<string> = new Set(FLOOR_ATTRIBUTES);
 
-/**
- * `policy.yaml` v1. `.strict()`; `version` literal `1`; `attributes` is a
- * name→definition record (≤ 20 entries, names charset-gated); `deEmphasize`
- * may not name a floor attribute: one that does invalidates the whole file
- * (reject-whole, never a warn-and-drop for floor).
- */
 export const policyV1Schema = z
   .object({
     version: z.literal(1),
@@ -173,5 +160,3 @@ export const policyV1Schema = z
       path: ["deEmphasize"],
     },
   );
-
-export type RepoPolicyV1 = z.infer<typeof policyV1Schema>;

@@ -25,11 +25,11 @@ const FUNCTION_NODES = [
 ];
 
 /**
- * One function's view: the error fields written onto each name, the names it
- * declares itself, and the names that reach a log call (passed to one, or
- * typed `LogFields`).
+ * One function's view: the error fields written onto each name, its own names,
+ * and the names that reach a log call (passed to one, or typed `LogFields`).
  * @typedef {object} Frame
  * @property {Map<string, import("../types").RuleNode[]>} bound
+ * @property {Set<string>} params
  * @property {Set<string>} declared
  * @property {Set<string>} logged
  * @property {boolean} returnsLogFields
@@ -152,11 +152,13 @@ function readPassedNames(argument) {
 
 /**
  * @param {boolean} returnsLogFields
+ * @param {readonly import("../types").RuleNode[]} [params]
  * @returns {Frame}
  */
-function createFrame(returnsLogFields) {
+function createFrame(returnsLogFields, params = []) {
   return {
     bound: new Map(),
+    params: new Set(params.map((param) => param.name ?? "")),
     declared: new Set(),
     logged: new Set(),
     returnsLogFields,
@@ -201,7 +203,10 @@ export const noLogErrField = {
 
     /** @param {import("../types").RuleNode} node */
     function openFrame(node) {
-      const frame = createFrame(isLogFieldsAnnotation(node.returnType));
+      const frame = createFrame(
+        isLogFieldsAnnotation(node.returnType),
+        node.params,
+      );
       frames.push(frame);
       if (frame.returnsLogFields) {
         reportAll(findErrorFields(node.body));
@@ -209,16 +214,21 @@ export const noLogErrField = {
     }
 
     // A name logged here but bound in an enclosing function resolves there,
-    // and so does a field a callback writes onto a name its caller logs.
+    // and so does a field a callback writes onto a name its caller logs. A
+    // parameter is the function's own name when logged, but a field written
+    // through it may land on the caller's object.
     function closeFrame() {
       const frame = frames.pop();
       const outer = frames.at(-1);
       for (const name of frame?.logged ?? []) {
         const fields = frame?.bound.get(name);
-        if (fields === undefined) {
-          outer?.logged.add(name);
-        } else {
+        const isOwnName =
+          frame?.declared.has(name) === true ||
+          frame?.params.has(name) === true;
+        if (fields !== undefined) {
           reportAll(fields);
+        } else if (!isOwnName) {
+          outer?.logged.add(name);
         }
       }
       for (const [name, fields] of frame?.bound ?? []) {

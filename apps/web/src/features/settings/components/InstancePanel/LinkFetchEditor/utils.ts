@@ -15,17 +15,10 @@ import {
   type ReadBack,
   type ReadBackLine,
 } from "../setting-save/types";
-import { CLEAN_ROW } from "../value-save/consts";
-import {
-  RowOutcomeKinds,
-  type ParsedDraft,
-  type RowState,
-  type SavedValue,
-  type ValueEdit,
-  type ValueReading,
-} from "../value-save/types";
-import { SAVED_HOST_ID_PREFIX } from "../HostList/consts";
+import type { SavedValue } from "../value-save/types";
+import { withEntryValue } from "../value-save/utils";
 import type { HostDraft } from "../HostList/types";
+import { isSameHosts, toHostRows } from "../HostList/utils";
 import type {
   CheckedLinkFetch,
   LinkFetchDraft,
@@ -81,14 +74,6 @@ export function readLinkFetchValue(
   return { value: { mode: mode.scalar, hosts, maxTotalChars: budget.scalar } };
 }
 
-function withValue(
-  entry: InstanceConfigEntry,
-  value: ConfigValue | undefined,
-): InstanceConfigEntry {
-  const { value: _replaced, ...kept } = entry;
-  return value === undefined ? kept : { ...kept, value };
-}
-
 function toConfigValue(
   key: string,
   policy: LinkFetchPolicy,
@@ -118,7 +103,7 @@ export function writeLinkFetchValue(
 ): readonly InstanceConfigEntry[] {
   return keys.map((entry) =>
     FORM_KEYS.has(entry.key)
-      ? withValue(entry, toConfigValue(entry.key, policy))
+      ? withEntryValue(entry, toConfigValue(entry.key, policy))
       : entry,
   );
 }
@@ -128,25 +113,17 @@ export function isSameLinkFetch(
   one: LinkFetchPolicy,
   other: LinkFetchPolicy,
 ): boolean {
-  if (one.mode !== other.mode || one.maxTotalChars !== other.maxTotalChars) {
-    return false;
-  }
-  const hosts = new Set(one.hosts);
-  const otherHosts = new Set(other.hosts);
   return (
-    hosts.size === otherHosts.size &&
-    [...hosts].every((host) => otherHosts.has(host))
+    one.mode === other.mode &&
+    one.maxTotalChars === other.maxTotalChars &&
+    isSameHosts(one.hosts, other.hosts)
   );
 }
 
 export function toLinkFetchDraft(policy: LinkFetchPolicy): LinkFetchDraft {
   return {
     mode: policy.mode,
-    // A stored host is listed once, so its text names its row.
-    hosts: policy.hosts.map((host) => ({
-      id: `${SAVED_HOST_ID_PREFIX}${host}`,
-      text: host,
-    })),
+    hosts: toHostRows(policy.hosts),
     budget: String(policy.maxTotalChars),
   };
 }
@@ -213,13 +190,6 @@ export function checkLinkFetchDraft(draft: LinkFetchDraft): CheckedLinkFetch {
   };
 }
 
-export function parseLinkFetchDraft(
-  draft: LinkFetchDraft,
-): ParsedDraft<LinkFetchPolicy> {
-  const checked = checkLinkFetchDraft(draft);
-  return checked.ok ? checked : { ok: false };
-}
-
 /** The body a save sends: hosts only under the allowlist, since the server refuses them under any other mode. */
 export function toLinkFetchForm(policy: LinkFetchPolicy): LinkFetchForm {
   const { mode, hosts, maxTotalChars } = policy;
@@ -249,7 +219,6 @@ export function describeHostProblem(
     : undefined;
 }
 
-/** A form in words, for the lines that name a change. */
 export function describeLinkFetch(
   t: TFunction,
   policy: LinkFetchPolicy,
@@ -304,45 +273,4 @@ export function describeLinkFetchChange(
     return undefined;
   }
   return { lead: t("instance.linkFetch.readBack.lead"), lines };
-}
-
-// The row-state steps below follow value-save's, comparing two forms as
-// `isSameLinkFetch` does instead of by identity.
-
-/** Whether the draft would change the form its edit started from; a draft that cannot be saved counts. */
-export function isDirtyLinkFetchEdit(
-  edit: ValueEdit<LinkFetchDraft, LinkFetchPolicy>,
-): boolean {
-  const parsed = parseLinkFetchDraft(edit.draft);
-  return !parsed.ok || !isSameLinkFetch(parsed.value, edit.base.value);
-}
-
-/** The edit that still stands against the latest read: a draft that changes nothing stands only while the read holds the form it began on. */
-export function pickLiveLinkFetchEdit(
-  edit: ValueEdit<LinkFetchDraft, LinkFetchPolicy> | undefined,
-  read: ValueReading<LinkFetchPolicy>,
-): ValueEdit<LinkFetchDraft, LinkFetchPolicy> | undefined {
-  if (edit === undefined) {
-    return undefined;
-  }
-  const unmoved = isSameLinkFetch(read.value, edit.base.value);
-  return unmoved || isDirtyLinkFetchEdit(edit) ? edit : undefined;
-}
-
-/** A save refused as stale, once the config is read again: the draft moves onto the fresh form, and a draft it already holds is clean. */
-export function markLinkFetchStale(
-  state: RowState<LinkFetchDraft, LinkFetchPolicy>,
-  fresh: ValueReading<LinkFetchPolicy>,
-): RowState<LinkFetchDraft, LinkFetchPolicy> {
-  if (state.edit === undefined) {
-    return state;
-  }
-  const rebased = { draft: state.edit.draft, base: fresh };
-  if (!isDirtyLinkFetchEdit(rebased)) {
-    return CLEAN_ROW;
-  }
-  return {
-    edit: rebased,
-    outcome: { kind: RowOutcomeKinds.STALE, theirs: fresh.value },
-  };
 }

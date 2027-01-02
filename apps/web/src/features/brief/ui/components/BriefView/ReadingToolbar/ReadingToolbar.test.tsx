@@ -1,14 +1,6 @@
 // @vitest-environment jsdom
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -29,11 +21,6 @@ import {
 } from "../reading/reading-position";
 import { createBriefViewStore } from "../store";
 import { ReadingToolbar, type ReadingToolbarProps } from ".";
-import {
-  compileStylesheet,
-  parseCompiledRules,
-  readDeclarations,
-} from "@web/test/compiled-css";
 import styles from "./ReadingToolbar.module.scss";
 
 afterEach(() => {
@@ -316,32 +303,6 @@ describe("ReadingToolbar trigger skin", () => {
 
     expect(variants).toEqual(["ghost", "ghost", "ghost", "outlined"]);
   });
-
-  it("gives the read-through the emphasised label", () => {
-    renderToolbar({ startReadThrough: vi.fn() });
-    const button = screen.getByRole("button", { name: /Start read-through/ });
-    expect(button.className).toContain(styles["readThrough"]);
-  });
-});
-
-describe("ReadingToolbar stylesheet skins", () => {
-  const testDirectory = dirname(fileURLToPath(import.meta.url));
-  const stylesheet = join(testDirectory, "ReadingToolbar.module.scss");
-  const rules = parseCompiledRules(compileStylesheet(stylesheet));
-
-  it("draws the divider as a short hairline", () => {
-    const divider = readDeclarations(rules, ".divider");
-
-    expect(divider.get("inline-size")).toBe("1px");
-    expect(divider.get("background")).toBe("var(--color-line)");
-  });
-
-  it("lifts the read-through label to Text 1 at 500", () => {
-    const label = readDeclarations(rules, ".navCluster .readThrough");
-
-    expect(label.get("color")).toBe("var(--color-text-1)");
-    expect(label.get("font-weight")).toBe("500");
-  });
 });
 
 describe("ReadingToolbar stuck state", () => {
@@ -374,28 +335,5 @@ describe("ReadingToolbar stuck state", () => {
     pinToolbar(STICKY_TOP_PX);
 
     expect(screen.getByTestId("reading-toolbar").dataset["stuck"]).toBe("");
-  });
-
-  it("clears the stuck mark once the bar scrolls back to rest", () => {
-    renderToolbar();
-    pinToolbar(STICKY_TOP_PX);
-
-    pinToolbar(STICKY_TOP_PX + 200);
-
-    expect(
-      screen.getByTestId("reading-toolbar").hasAttribute("data-stuck"),
-    ).toBe(false);
-  });
-
-  it("arms the bar's motion once its first reading has painted", async () => {
-    renderToolbar();
-
-    pinToolbar(STICKY_TOP_PX);
-
-    await waitFor(() =>
-      expect(screen.getByTestId("reading-toolbar").dataset["motion"]).toBe(
-        "on",
-      ),
-    );
   });
 });

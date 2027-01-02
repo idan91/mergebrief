@@ -9,7 +9,6 @@ export interface ReadingModes {
   focus: boolean;
 }
 
-/** One flag per page region. */
 export interface VisibleRegions {
   /** The brief title and private review. */
   summary: boolean;

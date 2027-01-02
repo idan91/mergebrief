@@ -48,21 +48,11 @@ export function openSignInWindow(): SignInWindow | undefined {
   };
 }
 
-function openChannel(): BroadcastChannel | undefined {
-  if (typeof BroadcastChannel === "undefined") {
-    return undefined;
-  }
-  return new BroadcastChannel(CHANNEL_NAME);
-}
-
-/** Tells this browser's other windows a separate-window sign-in ended, and how. A browser without the channel says nothing. */
+/** Tells this browser's other windows a separate-window sign-in ended, and how. */
 export function announceSignInOutcome(
   outcome: SignInOutcome | undefined,
 ): void {
-  const channel = openChannel();
-  if (channel === undefined) {
-    return;
-  }
+  const channel = new BroadcastChannel(CHANNEL_NAME);
   // A BroadcastChannel's postMessage takes no target origin; the rule reads window's.
   // oxlint-disable-next-line unicorn/require-post-message-target-origin
   channel.postMessage({ outcome });
@@ -80,10 +70,7 @@ type SignInOutcomeListener = (outcome: SignInOutcome | undefined) => void;
 export function listenForSignInOutcome(
   onOutcome: SignInOutcomeListener,
 ): () => void {
-  const channel = openChannel();
-  if (channel === undefined) {
-    return () => {};
-  }
+  const channel = new BroadcastChannel(CHANNEL_NAME);
   channel.addEventListener("message", (event: MessageEvent<unknown>) => {
     const outcome = isRecord(event.data) ? event.data["outcome"] : undefined;
     onOutcome(parseSignInOutcome(outcome));

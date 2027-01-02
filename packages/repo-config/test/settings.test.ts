@@ -8,10 +8,6 @@ import {
 import { validateRepoConfig } from "../src/validate";
 import { padYamlToBytes, settingsFile, yaml } from "./helpers";
 
-/**
- * settings.yaml: version-gated, strict, one v1 knob with a default. Byte cap
- * enforced outside Zod; unknown/mistyped keys reject whole.
- */
 function validate(content: string) {
   return validateRepoConfig({ settings: settingsFile(content) });
 }
@@ -127,10 +123,6 @@ describe("settings.yaml validation", () => {
       { kind: "notion", keyPrefix: "BRIEF" },
     ],
     [
-      "a bad database id",
-      { kind: "notion", keyPrefix: "BRIEF", databaseId: "not-hex" },
-    ],
-    [
       "a mis-dashed database id",
       {
         kind: "notion",
@@ -138,33 +130,34 @@ describe("settings.yaml validation", () => {
         databaseId: "1a2b3c4d5e6f-4071-8293-a4b5c6d7e8f9",
       },
     ],
-    [
-      "a bad key prefix",
-      { kind: "notion", keyPrefix: "BRI EF", databaseId: "a".repeat(32) },
-    ],
     ["an unknown tracker key", { kind: "github", issueRepo: "acme/tracker" }],
     ["a bad issuesRepo", { kind: "github", issuesRepo: "acme" }],
     ["the instance-only siblingRepos", { kind: "github", siblingRepos: true }],
-    ["a jira entry with no project keys", { kind: "jira", projectKeys: [] }],
-    [
-      "a jira entry naming a site",
-      { kind: "jira", projectKeys: ["ACME"], site: "acme.atlassian.net" },
-    ],
   ])("rejects the whole file for %s", (_label, tracker) => {
     const result = validate(yaml({ version: 1, tracker }));
     expect(result.settings).toBeUndefined();
     expect(result.outcomes[1]?.outcome).toBe(RepoConfigOutcomes.INVALID);
   });
 
-  it("applies a jira tracker, project keys stored upper-case", () => {
-    const result = validate(
-      yaml({ version: 1, tracker: { kind: "jira", projectKeys: ["acme"] } }),
+  it.each([
+    [
+      { tracker: { kind: "github", issuesRepo: "acme" } },
+      "tracker.issuesRepo: invalid_format",
+    ],
+    [
+      { tracker: { kind: "notion", keyPrefix: "!", databaseId: "x" } },
+      "tracker.keyPrefix: invalid_format; tracker.databaseId: invalid_format",
+    ],
+    [
+      { trackers: [{ kind: "jira", projectKeys: ["!"] }] },
+      "trackers.0.projectKeys.0: invalid_format",
+    ],
+    [{ tracker: { kind: "SECRET" } }, "tracker.kind: invalid_union"],
+  ])("names where a refused tracker block went wrong %#", (block, where) => {
+    const result = validate(yaml({ version: 1, ...block }));
+    expect(result.outcomes[1]?.detail).toBe(
+      `schema validation failed (${where})`,
     );
-    expect(result.settings?.tracker).toEqual({
-      kind: "jira",
-      projectKeys: ["ACME"],
-    });
-    expect(result.outcomes[1]?.outcome).toBe(RepoConfigOutcomes.APPLIED);
   });
 
   it("applies a trackers list and keeps file order", () => {

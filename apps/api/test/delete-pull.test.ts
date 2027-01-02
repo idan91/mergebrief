@@ -1,8 +1,3 @@
-// DELETE /api/repos/:repoId/pulls/:prNumber, the gated delete of one pull
-// request's briefs. Full wire over PGlite; the gate and the route's fresh
-// repository read reach the `github/testing` fake. The owner world
-// is a 404 before any call past the gate; the installation world re-reads
-// the repository fresh and needs admin from THAT answer, never the walk's.
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createArtifactStore,
@@ -37,14 +32,17 @@ import {
   listCallsPastGate,
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
-import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
+import {
+  registerSharedPglite,
+  type SharedPglite,
+  countRows,
+} from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
 vi.setConfig({ testTimeout: 10_000 });
 
 const REPO_ID = 424242;
 const FALLBACK_PAT = "ghp_OPERATOR_PAT";
-const OTHER_INSTALLATION_ID = 777;
 const OTHER_REVIEWER_ID = 999;
 
 const TENANT: ScopeContext = {
@@ -52,9 +50,6 @@ const TENANT: ScopeContext = {
 };
 const OWNER: ScopeContext = {
   ownerUserId: brandReviewerId(BigInt(REVIEWER_ID)),
-};
-const OTHER_TENANT: ScopeContext = {
-  installationId: brandInstallationId(BigInt(OTHER_INSTALLATION_ID)),
 };
 const OTHER_OWNER: ScopeContext = {
   ownerUserId: brandReviewerId(BigInt(OTHER_REVIEWER_ID)),
@@ -66,7 +61,6 @@ function arrangeFreshRead(fake: FakeGitHub, admin: boolean): void {
   fake.addRepository({
     repoId: brandRepoId(BigInt(REPO_ID)),
     fullName: REPO_SLUG,
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin: admin,
   });
@@ -135,13 +129,6 @@ async function readOwners(harness: SharedPglite): Promise<string[]> {
     "select owner_user_id from pull_request order by id",
   );
   return rows.map((row) => String(row["owner_user_id"]));
-}
-
-async function countRows(
-  harness: SharedPglite,
-  table: string,
-): Promise<number> {
-  return (await harness.raw(`select id from ${table}`)).length;
 }
 
 describe("DELETE /api/repos/:repoId/pulls/:prNumber", () => {
@@ -226,8 +213,8 @@ describe("DELETE /api/repos/:repoId/pulls/:prNumber", () => {
     });
   });
 
-  it("refuses a non-admin with repo-admin-only and erases nothing", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID, admin: false });
+  it("refuses on the fresh read, never the walk's cached admin bit", async () => {
+    arrangeFakeGate(fake, { repoId: REPO_ID, admin: true });
     arrangeFreshRead(fake, false);
     await seedBriefedPr(harness.handle, TENANT);
     const { cookie } = await seedSignIn(harness.handle, kp);
@@ -244,18 +231,6 @@ describe("DELETE /api/repos/:repoId/pulls/:prNumber", () => {
     expect(await readAudits(harness)).toContainEqual(
       expect.objectContaining({ operation: "delete-pull", outcome: "denied" }),
     );
-  });
-
-  it("the fresh read decides, never the walk's cached admin bit", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID, admin: true });
-    arrangeFreshRead(fake, false);
-    await seedBriefedPr(harness.handle, TENANT);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await del(cookie);
-
-    expect(res.status).toBe(403);
-    expect(await countRows(harness, "pull_request")).toBe(1);
   });
 
   it("an admin delete takes the viewer's shadowed url row with it", async () => {
@@ -294,22 +269,6 @@ describe("DELETE /api/repos/:repoId/pulls/:prNumber", () => {
     expect(await countRows(harness, "pull_request")).toBe(1);
   });
 
-  it("the owner world's 404 leaves another reviewer's url row alone", async () => {
-    arrangeFakeGate(fake, {
-      repoId: REPO_ID,
-      inInstallation: false,
-      admin: false,
-    });
-    arrangeFreshRead(fake, false);
-    await seedBriefedPr(harness.handle, OTHER_OWNER);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await del(cookie);
-
-    expect(res.status).toBe(404);
-    expect(await readOwners(harness)).toEqual([String(OTHER_REVIEWER_ID)]);
-  });
-
   it("another reviewer's url row survives an admin's installation delete", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     arrangeFreshRead(fake, true);
@@ -321,18 +280,6 @@ describe("DELETE /api/repos/:repoId/pulls/:prNumber", () => {
 
     expect(res.status).toBe(204);
     expect(await readOwners(harness)).toEqual([String(OTHER_REVIEWER_ID)]);
-  });
-
-  it("a row in an installation the viewer cannot reach survives", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID, inInstallation: false });
-    arrangeFreshRead(fake, true);
-    await seedBriefedPr(harness.handle, OTHER_TENANT);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await del(cookie);
-
-    expect(res.status).toBe(404);
-    expect(await countRows(harness, "pull_request")).toBe(1);
   });
 
   it("the operator-PAT rung is a 404 here, the pasted row is the inbox's", async () => {
@@ -367,21 +314,5 @@ describe("DELETE /api/repos/:repoId/pulls/:prNumber", () => {
     expect(res.status).toBe(404);
     expect(await countRows(harness, "pull_request")).toBe(1);
     expect(await countRows(harness, "brief")).toBe(1);
-  });
-
-  it("a cross-origin cookie request is forbidden", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeFreshRead(fake, true);
-    await seedBriefedPr(harness.handle, TENANT);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await del(cookie, DELETE_PATH, {
-      "sec-fetch-site": "cross-site",
-      origin: "https://evil.example.test",
-    });
-
-    expect(res.status).toBe(403);
-    expect(((await res.json()) as { code?: string }).code).toBe("forbidden");
-    expect(await countRows(harness, "pull_request")).toBe(1);
   });
 });

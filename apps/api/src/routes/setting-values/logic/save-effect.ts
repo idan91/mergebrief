@@ -1,12 +1,7 @@
-// How the audit row writes a draft wait and a generator knob, and which
-// revision a single-value save is checked against.
 import type { AuditSettingValue } from "../../../product-operations/audit";
 
-/** How the audit row writes a draft wait of `null`, and a knob switched off. */
 export const DRAFT_DEBOUNCE_OFF_TOKEN = "off";
-/** How the audit row writes a knob switched on. */
 export const KNOB_ON_TOKEN = "on";
-/** How the audit row writes a knob that is not set, so its default applies. */
 export const KNOB_DEFAULT_TOKEN = "default";
 
 /** The draft wait as the audit row writes it: seconds, or `off`. */

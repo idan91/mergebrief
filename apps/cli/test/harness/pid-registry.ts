@@ -5,7 +5,7 @@
 // another. `globalTeardown` is the one hook that still runs in the main
 // process afterwards: it sweeps what the workers could not.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 
 const PID_FILE_ENV = "MERGEBRIEF_CLI_PIDFILE";
 
@@ -66,6 +66,5 @@ export function sweepLeakedApiProcesses(): number {
       // Exited between the check and the signal.
     }
   }
-  rmSync(file, { force: true });
   return swept;
 }

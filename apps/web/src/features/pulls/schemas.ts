@@ -54,12 +54,7 @@ function liftErrorParams(value: unknown): unknown {
   if (!isPlainRecord(value)) {
     return value;
   }
-  const {
-    errorParams,
-    errorDetail: _unliftedDetail,
-    cappedUnits: _unliftedUnits,
-    ...generation
-  } = value;
+  const { errorParams, ...generation } = value;
   if (!isRecord(errorParams)) {
     return generation;
   }
@@ -209,7 +204,7 @@ const unmetAnyGroupWireSchema = z.object({
   conditions: z.array(z.unknown()),
 });
 
-function isReadableCondition(entry: unknown): boolean {
+export function isReadableCondition(entry: unknown): boolean {
   return z.safeParse(unmetPlainConditionSchema, entry).success;
 }
 
@@ -293,15 +288,7 @@ export const generationSummarySchema = z
           .exactOptional(),
         unmetConditionsPartial: z.literal(true).exactOptional(),
       }),
-      [
-        "phase",
-        "errorCode",
-        "cappedUnits",
-        "waitReason",
-        "startedAt",
-        "parts",
-        "unmetConditions",
-      ],
+      ["phase", "errorCode", "cappedUnits", "waitReason", "startedAt", "parts"],
     ),
   )
   .readonly();
@@ -323,7 +310,6 @@ export const unavailablePreviousBriefSchema = z
       }) satisfies UnavailablePreviousBriefComparison,
   );
 
-/** The wire union discriminates on the `unavailable` key, as `lastReview` does. */
 export const availablePreviousBriefSchema = z
   .object({
     baselineSha: z.string(),
@@ -394,7 +380,7 @@ export const revisionSummarySchema = z
     baseSha: z.string(),
     headIndex: z.number(),
     createdAt: z.string(),
-    generatedAt: z.string().exactOptional(),
+    generatedAt: z.string(),
     comparisons: prComparisonsSchema.default({}),
   })
   .readonly();
@@ -406,11 +392,7 @@ export const draftPolicySummarySchema = dropNullKeys(
   ["debounceSeconds"],
 ).readonly();
 
-/**
- * `draft` and `viewerIsAuthor` are required: they gate author-only
- * affordances. `viewerCanResolve`, `viewerCanPush`, `appInstalled`, `generateEveryPush` and `behind` read false when
- * a server predates them, failing closed; present but not a boolean fails.
- */
+/** A permission or state flag that is missing or no boolean fails the parse, never a guess. */
 export const prSummarySchema = dropNullKeys(
   z.object({
     repoId: repoIdSchema,
@@ -421,18 +403,18 @@ export const prSummarySchema = dropNullKeys(
     baseSha: z.string().exactOptional(),
     headSha: z.string().exactOptional(),
     briefAvailable: z.boolean(),
-    headBriefStored: z.boolean().exactOptional(),
+    headBriefStored: z.boolean(),
     draft: z.boolean(),
     authorLogin: z.string().exactOptional(),
     viewerIsAuthor: z.boolean(),
-    viewerCanResolve: z.boolean().default(false),
-    viewerCanPush: z.boolean().default(false),
-    appInstalled: z.boolean().default(false),
-    generateEveryPush: z.boolean().default(false),
+    viewerCanResolve: z.boolean(),
+    viewerCanPush: z.boolean(),
+    appInstalled: z.boolean(),
+    generateEveryPush: z.boolean(),
     explainsEveryBrief: z.literal(true).exactOptional(),
     generation: generationSummarySchema.exactOptional(),
     updatedAt: z.string(),
-    behind: z.boolean().default(false),
+    behind: z.boolean(),
     comparisons: prComparisonsSchema.exactOptional(),
     draftPolicy: draftPolicySummarySchema.exactOptional(),
     revisions: z.array(revisionSummarySchema).readonly().exactOptional(),

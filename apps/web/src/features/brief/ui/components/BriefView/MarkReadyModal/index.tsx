@@ -1,12 +1,3 @@
-// The mark-ready gate: it gates the ready-for-review handoff, not a
-// review submit.
-//
-// Contract: lists ALL risk flags on the current head's Brief (no
-// read-tracking filter: the author confronts the full surface, not the
-// unread remainder); the unposted-drafts reminder line rides the modal only
-// (N>0), with a jump link and NO auto-post; "Mark ready anyway" is one click
-// and records nothing. The zero-flag bypass lives in the caller: the modal
-// shows iff flags exist.
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 import { Button } from "@web/components/Button";
@@ -109,9 +100,6 @@ export function MarkReadyModal({
       close={busy ? undefined : close}
       labelledBy="mark-ready-modal-heading"
     >
-      {/* Zero flags: the gate can open for unposted drafts alone; no
-          risk-flag copy over an empty list; the advisory line focuses on the
-          drafts instead. */}
       <Modal.Header
         close={busy ? undefined : close}
         detail={advisory}
@@ -138,9 +126,6 @@ export function MarkReadyModal({
           </Modal.UnresolvedGroup>
         </div>
       ) : null}
-      {/* Count-only intent line: a factual count below the flags list, never
-          gap-first, only when the intent source is precise and asks are
-          missing (the caller gates it). */}
       {intentGapCount > 0 ? (
         <p className={styles["copy"]}>
           <LinkButton disabled={busy} onClick={jumpToIntentGaps}>
@@ -188,9 +173,6 @@ export function MarkReadyModal({
         <Button disabled={busy} onClick={close}>
           {t("pulls.markReadyModal.keepReviewing")}
         </Button>
-        {/* disabled+loading while the batch runs (aria-only, focus survives):
-            the "Posting N of M…" relabel stays announced inside the modal's
-            trap; the live region below speaks the progress. */}
         <Button
           disabled={busy}
           loading={busy}

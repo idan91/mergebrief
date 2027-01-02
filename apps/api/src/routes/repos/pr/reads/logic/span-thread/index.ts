@@ -60,14 +60,7 @@ function shapeStopCause(cause: unknown): Record<string, unknown> {
   return cause instanceof Error ? { err: cause } : { cause: String(cause) };
 }
 
-function failPendingSteps(
-  state: ThreadState,
-  thread: Worker,
-  cause: unknown,
-): void {
-  if (state.thread !== thread) {
-    return;
-  }
+function failPendingSteps(state: ThreadState, cause: unknown): void {
   const pending = [state.inFlight, ...state.queue.splice(0)];
   clearTimeout(state.answerTimer);
   state.thread = undefined;
@@ -101,7 +94,7 @@ function stopFailedThread(
     stopsInARow: state.stopsInARow,
     ...shapeStopCause(cause),
   });
-  failPendingSteps(state, thread, cause);
+  failPendingSteps(state, cause);
   void thread.terminate();
 }
 
@@ -289,7 +282,7 @@ async function terminateThread(state: ThreadState): Promise<void> {
   if (thread === undefined) {
     return;
   }
-  failPendingSteps(state, thread, "terminated");
+  failPendingSteps(state, "terminated");
   await thread.terminate();
 }
 
@@ -304,7 +297,7 @@ async function terminateThread(state: ThreadState): Promise<void> {
  */
 export function createSpanThread(options: SpanThreadOptions = {}): SpanThread {
   const { lineDiffTimeoutMs } = options;
-  const defaultAnswerLimitMs =
+  const answerLimitMs =
     lineDiffTimeoutMs === undefined
       ? THREAD_ANSWER_LIMIT_MS
       : lineDiffTimeoutMs + THREAD_START_ALLOWANCE_MS;
@@ -312,7 +305,7 @@ export function createSpanThread(options: SpanThreadOptions = {}): SpanThread {
   const state: ThreadState = {
     entry: options.entry ?? THREAD_ENTRY,
     lineDiffTimeoutMs,
-    answerLimitMs: options.answerLimitMs ?? defaultAnswerLimitMs,
+    answerLimitMs,
     respawnBackoffMs: options.respawnBackoffMs ?? THREAD_RESPAWN_BACKOFF_MS,
     thread: undefined,
     inFlight: undefined,

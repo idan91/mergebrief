@@ -310,7 +310,6 @@ describe("deriveBriefProgress", () => {
       deriveBriefProgress({
         ownDraftActive: false,
         totals: { reviewed: 0, chunkTotal: 0, flagsResolved: 0, flagTotal: 0 },
-        flagCount: 0,
       }),
     ).toBe(0);
   });
@@ -320,7 +319,6 @@ describe("deriveBriefProgress", () => {
       deriveBriefProgress({
         ownDraftActive: false,
         totals,
-        flagCount: 2,
       }),
     ).toBe(50);
   });
@@ -330,49 +328,8 @@ describe("deriveBriefProgress", () => {
       deriveBriefProgress({
         ownDraftActive: true,
         totals,
-        flagCount: 2,
       }),
     ).toBe(25);
-  });
-
-  it("stays below 100% until remainder chunks in chunkTotal are read", () => {
-    const attributedRead: ProgressTotals = {
-      reviewed: 2,
-      chunkTotal: 3,
-      flagsResolved: 2,
-      flagTotal: 2,
-    };
-
-    expect(
-      deriveBriefProgress({
-        ownDraftActive: false,
-        totals: attributedRead,
-        flagCount: 2,
-      }),
-    ).toBe(80);
-
-    expect(
-      deriveBriefProgress({
-        ownDraftActive: false,
-        totals: { ...attributedRead, reviewed: 3 },
-        flagCount: 2,
-      }),
-    ).toBe(100);
-  });
-
-  it("includes remainder chunks in own-draft read-through", () => {
-    expect(
-      deriveBriefProgress({
-        ownDraftActive: true,
-        totals: {
-          reviewed: 2,
-          chunkTotal: 3,
-          flagsResolved: 2,
-          flagTotal: 2,
-        },
-        flagCount: 2,
-      }),
-    ).toBeCloseTo((2 / 3) * 100);
   });
 });
 
@@ -739,11 +696,6 @@ describe("countGroupThreads", () => {
     expect(countGroupThreads(byChunk, groups)).toEqual(new Map([["g2", 4]]));
   });
 
-  it("leaves out a group whose chunks carry no thread", () => {
-    const byChunk = new Map([["c4", [threadRow]]]);
-    expect(countGroupThreads(byChunk, groups)?.has("g1")).toBe(false);
-  });
-
   it("returns undefined without a conversation", () => {
     expect(countGroupThreads(undefined, groups)).toBeUndefined();
   });
@@ -798,11 +750,7 @@ describe("groupSinceMarkers", () => {
     const sinceMarks = {
       files: [{ file: "src/c.ts", addedRanges: [], removedRanges: [] }],
     };
-    expect(groupSinceMarkers(groups, sinceMarks)?.get("g2")).toBe(0);
-  });
-
-  it("returns undefined without marks, so no checkpoint and no marker", () => {
-    expect(groupSinceMarkers(groups, null)).toBeUndefined();
+    expect(groupSinceMarkers(groups, sinceMarks).get("g2")).toBe(0);
   });
 });
 

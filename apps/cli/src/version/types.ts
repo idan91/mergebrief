@@ -1,11 +1,5 @@
 import type { ValueOf } from "types/utils";
 
-export interface Semver {
-  readonly major: number;
-  readonly minor: number;
-  readonly patch: number;
-}
-
 /** The installed CLI and the server it talks to run different releases. */
 export interface Skew {
   readonly server: string;

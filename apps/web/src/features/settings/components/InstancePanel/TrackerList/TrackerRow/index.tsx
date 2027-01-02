@@ -56,9 +56,7 @@ export function TrackerRow({
         </p>
         {view.databaseId === undefined ? undefined : (
           <div className={styles["database"]}>
-            <span className={styles["databaseLabel"]}>
-              {t("instance.trackers.line.databaseId")}
-            </span>
+            {t("instance.trackers.line.databaseId")}
             <CopyButton
               className={styles["copyId"]}
               content={

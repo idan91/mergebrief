@@ -16,6 +16,7 @@ import {
   FixtureBriefView,
   mountBriefHost,
 } from "@web/features/brief/test-utils";
+import { selectLineTen } from "@web/features/brief/test-utils/line-selection";
 import type { ComparisonMarks } from "../../../../model/types";
 import type { BriefComparisonPlan } from "../../../../model/comparison/types";
 
@@ -119,24 +120,6 @@ async function toggleFocusMode(shown: boolean): Promise<void> {
   await waitFor(() =>
     expect(screen.queryByTestId("focus-indicator") !== null).toBe(shown),
   );
-}
-
-async function selectLineTen(): Promise<void> {
-  const cell = await waitFor(() => {
-    const found = document.querySelector(
-      'td[data-select-anchor][data-line-new="10"]',
-    );
-    if (!(found instanceof HTMLElement)) {
-      throw new Error("expected a number cell");
-    }
-    return found;
-  });
-  const row = cell.closest("tr");
-  if (row === null) {
-    throw new Error("expected a row");
-  }
-  fireEvent.mouseDown(cell);
-  fireEvent.mouseUp(row);
 }
 
 /** Lets any effect a write set off run, so a second write would show. */

@@ -8,32 +8,20 @@
  * NOTHING reaches the pipe until process exit: events are buffered and
  * flushed in one write at termination.
  */
-const {
-  appendFileSync,
-  existsSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} = require("node:fs");
+const { writeFileSync } = require("node:fs");
 const { join } = require("node:path");
+const {
+  drainStdinThen,
+  readScriptedTurn,
+  recordCwd,
+  stayAlive,
+} = require("./scripted-cli.cjs");
 
-// One JSON line per invocation: the spawn cwd and what it held at startup.
-if (process.env.SHIM_CWD_LOG) {
-  const record = {
-    argv: process.argv.slice(2),
-    cwd: process.cwd(),
-    entries: readdirSync(process.cwd()),
-  };
-  if (existsSync(".cursor/cli.json")) {
-    record.cursorConfig = readFileSync(".cursor/cli.json", "utf8");
-  }
-  appendFileSync(process.env.SHIM_CWD_LOG, `${JSON.stringify(record)}\n`);
-}
+recordCwd();
 
 const scenario = process.env.SHIM_SCENARIO ?? "valid";
 const output = process.env.SHIM_OUTPUT ?? '{"ok":true}';
 
-// Pipe-silence realism: buffer, then flush everything at exit.
 const buffered = [];
 function emit(event) {
   buffered.push(`${JSON.stringify(event)}\n`);
@@ -47,7 +35,7 @@ function init() {
     type: "system",
     subtype: "init",
     apiKeySource: process.env.SHIM_API_KEY_SOURCE ?? "login",
-    model: process.env.SHIM_MODEL_DISPLAY ?? "GPT-5.2 Medium",
+    model: "GPT-5.2 Medium",
     permissionMode: process.env.SHIM_PERMISSION_MODE ?? "plan",
     cwd: process.cwd(),
     session_id: "shim-session",
@@ -74,33 +62,14 @@ function resultEnvelope(overrides) {
   };
 }
 
-function stayAlive() {
-  setInterval(() => {}, 60_000);
-}
-
-function drainStdinThen(fn) {
-  let stdin = "";
-  process.stdin.on("data", (chunk) => {
-    stdin += chunk;
-  });
-  process.stdin.on("end", () => fn(stdin));
-}
-
 // Boot-probe surface: `--version` and `about --format json` (§3: `about`
 // exits 0 in BOTH auth states; the verdict lives in its JSON body).
 const argv = process.argv.slice(2);
 if (argv.includes("--version")) {
-  if (scenario === "version-broken") {
-    process.exit(1);
-  }
   process.stdout.write(`${process.env.SHIM_VERSION ?? "2026.10.19-3e8eec8"}\n`);
   process.exit(0);
 }
 if (argv[0] === "about") {
-  if (scenario === "auth-hang") {
-    stayAlive();
-    return;
-  }
   if (scenario === "auth-fail-if-credentials") {
     // Billing-route pin for the PROBE path: CURSOR_API_KEY deliberately
     // SURVIVES the spawn strip (it is the subscription route); everything
@@ -122,9 +91,6 @@ if (argv[0] === "about") {
 }
 
 function aboutJson() {
-  if (process.env.SHIM_ABOUT) {
-    return process.env.SHIM_ABOUT;
-  }
   const identity =
     scenario === "auth-logged-out"
       ? { userEmail: null, subscriptionTier: null }
@@ -140,19 +106,7 @@ function aboutJson() {
 // (array of per-invocation scripts), a counter file selecting the turn, and
 // receives argv-N.json / stdin-N.txt recordings.
 if (scenario === "scripted") {
-  const dir = process.env.SHIM_SCRIPT_DIR;
-  if (!dir) {
-    process.stderr.write("fake-cursor: scripted needs SHIM_SCRIPT_DIR\n");
-    process.exit(64);
-  }
-  const counterFile = join(dir, "counter");
-  const turn = existsSync(counterFile)
-    ? Number(readFileSync(counterFile, "utf8"))
-    : 0;
-  writeFileSync(counterFile, String(turn + 1));
-  const turns = JSON.parse(readFileSync(join(dir, "turns.json"), "utf8"));
-  const script = turns[turn] ?? turns[turns.length - 1];
-  writeFileSync(join(dir, `argv-${turn}.json`), JSON.stringify(argv));
+  const { dir, turn, script } = readScriptedTurn("fake-cursor", argv);
   drainStdinThen((stdin) => {
     writeFileSync(join(dir, `stdin-${turn}.txt`), stdin);
     if (script.hang) {
@@ -164,11 +118,6 @@ if (scenario === "scripted") {
       process.stderr.write(`${script.stderr}\n`, () =>
         process.exit(script.exitCode ?? 1),
       );
-      return;
-    }
-    if (script.noEnvelope) {
-      init();
-      flushAndExit(script.exitCode ?? 0);
       return;
     }
     init();
@@ -198,50 +147,18 @@ switch (scenario) {
     });
     break;
   case "env-echo":
-    // Billing-route guarantee, generation path: reports every
-    // credential-shaped var that reached the child (CURSOR_API_KEY is the
-    // deliberate survivor and is reported so the test can assert BOTH ways).
+    // Billing-route guarantee, generation path: reports every var name that
+    // reached the child (CURSOR_API_KEY is the deliberate survivor).
     drainStdinThen(() => {
       init();
       emit(
         resultEnvelope({
           result: JSON.stringify({
-            leakedVars: Object.keys(process.env)
-              .filter((name) =>
-                /API_KEY|AUTH_TOKEN|ACCESS_TOKEN|USE_BEDROCK|USE_VERTEX|BASE_URL|API_ENDPOINT/.test(
-                  name,
-                ),
-              )
-              .toSorted(),
             envNames: Object.keys(process.env).toSorted(),
-            cwd: process.cwd(),
           }),
         }),
       );
       flushAndExit(0);
-    });
-    break;
-  case "stderr-auth":
-    drainStdinThen(() => {
-      process.stderr.write(
-        "Error: Authentication required. Please run 'agent login' first, or set CURSOR_API_KEY environment variable.\n",
-        () => process.exit(1),
-      );
-    });
-    break;
-  case "stderr-bad-model":
-    drainStdinThen(() => {
-      process.stderr.write(
-        "Cannot use this model: shim-model. Available models: ...\n",
-        () => process.exit(1),
-      );
-    });
-    break;
-  case "stderr-unknown-option":
-    drainStdinThen(() => {
-      process.stderr.write("error: unknown option '--mode'\n", () =>
-        process.exit(1),
-      );
     });
     break;
   case "stderr-exit":

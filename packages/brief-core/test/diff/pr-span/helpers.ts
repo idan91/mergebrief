@@ -10,11 +10,23 @@ import {
   type PrSpanRefs,
   type PrSpanSource,
 } from "../../../src/diff/pr-span";
+import { LINE_DIFF_MAX_EDIT_LENGTH } from "../../../src/diff/pr-span/consts";
+import {
+  formatLineDiffPatch,
+  type BetweenHeadsContents,
+} from "../../../src/diff/pr-span/logic/line-diff";
 
 const BLOB_ID_LENGTH = 7;
 const DEFAULT_MODE = "100644";
 const ZERO_BLOB_ID = "0000000";
 const DEV_NULL = "/dev/null";
+
+export function formatContentsPatch(
+  contents: BetweenHeadsContents,
+): string | undefined {
+  const maxEditLength = LINE_DIFF_MAX_EDIT_LENGTH;
+  return formatLineDiffPatch({ contents, maxEditLength });
+}
 
 /** Text whose lines are `items`, newline-ended as git stores a file. */
 export function makeText(items: readonly string[]): string {

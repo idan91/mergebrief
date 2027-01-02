@@ -23,7 +23,7 @@ import {
   type AppDeps,
   type AuditEmitConfig,
 } from "../src/index";
-import { testLogger } from "./logging";
+import { testLogging, type TestLogging } from "./logging";
 import { REPO_ID, seedBrief, seedPullRequest } from "./session/fixtures";
 import { seedSignIn, seedApiToken } from "./sign-in";
 import {
@@ -45,55 +45,17 @@ import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 
 vi.setConfig({ testTimeout: 20_000 });
 
-interface AuditRow {
-  readonly operation: string;
-  readonly outcome: string;
-  readonly installation_id: string | null;
-  readonly classification: string | null;
-  readonly channel: string | null;
-  readonly credential_id: string | null;
-  readonly request_id: string | null;
-  readonly client: string | null;
-  readonly actor_id: string | null;
-  readonly target_type: string | null;
-  readonly reason: string | null;
-}
-
 /** The choke point's rows. Seeding a Bearer token writes its own issuance row
  * inside the mint transaction, not a request, so not this suite's subject. */
-async function auditRows(harness: SharedPglite): Promise<AuditRow[]> {
-  const rows = await harness.raw(
-    `select operation, outcome, installation_id, classification, channel,
-            credential_id, request_id, client, actor_id,
+function auditRows(harness: SharedPglite) {
+  return harness.raw(
+    `select operation, outcome, installation_id::text, classification, channel,
+            credential_id::text, request_id, client, actor_id::text,
             target_type, metadata->>'reason' as reason
        from audit_log
       where operation <> 'issue-api-token'
       order by id`,
   );
-  return rows.map((row) => ({
-    operation: String(row["operation"]),
-    outcome: String(row["outcome"]),
-    installation_id: stringOrNull(row["installation_id"]),
-    classification: stringOrNull(row["classification"]),
-    ...OPEN_POLICY,
-    channel: stringOrNull(row["channel"]),
-    credential_id: stringOrNull(row["credential_id"]),
-    request_id: stringOrNull(row["request_id"]),
-    client: stringOrNull(row["client"]),
-    actor_id: stringOrNull(row["actor_id"]),
-    target_type: stringOrNull(row["target_type"]),
-    reason: stringOrNull(row["reason"]),
-  }));
-}
-
-function stringOrNull(value: unknown): string | null {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "number" || typeof value === "bigint") {
-    return String(value);
-  }
-  return null;
 }
 
 const CLI_AGENT = "mergebrief/0.1.0";
@@ -114,10 +76,11 @@ describe("the audit choke point", () => {
   let kp: KeyProvider;
   let cookie: string;
   let fake: FakeGitHub;
+  let logging: TestLogging;
 
   function appWith(audit?: AuditEmitConfig): ApiApp {
     const deps: Mutable<AppDeps> = {
-      logger: testLogger(),
+      logger: logging.logger,
       handle: harness.handle,
       webhookSecret: SECRET,
       auth: buildFakeAuthDeps(kp, fake),
@@ -133,6 +96,7 @@ describe("the audit choke point", () => {
 
   beforeEach(async () => {
     kp = createKeyProvider();
+    logging = testLogging();
     fake = makeFakeGitHub();
     arrangeFakeGate(fake, { repoId: REPO_ID });
     ({ cookie } = await seedSignIn(harness.handle, kp));
@@ -155,24 +119,28 @@ describe("the audit choke point", () => {
       // The acting credential's tenant keys the row.
       installation_id: String(INSTALLATION_ID),
       classification: AccessLevels.PRIVATE_WRITE,
-      ...OPEN_POLICY,
       channel: "cookie",
       client: CLI_AGENT,
       actor_id: String(REVIEWER_ID),
       reason: null,
     });
-    expect(rows[0]?.credential_id).not.toBeNull();
-    expect(rows[0]?.request_id).not.toBeNull();
+    expect(rows[0]?.["credential_id"]).not.toBeNull();
+    expect(rows[0]?.["request_id"]).not.toBeNull();
   });
 
   it("never records a read, not even a denied one", async () => {
-    const app = appWith();
-    const read = await app.request(
-      `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session?base=base&head=head-1`,
-      { headers: { Cookie: `__Host-mergebrief_session=${cookie}` } },
-    );
-    expect(read.status).toBe(200);
+    const readSession = () =>
+      appWith().request(
+        `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session?base=base&head=head-1`,
+        { headers: { Cookie: `__Host-mergebrief_session=${cookie}` } },
+      );
+
+    expect((await readSession()).status).toBe(200);
+    fake.failOn("fetchRepositoryById", FakeFailures.NOT_FOUND);
+    expect((await readSession()).status).toBe(404);
     expect(await auditRows(harness)).toHaveLength(0);
+    const events = logging.lines().map((line) => line["evt"]);
+    expect(events).not.toContain("audit.fail");
   });
 
   it("records a scope denial with its reason token", async () => {
@@ -275,7 +243,7 @@ describe("the audit choke point", () => {
     expect(refused.status).toBe(403);
     const rows = await auditRows(harness);
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.outcome).toBe("denied");
+    expect(rows[0]?.["outcome"]).toBe("denied");
   });
 
   it("keeps a user-agent that is not a product/version out of the column", async () => {
@@ -285,7 +253,7 @@ describe("the audit choke point", () => {
     });
 
     expect(res.status).toBe(204);
-    expect((await auditRows(harness))[0]?.client).toBeNull();
+    expect((await auditRows(harness))[0]?.["client"]).toBeNull();
   });
 
   it("still writes the row when a caller forces an unusable X-Request-Id", async () => {
@@ -298,8 +266,8 @@ describe("the audit choke point", () => {
     expect(res.status).toBe(204);
     const rows = await auditRows(harness);
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.operation).toBe("mark-chunk-read");
-    expect(rows[0]?.request_id).toBeNull();
+    expect(rows[0]?.["operation"]).toBe("mark-chunk-read");
+    expect(rows[0]?.["request_id"]).toBeNull();
   });
 });
 
@@ -376,7 +344,6 @@ describe("the emit's two pure rules", () => {
   });
 
   it("keeps valid correlation ids and drops ledger-invalid ones", () => {
-    // Drops what the ledger schema rejects (65+ chars, `=`), keeps a valid id.
     const kept = "01HXABC-req_9";
     expect(deriveRequestId(kept)).toBe(kept);
     expect(deriveRequestId("a".repeat(65))).toBeUndefined();

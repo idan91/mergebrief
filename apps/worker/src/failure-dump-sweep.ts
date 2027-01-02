@@ -17,16 +17,23 @@ export interface FailureDumpSweepDeps {
   readonly now: () => Date;
 }
 
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
 async function listDumpNames(dir: string): Promise<string[]> {
   try {
     const names = await readdir(dir);
     return names.filter((name) => name.endsWith(FAILURE_DUMP_SUFFIX));
-  } catch {
-    return [];
+  } catch (error) {
+    if (isMissing(error)) {
+      return [];
+    }
+    throw error;
   }
 }
 
-/** Whether `path` was a dump past the cutoff and is now gone; false when it cannot be read or removed. */
+/** Whether `path` was a dump past the cutoff that this call removed. */
 async function deleteStaleDump(path: string, cutoff: number): Promise<boolean> {
   try {
     const { mtimeMs } = await stat(path);
@@ -35,8 +42,11 @@ async function deleteStaleDump(path: string, cutoff: number): Promise<boolean> {
     }
     await unlink(path);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (isMissing(error)) {
+      return false;
+    }
+    throw error;
   }
 }
 
@@ -45,17 +55,28 @@ export async function sweepFailureDumps(
   deps: FailureDumpSweepDeps,
 ): Promise<void> {
   const cutoff = deps.now().getTime() - DUMP_RETENTION_DAYS * DAY_MS;
+  const failures: unknown[] = [];
   let deleted = 0;
 
   for (const name of await listDumpNames(deps.dir)) {
-    if (await deleteStaleDump(join(deps.dir, name), cutoff)) {
-      deleted += 1;
+    try {
+      if (await deleteStaleDump(join(deps.dir, name), cutoff)) {
+        deleted += 1;
+      }
+    } catch (error) {
+      failures.push(error);
     }
   }
 
   if (deleted > 0) {
     deps.log.info(
       `failure dump sweep: deleted ${deleted} failure dumps older than ${DUMP_RETENTION_DAYS} days`,
+    );
+  }
+  if (failures.length > 0) {
+    deps.log.warn(
+      `failure dump sweep: could not delete ${failures.length} failure dumps, the first for this reason`,
+      { err: failures[0] },
     );
   }
 }

@@ -10,7 +10,6 @@ import { Badge, BadgeColors } from "@web/components/Badge";
 import styles from "./RiskBadge.module.scss";
 
 export interface RiskBadgeProps {
-  /** The attribute the chip names, shown by its display label. */
   attribute?: RiskKey;
   /** Follows the label: a count, a screen-reader note, or the +N overflow. */
   children?: ReactNode;
@@ -32,10 +31,6 @@ function deriveRepoPolicyTitle(
   return t("brief.riskBadge.repoPolicyLead");
 }
 
-/**
- * Children let the +N overflow share the same chip anatomy.
- * Repo-defined attributes vary data-source, not the chip structure.
- */
 export function RiskBadge({ attribute, children, meta }: RiskBadgeProps) {
   const { t } = useTranslation();
   const label =

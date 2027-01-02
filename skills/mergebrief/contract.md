@@ -9,7 +9,8 @@ none of them appear in `--help`.
   or empty for a write whose success carries no body
   (`draft update|reanchor|delete`, `reclassify`, `chunk-read`, `ready`,
   `generate <n>`, `auth use|owners`). Any other exit means stdout is empty and stderr
-  carries one line. One exception: a local stdout write failure (EIO,
+  carries one line. Two exceptions: a command line that names no command
+  exits 2 with its help on stderr, and a local stdout write failure (EIO,
   ENOSPC) exits 1 and may leave a partial write.
 - `auth profiles` prints
   `{"profiles":[{name, baseUrl, owners, isDefault, tokenConfigured}]}`, read
@@ -70,9 +71,9 @@ outcome, destinations and fallback. Counts are private unless explicitly
 included on this preview. `mergebrief reviews <n> --attempt <previewId>`
 checks delivery without publishing. `mergebrief reviews <n>` reads the confirmed
 history. Only `mergebrief submit <n> --confirm <previewId>` publishes.
-Exit 0 on confirmation returns `{reviewId, commentsDegraded, commentsFolded, commentsTotal}`.
+Exit 0 on confirmation returns `{reviewId, commentsFolded, commentsTotal}`.
 `commentsFolded` of `commentsTotal` had their inline anchors rejected upstream
-and were folded into the review body; `commentsDegraded` is true when any were.
+and were folded into the review body.
 The review posted; never re-submit for it. GitHub rejects APPROVE and
 REQUEST_CHANGES on your own PR (COMMENT passes); that arrives as a
 server-relayed error, not a retry case.

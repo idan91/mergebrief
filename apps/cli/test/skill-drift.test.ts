@@ -69,31 +69,6 @@ function collectRequiredIds(text: string): ReadonlySet<string> {
   return ids;
 }
 
-// `mergebrief a b|c` names the alternatives `a b` and `a c`; placeholders and
-// flags end the path.
-function collectInvocations(text: string): readonly string[] {
-  const invocations: string[] = [];
-  for (const match of text.matchAll(
-    /`mergebrief ([a-z|<>-]+)(?: ((?!--)[a-z|<>-]+))?/g,
-  )) {
-    const first = match[1];
-    if (first === undefined || first.startsWith("<")) {
-      continue;
-    }
-    const second = match[2];
-    for (const firstAlt of first.split("|")) {
-      if (second === undefined || second.startsWith("<")) {
-        invocations.push(firstAlt);
-        continue;
-      }
-      for (const secondAlt of second.split("|")) {
-        invocations.push(`${firstAlt} ${secondAlt}`);
-      }
-    }
-  }
-  return invocations;
-}
-
 /** Each flag a `mergebrief` invocation spells, with the command path it sits on. */
 function collectInvocationFlags(
   text: string,
@@ -116,7 +91,6 @@ function collectInvocationFlags(
   return flags;
 }
 
-/** One `## ` section of a skill file, heading to the next heading. */
 function readSection(text: string, heading: string): string {
   const start = text.indexOf(`## ${heading}\n`);
   if (start === -1) {
@@ -141,7 +115,15 @@ function expandCommandSpan(span: string): readonly string[] {
   return paths;
 }
 
-/** The registered command paths a passage names in backticks. */
+function collectInvocations(text: string): readonly string[] {
+  const spans = text.matchAll(
+    /`mergebrief ([a-z|<>-]+(?: (?!--)[a-z|<>-]+)?)/g,
+  );
+  return [...spans]
+    .flatMap((match) => expandCommandSpan(match[1] ?? ""))
+    .filter((path) => path !== "");
+}
+
 function collectNamedCommands(passage: string): readonly string[] {
   const registered = cliCommandPaths();
   const named = new Set<string>();
@@ -155,7 +137,6 @@ function collectNamedCommands(passage: string): readonly string[] {
   return [...named].toSorted();
 }
 
-/** The commands whose mapped operation is an external-write row. */
 function deriveExternalWriteCommands(): readonly string[] {
   const entries = new Map<string, object>(Object.entries(operationsMap));
   const commands = new Set<string>();
@@ -173,7 +154,6 @@ function deriveExternalWriteCommands(): readonly string[] {
   return [...commands].toSorted();
 }
 
-/** The contract's sentence naming what needs an external-write token. */
 function readExternalWriteSentence(): string {
   const section = readSection(contractText, "Human-only operations");
   const sentences = section.replace(/\s+/g, " ").split(/(?<=\.) /);
@@ -193,7 +173,6 @@ describe("skill drift", () => {
       "conversation",
     ]);
     expect(section).toContain("Stop after the report");
-    expect(skillText).not.toContain("Do them freely");
   });
 
   it("every flag a skill invocation spells is one its command takes", async () => {
@@ -202,7 +181,8 @@ describe("skill drift", () => {
 
     for (const [path, flag] of flags) {
       const help = await runCliOffline([...path, "--help"]);
-      expect(help.out, `mergebrief ${path.join(" ")} ${flag}`).toContain(flag);
+      const taken = help.out.match(/--[a-z][a-z-]*/g);
+      expect(taken, `mergebrief ${path.join(" ")} ${flag}`).toContain(flag);
     }
   });
 

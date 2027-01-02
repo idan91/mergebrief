@@ -9,13 +9,12 @@ export const apiTokenSchema = dropNullKeys(
     id: z.string(),
     name: z.string(),
     scope: buildOpenEnumSchema(AccessLevels),
-    userLogin: z.string().exactOptional(),
     expiresAt: z.string().exactOptional(),
     lastUsedAt: z.string().exactOptional(),
     revokedAt: z.string().exactOptional(),
     createdAt: z.string(),
   }),
-  ["userLogin", "expiresAt", "lastUsedAt", "revokedAt"],
+  ["expiresAt", "lastUsedAt", "revokedAt"],
 ).readonly();
 
 export const tokensViewSchema = z

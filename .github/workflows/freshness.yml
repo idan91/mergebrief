@@ -21,6 +21,7 @@ on:
       - "packages/persistence/drizzle/**"
       - "packages/persistence/drizzle.config.ts"
       - ".github/workflows/freshness.yml"
+      - ".github/actions/setup-workspace/**"
   workflow_dispatch:
 
 permissions: {}
@@ -60,31 +61,22 @@ jobs:
 
           changed="$(git diff --name-only "$(git merge-base "$BASE_SHA" HEAD)" HEAD)"
 
-          # The workflow file itself gates both, so a change to this file
-          # exercises the whole gate.
-          if printf '%s\n' "$changed" | grep -qE '^(apps/web/(src/routes/|src/routeTree\.gen\.ts$|vite\.config\.ts$)|\.github/workflows/freshness\.yml$)'; then
+          # The workflow file and its setup action gate both, so a change to
+          # either exercises the whole gate.
+          if grep -qE '^(apps/web/(src/routes/|src/routeTree\.gen\.ts$|vite\.config\.ts$)|\.github/workflows/freshness\.yml$|\.github/actions/setup-workspace/)' <<<"$changed"; then
             echo "route_tree=true" >> "$GITHUB_OUTPUT"
           else
             echo "route_tree=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if printf '%s\n' "$changed" | grep -qE '^(packages/persistence/(src/schema/|drizzle/|drizzle\.config\.ts$)|\.github/workflows/freshness\.yml$)'; then
+          if grep -qE '^(packages/persistence/(src/schema/|drizzle/|drizzle\.config\.ts$)|\.github/workflows/freshness\.yml$|\.github/actions/setup-workspace/)' <<<"$changed"; then
             echo "drizzle=true" >> "$GITHUB_OUTPUT"
           else
             echo "drizzle=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up the workspace
+        uses: ./.github/actions/setup-workspace
 
       # There is no standalone route-tree CLI in this workspace: the
       # TanStack Start vite plugin writes `routeTree.gen.ts` as part of the

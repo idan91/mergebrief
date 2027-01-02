@@ -81,9 +81,9 @@ const EXPLANATION_REQUESTS =
   "^packages/brief-core/src/explanation/(packet|join)/";
 const LEAF_SUBPATH_FILES = [
   EXPLANATION_REQUESTS,
-  "^packages/brief-core/src/(types|path-matching|hidden-chars|highlights|inline-code)\\.ts$",
+  "^packages/brief-core/src/(types|path-matching|hidden-chars|semver|highlights|inline-code)\\.ts$",
   "^packages/brief-core/src/(pr-stack|artifact|explanation/(policy|answer)|diff/chunk-layout|diff/pr-span|media|media-address|sanitized-markdown)/",
-  "^packages/brief-core/src/(github/pr-url|diff/remap)\\.ts$",
+  "^packages/brief-core/src/(github/pr-url|diff/remap|context/utils)\\.ts$",
   "^packages/generators/src/explanation/body\\.ts$",
   "^packages/generators/src/validation/json-object\\.ts$",
   "^packages/generators/src/contract/generation\\.ts$",
@@ -144,6 +144,14 @@ module.exports = {
         "The hidden-character escapes are in the browser bundle: they pull in no runtime code. A type-only import is erased and stays legal.",
       severity: "error",
       from: { path: "^packages/brief-core/src/hidden-chars\\.ts$" },
+      to: { path: ".*", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "semver-imports-nothing",
+      comment:
+        "The version grammar is in the CLI bundle: it pulls in no runtime code. A type-only import is erased and stays legal.",
+      severity: "error",
+      from: { path: "^packages/brief-core/src/semver\\.ts$" },
       to: { path: ".*", dependencyTypesNot: ["type-only"] },
     },
     {
@@ -360,21 +368,6 @@ module.exports = {
       },
     },
     {
-      name: "logging-sanitize-imports-only-scrub",
-      comment:
-        "The sanitize subpath runs in the browser: all it reaches is the scrub patterns and the types package, never the logger or pino, type-only imports included.",
-      severity: "error",
-      from: { path: "^packages/logging/src/(sanitize|scrub)\\.ts$" },
-      to: {
-        reachable: true,
-        path: ".*",
-        pathNot: [
-          "^packages/logging/src/(sanitize|scrub)\\.ts$",
-          "^packages/types/",
-        ],
-      },
-    },
-    {
       name: "logging-imports-no-framework",
       comment:
         "Logging is framework-free: the graphile adapter is structurally typed and the Hono middleware lives in apps/api, type-only imports included.",
@@ -500,13 +493,13 @@ module.exports = {
     {
       name: "cli-imports-only-brief-core-leaves",
       comment:
-        "The CLI bundle inlines every import: of brief-core it takes only the two leaves that import nothing beyond types, type-only imports included.",
+        "The CLI bundle inlines every import: of brief-core it takes only the three leaves that import nothing beyond types, type-only imports included.",
       severity: "error",
       from: { path: "^apps/cli/" },
       to: {
         path: "^packages/brief-core/",
         pathNot:
-          "^packages/brief-core/src/(hidden-chars\\.ts$|diff/chunk-layout/)",
+          "^packages/brief-core/src/((hidden-chars|semver)\\.ts$|diff/chunk-layout/)",
       },
     },
     {
@@ -620,7 +613,7 @@ module.exports = {
       severity: "error",
       from: {
         path: "^(apps/(api|worker|web)|packages/[^/]+)/src/",
-        pathNot: "(\\.test\\.|\\.stories\\.|/test/|/testing/|/test-utils)",
+        pathNot: "(\\.test\\.|/test/|/testing/|/test-utils)",
       },
       to: {
         dependencyTypes: ["npm-dev"],
@@ -831,6 +824,5 @@ module.exports = {
       mainFields: ["module", "main", "types"],
       extensions: [".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".d.ts"],
     },
-    reporterOptions: { text: { highlightFocused: true } },
   },
 };

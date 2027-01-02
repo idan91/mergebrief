@@ -98,9 +98,6 @@ export function useDiffTableComments({
   } = useReviewActions();
   const allComments = useChunkReviewComments(chunk.id);
   const allSpanComments = useReviewCommentsForChunks(spanOwnerIds);
-  // Server-backed wins: once a posted comment's own GitHub thread renders in
-  // this chunk, the local submitted card demotes out of display. With no
-  // conversation loaded there are no own threads, so local cards stay.
   const ownChunkThreads = useMemo(
     () =>
       [...(conversationThreadsByRow?.values() ?? [])]
@@ -160,11 +157,6 @@ export function useDiffTableComments({
   );
   const reanchorArmed = reanchorFile === chunk.file;
   const reanchorElsewhere = reanchorFile !== undefined && !reanchorArmed;
-  /**
-   * Why comment composition is disabled. When set, commentable rows stay
-   * focusable but carry `aria-disabled` + an `aria-describedby` reason, and
-   * selection/composer entry is inert.
-   */
   const {
     composerDisabledReason,
     postComment: postReviewComment,

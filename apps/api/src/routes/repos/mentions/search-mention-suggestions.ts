@@ -10,12 +10,10 @@ import type { Logger } from "logging";
 import type { Result } from "types/utils";
 import type { RepoAccess } from "../../../access/types";
 import { FailureKinds } from "../../../shared-errors/failures";
-import { parseOwnerAndName } from "../utils";
+import { requireOwnerAndName } from "../utils";
 import { MENTIONS_CACHE_TTL_MS } from "./consts";
 import { isDeadCredential } from "../logic/dead-credential";
 import type { MentionsDeps, MentionsFailure } from "./types";
-
-const NOT_FOUND = { ok: false, error: { kind: "not-found" } } as const;
 
 interface SearchPart<Value> {
   readonly values: readonly Value[];
@@ -122,10 +120,7 @@ export async function searchMentionSuggestions(
     return { ok: true, value: cached };
   }
 
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return NOT_FOUND;
-  }
+  const repo = requireOwnerAndName(access.repoFullName);
   const client = access.github.forRepo(repo);
   const teamQuery = deriveTeamQuery(repo.owner, query);
   const [users, teams] = await Promise.all([

@@ -120,7 +120,6 @@ export interface TrackerRootDeps extends SharedRootDeps {
 
 /** A tracker's read, built for one root: the primary ticket a reference names. */
 export interface PrimaryRead {
-  readonly kind: TicketTracker;
   readPrimary(
     reference: TicketReference,
     deps: ContextProviderDeps,

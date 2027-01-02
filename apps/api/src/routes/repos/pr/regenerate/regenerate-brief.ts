@@ -59,7 +59,6 @@ export async function regenerateBrief(
   return { ok: true, value: access.row.id };
 }
 
-/** The PR's current head waits for a person's Trigger approval. */
 async function isAwaitingTrigger(
   handle: AppDatabase,
   access: PullRequestAccess,

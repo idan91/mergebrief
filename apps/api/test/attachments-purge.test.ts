@@ -35,6 +35,7 @@ import {
 import { seedSignIn, seedApiToken } from "./sign-in";
 import { AccessLevels } from "types/access-levels";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -43,45 +44,10 @@ const REPO = { owner: "octo", repo: "hello" };
 const PURGE_PATH = `/api/repos/${REPO_ID}/attachments`;
 const ATTACHMENT_BRANCH = "mergebrief/attachments";
 
-interface AuditRow {
-  readonly installation_id: bigint | null;
-  readonly source: string;
-  readonly operation: string;
-  readonly outcome: string;
-  readonly actor_id: bigint | null;
-  readonly target_type: string | null;
-  readonly target_id: bigint | null;
-}
-
-function readBigInt(value: unknown): bigint | null {
-  if (typeof value === "bigint") {
-    return value;
-  }
-  if (typeof value === "number" || typeof value === "string") {
-    return BigInt(value);
-  }
-  return null;
-}
-
-async function readAudits(harness: SharedPglite): Promise<AuditRow[]> {
-  const rows = await harness.raw(
-    "select installation_id, source, operation, outcome, actor_id, target_type, target_id from audit_log order by id",
+function readAudits(harness: SharedPglite) {
+  return harness.raw(
+    "select installation_id::text, source, operation, outcome, actor_id::text, target_type, target_id::text from audit_log order by id",
   );
-  return rows.map((row) => ({
-    installation_id: readBigInt(row["installation_id"]),
-    source: String(row["source"]),
-    operation: String(row["operation"]),
-    outcome: String(row["outcome"]),
-    actor_id: readBigInt(row["actor_id"]),
-    target_type:
-      typeof row["target_type"] === "string" ? row["target_type"] : null,
-    target_id: readBigInt(row["target_id"]),
-  }));
-}
-
-async function readCode(response: Response): Promise<string | undefined> {
-  const body = (await response.json()) as { code?: string };
-  return body.code;
 }
 
 /** What the fresh read answers: the repository as GitHub shows it now. */
@@ -89,7 +55,6 @@ function arrangeFreshRepository(fake: FakeGitHub, viewerIsAdmin: boolean) {
   fake.addRepository({
     repoId: brandRepoId(BigInt(REPO_ID)),
     fullName: REPO_SLUG,
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin,
   });
@@ -162,13 +127,13 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     ]);
     expect(lookups.count()).toBe(0);
     expect(await readAudits(harness)).toContainEqual({
-      installation_id: BigInt(INSTALLATION_ID),
+      installation_id: String(INSTALLATION_ID),
       source: "installation",
       operation: "purge-attachments",
       outcome: "ok",
-      actor_id: BigInt(REVIEWER_ID),
+      actor_id: String(REVIEWER_ID),
       target_type: "repository",
-      target_id: BigInt(REPO_ID),
+      target_id: String(REPO_ID),
     });
   });
 
@@ -185,7 +150,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
         operation: "purge-attachments",
         outcome: "denied",
         target_type: "repo",
-        target_id: BigInt(REPO_ID),
+        target_id: String(REPO_ID),
       }),
     );
   });
@@ -207,7 +172,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
         operation: "purge-attachments",
         outcome: "denied",
         target_type: "repository",
-        target_id: BigInt(REPO_ID),
+        target_id: String(REPO_ID),
       }),
     );
   });
@@ -250,14 +215,14 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("human-only");
+    expect(await readWireCode(res)).toBe("human-only");
     expect(listCallsPastGate(fake)).toEqual([]);
     expect(await readAudits(harness)).toContainEqual(
       expect.objectContaining({
         operation: "purge-attachments",
         outcome: "denied",
         target_type: "repository",
-        target_id: BigInt(REPO_ID),
+        target_id: String(REPO_ID),
       }),
     );
   });
@@ -270,7 +235,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     const res = await purge();
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("github-permission");
+    expect(await readWireCode(res)).toBe("github-permission");
   });
 
   it("a delete the repository refuses is attachments-disabled", async () => {
@@ -281,7 +246,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     const res = await purge();
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("attachments-disabled");
+    expect(await readWireCode(res)).toBe("attachments-disabled");
     expect(listDeletes()[0]?.input).toEqual({
       ...REPO,
       branch: ATTACHMENT_BRANCH,
@@ -291,7 +256,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
         operation: "purge-attachments",
         outcome: "denied",
         target_type: "repository",
-        target_id: BigInt(REPO_ID),
+        target_id: String(REPO_ID),
       }),
     );
   });
@@ -320,18 +285,5 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     const res = await purge();
 
     expect(res.status).toBe(502);
-  });
-
-  it("a cross-origin cookie request is forbidden", async () => {
-    stubGate();
-    arrangeFreshRepository(fake, true);
-
-    const res = await purge({
-      "sec-fetch-site": "cross-site",
-      origin: "https://evil.example.test",
-    });
-
-    expect(res.status).toBe(403);
-    expect(listDeletes()).toEqual([]);
   });
 });

@@ -6,10 +6,7 @@ import {
   type LinkFetchPolicy,
 } from "types";
 
-import {
-  SegmentedControl,
-  SegmentedDensities,
-} from "@web/components/SegmentedControl";
+import { ChoiceGroup } from "../ChoiceGroup";
 import { NumberField } from "../NumberField";
 import { NumberKeypads } from "../NumberField/types";
 import { SaveOutcome } from "../SaveOutcome";
@@ -40,11 +37,6 @@ const MODE_ORDER: readonly LinkFetchMode[] = [
   LinkFetchModes.PUBLIC,
 ];
 
-/**
- * Link fetching as one form: the mode, the allowlist's hosts and the
- * character budget, under one Save. Enter in a field saves. After a save
- * that leaves the mode public, a note says what public reads.
- */
 export function LinkFetchEditor({
   saved,
   saver,
@@ -87,19 +79,15 @@ export function LinkFetchEditor({
           form.submit();
         }}
       >
-        <div className={styles["mode"]} ref={modeRef}>
-          <SegmentedControl
-            className={styles["choice"]}
-            density={SegmentedDensities.ROOMY}
-            legend={t("instance.key.linkFetchMode")}
-            name="link-fetch-mode"
-            options={modeOptions}
-            showLegend
-            value={draft.mode}
-            onChange={form.chooseMode}
-          />
-          <p className={styles["hint"]}>{t(MODE_HINT_KEYS[draft.mode])}</p>
-        </div>
+        <ChoiceGroup
+          groupRef={modeRef}
+          hint={t(MODE_HINT_KEYS[draft.mode])}
+          legend={t("instance.key.linkFetchMode")}
+          name="link-fetch-mode"
+          options={modeOptions}
+          value={draft.mode}
+          onChange={form.chooseMode}
+        />
         {draft.mode === LinkFetchModes.ALLOWLIST ? (
           <HostList
             addRef={addRef}

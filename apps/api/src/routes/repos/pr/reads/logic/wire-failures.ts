@@ -15,17 +15,10 @@ import type {
   DiffFailure,
   FileRangeFailure,
   GitHubReadFailure,
-  RepoNameFailure,
-  StackFailure,
 } from "../types";
 
 /** Every live read runs on the viewer's credential: a refusal reads as absence. */
-function resolveLiveReadError(
-  failure: RepoNameFailure | GitHubReadFailure,
-): ApiError {
-  if (failure.kind === "not-found") {
-    return new NotFound();
-  }
+export function resolveLiveReadError(failure: GitHubReadFailure): ApiError {
   return resolveGitHubDenialError(failure.error, DenialPostures.COLLAPSE);
 }
 
@@ -74,8 +67,4 @@ export function resolveFileRangeError(failure: FileRangeFailure): ApiError {
       return resolveLiveReadError(failure);
     }
   }
-}
-
-export function resolveStackError(failure: StackFailure): ApiError {
-  return resolveLiveReadError(failure);
 }

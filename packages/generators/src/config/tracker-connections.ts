@@ -86,6 +86,5 @@ export function listJiraLinkHostSeeds(
   const jira = contextSources.find(
     (source) => source.type === ContextSourceTypes.JIRA,
   );
-  const hosts = jira?.type === ContextSourceTypes.JIRA ? jira.linkHosts : [];
-  return [[LINK_HOSTS_KEY, hosts ?? []]];
+  return [[LINK_HOSTS_KEY, jira?.linkHosts ?? []]];
 }

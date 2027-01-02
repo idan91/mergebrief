@@ -80,7 +80,11 @@ function derive(
 
 describe("deriveNewerCommitsStatus: when the chip shows", () => {
   it("shows nothing while the brief on screen covers the head", () => {
-    const meta = makeMeta({ briefAvailable: true, behind: false });
+    const meta = makeMeta({
+      briefAvailable: true,
+      headBriefStored: true,
+      behind: false,
+    });
 
     expect(derive(meta, { staleHead: false })).toBeUndefined();
   });
@@ -97,6 +101,7 @@ describe("deriveNewerCommitsStatus: when the chip shows", () => {
   it("names newer commits when only GitHub is ahead of the latest brief", () => {
     const meta = makeMeta({
       briefAvailable: true,
+      headBriefStored: true,
       ...makeGenerationFields({ status: "succeeded" }),
     });
     const status = derive(meta, { staleHead: false });
@@ -462,26 +467,12 @@ describe("deriveNewerCommitsStatus: the latest push is held", () => {
     const status = derive(makeMeta({ ...held, state }));
 
     expect(status?.state).toBe(NewerCommitsStates.NO_BRIEF);
+    expect(status?.explanation).toContain(appI18n.t("pulls.notOpenCopy"));
     expect(status?.unmetConditions).toBeUndefined();
+    expect(status?.explanation).toContain(
+      "This pull request is no longer open, so its brief will not be generated.",
+    );
   });
-
-  it.each(CLOSED_STATES)(
-    "reads the held panel's not-open line on a %s PR",
-    (state) => {
-      const translate = vi.spyOn(appI18n, "t");
-
-      const status = derive(makeMeta({ ...held, state }));
-
-      expect(translate).toHaveBeenCalledWith("pulls.held.lead.notOpen");
-      expect(translate).not.toHaveBeenCalledWith(
-        "pulls.awaitingTrigger.notOpenCopy",
-      );
-      expect(status?.explanation).toContain(
-        appI18n.t("pulls.held.lead.notOpen"),
-      );
-      translate.mockRestore();
-    },
-  );
 });
 
 describe("deriveNewerCommitsStatus: the latest push failed", () => {
@@ -532,7 +523,7 @@ describe("deriveNewerCommitsStatus: the latest push failed", () => {
 
     expect(status?.action).toBeUndefined();
     expect(status?.explanation.join(" ")).toContain(
-      "This pull request is no longer open, so no brief will generate.",
+      "This pull request is no longer open, so its brief will not be generated.",
     );
   });
 
@@ -730,6 +721,7 @@ describe("deriveNewerCommitsStatus: the latest push was skipped", () => {
 describe("deriveNewerCommitsStatus: no run covers the newer commits", () => {
   const covered = {
     briefAvailable: true,
+    headBriefStored: true,
     ...makeGenerationFields({ status: "succeeded" }),
   } as const;
 
@@ -748,7 +740,7 @@ describe("deriveNewerCommitsStatus: no run covers the newer commits", () => {
     const status = derive(makeMeta({ ...covered, state }));
 
     expect(status?.explanation).toContain(
-      "This pull request is no longer open, so no brief will generate.",
+      "This pull request is no longer open, so its brief will not be generated.",
     );
   });
 
@@ -814,6 +806,7 @@ describe("deriveNewerCommitsStatus: no run covers the newer commits", () => {
   it("never calls a stalled url row generating", () => {
     const stalled = {
       briefAvailable: true,
+      headBriefStored: true,
       ...makeGenerationFields({
         status: "pending",
         waitReason: WaitReasons.STALLED,
@@ -848,7 +841,7 @@ describe("deriveNewerCommitsStatus: a newer push took over", () => {
 
     expect(status?.state).toBe(NewerCommitsStates.NO_BRIEF);
     expect(status?.explanation).toContain(
-      "This pull request is no longer open, so no brief will generate.",
+      "This pull request is no longer open, so its brief will not be generated.",
     );
   });
 });

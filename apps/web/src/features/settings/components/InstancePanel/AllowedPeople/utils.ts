@@ -5,24 +5,11 @@ import type { Mutable } from "types/utils";
 import { ApiError } from "@web/data/apiFetch";
 import type { ListNotice } from "../allowed-lists/types";
 import { LOGIN_INVALID, LOOKUP_FAILED } from "./consts";
-import {
-  AddSteps,
-  type FoundFlow,
-  type LookingFlow,
-  type TypingFlow,
-} from "./types";
+import { AddSteps, type FoundFlow } from "./types";
 
 /** Why this login cannot be looked up, mirroring the route's own refusal; none when it can. */
 export function checkLogin(login: string): ListNotice | undefined {
   return ALLOWED_LOGIN_PATTERN.test(login) ? undefined : LOGIN_INVALID;
-}
-
-export function startLookup(token: number): LookingFlow {
-  return { kind: AddSteps.LOOKING, token };
-}
-
-export function showProblem(problem: ListNotice): TypingFlow {
-  return { kind: AddSteps.TYPING, problem };
 }
 
 export function showFound(

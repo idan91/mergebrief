@@ -10,10 +10,9 @@ function titleOf() {
 }
 
 describe("buildReadThroughSegments", () => {
-  it("marks no segment current or past when there is no active chunk", () => {
+  it("marks no segment current when there is no active chunk", () => {
     const segments = buildReadThroughSegments(model.groups, null, titleOf);
     expect(segments.every((segment) => !segment.isCurrent)).toBe(true);
-    expect(segments.every((segment) => !segment.isPast)).toBe(true);
     expect(segments.every((segment) => segment.fillPercent === 0)).toBe(true);
   });
 

@@ -1,7 +1,3 @@
-// Revision-pair case, an AUTHORED fixture: a scratch git repo with a
-// placeholder PR locator, captured through capturePair over a local-git
-// span source, so pair.json records the span the production read built,
-// beside a hand-written base Brief with one group per file.
 // Rebase onto main, which put two lines above routes.ts's PR runs and two
 // beside server.ts's; the rebase also changed one PR line in server.ts.
 // routes.ts carries two lines lower, server.ts re-looks, and the base lines

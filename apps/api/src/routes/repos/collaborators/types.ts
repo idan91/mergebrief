@@ -8,16 +8,7 @@ export interface CollaboratorsDeps extends InstallationBindingDeps {
   readonly cache: TtlCache<string>;
 }
 
-export interface CollaboratorsDeniedFailure {
+export interface ListCollaboratorsFailure {
   readonly kind: typeof FailureKinds.GITHUB_DENIED;
   readonly error: GitHubCallFailure;
 }
-
-/** The gate's verified slug would not split into owner and name. */
-export interface CollaboratorsNotFoundFailure {
-  readonly kind: "not-found";
-}
-
-export type ListCollaboratorsFailure =
-  | CollaboratorsDeniedFailure
-  | CollaboratorsNotFoundFailure;

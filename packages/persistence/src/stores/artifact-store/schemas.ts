@@ -33,7 +33,6 @@ export const ComparisonMarksBodySchema = z
     files: z.array(marksFileSchema),
   })
   .strict();
-export type ComparisonMarksBody = z.infer<typeof ComparisonMarksBodySchema>;
 
 /** One `@@` header; zero is legal on either side (`@@ -0,0 +1,n @@`). */
 const hunkSchema = z
@@ -49,4 +48,3 @@ const hunkSchema = z
 export const HunkSpansSchema = z.array(
   z.object({ file: z.string(), hunks: z.array(hunkSchema) }).strict(),
 );
-export type HunkSpans = z.infer<typeof HunkSpansSchema>;

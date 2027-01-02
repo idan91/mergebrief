@@ -258,7 +258,7 @@ describe("an answer that leaves out what the title names", () => {
 
     expect(deps.claimRetry).not.toHaveBeenCalled();
     expect(deps.fetch).toHaveBeenCalledOnce();
-    expect(readSettled(deps)).toMatchObject({ historical: true });
+    expect(readSettled(deps)).toHaveProperty("answer");
   });
 
   it("is not asked for again with little time left", async () => {
@@ -365,4 +365,53 @@ it("asks and reads once when an answer explains what the title names", async () 
   expect(deps.fetch).toHaveBeenCalledOnce();
   expect(deps.claimRetry).not.toHaveBeenCalled();
   expect(deps.readFile).toHaveBeenCalledOnce();
+});
+
+it("reports a run that could not be given back for an unsent call", async () => {
+  const deps = makeTitledDeps(MISSED);
+  const error = new Error("connection terminated");
+  deps.releaseRetry.mockRejectedValue(error);
+  let calls = 0;
+  const gate = (send: typeof fetch): typeof fetch => {
+    calls += 1;
+    return calls === 1 ? send : () => Promise.reject(new Error("gate closed"));
+  };
+
+  await runExplanation(ID, { ...deps, gate });
+
+  expect(deps.releaseRetry).toHaveBeenCalledExactlyOnceWith(ID, RUN);
+  expect(deps.reportError.mock.calls).toEqual([[ID, "release-run", error]]);
+});
+
+it("reports an access check that threw before the second call went again", async () => {
+  const deps = makeTitledDeps(MISSED, COVERED);
+  const error = new Error("connection terminated");
+  let calls = 0;
+  const gate =
+    (send: typeof fetch): typeof fetch =>
+    async (address, init) => {
+      calls += 1;
+      const response = await send(address, init);
+      if (calls === 1) {
+        return response;
+      }
+      deps.checkAccess.mockRejectedValueOnce(error);
+      return send(address, init);
+    };
+
+  await runExplanation(ID, { ...deps, gate });
+
+  expect(deps.fetch).toHaveBeenCalledTimes(2);
+  expect(deps.reportError.mock.calls).toEqual([[ID, "access-check", error]]);
+  expect(readSettled(deps)).toHaveProperty("answer");
+});
+
+it("reports the error that kept a second call from being counted", async () => {
+  const deps = makeTitledDeps(MISSED);
+  const error = new Error("connection terminated");
+  deps.claimRetry.mockRejectedValue(error);
+
+  await runExplanation(ID, deps);
+
+  expect(deps.reportError.mock.calls).toEqual([[ID, "second-call", error]]);
 });

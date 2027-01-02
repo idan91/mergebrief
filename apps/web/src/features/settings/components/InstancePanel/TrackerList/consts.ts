@@ -82,7 +82,6 @@ export const KIND_CONNECTIONS: Readonly<
   [TicketTrackers.GITHUB]: undefined,
 };
 
-/** The fields each kind's form shows, in order. */
 export const KIND_FIELDS: Readonly<
   Record<TicketTracker, readonly TrackerField[]>
 > = {

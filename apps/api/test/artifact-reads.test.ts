@@ -44,6 +44,7 @@ import {
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { readWireCode } from "./wire-code";
 
 const REPO_ID = 424242;
 const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
@@ -61,19 +62,6 @@ const LAYOUT_COUNTS = {
 };
 const LAYOUT_BODY = {
   chunks: { c1: LAYOUT_COUNTS },
-  files: { "src/orphan.ts": LAYOUT_COUNTS },
-};
-const ROW_RUNS_LAYOUT_BODY = {
-  chunks: {
-    c1: {
-      ...LAYOUT_COUNTS,
-      splitLineWidths: {
-        counts: [2, 0, 0, 0, 0, 0, 0, 0, 0],
-        overflowColumns: 0,
-      },
-      rowRuns: "h1c1a1c1e1",
-    },
-  },
   files: { "src/orphan.ts": LAYOUT_COUNTS },
 };
 const PULL_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}`;
@@ -152,13 +140,6 @@ describe("stored artifact reads", () => {
     });
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    return typeof body === "object" && body !== null && "code" in body
-      ? body.code
-      : undefined;
-  }
-
   it("serves a stored brief verbatim and 404s a missing span", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     const pr = await seedPullRequest(harness.handle);
@@ -175,28 +156,9 @@ describe("stored artifact reads", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(await res.text()).toBe(BRIEF_BODY);
     expect(missing.status).toBe(404);
-    expect(await readCode(missing)).toBe("not-found");
+    expect(await readWireCode(missing)).toBe("not-found");
     expect(lookups.count()).toBe(2);
     expect(listCallsPastGate(fake)).toEqual([]);
-  });
-
-  it("serves a card's row runs and split widths as stored", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    const pr = await seedPullRequest(harness.handle);
-    const briefId = await seedBrief(harness.handle, pr, {
-      base: "base1",
-      head: "head1",
-    });
-    await createArtifactStore(harness.handle, CTX).chunkLayouts.backfill({
-      pullRequestId: pr.id,
-      briefId,
-      body: ROW_RUNS_LAYOUT_BODY,
-    });
-
-    const res = await get("/brief-layout?base=base1&head=head1");
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ layout: ROW_RUNS_LAYOUT_BODY });
   });
 
   it("400s a brief query missing its head", async () => {
@@ -206,7 +168,7 @@ describe("stored artifact reads", () => {
     const res = await get("/brief?base=only");
 
     expect(res.status).toBe(400);
-    expect(await readCode(res)).toBe("invalid-request");
+    expect(await readWireCode(res)).toBe("invalid-request");
   });
 
   it("serves snapshots, null for legacy rows, and 404 for missing rows", async () => {
@@ -231,9 +193,9 @@ describe("stored artifact reads", () => {
     expect(nullConfig.status).toBe(200);
     expect(await nullConfig.text()).toBe('{"repoConfig":null}');
     expect(missing.status).toBe(404);
-    expect(await readCode(missing)).toBe("not-found");
+    expect(await readWireCode(missing)).toBe("not-found");
     expect(malformed.status).toBe(400);
-    expect(await readCode(malformed)).toBe("invalid-request");
+    expect(await readWireCode(malformed)).toBe("invalid-request");
   });
 
   it("serves a brief's layout, null for a brief without one", async () => {
@@ -261,9 +223,9 @@ describe("stored artifact reads", () => {
     expect(bare.status).toBe(200);
     expect(await bare.text()).toBe('{"layout":null}');
     expect(missing.status).toBe(404);
-    expect(await readCode(missing)).toBe("not-found");
+    expect(await readWireCode(missing)).toBe("not-found");
     expect(malformed.status).toBe(400);
-    expect(await readCode(malformed)).toBe("invalid-request");
+    expect(await readWireCode(malformed)).toBe("invalid-request");
     expect(listCallsPastGate(fake)).toEqual([]);
   });
 
@@ -374,7 +336,10 @@ describe("stored artifact reads", () => {
     expect(gate.repositoryReads()).toBe(1);
   });
 
-  it("404s a span whose delta row is its skip record", async () => {
+  it.each([
+    ["skip", "deltaSkipped"],
+    ["no-change", "deltaUnchanged"],
+  ])("404s a span whose delta row is its %s record", async (_record, kind) => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     const pr = await seedPullRequest(harness.handle);
     await createArtifactStore(harness.handle, CTX).deltas.write({
@@ -385,26 +350,7 @@ describe("stored artifact reads", () => {
       model: "claude",
       effort: "high",
       bodyVersion: STORED_BODY_VERSION,
-      body: JSON.stringify({ artifactKind: "deltaSkipped" }),
-    });
-
-    const res = await get("/delta?baseline=cp-1&head=head-2");
-
-    expect(res.status).toBe(404);
-  });
-
-  it("404s a span whose delta row is its no-change record", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    const pr = await seedPullRequest(harness.handle);
-    await createArtifactStore(harness.handle, CTX).deltas.write({
-      pullRequestId: pr.id,
-      baselineSha: "cp-1",
-      headSha: "head-2",
-      provider: "anthropic",
-      model: "claude",
-      effort: "high",
-      bodyVersion: STORED_BODY_VERSION,
-      body: JSON.stringify({ artifactKind: "deltaUnchanged" }),
+      body: JSON.stringify({ artifactKind: kind }),
     });
 
     const res = await get("/delta?baseline=cp-1&head=head-2");

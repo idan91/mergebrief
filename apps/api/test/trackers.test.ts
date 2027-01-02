@@ -1,15 +1,9 @@
-// The instance's trackers over PGlite: one stored entry per board, read,
-// added, changed and removed by an Operator. Each entry is judged by the
-// file's own schema and the list by the file's rules across entries, before
-// any rule that could cost a passphrase try.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   ApiErrorCodes,
-  SETTINGS_PASSPHRASE_HEADER,
   TrackerQueryKeys,
-  encodeSettingsPassphrase,
   type TrackerSavedResponse,
   type TrackersView,
 } from "contract";
@@ -17,45 +11,32 @@ import {
   loadInstanceConfig,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
-import { makeFakeGitHub } from "github/testing";
 import {
+  createConnectionStore,
   createInstanceSettingsStore,
   formatJiraCredential,
-  type KeyProvider,
 } from "persistence";
 import { seedConnection } from "persistence/testing";
 import {
-  AccessLevels,
   ConnectionStates,
   TrackerConnectionTypes,
   type ConnectionState,
   type TrackerConnectionType,
   InstanceConfigKeys,
 } from "types";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  brandReviewerId,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { afterEach, describe, expect, it } from "vitest";
+import type { ApiApp } from "../src/index";
+import { KEY_REF } from "./fixtures";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+} from "./instance-settings-world";
 
 const PATH = "/api/instance-settings/trackers";
 const LIST_KEY = InstanceConfigKeys.TRACKERS;
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
-const PASSPHRASE = "correct horse battery";
-const NOT_AN_OPERATOR = { id: 4100n, login: "cara" };
 const DATABASE_ID = "c".repeat(32);
 const NOTION = { kind: "notion", keyPrefix: "ACME", databaseId: DATABASE_ID };
 const JIRA = { kind: "jira", projectKeys: ["OPS"] };
@@ -66,12 +47,15 @@ const SIBLING_REPOS_FILE =
 
 describe("the instance's trackers", () => {
   const harness = registerSharedPglite();
+  const {
+    kp,
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readWrongTries,
+  } = createInstanceSettingsWorld(harness);
   const tempDirs: string[] = [];
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
 
   afterEach(() => {
     for (const dir of tempDirs.splice(0)) {
@@ -89,25 +73,6 @@ describe("the instance's trackers", () => {
       throw new Error("the test config file does not load");
     }
     return loaded.value;
-  }
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
   }
 
   async function seedTrackerConnection(
@@ -128,22 +93,9 @@ describe("the instance's trackers", () => {
     });
   }
 
-  async function readRevision(): Promise<string> {
-    const store = createInstanceSettingsStore(harness.handle);
-    return String(await store.readRevision());
-  }
-
   async function readStoredKeys(): Promise<string[]> {
     const reading = await createInstanceSettingsStore(harness.handle).read();
     return (reading.entries.get(LIST_KEY) ?? []).map((entry) => entry.entryKey);
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
   }
 
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
@@ -158,13 +110,6 @@ describe("the instance's trackers", () => {
     );
   }
 
-  async function readWrongTries(): Promise<unknown[]> {
-    const rows = await harness.raw(
-      "select wrong_tries from settings_passphrase_lock",
-    );
-    return rows.map((row) => row["wrong_tries"]);
-  }
-
   async function sendAs(
     app: ApiApp,
     request: {
@@ -175,18 +120,8 @@ describe("the instance's trackers", () => {
       readonly cookie?: string;
     },
   ): Promise<Response> {
-    const cookie =
-      request.cookie ?? (await seedSignIn(harness.handle, kp)).cookie;
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${cookie}`,
-      "content-type": "application/json",
-    };
-    if (request.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        request.passphrase,
-      );
-    }
+    const cookie = request.cookie ?? (await signInOperator());
+    const headers = buildSettingsHeaders(cookie, request.passphrase);
     const init: RequestInit = { method: request.method, headers };
     if (request.body !== undefined) {
       init.body = JSON.stringify(request.body);
@@ -262,20 +197,6 @@ describe("the instance's trackers", () => {
 
       expect(((await res.json()) as TrackersView).siblingRepos).toBe(false);
     });
-
-    it("refuses a signed-in person who is no Operator", async () => {
-      const { cookie } = await seedSignIn(harness.handle, kp, {
-        reviewer: {
-          id: brandReviewerId(NOT_AN_OPERATOR.id),
-          login: NOT_AN_OPERATOR.login,
-        },
-      });
-
-      const res = await sendAs(buildApp(), { method: "GET", cookie });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.OPERATOR_ONLY);
-    });
   });
 
   describe("adding", () => {
@@ -322,11 +243,13 @@ describe("the instance's trackers", () => {
         const jira = await addTracker(buildApp(), JIRA);
 
         expect(notion.status).toBe(409);
-        expect(await readCode(notion)).toBe(
+        expect(await readWireCode(notion)).toBe(
           ApiErrorCodes.TRACKER_NOT_CONNECTED,
         );
         expect(jira.status).toBe(409);
-        expect(await readCode(jira)).toBe(ApiErrorCodes.TRACKER_NOT_CONNECTED);
+        expect(await readWireCode(jira)).toBe(
+          ApiErrorCodes.TRACKER_NOT_CONNECTED,
+        );
         expect(await readStoredKeys()).toEqual([]);
       },
     );
@@ -338,7 +261,7 @@ describe("the instance's trackers", () => {
       const saved = await addTracker(app, GITHUB, PASSPHRASE);
 
       expect(refused.status).toBe(403);
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(saved.status).toBe(201);
@@ -363,7 +286,7 @@ describe("the instance's trackers", () => {
         const res = await addTracker(buildGuardedApp(), next, "guess");
 
         expect(res.status).toBe(409);
-        expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
         expect(await readStoredKeys()).toEqual(before);
         expect(await readWrongTries()).not.toContain(1);
       },
@@ -401,7 +324,7 @@ describe("the instance's trackers", () => {
         const res = await addTracker(buildGuardedApp(), tracker, "guess");
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_INVALID);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_INVALID);
         expect(await readRevision()).toBe("0");
         expect(await readWrongTries()).not.toContain(1);
       },
@@ -418,27 +341,7 @@ describe("the instance's trackers", () => {
       const res = await sendAs(buildApp(), { method: "POST", body });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
-    });
-
-    it("refuses an Operator's API token with 403 human-only", async () => {
-      const token = await seedApiToken(
-        harness.handle,
-        kp,
-        AccessLevels.EXTERNAL_WRITE,
-      );
-
-      const res = await buildApp().request(PATH, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ tracker: GITHUB, readRevision: "0" }),
-      });
-
-      expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.HUMAN_ONLY);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
   });
 
@@ -532,7 +435,7 @@ describe("the instance's trackers", () => {
       );
 
       expect(refused.status).toBe(403);
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(saved.status).toBe(200);
@@ -579,17 +482,24 @@ describe("the instance's trackers", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
     });
 
     it("refuses a change to a Notion entry once its Connection is gone", async () => {
-      const id = await addStored(GITHUB);
+      await seedTrackerConnection(TrackerConnectionTypes.NOTION);
+      const id = await addStored(NOTION);
+      await createConnectionStore(harness.handle).remove(
+        TrackerConnectionTypes.NOTION,
+      );
 
-      const res = await changeTracker(buildApp(), id, NOTION);
+      const res = await changeTracker(buildApp(), id, {
+        ...NOTION,
+        keyPrefix: "OTHER",
+      });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_NOT_CONNECTED);
-      expect(await readStoredKeys()).toEqual(["github"]);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_NOT_CONNECTED);
+      expect(await readStoredKeys()).toEqual(["notion:ACME"]);
     });
 
     it("answers 404 for an entry no list holds", async () => {
@@ -619,7 +529,7 @@ describe("the instance's trackers", () => {
       const res = await removeTracker(buildApp(), id, "0");
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
     });

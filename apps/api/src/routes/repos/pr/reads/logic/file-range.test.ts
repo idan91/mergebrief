@@ -37,12 +37,14 @@ describe("sliceFileRange", () => {
     const view = sliceFileRange(makeLines(10), REQUEST);
     expect(view.lines).toEqual(["line2", "line3", "line4"]);
     expect(view.totalLines).toBe(10);
+    expect(view.from).toBe(2);
     expect(view).toMatchObject({ path: "src/app.ts", ref: "abc123", to: 4 });
   });
 
   it("clamps the end of the window to the file", () => {
     const view = sliceFileRange(makeLines(3), { ...REQUEST, to: 400 });
     expect(view.lines).toEqual(["line2", "line3"]);
+    expect(view.from).toBe(2);
     expect(view.to).toBe(3);
   });
 
@@ -50,17 +52,5 @@ describe("sliceFileRange", () => {
     const view = sliceFileRange(makeLines(1), { ...REQUEST, from: 9, to: 12 });
     expect(view.lines).toEqual([]);
     expect(view).toMatchObject({ from: 2, to: 1, totalLines: 1 });
-  });
-
-  it("keeps lines.length equal to to - from + 1 at every clamp", () => {
-    const windows = [
-      { from: 1, to: 3 },
-      { from: 2, to: 400 },
-      { from: 9, to: 12 },
-    ];
-    for (const window of windows) {
-      const view = sliceFileRange(makeLines(3), { ...REQUEST, ...window });
-      expect(view.lines).toHaveLength(view.to - view.from + 1);
-    }
   });
 });

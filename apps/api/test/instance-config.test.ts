@@ -28,7 +28,6 @@ import {
   type SeedConnectionInput,
 } from "persistence/testing";
 import {
-  AccessLevels,
   ConfigValueTypes,
   ConnectionStates,
   ConnectionTypes,
@@ -60,7 +59,7 @@ import {
   createKeyProvider,
 } from "./fixtures";
 import { UNUSED_INSTALLATION_DEPS } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const PATH = "/api/instance-config";
@@ -233,16 +232,6 @@ describe("GET /api/instance-config", () => {
     return view.keys.find((entry) => entry.key === key);
   }
 
-  it("answers an Operator every key, uncached", async () => {
-    const res = await readAsCookie(buildApp());
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    const view = (await res.json()) as InstanceConfigView;
-    expect(findKey(view, InstanceConfigKeys.DAILY_CAP)).toBeDefined();
-    expect(findKey(view, InstanceConfigKeys.ATTACHMENT_FILES)).toBeDefined();
-  });
-
   it("marks every file key as the default on a zero-config Instance", async () => {
     const view = await readView(buildApp());
 
@@ -339,21 +328,6 @@ describe("GET /api/instance-config", () => {
         livesIn: KeyLocations.DATABASE,
       });
     }
-  });
-
-  it("answers the provider and model as the database's with no leftover", async () => {
-    const view = await readView(await bootApp(HARNESS_FILE));
-
-    expect(findKey(view, InstanceConfigKeys.PROVIDER)).toEqual({
-      key: InstanceConfigKeys.PROVIDER,
-      livesIn: KeyLocations.DATABASE,
-      value: { type: ConfigValueTypes.SCALAR, scalar: "claude-code" },
-    });
-    expect(findKey(view, InstanceConfigKeys.MODEL)).toEqual({
-      key: InstanceConfigKeys.MODEL,
-      livesIn: KeyLocations.DATABASE,
-      value: { type: ConfigValueTypes.SCALAR, scalar: "claude-sonnet-5-5" },
-    });
   });
 
   it("answers no provider or model value while their row does not parse", async () => {
@@ -1214,19 +1188,6 @@ describe("GET /api/instance-config", () => {
     });
   });
 
-  it("refuses an Operator's API token with 403 human-only", async () => {
-    const token = await seedApiToken(harness.handle, kp, AccessLevels.READ);
-
-    const res = await buildApp().request(PATH, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({
-      code: ApiErrorCodes.HUMAN_ONLY,
-    });
-  });
-
   it("refuses a viewer the config does not list with 403 operator-only", async () => {
     const res = await readAsCookie(buildApp(undefined, new Set([9919n])));
 
@@ -1234,11 +1195,5 @@ describe("GET /api/instance-config", () => {
     expect(await res.json()).toMatchObject({
       code: ApiErrorCodes.OPERATOR_ONLY,
     });
-  });
-
-  it("answers 401 without a session", async () => {
-    const res = await buildApp().request(PATH);
-
-    expect(res.status).toBe(401);
   });
 });

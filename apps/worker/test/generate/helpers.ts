@@ -1,20 +1,26 @@
 // Use migrated PGlite, a graphile queue stub, a stub model and github/testing's fake GitHub.
 import { randomBytes } from "node:crypto";
-import { onTestFinished } from "vitest";
+import { expect, onTestFinished } from "vitest";
 import {
+  createArtifactStore,
+  createConnectionStore,
   createEnvKeyProvider,
   createGenerationProjection,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   createIngestRoutines,
+  createProviderModelStore,
   createTenantRepository,
   GenerationKinds,
   isConnectionId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   MAX_GENERATION_ATTEMPTS,
+  parseScopeContext,
   parseTenantContext,
+  type AppDatabase,
+  type BriefRow,
+  type GenerationRow,
   type GenerationTarget,
   type GrantRowId,
   type InstallationId,
@@ -24,6 +30,7 @@ import {
   type RepoId,
   type ReviewerId,
   type PullRequestUpsertInput,
+  type ScopeContext,
   type SettingValue,
 } from "persistence";
 import {
@@ -40,6 +47,7 @@ import {
   TEST_RUN_MODEL,
   TEST_SETTINGS_REVISION,
 } from "persistence/testing";
+import type { JobHelpers } from "graphile-worker";
 import type { z } from "zod/v4";
 import {
   DEFAULT_LINK_FETCH,
@@ -91,9 +99,18 @@ import {
   type GenerateTaskDeps,
 } from "../../src/task/generate";
 import { buildEntryCommentCappedBody } from "../../src/task/entry-comment";
-import type { GitHubTokenOwnerReader } from "../../src/task/check-connection/types";
+import { createCheckConnectionTask } from "../../src/task/check-connection";
+import type {
+  CheckConnectionTaskDeps,
+  GitHubTokenOwnerReader,
+  JobAttempts,
+} from "../../src/task/check-connection/types";
 import type { EntryCommentLink } from "../../src/task/entry-comment/types";
-import { RunPools, type GenerateTask } from "../../src/task/generate/types";
+import {
+  RunPools,
+  type GenerateTask,
+  type GenerateTaskHelpers,
+} from "../../src/task/generate/types";
 import type {
   RunSettings,
   RunSettingsSource,
@@ -121,7 +138,7 @@ export const PUBLIC_URL = "https://brief.example";
 export const FIRST_ATTEMPT = {
   attempts: 1,
   max_attempts: MAX_GENERATION_ATTEMPTS,
-  run_at: new Date(),
+  run_at: new Date("2026-07-01T00:00:00Z"),
 } as const;
 export const SECOND_ATTEMPT = { ...FIRST_ATTEMPT, attempts: 2 } as const;
 /** graphile's final attempt: no retry follows a failure here. */
@@ -352,6 +369,39 @@ export function stubGenerator(): StubGenerator {
   return generator;
 }
 
+/** `inner`, except `beforeCall` runs first on each call labelled `label`; a throw there fails the call. */
+export function interceptGeneratorCall(
+  label: string,
+  beforeCall: () => void | Promise<void>,
+  inner: Generator = stubGenerator(),
+): Generator {
+  return {
+    async generate<S extends z.ZodType>(
+      req: GenerateRequest<S>,
+    ): Promise<z.infer<S>> {
+      if (req.label === label) {
+        await beforeCall();
+      }
+      return inner.generate(req);
+    },
+    origin: (effort: Effort) => inner.origin(effort),
+  };
+}
+
+export function stubGeneratorFailingOn(
+  label: string,
+  error: unknown,
+  inner?: Generator,
+): Generator {
+  return interceptGeneratorCall(
+    label,
+    () => {
+      throw error;
+    },
+    inner,
+  );
+}
+
 function sliceDiffBlock(user: string): string {
   const start = user.lastIndexOf(PR_DIFF_OPEN) + PR_DIFF_OPEN.length;
   return user.slice(start, user.indexOf(PR_DIFF_CLOSE, start));
@@ -518,10 +568,6 @@ export function makeMultiCallGitHub(
   headSha: string,
   paths: readonly string[] = MULTI_CALL_PATHS,
 ): FakeGitHub {
-  if (paths === MULTI_CALL_PATHS) {
-    return makeGitHub(headSha, MULTI_CALL_FILES, MULTI_CALL_DIFF);
-  }
-
   const diff = paths
     .map((path) => makeHunkedFileDiff(path, MULTI_CALL_HUNKS_PER_FILE))
     .join("");
@@ -586,59 +632,6 @@ export function makeInOrderGrouping(count: number): typeof MULTI_CALL_GROUPING {
   };
 }
 
-/** The detail prompt's hunk marker and the hunk header right after it. */
-const THREE_GROUP_HUNK_MARKER =
-  /\[hunk (f\d+)h(\d+) -> (\S+)\]\n@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/g;
-
-/** The path a file id names: the `diff --git` header right before its first marker. */
-function readMarkedPath(user: string, fileId: string): string {
-  const marker = user.indexOf(`[hunk ${fileId}h`);
-  const header = user.lastIndexOf("diff --git a/", marker);
-  const line = user.slice(header, user.indexOf("\n", header));
-  return line.replace(/^diff --git a\/(\S+) b\/.*$/, "$1");
-}
-
-interface LineSpan {
-  readonly start: number;
-  readonly end: number;
-}
-
-interface DetailAnswerChunk {
-  readonly id: string;
-  readonly changeGroupId: string | undefined;
-  readonly file: string;
-  readonly concern: string;
-  readonly role: string;
-  readonly addedRanges: readonly LineSpan[];
-  readonly removedRanges: readonly LineSpan[];
-  readonly riskSurface: readonly string[];
-}
-
-export interface DetailAnswer {
-  readonly chunks: readonly DetailAnswerChunk[];
-}
-
-/** One core chunk per hunk marker in a detail request, its ranges read off the hunk header. */
-export function answerDetailRequest(user: string): DetailAnswer {
-  const chunks = [...user.matchAll(THREE_GROUP_HUNK_MARKER)].map(
-    (match, position) => {
-      const start = Number(match[4]);
-      const count = Number(match[5] ?? "1");
-      return {
-        id: `c${position + 1}`,
-        changeGroupId: match[3],
-        file: readMarkedPath(user, match[1] ?? ""),
-        concern: "implementation",
-        role: "core",
-        addedRanges: [{ start, end: start + count - 1 }],
-        removedRanges: [{ start, end: start + count - 1 }],
-        riskSurface: [],
-      };
-    },
-  );
-  return { chunks };
-}
-
 export interface ThreeGroupStubGenerator extends Generator {
   /** Every request's label, in call order. */
   readonly calls: string[];
@@ -682,7 +675,7 @@ export function stubThreeGroupGenerator(
         return req.schema.parse(grouping);
       }
       if (req.label.startsWith("detail:")) {
-        return req.schema.parse(answerDetailRequest(req.user));
+        return req.schema.parse(answerDetail(req.user));
       }
       return base.generate(req);
     },
@@ -734,7 +727,6 @@ export function makePullRequestInfo(headSha: string): PullRequestInfo {
   };
 }
 
-/** A span's compare diff. */
 export function arrangeCompare(
   github: FakeGitHub,
   span: { readonly base: string; readonly head: string },
@@ -1119,7 +1111,6 @@ export function recordCommentCalls(github: FakeGitHub): string[] {
   return calls;
 }
 
-/** Every repo-file path read, in order. */
 export function listRepoFilePaths(github: FakeGitHub): string[] {
   const calls = github.listCalls("fetchRepoFile");
   return calls.map((call) => (call.input as { path: string }).path);
@@ -1135,6 +1126,19 @@ export function buildRepoFile(
     blobSha,
     size: Buffer.byteLength(content, "utf8"),
   };
+}
+
+/** A pnpm lockfile holding each package key under its resolution. */
+export function makePnpmLockfileOf(packages: Record<string, string>): string {
+  const keys = Object.keys(packages);
+  return [
+    "lockfileVersion: '9.0'",
+    "packages:",
+    ...keys.map((key) => `  ${key}:\n    resolution: ${packages[key]}`),
+    "snapshots:",
+    ...keys.map((key) => `  ${key}: {}`),
+    "",
+  ].join("\n");
 }
 
 export function addSettings(
@@ -1259,7 +1263,6 @@ export async function trigger(
   return { pr: outcome.pullRequest, payload };
 }
 
-/** The payloads of the `generate` jobs waiting in the queue. */
 export async function readQueuedPayloads(): Promise<unknown[]> {
   const jobs = await harness.raw(
     "select payload from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
@@ -1271,9 +1274,6 @@ export function makeTarget(
   pr: PullRequestRow,
   headSha: string,
 ): GenerationTarget {
-  if (!isPullRequestRowId(pr.id)) {
-    throw new Error("bad pr id");
-  }
   return {
     pullRequestId: pr.id,
     kind: GenerationKinds.BRIEF,
@@ -1282,14 +1282,84 @@ export function makeTarget(
   };
 }
 
+interface UrlBoxJobPayload {
+  readonly owner_user_id: string;
+  readonly grant_id: string;
+  readonly pull_request_id: string;
+  readonly head_sha: string;
+}
+
+export interface UrlBoxJob {
+  readonly ownerCtx: ScopeContext;
+  readonly pr: PullRequestRow;
+  readonly payload: UrlBoxJobPayload;
+}
+
+/** A url-box PR with its pending row, and the job payload the enqueue door writes. */
+export async function seedUrlBoxJob(): Promise<UrlBoxJob> {
+  const ownerCtx = parseScopeContext({ ownerUserId: 555 });
+  const grantId = await seedViewerGrant();
+  const pr = await createTenantRepository(
+    harness.handle,
+    ownerCtx,
+  ).pullRequests.upsert({
+    repoId: makeRepoId(7n),
+    prNumber: 7,
+    repoSlug: "acme/widget",
+    state: PrStates.OPEN,
+  });
+  await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
+    makeTarget(pr, HEAD_1),
+  );
+  const payload = {
+    owner_user_id: "555",
+    grant_id: String(grantId),
+    pull_request_id: String(pr.id),
+    head_sha: HEAD_1,
+  };
+  return { ownerCtx, pr, payload };
+}
+
+/** A reviewer's checkpoint, so a run over the head owes that reviewer a delta. */
+export async function submitCheckpoint(
+  pullRequestId: PullRequestRowId,
+  lastSubmittedSha: string,
+): Promise<void> {
+  const repository = createTenantRepository(harness.handle, ctx);
+  await repository.checkpoints.upsertOnSubmit({
+    pullRequestId,
+    reviewerId: makeReviewerId(100n),
+    lastSubmittedSha,
+    submittedAt: new Date(),
+  });
+}
+
+export async function readRow(
+  pr: PullRequestRow,
+  headSha: string,
+  scope: ScopeContext = ctx,
+): Promise<GenerationRow | undefined> {
+  const projection = createGenerationProjection(harness.handle, scope);
+  return projection.get(makeTarget(pr, headSha));
+}
+
 /** The status the head's row holds now, or none when it has no row. */
 export async function readRowStatus(
   pr: PullRequestRow,
   headSha: string,
 ): Promise<GenerationStatus | undefined> {
-  const projection = createGenerationProjection(harness.handle, ctx);
-  const row = await projection.get(makeTarget(pr, headSha));
+  const row = await readRow(pr, headSha);
   return row?.status;
+}
+
+/** The head's stored brief against `BASE`. */
+export async function readBriefRow(
+  pr: PullRequestRow,
+  headSha: string,
+  scope: ScopeContext = ctx,
+): Promise<BriefRow | undefined> {
+  const store = createArtifactStore(harness.handle, scope);
+  return store.briefs.get(pr.id, BASE, headSha);
 }
 
 /** The `rev` the PR's first brief takes. */
@@ -1379,6 +1449,41 @@ export function stubNoGitHubCheck(): GitHubTokenOwnerReader {
   return {
     readTokenOwner: () =>
       Promise.reject(new Error("this suite checks no GitHub token")),
+  };
+}
+
+export interface ConnectionCheck {
+  /** Runs the task for one row id, as graphile hands it a job. */
+  readonly run: (id: string, attempts?: JobAttempts) => Promise<void>;
+  readonly readLogLines: () => Array<Record<string, unknown>>;
+}
+
+type ConnectionCheckInputs = Pick<CheckConnectionTaskDeps, "keyProvider"> &
+  Partial<Omit<CheckConnectionTaskDeps, "log">>;
+
+/** The `check-connection` task over `handle`'s stores and an Anthropic file, unless `inputs` says otherwise. */
+export function openConnectionCheck(
+  handle: AppDatabase,
+  inputs: ConnectionCheckInputs,
+): ConnectionCheck {
+  const log = captureLogger();
+  const task = createCheckConnectionTask({
+    store: createConnectionStore(handle),
+    models: createProviderModelStore(handle),
+    fileGenerator: { provider: "anthropic" },
+    settings: createInstanceSettingsReader(createInstanceSettingsStore(handle)),
+    trackers: makeTrackerTransports(),
+    github: stubNoGitHubCheck(),
+    envSecrets: [],
+    log: log.logger,
+    maxRetries: 0,
+    ...inputs,
+  });
+  return {
+    run: async (id, attempts = { attempts: 1, max_attempts: 5 }) => {
+      await task({ connection_id: id }, { job: attempts } as JobHelpers);
+    },
+    readLogLines: log.readLines,
   };
 }
 
@@ -1514,6 +1619,7 @@ function makeTaskDeps(overrides: TaskOverrides): TestTaskSetup {
       }),
       buildContextProviders: createBuiltInContextProviders,
       settingsReadRetryDelaysMs: NO_SETTINGS_READ_PAUSES,
+      log: captureLogger().logger,
       ...rest,
       github: openTestPort(github, operatorToken),
     },
@@ -1550,13 +1656,23 @@ export function makeTask(overrides: TaskOverrides = {}): GenerateTask {
   return runUnderDailyCap(createGenerateTask(setup.deps), setup);
 }
 
-/** The recovery task over the same defaults as `makeTask`. */
+/** One `generate` run whose model call ends in a lost connection. */
+export async function failRunOnConnection(
+  payload: unknown,
+  overrides: TaskOverrides = {},
+  helpers?: GenerateTaskHelpers,
+): Promise<void> {
+  const generator = stubGenerator();
+  generator.failNextWith = makeConnectionError();
+  const task = makeTask({ ...overrides, generator });
+  await expect(task(payload, helpers)).rejects.toThrow("Connection error");
+}
+
 export function makeRecoveryTask(overrides: TaskOverrides = {}): GenerateTask {
   const setup = makeTaskDeps(overrides);
   return runUnderDailyCap(createRecoverGenerationTask(setup.deps), setup);
 }
 
-/** The large pool's generate task over the same defaults as `makeTask`. */
 export function makeLargePoolTask(overrides: TaskOverrides = {}): GenerateTask {
   const setup = makeTaskDeps(overrides);
   return runUnderDailyCap(
@@ -1565,7 +1681,6 @@ export function makeLargePoolTask(overrides: TaskOverrides = {}): GenerateTask {
   );
 }
 
-/** The Entry sync task over the same defaults as `makeTask`. */
 export function makeSyncEntryTask(overrides: TaskOverrides = {}): GenerateTask {
   const setup = makeTaskDeps(overrides);
   return runUnderDailyCap(createSyncEntryTask(setup.deps), setup);

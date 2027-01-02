@@ -52,7 +52,7 @@ export function ChunkStrip({ groupId, chunks, jumpToChunk }: ChunkStripProps) {
               type="button"
               onClick={() => facade.activateMark(mark.id)}
               onFocus={() => facade.focusMark(mark.id)}
-              onPointerDown={facade.pressMark}
+              onMouseDown={facade.pressMark}
               onPointerEnter={(event) => facade.hoverMark(event, mark.id)}
               onPointerLeave={facade.leaveMark}
             />

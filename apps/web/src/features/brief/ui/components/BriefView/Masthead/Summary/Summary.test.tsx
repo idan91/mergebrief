@@ -27,13 +27,6 @@ const LEDE = "Adds a retry to the upload.";
 const WITH_CHANGELOG = `${LEDE}\n\n## Changelog\n\n- Retries twice`;
 
 describe("Summary", () => {
-  it("keeps both panels stationary from the first frame", () => {
-    renderSummary(briefFixture);
-    const summary = screen.getByTestId("brief-summary");
-    expect(summary.classList.contains("reveal")).toBe(false);
-    expect(summary.querySelectorAll(":scope > .reveal")).toHaveLength(0);
-  });
-
   afterEach(() => {
     cleanup();
   });

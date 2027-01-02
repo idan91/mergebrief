@@ -20,7 +20,6 @@ export interface SweepGenerationPartsTaskDeps {
   readonly log: Logger;
 }
 
-/** Graphile's `Task` shape; the cron payload is unused. */
 export function createSweepGenerationPartsTask(
   deps: SweepGenerationPartsTaskDeps,
 ): () => Promise<void> {

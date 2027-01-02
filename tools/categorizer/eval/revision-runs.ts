@@ -4,8 +4,8 @@ import {
   categorizeDelta,
   categorizeRevisionNarrative,
   countChangedLines,
-  exceedsDeltaCallLimits,
-  exceedsNarrativeCallLimits,
+  readDeltaLimit,
+  readNarrativeLimit,
   isHugeSpan,
   parseChangedRanges,
   restoreRawPaths,
@@ -159,7 +159,7 @@ export function readSpanSkip(
   if (isHuge) {
     return "the worker skips this span under the huge-span ratio, so no narrative or delta call runs";
   }
-  if (readsDelta && exceedsDeltaCallLimits(buildDeltaInput(source))) {
+  if (readsDelta && readDeltaLimit(buildDeltaInput(source))) {
     return "the span passes the delta call limits, so the worker skips the delta";
   }
   return undefined;
@@ -215,7 +215,7 @@ export async function generateNarrativeRun(
     brief,
     marksFiles,
   };
-  if (exceedsNarrativeCallLimits(narrativeInput)) {
+  if (readNarrativeLimit(narrativeInput)) {
     throw new Error(
       "the span passes the narrative call limits, so the worker skips the narrative; no call made",
     );

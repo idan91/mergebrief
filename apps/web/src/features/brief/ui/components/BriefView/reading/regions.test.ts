@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { deriveVisibleRegions } from "./regions";
 
-/**
- * The visibility table asserted column by column, plus the mode-precedence
- * boundary between the columns.
- */
 describe("deriveVisibleRegions", () => {
   it("Full renders the whole region", () => {
     const regions = deriveVisibleRegions({ scope: "full", focus: false });
@@ -37,33 +33,21 @@ describe("deriveVisibleRegions", () => {
     });
   });
 
-  it("Focus empties the region", () => {
-    const regions = deriveVisibleRegions({ scope: "full", focus: true });
-    expect(regions).toEqual({
-      summary: false,
-      overview: false,
-      toolbar: false,
-      stickyGroupTitle: false,
-      conversation: false,
-      sidebar: false,
-      phoneBar: false,
-      landscapeRow: false,
-      carryOver: false,
-    });
-  });
-
-  it("focus wins over scope", () => {
-    const regions = deriveVisibleRegions({ scope: "changes", focus: true });
-    expect(regions).toEqual({
-      summary: false,
-      overview: false,
-      toolbar: false,
-      stickyGroupTitle: false,
-      conversation: false,
-      sidebar: false,
-      phoneBar: false,
-      landscapeRow: false,
-      carryOver: false,
-    });
-  });
+  it.each(["full", "changes"] as const)(
+    "Focus empties the region in %s scope",
+    (scope) => {
+      const regions = deriveVisibleRegions({ scope, focus: true });
+      expect(regions).toEqual({
+        summary: false,
+        overview: false,
+        toolbar: false,
+        stickyGroupTitle: false,
+        conversation: false,
+        sidebar: false,
+        phoneBar: false,
+        landscapeRow: false,
+        carryOver: false,
+      });
+    },
+  );
 });

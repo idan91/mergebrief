@@ -14,7 +14,6 @@ export interface StoredUpdateCheckReading {
   readonly unreadable: boolean;
 }
 
-/** On or off; nothing else is a value of the switch. */
 export const updateCheckSwitchSchema = z.boolean();
 
 /** The switch from one settings reading: no row, or one that does not parse, reads as on. */

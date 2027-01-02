@@ -9,7 +9,6 @@ import {
 import {
   LocalBriefsFailureKinds,
   type ComparisonMarksEntry,
-  type ComparisonMarksHeader,
   type LocalBriefsFailure,
   type RevisionChangesEntry,
   type RevisionChangesHeader,
@@ -36,14 +35,6 @@ function parseHeader<Header>(
   return { ok: true, value: parsed.data };
 }
 
-function parseComparisonMarksHeader(
-  text: string,
-  name: string,
-  log: Logger,
-): Result<ComparisonMarksHeader, LocalBriefsFailure> {
-  return parseHeader(comparisonMarksHeaderSchema, text, name, log);
-}
-
 export function parseRevisionChangesHeader(
   text: string,
   name: string,
@@ -63,7 +54,12 @@ async function readComparisonMarksEntry(
     return undefined;
   }
 
-  const header = parseComparisonMarksHeader(text.value, name, log);
+  const header = parseHeader(
+    comparisonMarksHeaderSchema,
+    text.value,
+    name,
+    log,
+  );
   if (!header.ok) {
     return undefined;
   }

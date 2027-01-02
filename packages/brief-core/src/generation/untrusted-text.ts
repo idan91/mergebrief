@@ -1,3 +1,4 @@
+import { createPatternFinder } from "../context/utils";
 import { stripKnownFences, stripKnownProseFences } from "./fences";
 import {
   escapeHiddenCharacters,
@@ -122,19 +123,6 @@ export function createLabelCloseFinder(text: string): (from: number) => number {
   };
 }
 
-function createLabelBreakFinder(text: string): (from: number) => number {
-  const breaks = new RegExp(LABEL_BREAK.source, "g");
-  let known: number | undefined;
-  return (from) => {
-    if (known !== undefined && (known === -1 || known >= from)) {
-      return known;
-    }
-    breaks.lastIndex = from;
-    known = breaks.exec(text)?.index ?? -1;
-    return known;
-  };
-}
-
 /**
  * The link reference definitions `LINK_DEFINITION` matches, run only where
  * a line's label closes in `]:` within bounds: the regex alone reads up to
@@ -144,7 +132,7 @@ function findLinkDefinitions(text: string): TextRange[] {
   const prefix = new RegExp(CONTAINER_PREFIX, "y");
   const definition = new RegExp(LINK_DEFINITION, "muy");
   const findLabelClose = createLabelCloseFinder(text);
-  const findLabelBreak = createLabelBreakFinder(text);
+  const findLabelBreak = createPatternFinder(LABEL_BREAK, text);
   const ranges: TextRange[] = [];
 
   for (

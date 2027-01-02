@@ -1,13 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { isSuppressedSingleKey } from "@web/utils/single-key-shortcuts";
+import { isTypingTarget } from "@web/utils/typingTarget";
 
 import { Button } from "@web/components/Button";
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { DigestThreadRow } from "../../../utils/digest";
 import { ThreadPlacementKinds } from "../../../utils/anchor";
 import rowStyles from "../../../rows.module.scss";
-import type { ThreadComposerWiring } from "../../../wiring";
+import type { ThreadChunkJump, ThreadComposerWiring } from "../../../wiring";
 import { RevisionJumpAction } from "../RevisionJumpAction";
 import { buildThreadMentionSource } from "../../../utils/mentions";
 import { NO_OWN_REVIEWS, postdatesBrief } from "../../../utils/postdate";
@@ -20,10 +21,7 @@ import { useThreadResolution } from "./useThreadResolution";
 
 export interface ThreadDetailProps {
   row: DigestThreadRow;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: ThreadChunkJump;
   composer: ThreadComposerWiring;
   /** True when the detail already renders AT its chunk (inline). */
   hideJump?: boolean;
@@ -110,13 +108,7 @@ export function ThreadDetail({
       ) {
         return;
       }
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.tagName === "TEXTAREA" ||
-          target.tagName === "INPUT" ||
-          target.isContentEditable)
-      ) {
+      if (isTypingTarget(event.target)) {
         return;
       }
       // An open modal owns the keyboard. R must not act behind it.
@@ -160,10 +152,7 @@ export function ThreadDetail({
     if (placement.kind !== ThreadPlacementKinds.CHUNK) {
       return;
     }
-    jumpToChunk(placement.chunkId, {
-      rowId: placement.rowId,
-      threadId: thread.rootCommentId,
-    });
+    jumpToChunk(placement.chunkId, { threadId: thread.rootCommentId });
   };
   return (
     <div className={rowStyles["detail"]} ref={detailRef}>
@@ -207,9 +196,7 @@ export function ThreadDetail({
         {readOnly ? (
           <>
             <p className={rowStyles["note"]}>{composer.readOnlyReason}</p>
-            {resolveAction === null ? null : (
-              <div className={rowStyles["detailActions"]}>{resolveAction}</div>
-            )}
+            {resolveAction}
           </>
         ) : (
           <ReplyComposer

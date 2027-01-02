@@ -1,4 +1,3 @@
-import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import styles from "./ModelInput.module.scss";
@@ -10,7 +9,6 @@ export interface ModelInputProps {
   required: boolean;
   invalid: boolean;
   describedBy: string | undefined;
-  inputRef?: Ref<HTMLInputElement> | undefined;
   onChange: (model: string) => void;
 }
 
@@ -21,7 +19,6 @@ export function ModelInput({
   required,
   invalid,
   describedBy,
-  inputRef,
   onChange,
 }: ModelInputProps) {
   const { t } = useTranslation();
@@ -38,7 +35,6 @@ export function ModelInput({
       className={styles["input"]}
       id={id}
       placeholder={placeholder}
-      ref={inputRef}
       required={required}
       spellCheck={false}
       type="text"

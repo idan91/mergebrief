@@ -9,6 +9,7 @@ import {
 import { RequestBounds } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 import { renderInRouter } from "../../../../test/router";
 import { UrlBox } from ".";
@@ -52,12 +53,8 @@ describe("UrlBox", () => {
   });
 
   it("announces a refusal after dismissal without stealing focus", async () => {
-    let refuse: (response: Response) => void = () => {};
-    fetchMock.mockReturnValueOnce(
-      new Promise<Response>((resolve) => {
-        refuse = resolve;
-      }),
-    );
+    const { promise, resolve: refuse } = makeDeferred<Response>();
+    fetchMock.mockReturnValueOnce(promise);
     await renderInRouter(<UrlBox toolbar />);
     const trigger = screen.getByRole("button", { name: "New brief" });
     fireEvent.click(trigger);
@@ -113,6 +110,16 @@ describe("UrlBox", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it("leaves Alt+U to the browser", async () => {
+    await renderInRouter(<UrlBox />);
+    const field = screen.getByRole("textbox", { name: "Pull request URL" });
+
+    const unhandled = fireEvent.keyDown(window, { key: "u", altKey: true });
+
+    expect(unhandled).toBe(true);
+    expect(document.activeElement).not.toBe(field);
+  });
+
   it("leaves the U key alone with single-key shortcuts off", async () => {
     writeSingleKeyShortcutsOn(false);
     await renderInRouter(<UrlBox />);
@@ -143,25 +150,27 @@ describe("UrlBox", () => {
     );
     await renderInRouter(<UrlBox />);
     const field = screen.getByRole("textbox", { name: "Pull request URL" });
+    expect(field.getAttribute("aria-invalid")).toBeNull();
+    expect(field.getAttribute("aria-describedby")).toBeNull();
 
     fireEvent.change(field, { target: { value: "https://example.com/x" } });
     await act(async () => {
       fireEvent.submit(field.closest("form")!);
     });
 
-    expect(screen.getByRole("alert").textContent).not.toBe("");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).not.toBe("");
+    expect(alert.id).not.toBe("");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-describedby")).toBe(alert.id);
     expect((field as HTMLInputElement).readOnly).toBe(false);
     expect((field as HTMLInputElement).value).toBe("https://example.com/x");
     expect(document.activeElement).toBe(field);
   });
 
   it("an accepted URL holds the field busy until the brief page takes over", async () => {
-    let accept: (response: Response) => void = () => {};
-    fetchMock.mockReturnValueOnce(
-      new Promise<Response>((resolve) => {
-        accept = resolve;
-      }),
-    );
+    const { promise, resolve: accept } = makeDeferred<Response>();
+    fetchMock.mockReturnValueOnce(promise);
     const { router } = await renderInRouter(<UrlBox />, undefined, [
       BRIEF_PATH,
     ]);
@@ -192,29 +201,6 @@ describe("UrlBox", () => {
     expect(
       screen.queryByRole("textbox", { name: "Pull request URL" }),
     ).toBeNull();
-  });
-
-  it("ties a refusal to the field it is about", async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ code: "invalid-url" }), {
-        status: 400,
-        headers: { "content-type": "application/json" },
-      }),
-    );
-    await renderInRouter(<UrlBox />);
-    const field = screen.getByRole("textbox", { name: "Pull request URL" });
-    expect(field.getAttribute("aria-invalid")).toBeNull();
-    expect(field.getAttribute("aria-describedby")).toBeNull();
-
-    fireEvent.change(field, { target: { value: "https://example.com/x" } });
-    await act(async () => {
-      fireEvent.submit(field.closest("form")!);
-    });
-
-    const alert = screen.getByRole("alert");
-    expect(field.getAttribute("aria-invalid")).toBe("true");
-    expect(field.getAttribute("aria-describedby")).toBe(alert.id);
-    expect(alert.id).not.toBe("");
   });
 
   it("drops the refusal's tie to the field once a new submit starts", async () => {

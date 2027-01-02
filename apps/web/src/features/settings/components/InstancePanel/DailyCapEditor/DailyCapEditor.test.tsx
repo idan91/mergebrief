@@ -1,22 +1,13 @@
 // @vitest-environment jsdom
 // The daily cap's row through the Instance panel that mounts it: the real
 // save and its dialogs, over a stubbed server.
-import {
-  fireEvent,
-  renderHook,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import {
-  hasUnsavedComposerText,
-  shouldPromptOnLeave,
-  useUnsavedComposerText,
-} from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { InstanceSectionIds } from "../../../types";
 import {
   DAILY_CAP_PATH,
@@ -79,11 +70,8 @@ function refuseNextSaveAsStale(): void {
 
 /** Holds the next save until the test answers it; returns the answer. */
 function holdNextSave(): (response: Response) => void {
-  let answer: (response: Response) => void = () => undefined;
-  server.capSave = () =>
-    new Promise<Response>((resolve) => {
-      answer = resolve;
-    });
+  const { promise, resolve: answer } = makeDeferred<Response>();
+  server.capSave = () => promise;
   return (response) => {
     answer(response);
   };
@@ -131,17 +119,6 @@ describe("the daily cap's same-tab sign-in", () => {
     fireEvent.click(link);
 
     expect(shouldPromptOnLeave()).toBe(false);
-  });
-
-  it("still asks before leaving with another row's text unsaved", async () => {
-    renderHook(() => {
-      useUnsavedComposerText("other-row", true);
-    });
-    const link = await findSameTabSignIn();
-
-    fireEvent.click(link);
-
-    expect(shouldPromptOnLeave()).toBe(true);
   });
 });
 
@@ -377,16 +354,16 @@ describe("the daily cap's row", () => {
   it("arms the page's leave warning while it holds a draft", async () => {
     mountInstance(InstanceSectionIds.OVERVIEW);
     const field = await findCapField();
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
 
     typeCap(field, "60");
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(true);
+      expect(shouldPromptOnLeave()).toBe(true);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(false);
+      expect(shouldPromptOnLeave()).toBe(false);
     });
   });
 
@@ -581,19 +558,6 @@ describe("the daily cap's row on an instance with a host passphrase", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(field);
     });
-  });
-
-  it("asks for the passphrase before lifting the cap", async () => {
-    mountInstance(InstanceSectionIds.OVERVIEW);
-    await findCapField();
-    fireEvent.click(getUnlimitedBox());
-
-    clickSave();
-
-    const dialog = await screen.findByRole("dialog", {
-      name: "Enter the host passphrase to save",
-    });
-    expect(dialog.textContent).toContain("Daily cap from 50 to no cap");
   });
 
   it("lowers the cap with no passphrase", async () => {

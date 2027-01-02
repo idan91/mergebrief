@@ -30,14 +30,6 @@ const CREDENTIAL_LED: ReadonlySet<TrackerLayout> = new Set([
   TrackerLayouts.OPEN,
 ]);
 
-/**
- * One tracker service's row: its layout, its header line and action, and
- * the region Manage opens. The region opens on its own when a form inside it
- * opens, so a form is never open out of sight; collapsing only hides it, so
- * a draft survives. Manage is off while a write is out, so a pending
- * outcome is never hidden. A new layout puts the Connection's form
- * elsewhere, so it waits until that form closes and the draft stays.
- */
 export function useTrackerServiceFacade({
   kind,
   item,
@@ -67,6 +59,7 @@ export function useTrackerServiceFacade({
     read: trackers.read,
     count: stored.length,
   });
+  // A new layout would remount the open credential form and lose its draft, so it waits.
   const [heldLayout, setHeldLayout] = useState(pickedLayout);
   const credentialOpen = item?.open === true;
   if (!credentialOpen && heldLayout !== pickedLayout) {
@@ -132,6 +125,7 @@ export function useTrackerServiceFacade({
         controls: regionId,
         expanded,
         describedBy: undefined,
+        // Off while a write is out, so its outcome is never hidden.
         disabled: item?.writeOut === true || trackers.busy,
         filled: false,
         caret: true,

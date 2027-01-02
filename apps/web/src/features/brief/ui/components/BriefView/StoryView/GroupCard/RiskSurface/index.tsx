@@ -1,9 +1,5 @@
 import { useTranslation } from "react-i18next";
 
-import type {
-  Disposition,
-  ReviewFlowActions,
-} from "@web/features/review/session";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { Button } from "@web/components/Button";
@@ -12,6 +8,7 @@ import type {
   GroupView,
   RiskFlag,
 } from "../../../../../../model/utils/view-model";
+import type { FlagSurface } from "../../../../../hooks/useFlagSurface";
 import { useReadingPositionIfMounted } from "../../../reading/reading-position";
 import cardStyles from "../GroupCard.module.scss";
 import { FileRow } from "./FileRow";
@@ -24,15 +21,8 @@ export interface RiskSurfaceProps {
   groupFlags: RiskFlag[];
   /** The files to list rows in; the group's own chunk order by default. */
   fileOrder?: string[] | undefined;
-  dispositions: Record<string, Disposition | undefined>;
-  flagsReadOnly: boolean;
-  flagsReadOnlyReason?: string | undefined;
-  selectedFlagSet: Set<string>;
+  surface: FlagSurface;
   jumpToChunk: (chunkId: string) => void;
-  reopenFlag: (flag: RiskFlag) => void;
-  setDismissTarget: ReviewFlowActions["setDismissTarget"];
-  setEvidenceTarget: ReviewFlowActions["setEvidenceTarget"];
-  toggleRiskGroup: ReviewFlowActions["toggleRiskGroup"];
   /** Marks the row of the file the reader is in; the card's surface only. */
   followsReader?: boolean;
 }
@@ -41,18 +31,21 @@ export function RiskSurface({
   group,
   groupFlags,
   fileOrder: fileOrderOverride,
-  dispositions,
-  flagsReadOnly,
-  flagsReadOnlyReason,
-  selectedFlagSet,
+  surface,
   jumpToChunk,
-  reopenFlag,
-  setDismissTarget,
-  setEvidenceTarget,
-  toggleRiskGroup,
   followsReader = false,
 }: RiskSurfaceProps) {
   const { t } = useTranslation();
+  const {
+    dispositions,
+    flagsReadOnly,
+    flagsReadOnlyReason,
+    selectedFlagSet,
+    reopenFlag,
+    setDismissTarget,
+    setEvidenceTarget,
+    toggleRiskGroup,
+  } = surface;
   const readerFile = useReadingPositionIfMounted((state) =>
     followsReader && state.activeGroupId === group.id
       ? getChunkFile(group.chunks, state.activeChunkId)

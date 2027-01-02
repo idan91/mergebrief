@@ -360,13 +360,9 @@ describe("buildBriefViewModel", () => {
     const model = buildBriefViewModel(parsed.value);
 
     expect(model.groups.map((group) => group.id)).toEqual(["g1", "g2"]);
-    expect(model.groups.map((group) => group.readingOrderStep)).toEqual([
-      undefined,
-      undefined,
-    ]);
   });
 
-  it("attaches step indexes and reasons in valid reading order", () => {
+  it("orders the groups and attaches reasons in valid reading order", () => {
     const parsed = parseBriefBody(
       twoGroupBrief([
         { groupId: "g2", why: "establishes the schema the rest builds on" },
@@ -381,7 +377,6 @@ describe("buildBriefViewModel", () => {
     const model = buildBriefViewModel(parsed.value);
 
     expect(model.groups.map((group) => group.id)).toEqual(["g2", "g1"]);
-    expect(model.groups.map((group) => group.readingOrderStep)).toEqual([1, 2]);
     expect(
       model.groups.map((group) =>
         isAttributedGroupView(group) ? group.readingOrderWhy : undefined,
@@ -447,25 +442,6 @@ describe("buildBriefViewModel", () => {
     expect(flag).toBeDefined();
     expect(flag?.note).toBeUndefined();
     expect(flag?.descriptionKey).toBe("brief.risk.newAbstraction");
-  });
-
-  it("uses source order for invalid readingOrder without parser validation", () => {
-    // Exercises the viewModel's own defensive re-check (validation.ts already
-    // drops an invalid readingOrder at the parse boundary, this covers a
-    // Brief constructed outside that parser, e.g. fixtures or partial mocks).
-    const invalid: Brief = {
-      ...(parseBriefBody(twoGroupBrief()) as { ok: true; value: Brief }).value,
-      readingOrder: [
-        { groupId: "g2", why: "only one step, not a permutation" },
-      ],
-    };
-
-    const model = buildBriefViewModel(invalid);
-
-    expect(model.groups.map((group) => group.id)).toEqual(["g1", "g2"]);
-    expect(
-      model.groups.every((group) => group.readingOrderStep === undefined),
-    ).toBe(true);
   });
 });
 
@@ -564,10 +540,6 @@ describe("buildAttributeRail, jump-rail", () => {
       "touches-auth",
       "touches-billing",
     ]);
-    // widens-error-handling: only firing is de-emphasized → excluded.
-    expect(rail.entries.some((e) => e.attr === "widens-error-handling")).toBe(
-      false,
-    );
     const billing = rail.entries.find((e) => e.attr === "touches-billing");
     expect(billing?.groupIds).toEqual(["g1", "g2"]);
     expect(billing?.source).toBe("repo-policy");
@@ -591,7 +563,7 @@ describe("buildAttributeRail, jump-rail", () => {
 });
 
 describe("buildBriefViewModel, unattributed", () => {
-  it("builds the file views without reading a lazy diff", () => {
+  it("counts the remainder without reading a lazy diff", () => {
     const parsed = parseBriefBody({
       ...twoGroupBrief(),
       unattributed: [
@@ -614,7 +586,7 @@ describe("buildBriefViewModel, unattributed", () => {
       unattributed: stubs.map((stub) => stub.entry),
     });
 
-    expect(model.unattributed?.files[0]?.added).toBe(3);
+    expect(model.unattributed?.added).toBe(3);
     expect(stubs.map((stub) => stub.reads())).toEqual([0]);
   });
 
@@ -650,7 +622,7 @@ describe("buildBriefViewModel, unattributed", () => {
     expect(model.riskMetaByChunk.get(flag?.chunkId ?? "")).toBeDefined();
   });
 
-  it("includes per-file counts and totals in the brief totals", () => {
+  it("adds the remainder to the brief totals", () => {
     const parsed = parseBriefBody({
       ...twoGroupBrief(),
       unattributed: [
@@ -676,29 +648,7 @@ describe("buildBriefViewModel, unattributed", () => {
 
     const model = buildBriefViewModel(parsed.value);
 
-    expect(model.unattributed).toEqual({
-      files: [
-        {
-          file: "src/orphan.ts",
-          addedRanges: [
-            { start: 1, end: 3 },
-            { start: 10, end: 10 },
-          ],
-          removedRanges: [{ start: 2, end: 2 }],
-          added: 4,
-          deleted: 1,
-        },
-        {
-          file: "src/other.ts",
-          addedRanges: [],
-          removedRanges: [{ start: 5, end: 6 }],
-          added: 0,
-          deleted: 2,
-        },
-      ],
-      added: 4,
-      deleted: 3,
-    });
+    expect(model.unattributed).toEqual({ added: 4, deleted: 3 });
     // Chunk sums (4/1 from twoGroupBrief's chunks) plus the remainder.
     const chunkAdded = parsed.value.chunks.reduce(
       (sum, chunk) => sum + chunk.loc.added,
@@ -719,11 +669,7 @@ describe("buildBriefViewModel, unattributed", () => {
       return;
     }
     const emptyModel = buildBriefViewModel(withEmpty.value);
-    expect(emptyModel.unattributed).toEqual({
-      files: [],
-      added: 0,
-      deleted: 0,
-    });
+    expect(emptyModel.unattributed).toEqual({ added: 0, deleted: 0 });
     expect(emptyModel.groups.every(isAttributedGroupView)).toBe(true);
 
     const absent = parseBriefBody(twoGroupBrief());
@@ -762,7 +708,6 @@ describe("buildBriefViewModel, remainder group", () => {
     const model = buildBriefViewModel(brief);
     const remainder = model.groups[2];
     expect(remainder?.kind).toBe(GroupViewKinds.UNATTRIBUTED_REMAINDER);
-    expect(remainder?.readingOrderStep).toBeUndefined();
     expect(remainder?.index).toBe(2);
     expect(remainder?.chunks.map((chunk) => chunk.id)).toEqual(["u-7e7f21ef"]);
     expect(model.chunkToGroup.get("u-7e7f21ef")).toBe(
@@ -773,7 +718,7 @@ describe("buildBriefViewModel, remainder group", () => {
     ]);
   });
 
-  it("places the remainder at step N+1 after a valid reading order", () => {
+  it("places the remainder last after a valid reading order", () => {
     const parsed = parseBriefBody({
       ...twoGroupBrief([
         { groupId: "g2", why: "establishes the schema the rest builds on" },
@@ -797,9 +742,6 @@ describe("buildBriefViewModel, remainder group", () => {
       "g2",
       "g1",
       GroupViewKinds.UNATTRIBUTED_REMAINDER,
-    ]);
-    expect(model.groups.map((group) => group.readingOrderStep)).toEqual([
-      1, 2, 3,
     ]);
     expect(
       model.groups.map((group) =>

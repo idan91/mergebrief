@@ -32,7 +32,6 @@ import {
 import { MIGRATIONS, migrateThrough } from "./migrate-through";
 import { insertOldBrief, readOldBrief } from "./old-brief";
 
-const SAVED_ITEM_WRITER_VERSION = 2;
 const REVISION = { baseSha: "base", headSha: "head", headIndex: 1 };
 const PLACEMENT = {
   revision: REVISION,
@@ -127,7 +126,6 @@ async function upgradeOrdinaryReview() {
   expect(await readOldBrief(db, stored.headSha)).toEqual(stored);
   expect(await sessions.get(key)).toEqual(session);
 
-  const writer = { ...key, savedItemWriterVersion: SAVED_ITEM_WRITER_VERSION };
   const { id: sessionId, installationId } = session.session;
   for (const { id, version, body } of OLD_ITEMS) {
     const text = body === undefined ? null : JSON.stringify(body);
@@ -139,9 +137,9 @@ async function upgradeOrdinaryReview() {
   }
 
   await migrate(db, { migrationsFolder: MIGRATIONS });
-  expect(await sessions.get(writer)).toEqual(session);
+  expect(await sessions.get(key)).toEqual(session);
   const late = { id: "cleared", original: PLACEMENT };
-  expect(await sessions.setSavedItem(writer, late)).toMatchObject({
+  expect(await sessions.setSavedItem(key, late)).toMatchObject({
     ok: false,
     error: { code: "saved-item-conflict" },
   });
@@ -150,7 +148,7 @@ async function upgradeOrdinaryReview() {
     client,
     handle,
     ctx,
-    writer,
+    writer: key,
     draftId,
     stored,
   };
@@ -176,19 +174,13 @@ async function dispatchReview(
   }));
   expect.assert(preview.ok);
   const { previewId } = preview.value;
-  const incapable = { ...writer, savedItemWriterVersion: 0 };
-  expect(await attempts.claim(incapable, previewId)).toMatchObject({
-    ok: false,
-    error: { code: "saved-item-incompatible" },
-  });
-
   const reserved = await attempts.claim(writer, previewId);
   expect.assert(reserved.ok && "claim" in reserved.value);
   const { claim } = reserved.value.claim;
   expect(await attempts.pending(writer, claim, REMOTE)).toBe(true);
   const outgoing = { body: CONTENT.body, comments: "[]" };
   expect(await attempts.dispatch(writer, claim, outgoing)).toBe(true);
-  return { claim, previewId, incapable };
+  return { claim, previewId };
 }
 
 it(
@@ -198,10 +190,7 @@ it(
     const { data, client, handle, ctx, writer, draftId, stored } =
       await upgradeOrdinaryReview();
     const attempts = createReviewAttempts(handle, ctx);
-    const { claim, previewId, incapable } = await dispatchReview(
-      attempts,
-      writer,
-    );
+    const { claim, previewId } = await dispatchReview(attempts, writer);
     await client.close();
 
     const reopened = await PGlite.create(data);
@@ -217,10 +206,8 @@ it(
     });
 
     const held = { ok: false, error: { code: "draft-publish-in-doubt" } };
-    expect(await sessions.releaseClaim(incapable, { claim })).toMatchObject(
-      held,
-    );
-    expect(await sessions.deleteDraft(incapable, draftId)).toMatchObject(held);
+    expect(await sessions.releaseClaim(writer, { claim })).toMatchObject(held);
+    expect(await sessions.deleteDraft(writer, draftId)).toMatchObject(held);
     expect(
       await sessions.setChunkRead(writer, { chunkId: "save", read: true }),
     ).toMatchObject({ ok: true });

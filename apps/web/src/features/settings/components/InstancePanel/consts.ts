@@ -12,7 +12,6 @@ export const MINUTES_PER_HOUR = 60;
 
 export const SPEND_HEADING_ID = "spend-heading";
 
-/** Every Instance sub-tab, in tab order, and the rows each one shows. */
 export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   {
     id: InstanceSectionIds.OVERVIEW,
@@ -151,7 +150,6 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   },
 ];
 
-/** Each key's row label. */
 export const KEY_LABELS: Readonly<Record<InstanceConfigKey, TranslationKey>> = {
   [InstanceConfigKeys.DAILY_CAP]: "instance.key.dailyCap",
   [InstanceConfigKeys.UPDATE_CHECK]: "instance.key.updateCheck",
@@ -202,34 +200,12 @@ export const KEY_LABELS: Readonly<Record<InstanceConfigKey, TranslationKey>> = {
   [InstanceConfigKeys.AUDIT_PRIVATE_WRITES]: "instance.key.auditPrivateWrites",
 };
 
-/** The list keys whose every item is a whole entry, shown one to a line. */
-export const LINE_LIST_KEYS: ReadonlySet<InstanceConfigKey> = new Set([
-  InstanceConfigKeys.TRIGGER_CONDITIONS,
-]);
-
 /** What a key with no value means, where it means more than "not set". */
 export const UNSET_LABELS: Readonly<
   Partial<Record<InstanceConfigKey, TranslationKey>>
 > = {
   [InstanceConfigKeys.MODEL]: "instance.value.builtIn",
   [InstanceConfigKeys.EFFORT]: "instance.value.builtIn",
-  [InstanceConfigKeys.FULL_REGENERATION]: "instance.value.builtIn",
   [InstanceConfigKeys.BASE_URL]: "instance.value.providerAddress",
-  [InstanceConfigKeys.HARD_TIMEOUT]: "instance.value.builtIn",
-  [InstanceConfigKeys.INACTIVITY_TIMEOUT]: "instance.value.builtIn",
-  [InstanceConfigKeys.KILL_GRACE]: "instance.value.builtIn",
-  [InstanceConfigKeys.DETAIL_CONCURRENCY]: "instance.value.builtIn",
-  [InstanceConfigKeys.HUGE_SPAN_RATIO]: "instance.value.builtIn",
-  [InstanceConfigKeys.REVISION_NARRATIVE]: "instance.value.builtIn",
-  [InstanceConfigKeys.FORCE_MULTI_CALL]: "instance.value.builtIn",
-  [InstanceConfigKeys.TRIGGER_CONDITIONS]: "instance.value.none",
-  [InstanceConfigKeys.DRAFT_DEBOUNCE]: "instance.value.noWait",
-  [InstanceConfigKeys.NOTION_TOKEN]: "instance.value.notSetUp",
-  [InstanceConfigKeys.JIRA_TOKEN]: "instance.value.notSetUp",
-  [InstanceConfigKeys.JIRA_EMAIL]: "instance.value.notSetUp",
-  [InstanceConfigKeys.JIRA_SITE]: "instance.value.notSetUp",
-  [InstanceConfigKeys.JIRA_LINK_HOSTS]: "instance.value.none",
   [InstanceConfigKeys.LINK_FETCH_HOSTS]: "instance.value.none",
-  [InstanceConfigKeys.PULL_REQUEST_RETENTION]: "instance.value.forever",
-  [InstanceConfigKeys.AUDIT_RETENTION]: "instance.value.forever",
 };

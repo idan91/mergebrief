@@ -5,12 +5,8 @@
     @include mixins.hit-area;
 
     display: inline;
-    margin: 0;
-    padding: 0;
     border: 0;
     background: none;
-    color: inherit;
-    font: inherit;
     text-align: start;
     text-decoration: underline dotted var(--color-text-2) 1px;
     text-underline-offset: 4px;

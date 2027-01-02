@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
-import { Controls } from ".";
+import { Controls, type ControlsProps } from ".";
 import type { FilterView, HeldViewChoice } from "./types";
 
 afterEach(() => {
@@ -45,6 +45,26 @@ function makeFilter(id: string, name: string): FilterView {
   };
 }
 
+function TestControls(props: Partial<ControlsProps>) {
+  return (
+    <Controls
+      changedCount={0}
+      heldView={HELD_VIEW}
+      filters={[makeFilter("review", "Review")]}
+      layout={makeFilter("layout", "View")}
+      direction={makeFilter("direction", "Order")}
+      sort={makeFilter("sort", "Sort")}
+      searchTextOverride={NO_OVERRIDE}
+      searchText=""
+      total={0}
+      onClear={vi.fn()}
+      onDropPendingSearch={vi.fn()}
+      onSearch={vi.fn()}
+      {...props}
+    />
+  );
+}
+
 async function openPanel(name: string): Promise<HTMLElement> {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
@@ -54,22 +74,7 @@ async function openPanel(name: string): Promise<HTMLElement> {
 
 describe("Controls", () => {
   it("View and Sort open from their end corner, a filter from its start", async () => {
-    render(
-      <Controls
-        changedCount={0}
-        heldView={HELD_VIEW}
-        filters={[makeFilter("review", "Review")]}
-        layout={makeFilter("layout", "View")}
-        direction={makeFilter("direction", "Order")}
-        sort={makeFilter("sort", "Sort")}
-        searchTextOverride={NO_OVERRIDE}
-        searchText=""
-        total={0}
-        onClear={vi.fn()}
-        onDropPendingSearch={vi.fn()}
-        onSearch={vi.fn()}
-      />,
-    );
+    render(<TestControls />);
 
     expect((await openPanel("Sort")).style.transformOrigin).toBe("top right");
     await act(async () => {
@@ -88,22 +93,11 @@ describe("Controls", () => {
 
   it("keeps the common filters out and folds the rest under More filters", async () => {
     render(
-      <Controls
-        changedCount={0}
-        heldView={HELD_VIEW}
+      <TestControls
         filters={[
           makeFilter("review", "Review"),
           { ...makeFilter("author", "Author"), underMore: true },
         ]}
-        layout={makeFilter("layout", "View")}
-        direction={makeFilter("direction", "Order")}
-        sort={makeFilter("sort", "Sort")}
-        searchTextOverride={NO_OVERRIDE}
-        searchText=""
-        total={0}
-        onClear={vi.fn()}
-        onDropPendingSearch={vi.fn()}
-        onSearch={vi.fn()}
       />,
     );
 
@@ -115,9 +109,8 @@ describe("Controls", () => {
 
   it("counts the filters in use on More filters", () => {
     render(
-      <Controls
+      <TestControls
         changedCount={1}
-        heldView={HELD_VIEW}
         filters={[
           {
             ...makeFilter("author", "Author"),
@@ -126,15 +119,6 @@ describe("Controls", () => {
           },
           { ...makeFilter("list", "List"), underMore: true },
         ]}
-        layout={makeFilter("layout", "View")}
-        direction={makeFilter("direction", "Order")}
-        sort={makeFilter("sort", "Sort")}
-        searchTextOverride={NO_OVERRIDE}
-        searchText=""
-        total={0}
-        onClear={vi.fn()}
-        onDropPendingSearch={vi.fn()}
-        onSearch={vi.fn()}
       />,
     );
 
@@ -146,19 +130,11 @@ describe("Controls", () => {
   it("search text is not counted on the collapsed Filters button", () => {
     setMediaQueryMatches("(width < 760px)", true);
     render(
-      <Controls
+      <TestControls
         changedCount={2}
-        heldView={HELD_VIEW}
         filters={[{ ...makeFilter("review", "Review"), changed: true }]}
-        layout={makeFilter("layout", "View")}
-        direction={makeFilter("direction", "Order")}
-        sort={makeFilter("sort", "Sort")}
-        searchTextOverride={NO_OVERRIDE}
         searchText="anchor"
         total={3}
-        onClear={vi.fn()}
-        onDropPendingSearch={vi.fn()}
-        onSearch={vi.fn()}
       />,
     );
 
@@ -169,22 +145,7 @@ describe("Controls", () => {
 
   it("the Held view is a named radio group with its count, on one tab stop", async () => {
     const onChoose = vi.fn();
-    render(
-      <Controls
-        changedCount={0}
-        heldView={{ ...HELD_VIEW, onChoose }}
-        filters={[makeFilter("review", "Review")]}
-        layout={makeFilter("layout", "View")}
-        direction={makeFilter("direction", "Order")}
-        sort={makeFilter("sort", "Sort")}
-        searchTextOverride={NO_OVERRIDE}
-        searchText=""
-        total={0}
-        onClear={vi.fn()}
-        onDropPendingSearch={vi.fn()}
-        onSearch={vi.fn()}
-      />,
-    );
+    render(<TestControls heldView={{ ...HELD_VIEW, onChoose }} />);
 
     const group = screen.getByRole("group", { name: "Show" });
     const all = within(group).getByRole("radio", { name: "All" });
@@ -198,51 +159,22 @@ describe("Controls", () => {
 
   it("hides the Held view while nothing is held", () => {
     render(
-      <Controls
-        changedCount={0}
-        heldView={{ ...HELD_VIEW, count: 0, offered: false }}
-        filters={[makeFilter("review", "Review")]}
-        layout={makeFilter("layout", "View")}
-        direction={makeFilter("direction", "Order")}
-        sort={makeFilter("sort", "Sort")}
-        searchTextOverride={NO_OVERRIDE}
-        searchText=""
-        total={0}
-        onClear={vi.fn()}
-        onDropPendingSearch={vi.fn()}
-        onSearch={vi.fn()}
-      />,
+      <TestControls heldView={{ ...HELD_VIEW, count: 0, offered: false }} />,
     );
 
     expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
   });
 
   it("keeps focus on the Held view when a poll empties it", () => {
-    function renderControls(heldView: HeldViewChoice) {
-      return (
-        <Controls
-          changedCount={0}
-          heldView={heldView}
-          filters={[makeFilter("review", "Review")]}
-          layout={makeFilter("layout", "View")}
-          direction={makeFilter("direction", "Order")}
-          sort={makeFilter("sort", "Sort")}
-          searchTextOverride={NO_OVERRIDE}
-          searchText=""
-          total={0}
-          onClear={vi.fn()}
-          onDropPendingSearch={vi.fn()}
-          onSearch={vi.fn()}
-        />
-      );
-    }
-    const { rerender } = render(renderControls(HELD_VIEW));
+    const { rerender } = render(<TestControls />);
     const all = screen.getByRole("radio", { name: "All" });
     act(() => {
       all.focus();
     });
 
-    rerender(renderControls({ ...HELD_VIEW, count: 0, offered: false }));
+    rerender(
+      <TestControls heldView={{ ...HELD_VIEW, count: 0, offered: false }} />,
+    );
 
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).toBe(all);
@@ -251,19 +183,11 @@ describe("Controls", () => {
   it("the Held view stays out of the collapsed count, as search text does", () => {
     setMediaQueryMatches("(width < 760px)", true);
     render(
-      <Controls
+      <TestControls
         changedCount={2}
         heldView={{ ...HELD_VIEW, value: "held" }}
         filters={[{ ...makeFilter("review", "Review"), changed: true }]}
-        layout={makeFilter("layout", "View")}
-        direction={makeFilter("direction", "Order")}
-        sort={makeFilter("sort", "Sort")}
-        searchTextOverride={NO_OVERRIDE}
-        searchText=""
         total={3}
-        onClear={vi.fn()}
-        onDropPendingSearch={vi.fn()}
-        onSearch={vi.fn()}
       />,
     );
 

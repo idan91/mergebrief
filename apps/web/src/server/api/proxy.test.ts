@@ -1,13 +1,12 @@
 // The proxy is the whole `/api/*` surface once the API runs as its own
 // process, so these drive the real thing against a recording HTTP server: what
-// arrives upstream, and what comes back, is what a caller would have seen from
-// the in-process app.
+// arrives upstream, and what comes back.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildPath } from "@web/data/request";
 import { ProductActionIds, ProductOperations, ProductQueryIds } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiUnavailable, requestApi, type ApiTransportDeps } from "./proxy";
+import { requestApi, type ApiTransportDeps } from "./proxy";
 
 interface Recorded {
   method: string;
@@ -134,20 +133,27 @@ describe("requestApi", () => {
   });
 
   it("drops hop-by-hop headers and addresses the internal origin", async () => {
+    const send = vi.fn(globalThis.fetch);
     await requestApi(
       new Request("https://public.example/api/pulls", {
         headers: {
           cookie: "__Host-mergebrief_session=abc",
-          connection: "keep-alive",
+          host: "public.example",
+          "proxy-authorization": "Basic c2VjcmV0",
+          te: "trailers",
           "accept-encoding": "gzip",
         },
       }),
-      transportFor(upstream.origin),
+      { ...transportFor(upstream.origin), fetch: send },
     );
     const headers = upstream.recorded[0]?.headers ?? {};
     expect(headers["cookie"]).toBe("__Host-mergebrief_session=abc");
     expect(headers["accept-encoding"]).toBe("identity");
-    expect(headers["host"]).toBe(upstream.origin.replace("http://", ""));
+    expect(headers["proxy-authorization"]).toBeUndefined();
+    expect(headers["te"]).toBeUndefined();
+    // fetch writes its own host, so only the headers handed to it can show one.
+    const sent = new Headers(send.mock.calls[0]?.[1]?.headers);
+    expect(sent.get("host")).toBeNull();
   });
 
   it("drops the caller address headers a client can set", async () => {
@@ -304,9 +310,8 @@ describe("requestApi", () => {
       deps,
     );
     expect(response.status).toBe(503);
-    const body = await response.text();
-    expect(body).toBe(JSON.stringify({ error: "service unavailable" }));
-    expect(body).not.toContain("127.0.0.1");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "service unavailable" });
     expect(deps.logger.error).toHaveBeenCalledTimes(1);
     upstream = await startUpstream();
   });
@@ -468,13 +473,5 @@ describe("requestApi", () => {
     expect(response.status).toBe(499);
     // At most the one attempt: an aborted mutation is never sent twice.
     expect(upstream.recorded.length).toBeLessThanOrEqual(1);
-  });
-});
-
-describe("apiUnavailable", () => {
-  it("answers a no-store body that names no internal detail", async () => {
-    const response = apiUnavailable(503);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ error: "service unavailable" });
   });
 });

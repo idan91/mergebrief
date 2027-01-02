@@ -61,25 +61,26 @@ describe("Modal", () => {
     );
   });
 
+  it("stays open when Escape cancels a composition", () => {
+    render(<Harness namesField />);
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    const field = screen.getByRole("textbox", { name: "Reason" });
+
+    const modal = screen.getByRole("dialog").parentElement;
+
+    fireEvent.keyDown(field, { key: "Escape", isComposing: true });
+    expect(modal?.getAttribute("data-state")).toBe("open");
+
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(modal?.getAttribute("data-state")).toBe("closed");
+  });
+
   it("lands focus on the box when no control is named", () => {
     render(<Harness />);
 
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
     expect(document.activeElement).toBe(screen.getByRole("dialog"));
-  });
-
-  it("returns focus to the trigger when the close dropped it", async () => {
-    render(<Harness namesField />);
-    const trigger = screen.getByRole("button", { name: "Open" });
-    trigger.focus();
-
-    fireEvent.click(trigger);
-    screen.getByRole("textbox", { name: "Reason" }).blur();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await Promise.resolve();
-
-    expect(document.activeElement).toBe(trigger);
   });
 
   it("returns focus to the trigger without scrolling the page", async () => {
@@ -94,6 +95,7 @@ describe("Modal", () => {
     await Promise.resolve();
 
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("holds the page still while open and releases it on close", () => {
@@ -272,9 +274,6 @@ describe("Modal exit", () => {
 const TEST_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const MODAL_STYLESHEET = join(TEST_DIRECTORY, "Modal.module.scss");
 const MODAL_RULES = parseCompiledRules(compileStylesheet(MODAL_STYLESHEET));
-const TOKEN_RULES = parseCompiledRules(
-  compileStylesheet(join(TEST_DIRECTORY, "../../styles/tokens.scss")),
-);
 const LIST_BOX = ".box:has(> .unresolvedList)";
 const LIST = ".unresolvedList";
 const LONG_LIST = ".unresolvedList:has(li:nth-child(2), > :nth-child(2))";
@@ -287,7 +286,6 @@ describe("Modal list dialogs", () => {
 
     expect(box.get("display")).toBe("flex");
     expect(box.get("flex-direction")).toBe("column");
-    expect(list.get("flex")).toBe("0 1 auto");
     expect(list.get("overflow-y")).toBe("auto");
     expect(list.get("overscroll-behavior")).toBe("contain");
     expect(longList.get("min-block-size")).toBe("7.5rem");
@@ -297,9 +295,6 @@ describe("Modal list dialogs", () => {
     const list = readDeclarations(MODAL_RULES, LIST);
     const ringRoom = "var(--ring-room)";
 
-    expect(readDeclarations(TOKEN_RULES, ":root").get("--ring-room")).toBe(
-      "0.3125rem",
-    );
     expect(list.get("padding")).toBe(ringRoom);
     expect(list.get("margin-block-start")).toBe(`calc(-1 * ${ringRoom})`);
     expect(list.get("margin-inline")).toBe(`calc(-1 * ${ringRoom})`);

@@ -22,12 +22,12 @@ import {
   type Effort,
   type Provider,
 } from "types/generator-config";
-import { extractConfigFlag } from "../src/cli/config";
+import { extractPathFlag } from "../src/cli/config";
+import { loadEnv } from "../src/cli/start-up";
 import {
+  applyBaseline,
   BaselineModes,
-  loadBaseline,
   preflightBaselineKeys,
-  saveBaseline,
   type BaselineMode,
 } from "./baseline";
 import { checkBaseBriefsRecorded, recordBaseBrief } from "./base-brief";
@@ -67,7 +67,6 @@ import { withUsageSink } from "./usageSink";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CASES_DIR = join(here, "cases");
-/** Revision-pair source, one pair = TWO generations per run. */
 const PAIRS_DIR = join(here, "pair-cases");
 const OUT_DIR = "out";
 /** The generator the committed baselines are keyed to. */
@@ -335,13 +334,13 @@ function readRecordConflict(args: EvalArgs): string | undefined {
 }
 
 export function parseEvalArgs(argv: string[]): Result<EvalArgs, string> {
-  const flagged = extractConfigFlag(argv);
+  const flagged = extractPathFlag(argv, "--config");
   if (!flagged) {
     return { ok: false, error: "--config needs a path value" };
   }
   const rest = [...flagged.rest];
   const args: EvalArgs = {
-    configPath: flagged.configPath,
+    configPath: flagged.path,
     runs: DEFAULT_RUNS,
     rebaseline: false,
     noBaseline: false,
@@ -413,10 +412,6 @@ export interface CaseSets {
   pairs: PairCase[];
 }
 
-function compareCaseIds(left: { id: string }, right: { id: string }): number {
-  return left.id.localeCompare(right.id);
-}
-
 export async function loadCaseSets(
   dirs: CaseSetDirs,
 ): Promise<Result<CaseSets, string>> {
@@ -431,19 +426,8 @@ export async function loadCaseSets(
 
   return {
     ok: true,
-    value: {
-      singles: cases.value.toSorted(compareCaseIds),
-      pairs: pairs.value.toSorted(compareCaseIds),
-    },
+    value: { singles: cases.value, pairs: pairs.value },
   };
-}
-
-function loadEnv(): void {
-  try {
-    process.loadEnvFile(".env");
-  } catch {
-    // no .env file, the key may still be set in the ambient environment
-  }
 }
 
 export interface BuiltGenerator {
@@ -527,35 +511,25 @@ async function evaluateCase(
   const scored = scoreRuns(
     evalCase.properties,
     result.briefs,
+    result.runNumbers,
     parseChangedRanges(fixture.pr.diff),
   );
-  const baselinePath = join(evalCase.dir, "baseline.json");
-  let baseline: CaseOutcome["baseline"] = null;
-  let rebaselined = false;
-  if (baselineMode === BaselineModes.COMPARE) {
-    const loaded = loadBaseline(baselinePath, key);
-    if (!loaded.ok) {
-      return loaded;
-    }
-    baseline = loaded.value;
-  } else if (baselineMode === BaselineModes.REBASELINE) {
-    if (result.generationFailures > 0) {
-      progress(
-        `  ${evalCase.id}: NOT rebaselining — ${result.generationFailures} generation failures`,
-      );
-    } else {
-      saveBaseline(baselinePath, {
-        key,
-        runs: result.briefs.length,
-        properties: Object.fromEntries(
-          [...scored.scores.entries()].map(([id, score]) => [id, score.passes]),
-        ),
-      });
-      rebaselined = true;
-      progress(`  ${evalCase.id}: baseline written (${key})`);
-    }
+  const applied = applyBaseline(
+    baselineMode,
+    evalCase,
+    {
+      key,
+      runs: result.briefs.length,
+      failureMessages: result.failureMessages,
+      scores: scored.scores,
+    },
+    progress,
+  );
+  if (!applied.ok) {
+    return applied;
   }
-  // NONE: characterization, scores report with no comparison.
+
+  const { baseline, rebaselined } = applied.value;
   return {
     ok: true,
     value: {
@@ -649,8 +623,7 @@ function announceRun(
   pairMode: PairRunMode,
   key: string,
 ): void {
-  // Invocation size IS the spend control. A pair case costs up to four
-  // generations per run (base, anchored revision, narrative, delta).
+  // Invocation size IS the spend control.
   const pairGenerations = pairCases.reduce(
     (sum, pairCase) => sum + countPairGenerations(pairCase, pairMode),
     0,

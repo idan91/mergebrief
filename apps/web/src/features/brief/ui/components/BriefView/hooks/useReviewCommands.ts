@@ -6,7 +6,6 @@ import {
   useUnplacedDrafts,
 } from "@web/features/review/session";
 import type { UnresolvedItem } from "@web/features/review/utils";
-import { useLatestRef } from "@web/hooks/useLatestRef";
 import type { ReviewPosture } from "../../../hooks/useReviewPosture";
 import {
   POST_COMMENT_COPY_KEYS,
@@ -28,12 +27,11 @@ import { deriveComposerDisabledReason } from "../utils";
 export function useReviewCommands(
   input: UseReviewCommandsInput,
 ): ReviewCommands {
-  const { t, viewStore, session, flow } = input;
+  const { viewStore, session, flow } = input;
   const { postingDisabledReason, announce } = flow;
 
   const inFlight = useInFlightDraftPosts();
   const submitFlow = useSubmitFlow(input, inFlight);
-  const liveSubmit = submitFlow.available;
   const { postDraftComment, posture } = useOwnDraftPosture(
     input,
     inFlight,
@@ -51,14 +49,9 @@ export function useReviewCommands(
       announce(postingDisabledReason);
       return;
     }
-    if (liveSubmit) {
-      if (preview) {
-        submitFlow.submit(preview);
-      }
-      return;
+    if (preview) {
+      submitFlow.submit(preview);
     }
-    setSubmitOpen(false);
-    announce(t("brief.screen.mockupSubmit"));
   };
   const jumpToSubmitItem = (item: Pick<UnresolvedItem, "targetId">) => {
     if (item.targetId === "") {
@@ -71,7 +64,6 @@ export function useReviewCommands(
 
   return {
     submitFlow,
-    liveSubmit,
     markReady,
     intentBarRef,
     showIntentBar,
@@ -206,21 +198,19 @@ function useMarkReadyWiring(
     }
   }, []);
   const { exitToStoryView, scrollToTarget } = session;
-  const showIntentBar = useCallback(
-    (focus = false) => {
-      exitToStoryView();
-      if (intentBar.current) {
-        intentBar.current.expand();
-      } else {
-        expandOnMount.current = true;
-      }
-      scrollToTarget(
-        { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
-        { motion: ScrollMotions.SMOOTH, history: ScrollHistories.PUSH, focus },
-      );
-    },
-    [exitToStoryView, scrollToTarget],
-  );
+
+  function showIntentBar(focus = false): void {
+    exitToStoryView();
+    if (intentBar.current) {
+      intentBar.current.expand();
+    } else {
+      expandOnMount.current = true;
+    }
+    scrollToTarget(
+      { kind: ScrollTargetKinds.SECTION, sectionId: INTENT_BAR_ID },
+      { motion: ScrollMotions.SMOOTH, history: ScrollHistories.PUSH, focus },
+    );
+  }
 
   const markReady = useMarkReadyFlow({
     action: props.review?.ownDraft?.markReady,
@@ -245,14 +235,13 @@ function useMarkReadyWiring(
 function useViewedShortcut({ t, session, flow }: UseReviewCommandsInput) {
   const { writesDisabledReason, announce } = flow;
   const reviewedChunks = useReviewSession((state) => state.reviewedChunks);
-  const reviewedChunksRef = useLatestRef(reviewedChunks);
 
   return (chunkId: string) => {
     if (writesDisabledReason !== undefined) {
       announce(writesDisabledReason);
       return;
     }
-    const wasViewed = reviewedChunksRef.current.has(chunkId);
+    const wasViewed = reviewedChunks.has(chunkId);
     session.markReviewed(chunkId);
     announce(
       wasViewed

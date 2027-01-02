@@ -34,8 +34,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // The diff's facts while it loads: one line of the count's own type, so
-  // the controls beside it stand where they will.
   .pendingFacts {
     flex: 1 1 0;
     min-inline-size: 0;
@@ -49,11 +47,7 @@
     font-size: var(--font-size-3);
   }
 
-  // Shortens only once the folder has given all it has: its basis is its
-  // own text, and the folder's is nothing.
   .count {
-    flex: 0 1 auto;
-    min-inline-size: 0;
     overflow: hidden;
     color: var(--color-text-1);
     font-size: var(--font-size-3);
@@ -75,8 +69,6 @@
     }
   }
 
-  // Grows from nothing to its own text, so it takes only what the count and
-  // the line counts leave and is the first to shorten.
   .root {
     flex: 1 1 0;
     min-inline-size: 0;

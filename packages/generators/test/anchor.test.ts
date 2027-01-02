@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 import { AnchorStates, FreshRestartReasons } from "types/generations";
 import { AnchorSchema } from "../src/contract/generation";
 
-/**
- * The anchor origin stamp: every brief records whether it was
- * generated anchored to a previous brief, as a fresh restart (with a reason),
- * or with no anchor at all (first generation).
- */
-
 describe("AnchorSchema", () => {
   it("parses the three states", () => {
     expect(

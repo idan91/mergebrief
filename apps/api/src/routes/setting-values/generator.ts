@@ -11,14 +11,14 @@ import {
 import type { Handler } from "hono";
 import { HttpStatuses } from "types/http";
 import type { AuthzEnv } from "../../access/types";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
-import { NO_STORE } from "./consts";
 import {
   findGeneratorRefusal,
   shapeGeneratorChoice,
 } from "./logic/generator-checks";
 import { resolveGeneratorRefusalError } from "./logic/wire-failures";
-import { readBody, readCurrentReading, saveValue } from "./save-value";
+import { readBody, saveValue } from "./save-value";
 import { generatorChoiceSchema } from "./schemas";
 import type { RouteContext, ValueSave } from "./types";
 
@@ -40,7 +40,7 @@ export function createSaveGeneratorHandler(
     }
 
     const next = shapeGeneratorChoice(input.data);
-    const current = await readCurrentReading(route.store);
+    const current = await route.store.read();
     const stored = readGeneratorSettings(current.settings);
     const inEffect = shapeGeneratorChoice(stored.values);
     // The model id is provider text, never a ledger token, so the audit row

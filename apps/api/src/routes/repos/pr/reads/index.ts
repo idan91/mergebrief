@@ -1,8 +1,3 @@
-// The reviewer read API, behind the pr subtree's shared gate: PR meta, the
-// stored artifacts (brief / brief-context / brief-layout / marks / delta /
-// narrative), and
-// the LIVE reads (span diff, file range, stack) on the viewer's binding,
-// cached per session and NEVER persisted.
 import {
   DIFF_MODE_HEADER,
   ProductQueryIds,
@@ -27,6 +22,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE, SERIALIZED_JSON } from "../../../../response-headers";
 import { NotFound } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
 import type { LiveFactsReader } from "../../../live-read/types";
@@ -42,7 +38,7 @@ import {
 import {
   resolveDiffError,
   resolveFileRangeError,
-  resolveStackError,
+  resolveLiveReadError,
 } from "./logic/wire-failures";
 import {
   readBrief,
@@ -83,20 +79,12 @@ import type {
 } from "./types";
 import { parseQuery } from "./utils";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
-
 const PLAIN_TEXT = {
   "content-type": "text/plain; charset=utf-8",
   "cache-control": "no-store",
 } as const;
 
 const FILE_RANGE_KEYS = ["ref", "path", "from", "to"] as const;
-
-/** A stored body is ALREADY JSON: served verbatim, never re-serialized. */
-const STORED_JSON = {
-  "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store",
-} as const;
 
 type ArtifactOperation<Query> = (
   handle: AppDatabase,
@@ -118,7 +106,7 @@ function createArtifactHandler<Schema extends z.ZodType>(
       throw new NotFound();
     }
 
-    return c.body(read.value, HttpStatuses.OK, STORED_JSON);
+    return c.body(read.value, HttpStatuses.OK, SERIALIZED_JSON);
   };
 }
 
@@ -146,7 +134,7 @@ function createReadBriefHandler(
     if (warmRequested && diffQuery.success) {
       void warmDiff(diffReads, access, diffQuery.data, c.get("logger"));
     }
-    return c.body(read.value, HttpStatuses.OK, STORED_JSON);
+    return c.body(read.value, HttpStatuses.OK, SERIALIZED_JSON);
   };
 }
 
@@ -247,7 +235,7 @@ function createReadStackHandler(
     };
     const read = await readStack(stackDeps, c.get("pullRequestAccess"));
     if (!read.ok) {
-      throw resolveStackError(read.error);
+      throw resolveLiveReadError(read.error);
     }
 
     return c.json(read.value, HttpStatuses.OK, NO_STORE);
@@ -262,9 +250,7 @@ function createDiffReads(handle: AppDatabase, log: Logger): ReadDiffDeps {
   return {
     spanKeys: createSpanKeyReader(handle),
     spanRunner: createSpanThread({ log }).runner,
-    // key `${sessionHash}:${repoId}:${prNumber}:${base}:${head}` → cached diff.
     diffCache: createSpanDiffCache(SPAN_DIFF_CACHE_LIMITS),
-    // Same keys, for diffs past the small cache's entry cap.
     largeDiffCache: createLargeDiffCache(LARGE_DIFF_CACHE_LIMITS),
     diffFetches: new Map(),
   };
@@ -279,8 +265,6 @@ function declareLiveReads(
   deps: AuthRouteDeps,
   diffReads: ReadDiffDeps,
 ): void {
-  // key `${sessionHash}:${repoId}:${ref}:${path}` → the SPLIT blob, so the
-  // second edge of one file costs neither a GitHub call nor a re-split.
   const fileCache = createTtlCache<readonly string[]>(
     FILE_BLOB_CACHE_MAX_ENTRIES,
     {
@@ -288,7 +272,6 @@ function declareLiveReads(
       measureBytes: measureHeldLineBytes,
     },
   );
-  // key `${sessionHash}:${repoId}` → the repo's open PRs, one list per stack walk.
   const openPullsCache = createTtlCache<readonly OpenPullRequest[]>(
     OPEN_PULLS_CACHE_MAX_ENTRIES,
   );

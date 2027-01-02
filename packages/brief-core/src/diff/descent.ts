@@ -47,8 +47,6 @@ export function assignGroupIds(args: AssignGroupIdsArgs): Map<string, string> {
     files: new Set(group.files),
   }));
 
-  // Pass 1, dominant parent per generated group (merge rule): the previous
-  // group sharing the most files; ties → first previous in input order.
   const wantedParent = new Map<string, string>();
   for (const group of generated) {
     let bestId: string | undefined;
@@ -65,9 +63,6 @@ export function assignGroupIds(args: AssignGroupIdsArgs): Map<string, string> {
     }
   }
 
-  // Pass 2, dominant child per parent (split rule): among generated groups
-  // wanting the same parent, the one sharing the most files keeps the id;
-  // ties → first generated in input order.
   const parentWinner = new Map<string, string>();
   for (const parent of previousFileSets) {
     let winner: string | undefined;
@@ -87,8 +82,6 @@ export function assignGroupIds(args: AssignGroupIdsArgs): Map<string, string> {
     }
   }
 
-  // Pass 3, assign: winners inherit; everyone else mints from a counter
-  // that skips every id in play (reserved, previous, already assigned).
   const taken = new Set<string>(reservedIds);
   for (const parent of previous) {
     taken.add(parent.id);

@@ -2,6 +2,7 @@ import {
   createLabelCloseFinder,
   type TextRange,
 } from "../../generation/untrusted-text";
+import { NOT_FOUND } from "../utils";
 import {
   FENCE_OPENER,
   IMAGE_START,
@@ -11,7 +12,6 @@ import {
   DELIMITER_ROW,
   HYPHEN_RULE,
   DELIMITER_CELL,
-  NOT_FOUND,
   REFERENCE_LABEL_START,
 } from "./consts";
 import {

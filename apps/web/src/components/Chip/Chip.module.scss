@@ -21,18 +21,16 @@
       border-color var(--motion-fast),
       color var(--motion-fast);
 
-    /* Only the button branch is pressable. */
     &:is(button) {
       cursor: pointer;
 
       @include mixins.hover {
-        &:where(:not([aria-disabled="true"])):hover {
+        &:hover {
           background: color-mix(in srgb, var(--color-text-1) 11%, transparent);
         }
       }
     }
 
-    /* The active tint plus a check glyph; aria-pressed carries the state. */
     &[aria-pressed="true"] {
       border-color: var(--color-accent-edge);
       background: var(--color-accent-tint-subtle);
@@ -44,7 +42,7 @@
       color: var(--color-warning);
 
       @include mixins.hover {
-        &:is(button):where(:not([aria-disabled="true"])):hover {
+        &:is(button):hover {
           background: var(--color-warning-tint-strong);
         }
       }
@@ -54,25 +52,6 @@
       border-color: var(--color-accent-edge);
       background: var(--color-accent-tint-subtle);
       color: var(--color-accent);
-    }
-
-    &[aria-disabled="true"] {
-      cursor: default;
-
-      @include mixins.dimmed {
-        background: functions.dim(
-          color-mix(in srgb, var(--color-text-1) 7%, transparent)
-        );
-      }
-
-      &[data-tone="warning"]:focus-visible {
-        background: functions.dim(var(--color-warning-tint-medium));
-      }
-
-      &:is([data-tone="changed"], [aria-pressed="true"]):focus-visible {
-        border-color: functions.dim(var(--color-accent-edge));
-        background: functions.dim(var(--color-accent-tint-subtle));
-      }
     }
 
     &[data-variant="fact"] {

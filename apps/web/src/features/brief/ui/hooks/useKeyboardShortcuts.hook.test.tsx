@@ -3,7 +3,7 @@
 // (local path) the key is a no-op that must NOT be swallowed: the early
 // return sits before preventDefault, which the pure resolver tests cannot
 // reach.
-import { cleanup, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
@@ -33,25 +33,29 @@ function options(
   };
 }
 
-function pressC(): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", { key: "c", cancelable: true });
+function press(key: string): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", { key, cancelable: true });
   window.dispatchEvent(event);
   return event;
 }
 
-describe("useKeyboardShortcuts C dispatch", () => {
-  it("does not swallow C while no conversation jump is wired", () => {
+describe.each([
+  { key: "c", handler: "jumpToConversation" },
+  { key: "s", handler: "toggleSidebar" },
+  { key: "d", handler: "toggleDiffView" },
+])("useKeyboardShortcuts $key dispatch", ({ key, handler }) => {
+  it(`does not swallow the key while no ${handler} is wired`, () => {
     renderHook(() => useKeyboardShortcuts(options({})));
-    const event = pressC();
+    const event = press(key);
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("consumes C and jumps when the section is wired", () => {
-    const jumpToConversation = vi.fn();
-    renderHook(() => useKeyboardShortcuts(options({ jumpToConversation })));
-    const event = pressC();
+  it(`consumes the key and calls ${handler} once when wired`, () => {
+    const wired = vi.fn();
+    renderHook(() => useKeyboardShortcuts(options({ [handler]: wired })));
+    const event = press(key);
     expect(event.defaultPrevented).toBe(true);
-    expect(jumpToConversation).toHaveBeenCalledTimes(1);
+    expect(wired).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -103,12 +107,10 @@ function readShortcutsLive(): boolean {
 
 describe("useKeyboardShortcuts live mark", () => {
   afterEach(() => {
-    cleanup();
     vi.restoreAllMocks();
   });
 
   it("marks the root element only while the listener is bound", () => {
-    cleanup();
     expect(readShortcutsLive()).toBe(false);
 
     const { unmount } = renderHook(() => useKeyboardShortcuts(options({})));
@@ -131,28 +133,6 @@ describe("useKeyboardShortcuts live mark", () => {
     const boundAt = bind.mock.invocationCallOrder[keydownBind] ?? Infinity;
     const markedAt = mark.mock.invocationCallOrder[liveMark] ?? -Infinity;
     expect(markedAt).toBeGreaterThan(boundAt);
-  });
-});
-
-function pressS(): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", { key: "s", cancelable: true });
-  window.dispatchEvent(event);
-  return event;
-}
-
-describe("useKeyboardShortcuts S dispatch", () => {
-  it("does not swallow S while no sidebar toggle is wired", () => {
-    renderHook(() => useKeyboardShortcuts(options({})));
-    const event = pressS();
-    expect(event.defaultPrevented).toBe(false);
-  });
-
-  it("consumes S and toggles when the sidebar is wired", () => {
-    const toggleSidebar = vi.fn();
-    renderHook(() => useKeyboardShortcuts(options({ toggleSidebar })));
-    const event = pressS();
-    expect(event.defaultPrevented).toBe(true);
-    expect(toggleSidebar).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -211,29 +191,6 @@ describe("useKeyboardShortcuts click-input focus", () => {
     expect(jumpToChunk).toHaveBeenLastCalledWith("c3");
   });
 
-  it("keys pressed inside an open menu stand down", () => {
-    const jumpToChunk = vi.fn();
-    const toggleFocusMode = vi.fn();
-    renderHook(() =>
-      useKeyboardShortcuts(options({ jumpToChunk, toggleFocusMode })),
-    );
-    const menu = document.createElement("div");
-    menu.setAttribute("role", "menu");
-    const row = document.createElement("button");
-    row.setAttribute("role", "menuitem");
-    menu.append(row);
-    document.body.append(menu);
-    row.focus();
-    for (const key of ["j", "z"]) {
-      row.dispatchEvent(
-        new KeyboardEvent("keydown", { key, cancelable: true, bubbles: true }),
-      );
-    }
-    expect(jumpToChunk).not.toHaveBeenCalled();
-    expect(toggleFocusMode).not.toHaveBeenCalled();
-    menu.remove();
-  });
-
   it("keys from a text input still stand down", () => {
     const jumpToChunk = vi.fn();
     renderHook(() => useKeyboardShortcuts(options({ jumpToChunk })));
@@ -253,28 +210,6 @@ describe("useKeyboardShortcuts click-input focus", () => {
   });
 });
 
-function pressD(): KeyboardEvent {
-  const event = new KeyboardEvent("keydown", { key: "d", cancelable: true });
-  window.dispatchEvent(event);
-  return event;
-}
-
-describe("useKeyboardShortcuts D dispatch", () => {
-  it("does not swallow D while no diff view toggle is wired", () => {
-    renderHook(() => useKeyboardShortcuts(options({})));
-    const event = pressD();
-    expect(event.defaultPrevented).toBe(false);
-  });
-
-  it("consumes D and toggles when the diff view is wired", () => {
-    const toggleDiffView = vi.fn();
-    renderHook(() => useKeyboardShortcuts(options({ toggleDiffView })));
-    const event = pressD();
-    expect(event.defaultPrevented).toBe(true);
-    expect(toggleDiffView).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe("useKeyboardShortcuts with single-key shortcuts off", () => {
   afterEach(() => {
     writeSingleKeyShortcutsOn(true);
@@ -290,7 +225,7 @@ describe("useKeyboardShortcuts with single-key shortcuts off", () => {
       ),
     );
 
-    const letter = pressC();
+    const letter = press("c");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 
     expect(letter.defaultPrevented).toBe(false);

@@ -48,7 +48,6 @@ export function placeCondition(
   return { ...draft, mode, placements };
 }
 
-/** The draft with some of the rows' values replaced. */
 export function editValues(
   draft: TriggerConditionsDraft,
   values: Partial<ConditionValues>,
@@ -64,11 +63,11 @@ export function readSavedConditions(
   return { value, revision: view.revision };
 }
 
-/** Every draft can be sent: the faults it holds are marked on the page and keep Save off. */
+/** A draft whose size text is refused has no block to save; any other fault is marked on the page and keeps Save off. */
 export function parseConditionsDraft(
   draft: TriggerConditionsDraft,
 ): ParsedDraft<SavedConditions> {
-  return { ok: true, value: draft };
+  return holdsRefusedSize(draft) ? { ok: false } : { ok: true, value: draft };
 }
 
 /** Whether two readings save the same block; an unreadable block matches only another. */

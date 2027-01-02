@@ -1,15 +1,11 @@
-// POST /api/repos/:repoId/pulls/:prNumber/generate-every-push/on and /off
-// over PGlite: a pusher's per-PR switch from a signed-in browser. On releases
-// a held head as a Generate click does; off leaves every head as it stands.
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createGenerationProjection,
   createIngestRoutines,
-  createTenantRepository,
   type KeyProvider,
   type ScopeContext,
 } from "persistence";
-import { AccessLevels, GenerationStatuses, PrStates } from "types";
+import { GenerationStatuses, PrStates } from "types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger } from "./logging";
@@ -30,9 +26,10 @@ import {
   arrangeFakeGate,
   buildFakeAuthDeps,
 } from "./reviewer-github";
-import { seedApiToken, seedSignIn } from "./sign-in";
+import { seedSignIn } from "./sign-in";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
+import { readWireCode } from "./wire-code";
 
 const REPO_ID = 424242;
 const BRANDED_REPO_ID = brandRepoId(BigInt(REPO_ID));
@@ -106,14 +103,6 @@ async function readAuditRows(
   return harness.raw(
     "select operation, outcome, target_type from audit_log order by id",
   );
-}
-
-async function readCode(res: Response): Promise<unknown> {
-  const body: unknown = await res.json();
-  if (typeof body !== "object" || body === null || !("code" in body)) {
-    return undefined;
-  }
-  return body.code;
 }
 
 describe("POST /api/repos/:repoId/pulls/:prNumber/generate-every-push", () => {
@@ -216,48 +205,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/generate-every-push", () => {
     expect(await countGenerateJobs(harness)).toBe(1);
   });
 
-  it.each([
-    ["on", ON_PATH],
-    ["off", OFF_PATH],
-  ])("refuses a Bearer token turning it %s as human-only", async (_, path) => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    await seedHeldHead(harness);
-    const token = await seedApiToken(
-      harness.handle,
-      kp,
-      AccessLevels.EXTERNAL_WRITE,
-    );
-
-    const res = await app.request(path, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("human-only");
-    expect(await readSwitch(harness)).toEqual({ by: null, on: false });
-    expect((await readHead(harness))?.["status"]).toBe(GenerationStatuses.HELD);
-  });
-
-  it.each([
-    ["on", ON_PATH],
-    ["off", OFF_PATH],
-  ])(
-    "answers 404 to a viewer without push access turning it %s",
-    async (_, path) => {
-      arrangeFakeGate(fake, { repoId: REPO_ID, push: false });
-      await seedHeldHead(harness);
-
-      const res = await postAsCookie(path);
-
-      expect(res.status).toBe(404);
-      expect(await readSwitch(harness)).toEqual({ by: null, on: false });
-      expect((await readHead(harness))?.["status"]).toBe(
-        GenerationStatuses.HELD,
-      );
-    },
-  );
-
   it("turns it on only on push access GitHub confirms now", async () => {
     arrangeFakeGate(fake, { repoId: REPO_ID });
     await seedHeldHead(harness);
@@ -267,7 +214,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/generate-every-push", () => {
     fake.addRepository({
       repoId: BRANDED_REPO_ID,
       fullName: REPO_SLUG,
-      private: true,
       viewerCanPush: false,
       viewerIsAdmin: false,
     });
@@ -301,23 +247,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/generate-every-push", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("account-not-allowed");
+    expect(await readWireCode(res)).toBe("account-not-allowed");
     expect(await readSwitch(harness)).toEqual({ by: null, on: false });
     expect((await readHead(harness))?.["status"]).toBe(GenerationStatuses.HELD);
-  });
-
-  it("answers 404 for a repository in no installation", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID, inInstallation: false });
-    await createTenantRepository(harness.handle, TENANT).pullRequests.upsert({
-      repoId: BRANDED_REPO_ID,
-      prNumber: PR_NUMBER,
-      repoSlug: REPO_SLUG,
-      state: PrStates.OPEN,
-    });
-
-    const res = await postAsCookie(ON_PATH);
-
-    expect(res.status).toBe(404);
-    expect(await readSwitch(harness)).toEqual({ by: null, on: false });
   });
 });

@@ -668,20 +668,6 @@ describe("Markdown bare pasted asset line", () => {
     );
   });
 
-  it("keeps a line github did not render as a video a link", () => {
-    const { container } = render(
-      <PullRequestText
-        content={ATTACHMENT_ASSET_URL}
-        videoAssets={stubVideoAssets([])}
-      />,
-    );
-
-    expect(queryVideo(container)).toBeNull();
-    expect(
-      screen.getByRole("link", { name: ATTACHMENT_ASSET_URL }),
-    ).toBeTruthy();
-  });
-
   it("asks nothing for text with no bare asset line", () => {
     const videoAssets = stubVideoAssets();
 

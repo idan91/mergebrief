@@ -33,8 +33,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       white-space: pre;
     }
 
-    // Long lines wrap inside the code cell like the split halves do; the row
-    // grows and the height model's estimate corrects after first paint.
     > .code {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
@@ -94,7 +92,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
 
     &[data-line-kind="hunk"] td {
       padding-block: var(--space-2-5);
-      padding-inline: var(--space-4-5);
       background: var(--color-surface-2);
       color: var(--color-text-3);
       font-size: var(--font-size-1);
@@ -102,7 +99,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
 
     &[data-line-kind="note"] td {
       padding-block: var(--space-2-5);
-      padding-inline: var(--space-4-5);
       color: var(--color-text-3);
       font-size: var(--font-size-1);
       font-style: italic;
@@ -215,8 +211,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     color: var(--row-hue);
     opacity: 0.6;
     text-indent: 0;
-
-    // Comment anchor like the gutter.
     cursor: cell;
 
     // Copied code must be the code: the sign is a literal text node with
@@ -241,7 +235,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       // Both number cells stay in the table: comment anchoring and table
       // navigation read them.
       > .oldNumber {
-        position: relative;
         inline-size: 0;
         min-inline-size: 0;
         padding-inline: 0;
@@ -343,8 +336,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       var(--row-hue) var(--tint-strong),
       transparent
     );
-    color: inherit;
-    text-decoration: none;
   }
 
   // The fill would stack on the selection wash and take the syntax colours

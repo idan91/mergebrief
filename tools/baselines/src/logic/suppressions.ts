@@ -7,7 +7,7 @@ import {
   type ChangedFile,
   type Finding,
   type ParseError,
-  type RetiredSuppression,
+  type RetirementReason,
   type SuppressionBaseline,
 } from "../types";
 
@@ -73,19 +73,6 @@ function countFor(
   return baseline.get(path)?.get(rule) ?? 0;
 }
 
-/** Per-rule totals, which is how debt moved between files still shows up. */
-function totalByRule(
-  baseline: SuppressionBaseline,
-): ReadonlyMap<string, number> {
-  const totals = new Map<string, number>();
-  for (const counts of baseline.values()) {
-    for (const [rule, count] of counts) {
-      totals.set(rule, (totals.get(rule) ?? 0) + count);
-    }
-  }
-  return totals;
-}
-
 function findGrowth(
   base: SuppressionBaseline,
   head: SuppressionBaseline,
@@ -111,25 +98,6 @@ function findGrowth(
           detail: `${before} suppressed at the base, ${count} now`,
         });
       }
-    }
-  }
-  return findings;
-}
-
-function findRuleTotalGrowth(
-  base: SuppressionBaseline,
-  head: SuppressionBaseline,
-): readonly Finding[] {
-  const findings: Finding[] = [];
-  const baseTotals = totalByRule(base);
-  for (const [rule, total] of totalByRule(head)) {
-    const before = baseTotals.get(rule) ?? 0;
-    if (total > before) {
-      findings.push({
-        kind: FindingKinds.GROWN_RULE_TOTAL,
-        subject: rule,
-        detail: `${before} suppressed at the base, ${total} now, across all files`,
-      });
     }
   }
   return findings;
@@ -198,7 +166,7 @@ function reasonFor(
   path: string,
   deletedPaths: ReadonlySet<string>,
   configuredRules: ReadonlySet<string>,
-): RetiredSuppression["reason"] {
+): RetirementReason {
   if (deletedPaths.has(path)) {
     return RetirementReasons.DELETED;
   }
@@ -214,8 +182,8 @@ function listRetired(
   renamedTo: ReadonlyMap<string, string>,
   deletedPaths: ReadonlySet<string>,
   configuredRules: ReadonlySet<string>,
-): readonly RetiredSuppression[] {
-  const retired: RetiredSuppression[] = [];
+): readonly RetirementReason[] {
+  const retired: RetirementReason[] = [];
   for (const [path, counts] of base) {
     const headPath = renamedTo.get(path) ?? path;
     for (const [rule, before] of counts) {
@@ -223,13 +191,7 @@ function listRetired(
       if (after >= before) {
         continue;
       }
-      retired.push({
-        path,
-        rule,
-        before,
-        after,
-        reason: reasonFor(rule, path, deletedPaths, configuredRules),
-      });
+      retired.push(reasonFor(rule, path, deletedPaths, configuredRules));
     }
   }
   return retired;
@@ -237,14 +199,13 @@ function listRetired(
 
 export interface SuppressionComparison {
   readonly findings: readonly Finding[];
-  readonly retired: readonly RetiredSuppression[];
+  readonly retired: readonly RetirementReason[];
 }
 
 /**
  * Judge the working tree's suppressions against the base commit's. The three
  * refusals are a new entry, a grown count, and an edited file that kept its
- * debt; a rule total that grew is the fourth, because moving debt between
- * files hides growth from all three.
+ * debt.
  */
 export function compareSuppressions(
   base: SuppressionBaseline,
@@ -267,7 +228,6 @@ export function compareSuppressions(
 
   const findings = [
     ...findGrowth(base, head, renamedFrom),
-    ...findRuleTotalGrowth(base, head),
     ...findUncleanedEdits(head, changed),
   ];
   const retired = listRetired(

@@ -86,8 +86,6 @@ export function createAppClient(
     webhooks: {
       secret: config.webhookSecret,
     },
-    // Installation clients never retry a permanent status such as 406, the
-    // diff-too-large answer.
     Octokit: Octokit.plugin(throttleAppQueriesApart, askMintOnce).defaults({
       retry: retryOptions(),
       throttle: { enabled: false },

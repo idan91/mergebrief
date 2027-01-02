@@ -19,11 +19,6 @@ export interface SinceMarkerProps {
   openComparison?: (() => void) | undefined;
 }
 
-/**
- * Surfaces the last-review delta in the group header with Compare off.
- * Router-free by design: BriefView renders without a RouterProvider in
- * tests, so navigation arrives as an injected callback, never a router hook.
- */
 export function SinceMarker({
   changedFileCount,
   baselineShortSha,
@@ -60,7 +55,6 @@ export function SinceMarker({
         <>
           <LinkButton
             aria-description={description}
-            className={styles["deltaLink"]}
             ref={setAnchor}
             onBlur={hover.close}
             onClick={openComparison}

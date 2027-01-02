@@ -55,12 +55,7 @@ function toProviderModel(listed: { id: string }): ProviderModel {
 export function createAnthropicModelSource(
   options: ListProviderModelsOptions,
 ): ModelSource {
-  const client = createAnthropicClient({
-    apiKey: options.apiKey,
-    baseUrl: options.baseUrl,
-    fetch: options.fetch,
-    maxRetries: options.maxRetries,
-  });
+  const client = createAnthropicClient(options);
   const timeout = options.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
   return {
     list: async (): Promise<ProviderModel[]> => {

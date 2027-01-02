@@ -11,10 +11,7 @@ import {
 /**
  * Revision-narrative system prompt: a short explanation of `prevHead→head`,
  * grounded only in the incremental diff, every chunk attached to an existing
- * full-Brief change-group. Deliberately not the delta prompt renamed: no
- * reviewer checkpoint, no comments-addressed analysis, no independent grouping.
- * The Categories glossary appears as reading context only; the narrative never
- * assigns a category.
+ * full-Brief change-group.
  */
 export function buildRevisionNarrativeSystemPrompt(): string {
   return `You are writing the Revision narrative for a pull request: a short, shared explanation of what changed between the previous briefed revision and the current one.

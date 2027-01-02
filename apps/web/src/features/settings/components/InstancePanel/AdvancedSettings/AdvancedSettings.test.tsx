@@ -147,18 +147,25 @@ describe("an advanced number row", () => {
     );
   });
 
-  it("saves a timer typed in seconds as milliseconds", async () => {
-    server.knobs = { ...GENERATOR_KNOBS, ...CLI_TIMERS };
-    mountInstance(InstanceSectionIds.GENERATION);
-    await openAdvanced(7);
+  it.each([
+    { label: "Time limit", key: "hard-timeout" },
+    { label: "Silence limit", key: "inactivity-timeout" },
+    { label: "Stop grace period", key: "kill-grace" },
+  ])(
+    "saves $label typed in seconds as milliseconds",
+    async ({ label, key }) => {
+      server.knobs = { ...GENERATOR_KNOBS, ...CLI_TIMERS };
+      mountInstance(InstanceSectionIds.GENERATION);
+      await openAdvanced(7);
 
-    fireEvent.change(findField("Silence limit"), { target: { value: "1.5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.change(findField(label), { target: { value: "1.5" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await screen.findByText("Saved");
-    const [save] = listSaves(server, buildKnobPath("inactivity-timeout"));
-    expect(save?.body).toEqual({ value: 1500, readRevision: "12" });
-  });
+      await screen.findByText("Saved");
+      const [save] = listSaves(server, buildKnobPath(key));
+      expect(save?.body).toEqual({ value: 1500, readRevision: "12" });
+    },
+  );
 
   it("refuses a timer longer than a timer holds before the save", async () => {
     server.knobs = { ...GENERATOR_KNOBS, ...CLI_TIMERS };
@@ -178,8 +185,10 @@ describe("an advanced number row", () => {
     mountInstance(InstanceSectionIds.GENERATION);
     await openAdvanced(4);
 
-    expect(findField("Detail calls at once").value).toBe("");
-    expect(screen.getAllByText("Built-in default").length).toBeGreaterThan(0);
+    const field = findField("Detail calls at once");
+    const row = field.closest("form");
+    expect(field.value).toBe("");
+    expect(row?.textContent).toContain("Built-in default");
   });
 
   it("saves the default as null from Use the default", async () => {

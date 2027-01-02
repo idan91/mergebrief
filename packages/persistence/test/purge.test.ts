@@ -39,7 +39,6 @@ import {
   isInstallationId,
   isRepoId,
   isReviewerId,
-  type GrantRowId,
   type InstallationId,
   type PullRequestRowId,
   type RepoId,
@@ -56,29 +55,10 @@ import {
   AccessLevels,
   RetentionCeilingDays,
 } from "types";
-import { brandWith, registerSharedPglite } from "./helpers";
+import { brandWith, makeGrant, registerSharedPglite } from "./helpers";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
 const shared = registerSharedPglite();
-
-/** Seed one grant row so secret-bearing referents can link it. */
-async function insertGrant(db: Db): Promise<GrantRowId> {
-  const rows = await db
-    .insert(githubGrant)
-    .values({
-      userId: brandWith(isReviewerId, 777n),
-      ghTokenCiphertext: "ct",
-      ghRefreshTokenCiphertext: "rct",
-      keyRef: "SESSION_KEY_V1",
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-    })
-    .returning({ id: githubGrant.id });
-  const row = rows[0];
-  if (row === undefined) {
-    throw new Error("grant insert returned no row");
-  }
-  return row.id;
-}
 
 type Db = PgliteDatabase;
 
@@ -282,7 +262,7 @@ async function seedFullGraph(
     sessionTokenHash: `sha256:${installationId}:${pullRequestId}`,
     reviewerId: REVIEWER,
     reviewerLogin: "octocat",
-    grantId: await insertGrant(db),
+    grantId: (await makeGrant(shared.handle, REVIEWER)).id,
     expiresAt: new Date(Date.now() + 3_600_000),
   });
 }
@@ -392,7 +372,6 @@ describe("createPurgeRoutines.purgePullRequest, cascade + no-FK audit survival",
       await pair.raw.select({ id: pullRequest.id }).from(pullRequest),
     ).toHaveLength(0);
 
-    // Survivors: the non-PR session and the whole audit ledger.
     expect(
       await pair.raw.select({ id: authSession.id }).from(authSession),
     ).toHaveLength(1);
@@ -436,13 +415,11 @@ describe("createPurgeRoutines.purgePullRequest, cascade + no-FK audit survival",
   });
 
   it("refuses a cross-tenant PR and deletes nothing", async () => {
-    // Tenant B calls purge on tenant A's PR.
     const result = await createPurgeRoutines(pair.handle, {
       installationId: TENANT_B,
     }).purgePullRequest(prId);
     expect(result).toBe(false);
 
-    // Nothing deleted, and no spurious audit entry under either tenant.
     expect(await countChildTables(pair.raw, prId)).toBe(8);
     expect(
       await pair.raw.select({ id: pullRequest.id }).from(pullRequest),
@@ -460,7 +437,7 @@ describe("createPurgeRoutines.purgeRepos, set-based multi-repo purge", () => {
       repoId: REPO,
       prNumber: 1,
     });
-    const a2 = await insertPr(raw, {
+    await insertPr(raw, {
       installationId: TENANT_A,
       repoId: REPO,
       prNumber: 2,
@@ -482,13 +459,11 @@ describe("createPurgeRoutines.purgeRepos, set-based multi-repo purge", () => {
     ]);
     expect(count).toBe(2);
 
-    // Only REPO_OTHER's PR survives; REPO's children cascaded.
     const remaining = await raw
       .select({ id: pullRequest.id })
       .from(pullRequest);
     expect(remaining.map((r) => r.id)).toEqual([other]);
     expect(await countChildTables(raw, a1)).toBe(0);
-    void a2;
 
     const deletes = await deleteAudits(raw, TENANT_A);
     expect(deletes).toHaveLength(1);
@@ -516,7 +491,7 @@ describe("createPurgeRoutines.purgeInstallation, tenant-isolated offboarding", (
       userId: REVIEWER,
       name: "ci-token",
       scope: AccessLevels.EXTERNAL_WRITE,
-      grantId: await insertGrant(raw),
+      grantId: (await makeGrant(shared.handle, REVIEWER)).id,
       expiresAt: null,
     });
 
@@ -534,7 +509,6 @@ describe("createPurgeRoutines.purgeInstallation, tenant-isolated offboarding", (
       await raw.select({ id: githubGrant.id }).from(githubGrant),
     ).toHaveLength(3);
 
-    // Tenant B's child graph is intact; A's Review Session graph is gone.
     expect(await countChildTables(raw, bPr)).toBe(8);
     expect(await countSessionTables(raw, TENANT_A)).toBe(0);
     expect(await countSessionTables(raw, TENANT_B)).toBe(6);

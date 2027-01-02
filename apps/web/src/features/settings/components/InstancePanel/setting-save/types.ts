@@ -94,12 +94,6 @@ export const SaveFlowKinds = {
   PASSPHRASE: "passphrase",
 } as const;
 
-/** Why the passphrase dialog asks again. */
-export const PassphraseProblems = {
-  WRONG: "wrong",
-} as const;
-export type PassphraseProblem = ValueOf<typeof PassphraseProblems>;
-
 interface HeldForSignIn {
   readonly change: HeldChange;
   /** Who made the change; the save goes out only if the sign-in comes back as them. */
@@ -129,7 +123,8 @@ export interface PassphraseFlow {
   readonly kind: typeof SaveFlowKinds.PASSPHRASE;
   readonly change: HeldChange;
   readonly madeBy: ViewerSignIn | undefined;
-  readonly problem?: PassphraseProblem;
+  /** The last passphrase typed was wrong. */
+  readonly wrong?: true;
 }
 
 /** Where one save stands. One save is in flight at a time, so the panel holds one. */
@@ -151,8 +146,6 @@ export type HoldingFlow = SignInFlow | PassphraseFlow;
 export interface SettingSaver {
   /** A save is in flight or waits behind a dialog; every Save control is off. */
   readonly busy: boolean;
-  /** The save itself is on the wire. */
-  readonly saving: boolean;
   /** Sends the change, asking first for a sign-in when this one is too old and for the passphrase where the change needs it. Ignored while busy. */
   readonly submit: <Answer>(change: SettingChange<Answer>) => void;
 }

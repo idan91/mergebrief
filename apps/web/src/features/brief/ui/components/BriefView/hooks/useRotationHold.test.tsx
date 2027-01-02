@@ -65,6 +65,7 @@ describe("useRotationHold", () => {
 
   it("stays put when no chunk is on screen", () => {
     mountSentinel(-400);
+    mountCard("c2", -100, 400);
     const store = createReadingPositionStore();
     store.getState().actions.setActive("c2", "g1");
     store.getState().actions.leaveChunks(false);

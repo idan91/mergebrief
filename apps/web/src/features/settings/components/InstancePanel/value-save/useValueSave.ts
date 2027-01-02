@@ -23,6 +23,7 @@ import {
   type ValueReading,
   type ValueSaveCopy,
 } from "./types";
+import { useSendMark } from "./useSendMark";
 import {
   clearOutcome,
   editDraft,
@@ -48,8 +49,8 @@ export interface ValueSaveOptions<Draft, Value> {
   readonly refreshConfig: () => Promise<boolean>;
   /** The change in words, for a dialog that holds it. */
   readonly summarise: (from: Value, to: Value) => string;
-  /** Lines under the summary, for a change whose consequence a sentence would bury. */
-  readonly readBack?: (from: Value, to: Value) => ReadBack;
+  /** Lines under the summary, for a change whose consequence a sentence would bury; answers none when the summary says it all. */
+  readonly readBack?: (from: Value, to: Value) => ReadBack | undefined;
   readonly decideEffect: (from: Value, to: Value) => SaveEffect;
   /** Sends the save and answers the value and revision now stored. */
   readonly send: (
@@ -96,15 +97,6 @@ export interface ValueSaveState<Draft, Value> {
   readonly reviewOwn: () => void;
 }
 
-/**
- * One single-value setting as its row edits it. The row follows the config
- * read until something is typed; the draft then keeps the reading it began
- * on, and a save names that reading's revision, so a refetch neither wipes
- * a draft nor hides another Operator's change from the stale check. A save
- * refused as stale reads the config again and puts both values to the
- * Operator. Focus lands on the control holding the value after a save, a
- * cancel, a dismiss, Keep and Review; a refused save leaves it on Save.
- */
 export function useValueSave<Draft, Value>(
   options: ValueSaveOptions<Draft, Value>,
 ): ValueSaveState<Draft, Value> {
@@ -112,7 +104,7 @@ export function useValueSave<Draft, Value>(
   const queryClient = useQueryClient();
   const configQuery = buildInstanceConfigQueryOptions();
   const [state, setState] = useState<RowState<Draft, Value>>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
+  const { sending, sendMarked } = useSendMark();
   // The answer to this row's last save, which stands until a read catches up with it.
   const [ownSave, setOwnSave] = useState<ValueReading<Value>>();
   const read = pickLatestReading(options.read, ownSave);
@@ -121,6 +113,8 @@ export function useValueSave<Draft, Value>(
   const committedState = useCommittedRef(state);
 
   const isSame = codec.isSameValue ?? Object.is;
+  // The save names the revision the draft began on, so the stale check still sees
+  // another Operator's change after a refetch.
   const liveEdit = pickLiveEdit(state.edit, read, codec.parseDraft, isSame);
   const dirty =
     liveEdit !== undefined && isDirtyEdit(liveEdit, codec.parseDraft, isSame);
@@ -150,17 +144,6 @@ export function useValueSave<Draft, Value>(
     }
     pendingFocus.current = { value: read.value };
     setState(CLEAN_ROW);
-  }
-
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
   }
 
   async function readFresh(): Promise<ValueReading<Value> | undefined> {

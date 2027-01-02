@@ -2,7 +2,11 @@ import { TicketTrackers } from "types/trackers";
 import { findIssuesRepo, type RepoName } from "generators/trackers";
 import { ReferenceLocations, type ReferenceLocation } from "../../../types";
 import { isPathSegment } from "../../../github/pr-url";
-import { createEmbeddedUrlCheck, LINK_START } from "../../embedded-urls";
+import {
+  createEmbeddedUrlCheck,
+  createShortReferenceUrlCheck,
+  LINK_START,
+} from "../../embedded-urls";
 import type { ReferenceHit, TicketReferenceInput } from "../types";
 
 /**
@@ -79,16 +83,22 @@ function collectMentions(
     return hits;
   }
 
+  const isNamedInUrl = createShortReferenceUrlCheck(text);
   for (const match of text.matchAll(OWNER_REPO_HASH)) {
     const owner = match[1] ?? "";
     const repo = match[2] ?? "";
-    if (isRepoName(owner, repo)) {
-      const number = Number(match[3]);
-      hits.push(buildHit(match.index, owner, repo, number));
+    if (isNamedInUrl(match.index) || !isRepoName(owner, repo)) {
+      continue;
     }
+    const number = Number(match[3]);
+    hits.push(buildHit(match.index, owner, repo, number));
   }
+
+  const isBareInUrl = createShortReferenceUrlCheck(text);
   for (const match of text.matchAll(BARE_HASH)) {
-    hits.push(buildHit(match.index, own.owner, own.repo, Number(match[1])));
+    if (!isBareInUrl(match.index)) {
+      hits.push(buildHit(match.index, own.owner, own.repo, Number(match[1])));
+    }
   }
   return hits;
 }

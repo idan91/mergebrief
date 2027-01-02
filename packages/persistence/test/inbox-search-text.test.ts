@@ -15,7 +15,6 @@ import {
 import { internal } from "../src/db/handle";
 import {
   isInstallationId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   type InstallationId,
@@ -73,7 +72,7 @@ async function seedTitled(
       sql`update pull_request set title = null where id = ${row.id}`,
     );
   }
-  return brandWith(isPullRequestRowId, row.id);
+  return row.id;
 }
 
 async function searchInbox(

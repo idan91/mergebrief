@@ -1,5 +1,3 @@
-import clsx from "clsx";
-
 import MergeBriefMark from "../icons/mergebrief-mark.svg?react";
 import { MARK_LOADER_BANDS } from "./consts";
 import styles from "./MarkLoader.module.scss";
@@ -12,7 +10,6 @@ import {
 export interface MarkLoaderProps {
   tone: MarkLoaderTone;
   size?: MarkLoaderSize;
-  className?: string | undefined;
   testId?: string | undefined;
 }
 
@@ -23,13 +20,12 @@ export interface MarkLoaderProps {
 export function MarkLoader({
   tone,
   size = MarkLoaderSizes.SM,
-  className,
   testId,
 }: MarkLoaderProps) {
   return (
     <span
       aria-hidden="true"
-      className={clsx(styles["loader"], className)}
+      className={styles["loader"]}
       data-size={size}
       data-testid={testId}
       data-tone={tone}

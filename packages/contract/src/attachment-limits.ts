@@ -2,6 +2,7 @@
 // upload per window and the largest media file the api streams, as one form.
 // A revision is a decimal string, as on the other Instance settings.
 import { ATTACHMENT_MAX_BYTES } from "./attachments/consts";
+import type { SettingSaveBody, SettingSavedResponse } from "./setting-values";
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -24,12 +25,7 @@ export interface AttachmentLimitsForm {
 }
 
 /** `set-attachment-limits`: all four limits, every time. */
-export interface SetAttachmentLimitsBody {
-  readonly value: AttachmentLimitsForm;
-  readonly readRevision: string;
-}
+export type SetAttachmentLimitsBody = SettingSaveBody<AttachmentLimitsForm>;
 
-export interface AttachmentLimitsSavedResponse {
-  readonly revision: string;
-  readonly value: AttachmentLimitsForm;
-}
+export type AttachmentLimitsSavedResponse =
+  SettingSavedResponse<AttachmentLimitsForm>;

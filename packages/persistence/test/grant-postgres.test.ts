@@ -7,12 +7,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decryptToken } from "../src/auth/crypto";
 import {
   createGrantAuth,
+  deleteOrphanedGrants,
   GrantAuthErrorCodes,
   type GrantAuth,
   type GrantRefreshPatch,
 } from "../src/auth/grant";
 import { GrantSealedColumns } from "../src/auth/types";
-import { closeDb, createDb, type AppDatabase } from "../src/db/handle";
+import {
+  closeDb,
+  createDb,
+  internal,
+  type AppDatabase,
+} from "../src/db/handle";
 import {
   buildNamedPostgresUrl,
   readTestPostgresUrl,
@@ -92,9 +98,7 @@ describe.skipIf(databaseUrl === undefined)(
     });
 
     afterEach(async () => {
-      for (const grantId of created.splice(0)) {
-        await auth.deleteIfOrphaned(grantId);
-      }
+      await deleteOrphanedGrants(internal(handle), created.splice(0));
       await closeDb(handle);
     });
 
@@ -135,31 +139,25 @@ describe.skipIf(databaseUrl === undefined)(
         const grant = await makePooledGrant();
         let waiterRotations = 0;
 
-        let signalLockHeld = (): void => {};
-        const lockHeld = new Promise<void>((resolve) => {
-          signalLockHeld = resolve;
-        });
+        const lockHeld = Promise.withResolvers<void>();
         // Held until every waiter settles, never for a set time: a queued
         // waiter's `lock_timeout` starts over when the waiter ahead gives up,
         // so it can outlast any hold near twice the bound.
-        let releaseRotation = (): void => {};
-        const rotationReleased = new Promise<void>((resolve) => {
-          releaseRotation = resolve;
-        });
+        const rotationReleased = Promise.withResolvers<void>();
 
         const holder = auth.refreshGrant(
           grant.id,
           grant.ghTokenCiphertext,
           async () => {
-            signalLockHeld();
-            await rotationReleased;
+            lockHeld.resolve();
+            await rotationReleased.promise;
             return {
               ok: false,
               error: { reason: "github-unavailable" },
             } as const;
           },
         );
-        await lockHeld;
+        await lockHeld.promise;
         const settling = Promise.all(
           Array.from({ length: WAITER_COUNT }, () =>
             auth.refreshGrant(grant.id, grant.ghTokenCiphertext, async () => {
@@ -168,7 +166,7 @@ describe.skipIf(databaseUrl === undefined)(
             }),
           ),
         );
-        const waiters = await settling.finally(releaseRotation);
+        const waiters = await settling.finally(rotationReleased.resolve);
 
         expect(waiters.map((result) => result.ok || result.error.code)).toEqual(
           Array.from(
@@ -206,27 +204,21 @@ describe.skipIf(databaseUrl === undefined)(
       const observer = createDb(databaseUrl);
       const grant = await makePooledGrant();
 
-      let signalLockHeld = (): void => {};
-      const lockHeld = new Promise<void>((resolve) => {
-        signalLockHeld = resolve;
-      });
-      let releaseRotation = (): void => {};
-      const rotationReleased = new Promise<void>((resolve) => {
-        releaseRotation = resolve;
-      });
+      const lockHeld = Promise.withResolvers<void>();
+      const rotationReleased = Promise.withResolvers<void>();
       const refresh = auth.refreshGrant(
         grant.id,
         grant.ghTokenCiphertext,
         async () => {
-          signalLockHeld();
-          await rotationReleased;
+          lockHeld.resolve();
+          await rotationReleased.promise;
           return {
             ok: false,
             error: { reason: "github-unavailable" },
           } as const;
         },
       );
-      await lockHeld;
+      await lockHeld.promise;
       const ended = await terminateIdleTransactions(
         observer,
         HELD_REFRESH_APPLICATION,
@@ -235,7 +227,7 @@ describe.skipIf(databaseUrl === undefined)(
         () => forwarded.length + uncaught.length > 0,
         CLIENT_END_WAIT_MS,
       );
-      releaseRotation();
+      rotationReleased.resolve();
       const outcome = await refresh.then(
         () => "resolved",
         () => "rejected",

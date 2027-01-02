@@ -26,12 +26,7 @@ function toProviderModel(listed: { id: string }): ProviderModel {
 export function createOpenAiModelSource(
   options: ListProviderModelsOptions,
 ): ModelSource {
-  const client = createOpenAiClient({
-    apiKey: options.apiKey,
-    baseUrl: options.baseUrl,
-    fetch: options.fetch,
-    maxRetries: options.maxRetries,
-  });
+  const client = createOpenAiClient(options);
   const timeout = options.timeoutMs ?? MODEL_LIST_TIMEOUT_MS;
   return {
     list: async (): Promise<ProviderModel[]> => {

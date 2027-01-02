@@ -27,16 +27,12 @@ export interface ControlsProps {
   changedCount: number;
   /** All rows or only the held ones; it sits outside the collapsed sheet. */
   heldView: HeldViewChoice;
-  /** The search text the URL holds; empty when the reviewer is not searching. */
   searchText: string;
-  /** Rows the list holds for the current filters and search text. */
   total: number;
   /** The text a Clear, a Back or a link put in place, for the search field. */
   searchTextOverride: SearchTextOverride;
   onSearch: (text: string) => void;
-  /** The reviewer typed past a search whose list is still loading. */
   onDropPendingSearch: () => void;
-  /** The search input, for a caller that hands focus to it. */
   searchFieldRef?: RefObject<HTMLInputElement | null>;
   onClear: () => void;
 }
@@ -112,7 +108,6 @@ export function Controls({
             <Button
               size="sm"
               variant="quiet"
-              className={styles["clear"]}
               onClick={() => {
                 searchFieldRef?.current?.focus({ preventScroll: true });
                 onClear();

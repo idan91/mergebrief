@@ -66,18 +66,6 @@ export function findFlowEnd(
   return FlowEnds.REST;
 }
 
-/** The node that takes focus once one is removed: the next on the path, else the one before; none when it was the last. */
-export function pickFocusAfterRemoval(
-  order: readonly InstanceConditionKind[],
-  removed: InstanceConditionKind,
-): InstanceConditionKind | undefined {
-  const index = order.indexOf(removed);
-  if (index === -1) {
-    return undefined;
-  }
-  return order[index + 1] ?? order[index - 1];
-}
-
 /** The condition an add control's choice names, while it is still Off. */
 export function findUnplacedKind(
   unplaced: readonly ConditionRowView[],

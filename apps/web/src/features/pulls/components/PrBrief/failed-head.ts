@@ -21,14 +21,6 @@ const DETAIL_CODES: ReadonlySet<string> = new Set([
   GenerationFailureCodes.UNKNOWN,
 ]);
 
-/**
- * The failure sentence. A known code renders `generationError.<code>`, the
- * verbatim-code lookup the spec specifies, so no mapping table can drift.
- * A detail-carrying code with no detail, and an unrecognized code with no
- * detail, both degrade to the no-detail copy rather than printing a template
- * with a hole; an unrecognized code that DID carry a detail keeps it through
- * the generic line.
- */
 export function buildFailureLine(
   t: TFunction,
   errorCode: GenerationFailureCode | undefined,
@@ -65,7 +57,6 @@ export interface RegenerateOfferInput extends TriggerOfferInput {
   readonly errorCode: GenerationFailureCode | undefined;
 }
 
-/** The trigger route's bar, and a rerun that can help. */
 export function readOffersRegenerate({
   errorCode,
   ...offer
@@ -99,8 +90,8 @@ const UrlFixFirstNoteKeys: Partial<
 /** What comes next for a failed head nobody can rerun from here. */
 const NoRerunNoteKeys: Record<PrState | UnknownValue, TranslationKey> = {
   [PrStates.OPEN]: "pulls.failed.requeueNote",
-  [PrStates.CLOSED]: "pulls.failed.notOpenNote",
-  [PrStates.MERGED]: "pulls.failed.notOpenNote",
+  [PrStates.CLOSED]: "pulls.notOpenCopy",
+  [PrStates.MERGED]: "pulls.notOpenCopy",
   [UnknownValues.UNKNOWN]: "pulls.failed.requeueNote",
 };
 
@@ -108,8 +99,8 @@ const NoRerunNoteKeys: Record<PrState | UnknownValue, TranslationKey> = {
 const ExhaustedNoRerunNoteKeys: Record<PrState | UnknownValue, TranslationKey> =
   {
     [PrStates.OPEN]: "pulls.failed.exhaustedRequeueNote",
-    [PrStates.CLOSED]: "pulls.failed.notOpenNote",
-    [PrStates.MERGED]: "pulls.failed.notOpenNote",
+    [PrStates.CLOSED]: "pulls.notOpenCopy",
+    [PrStates.MERGED]: "pulls.notOpenCopy",
     [UnknownValues.UNKNOWN]: "pulls.failed.exhaustedRequeueNote",
   };
 
@@ -123,7 +114,6 @@ function readUrlRerunNoteKey(
   return "pulls.failed.repasteNote";
 }
 
-/** The facts that decide how a head nobody can rerun from here runs again. */
 export type RerunNoteInput = Pick<FailedNoteInput, "prState" | "appInstalled">;
 
 type NoRerunNoteInput = RerunNoteInput & Pick<FailedNoteInput, "errorCode">;

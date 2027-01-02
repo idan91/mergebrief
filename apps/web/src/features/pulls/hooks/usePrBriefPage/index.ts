@@ -5,11 +5,7 @@ import { useTranslation } from "react-i18next";
 import { parseBriefSearchParams } from "@web/features/brief/model";
 import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPrMetaQueryOptions } from "../../queries";
-import {
-  buildPrSearch,
-  readExplicitSpan,
-  readRevisionRequest,
-} from "../../search";
+import { buildPrSearch } from "../../search";
 import {
   resolveMetaPollMs,
   selectBriefRouteState,
@@ -63,38 +59,22 @@ export function usePrBriefPage({
     },
   }).data;
 
-  const { rev, head, base, view, compare, diff, focus } = search;
+  const { rev, view, compare, diff, focus } = search;
   const timeline = useMemo(
-    () =>
-      resolveDbTimeline(
-        meta.revisions,
-        readRevisionRequest({ rev, head, base }),
-      ),
-    [base, head, meta.revisions, rev],
-  );
-  const explicit = useMemo(
-    () => readExplicitSpan({ base, head }),
-    [base, head],
+    () => resolveDbTimeline(meta.revisions, rev),
+    [meta.revisions, rev],
   );
   const state = useMemo(
-    () =>
-      selectBriefRouteState(meta, timeline, { explicitSpan: explicit, rev }),
-    [explicit, meta, rev, timeline],
+    () => selectBriefRouteState(meta, timeline, rev),
+    [meta, rev, timeline],
   );
 
   const shownState = useBriefHandOff({ repoId, prNumber, state });
 
   const renderedHead = state.kind === "render" ? state.span.head : undefined;
   const posture = deriveRevisionPosture(meta, timeline, renderedHead);
-  // An inline literal busts every ChunkCard's memo boundary per poll tick.
-  const readOnly = useMemo(
-    () => deriveReadOnlyReason(t, posture),
-    [posture, t],
-  );
-  const postingDisabled = useMemo(
-    () => derivePostingDisabledReason(t, isDemoBuild()),
-    [t],
-  );
+  const readOnly = deriveReadOnlyReason(t, posture);
+  const postingDisabled = derivePostingDisabledReason(t, isDemoBuild());
   // A thread link opens in the full brief. Once the reader picks another view
   // the link has done its work, and leaves so that a reload keeps their view.
   const [arrived, setArrived] = useState<number>();
@@ -115,12 +95,8 @@ export function usePrBriefPage({
       resetScroll: false,
     });
   }, [arrival, ownView, thread, navigate]);
-  const searchParams = useMemo(
-    () =>
-      parseBriefSearchParams(
-        arrival ? { compare, diff } : { view, compare, diff, focus },
-      ),
-    [arrival, compare, diff, focus, view],
+  const searchParams = parseBriefSearchParams(
+    arrival ? { compare, diff } : { view, compare, diff, focus },
   );
 
   const filter = useConversationFilterParams(search, navigate);

@@ -27,6 +27,7 @@ import {
   RevisionNarrativeGenerationSchema,
   SummaryMediaAnswerSchema,
 } from "brief-core/types";
+import { loadEnv } from "../src/cli/start-up";
 
 const DEFAULT_MODEL = "claude-opus-5-5";
 const SMOKE_MAX_TOKENS = 16;
@@ -53,14 +54,6 @@ const WIRE_VARIANTS: readonly (readonly [string, z.ZodType])[] = [
   ["summary media", SummaryMediaAnswerSchema],
   ["product diff", ProductDiffAnswerSchema],
 ];
-
-function loadEnv(): void {
-  try {
-    process.loadEnvFile(".env");
-  } catch {
-    // no .env file: ANTHROPIC_API_KEY may still be set in the environment
-  }
-}
 
 function readModelFlag(args: readonly string[]): string {
   const index = args.indexOf("--model");

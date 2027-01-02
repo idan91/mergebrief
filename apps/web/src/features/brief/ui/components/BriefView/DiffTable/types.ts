@@ -157,6 +157,8 @@ export interface RowKeyDown {
 
 export interface RowMouseDown {
   kind: typeof RowGestureKinds.MOUSE_DOWN;
+  /** The primary button was pressed. */
+  primary: boolean;
   shift: boolean;
   target: RowTarget;
 }

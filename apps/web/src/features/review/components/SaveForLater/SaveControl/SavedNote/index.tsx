@@ -12,6 +12,8 @@ export interface SavedNoteProps {
   setNote: (note: string) => void;
   saved: boolean;
   pending: boolean;
+  /** The item's removal is out; its note takes no words until it settles. */
+  removing: boolean;
   failed: TranslationKey | undefined;
   readOnly: boolean;
   submit: () => Promise<boolean>;
@@ -24,6 +26,7 @@ export function SavedNote({
   setNote,
   saved,
   pending,
+  removing,
   failed,
   readOnly,
   submit,
@@ -76,7 +79,7 @@ export function SavedNote({
           aria-describedby={failed ? failedId : undefined}
           autoComplete="off"
           maxLength={RequestBounds.SAVED_ITEM_WORDING}
-          readOnly={readOnly}
+          readOnly={readOnly || removing}
           type="text"
           value={note}
           onChange={(event) => setNote(event.target.value)}

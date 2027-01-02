@@ -33,8 +33,9 @@ const REPO: RepoId = brandWith(isRepoId, 8801n);
 const CTX: TenantContext = { installationId: TENANT };
 const LEASE_MS = 120_000;
 const DAY = makeDayAroundNow();
-const READ_REVISION = 14n;
-const LATER_REVISION = 15n;
+/** Past what a 32-bit column holds. */
+const READ_REVISION = 5_000_000_000n;
+const LATER_REVISION = 5_000_000_001n;
 const RUN_MODEL: RunModel = { provider: "anthropic", model: "claude-opus-5-5" };
 
 const shared = registerSharedPglite();
@@ -69,7 +70,7 @@ function makeBriefWrite(pullRequestId: PullRequestRowId): BriefWriteInput {
 }
 
 describe("a run's attempt row", () => {
-  it("holds the settings revision its claim named", async () => {
+  it("holds the settings revision, provider and model its claim named", async () => {
     const projection = createGenerationProjection(shared.handle, CTX);
     const target = makeBriefTarget(await openPullRequest(), "claimed-head");
     await projection.upsertPending(target);
@@ -87,9 +88,10 @@ describe("a run's attempt row", () => {
     }
     const attempt = await projection.readRunAttempt(claimed.value.runId);
     expect(attempt?.settingsRevision).toBe(READ_REVISION);
+    expect(attempt?.runModel).toEqual(RUN_MODEL);
   });
 
-  it("holds the settings revision its charge named", async () => {
+  it("holds the settings revision, provider and model its charge named", async () => {
     const projection = createGenerationProjection(shared.handle, CTX);
     const target = makeBriefTarget(await openPullRequest(), "charged-head");
     await projection.upsertPending(target);
@@ -106,25 +108,6 @@ describe("a run's attempt row", () => {
     }
     const attempt = await projection.readRunAttempt(charged.value.runId);
     expect(attempt?.settingsRevision).toBe(READ_REVISION);
-  });
-
-  it("holds the provider and model its claim named", async () => {
-    const projection = createGenerationProjection(shared.handle, CTX);
-    const target = makeBriefTarget(await openPullRequest(), "claimed-model");
-    await projection.upsertPending(target);
-
-    const claimed = await projection.claimRun({
-      target,
-      leaseMs: LEASE_MS,
-      settingsRevision: READ_REVISION,
-      runModel: RUN_MODEL,
-      ...DAY,
-    });
-
-    if (!claimed.ok || claimed.value.kind !== ClaimOutcomes.CLAIMED) {
-      throw new Error("expected a claim");
-    }
-    const attempt = await projection.readRunAttempt(claimed.value.runId);
     expect(attempt?.runModel).toEqual(RUN_MODEL);
   });
 
@@ -146,25 +129,6 @@ describe("a run's attempt row", () => {
     }
     const attempt = await projection.readRunAttempt(claimed.value.runId);
     expect(attempt?.runModel).toEqual({ provider: "codex" });
-  });
-
-  it("holds the provider and model its charge named", async () => {
-    const projection = createGenerationProjection(shared.handle, CTX);
-    const target = makeBriefTarget(await openPullRequest(), "charged-model");
-    await projection.upsertPending(target);
-
-    const charged = await projection.chargeRun({
-      target,
-      settingsRevision: READ_REVISION,
-      runModel: RUN_MODEL,
-      ...DAY,
-    });
-
-    if (!charged.ok || charged.value.kind !== ChargeOutcomes.CHARGED) {
-      throw new Error("expected a charge");
-    }
-    const attempt = await projection.readRunAttempt(charged.value.runId);
-    expect(attempt?.runModel).toEqual(RUN_MODEL);
   });
 });
 

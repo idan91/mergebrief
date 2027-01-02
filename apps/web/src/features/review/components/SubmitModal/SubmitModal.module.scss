@@ -8,13 +8,8 @@
       #{functions.to-rem(720px)},
       calc(100dvh - #{functions.to-rem(96px)})
     );
-    overflow-y: auto;
 
-    @include mixins.for-size(
-      functions.get-breakpoint("landscape-height"),
-      max,
-      height
-    ) {
+    @media (height <= #{functions.get-breakpoint("landscape-height")}) {
       max-block-size: calc(100dvh - #{functions.to-rem(24px)});
     }
   }
@@ -67,11 +62,7 @@
     display: flex;
     flex-direction: column;
 
-    @include mixins.for-size(
-      functions.get-breakpoint("landscape-height"),
-      max,
-      height
-    ) {
+    @media (height <= #{functions.get-breakpoint("landscape-height")}) {
       display: block;
       overscroll-behavior: contain;
     }
@@ -88,11 +79,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
 
-    @include mixins.for-size(
-      functions.get-breakpoint("landscape-height"),
-      max,
-      height
-    ) {
+    @media (height <= #{functions.get-breakpoint("landscape-height")}) {
       overflow-y: visible;
     }
   }
@@ -140,12 +127,10 @@
 
   .outcomes {
     min-inline-size: 0;
-    padding: 0;
     border: 0;
     margin-block: var(--space-2) var(--space-5);
 
     legend {
-      padding: 0;
       margin-block-end: var(--space-3);
       color: var(--color-dialog-detail);
       font-size: var(--font-size-2);

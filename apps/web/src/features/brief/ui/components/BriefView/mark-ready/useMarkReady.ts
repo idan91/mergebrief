@@ -1,17 +1,10 @@
-// The mark-ready facade hook: owns pending state and the result-kind toast
-// copy. The action is injected by the DB route; absent action = not an
-// own-draft view, so `markReady` no-ops.
-//
-// On success the hook announces and stops; it never clears the own-draft UI
-// locally. The injected action awaits the pr-view invalidation, so the
-// affordances vanish exactly when the refreshed PrView lands in the cache.
+// Success never clears the own-draft UI locally: the injected action awaits the
+// pr-view invalidation, so the affordances leave when the refreshed PrView lands.
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  MarkReadyResultKinds,
-  type MarkReadyAction,
-} from "../../../../model/types";
+import type { MarkReadyAction } from "../../../../model/types";
+import { MARK_READY_COPY_KEYS } from "./consts";
 
 export interface UseMarkReadyInput {
   /** The DB route's transport (+ pr-view invalidation); `undefined` = unavailable. */
@@ -41,36 +34,7 @@ export function useMarkReady(input: UseMarkReadyInput): UseMarkReadyValue {
     void (async () => {
       try {
         const result = await action();
-        switch (result.kind) {
-          case MarkReadyResultKinds.READY: {
-            announce(t("pulls.markReady.ready"));
-            break;
-          }
-          case MarkReadyResultKinds.UNAUTHORIZED: {
-            announce(t("pulls.markReady.unauthorized"));
-            break;
-          }
-          case MarkReadyResultKinds.NOT_FOUND: {
-            announce(t("pulls.markReady.notFound"));
-            break;
-          }
-          case MarkReadyResultKinds.NO_WRITE_ACCESS: {
-            announce(t("pulls.briefError.no-repo-write-access"));
-            break;
-          }
-          case MarkReadyResultKinds.GITHUB_PERMISSION: {
-            announce(t("pulls.markReady.githubPermission"));
-            break;
-          }
-          case MarkReadyResultKinds.UPSTREAM: {
-            announce(t("pulls.markReady.upstream"));
-            break;
-          }
-          case MarkReadyResultKinds.INDETERMINATE: {
-            announce(t("pulls.markReady.failed"));
-            break;
-          }
-        }
+        announce(t(MARK_READY_COPY_KEYS[result.kind]));
       } catch (error) {
         console.error("mark-ready failed", error);
         announce(t("pulls.markReady.failed"));

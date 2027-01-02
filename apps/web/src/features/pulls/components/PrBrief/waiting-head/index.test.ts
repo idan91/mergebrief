@@ -1,5 +1,3 @@
-// The wait heading matrix: reason by damped notice while pending, phase while
-// running. Expected lines are the catalog's literal copy.
 import { describe, expect, it } from "vitest";
 import { WaitReasons, type WaitReason } from "contract";
 
@@ -144,6 +142,9 @@ describe("describePartsProgress", () => {
   it("names the planned parts before any is done", () => {
     expect(describePartsProgress(t, { done: 0, total: 5 })).toBe(
       "Generating in 5 parts.",
+    );
+    expect(describePartsProgress(t, { done: 0, total: 1 })).toBe(
+      "Generating in 1 part.",
     );
   });
 

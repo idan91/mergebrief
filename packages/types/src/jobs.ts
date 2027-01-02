@@ -3,7 +3,7 @@ import type { ValueOf } from "./utils";
 /** The graphile task ids persistence enqueues and the worker registers. */
 export const QueueTasks = {
   EXPLANATION: "explanation",
-  /** An `explanation` the previous release cannot send. Its own name, so a worker of that release leaves it in the queue. */
+  /** An `explanation` as the previous release may have queued it. Nothing queues it any more, and the next release stops draining it. */
   EXPLANATION_LARGE: "explanation-large",
   GENERATE: "generate",
   RECOVER_GENERATION: "recover-generation",

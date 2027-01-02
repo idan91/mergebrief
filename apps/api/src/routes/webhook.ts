@@ -647,6 +647,25 @@ async function handlePullRequestReview(
   );
 }
 
+/**
+ * A review carries no base or draft, and its author login feeds the gate but
+ * is never stored, so its row leaves them out and keeps the stored values.
+ */
+function shapeTriggeredUpsert(
+  event: ParsedPullRequestEvent | ParsedPullRequestReviewEvent,
+): PullRequestUpsertInput {
+  if (event.kind === ParsedWebhookEventKinds.PULL_REQUEST) {
+    return shapePullRequestUpsert(event, { state: PrStates.OPEN });
+  }
+  return {
+    repoId: event.repoId,
+    prNumber: event.prNumber,
+    repoSlug: event.repoFullName,
+    title: event.title,
+    state: PrStates.OPEN,
+  };
+}
+
 async function triggerGeneration(
   handle: AppDatabase,
   ctx: TenantContext,
@@ -659,40 +678,7 @@ async function triggerGeneration(
   // not resurrect a since-closed PR (a review CAN be submitted on a closed one).
   const reopen =
     "action" in event && event.action === PullRequestActions.REOPENED;
-  type IngestPullRequest = Parameters<
-    ReturnType<typeof createIngestRoutines>["triggerGeneration"]
-  >[0]["pullRequest"];
-  const pullRequest: Mutable<IngestPullRequest> = {
-    repoId: event.repoId,
-    prNumber: event.prNumber,
-    repoSlug: event.repoFullName,
-    title: event.title,
-    state: PrStates.OPEN,
-  };
-  // Review events carry no base SHA; omission preserves the stored one.
-  if ("baseSha" in event) {
-    pullRequest.baseSha = event.baseSha;
-  }
-
-  // Draft and author are written from pull_request events only: a review
-  // carries no draft, and its author login feeds the gate but is never
-  // stored, so omission preserves the stored values (same as base_sha).
-  if ("draft" in event) {
-    pullRequest.draft = event.draft;
-  }
-
-  const isPullRequestEvent =
-    event.kind === ParsedWebhookEventKinds.PULL_REQUEST;
-  const namesAuthor = isPullRequestEvent && event.authorLogin !== undefined;
-  if (namesAuthor) {
-    pullRequest.authorLogin = event.authorLogin;
-  }
-  if ("updatedAt" in event && event.updatedAt !== undefined) {
-    pullRequest.githubUpdatedAt = event.updatedAt;
-  }
-  if ("createdAt" in event && event.createdAt !== undefined) {
-    pullRequest.githubCreatedAt = event.createdAt;
-  }
+  const pullRequest = shapeTriggeredUpsert(event);
   const input: Mutable<TriggerGenerationInput> = {
     pullRequest,
     headSha: event.headSha,
@@ -1113,7 +1099,6 @@ function readEventAttributes(event: ParsedWebhookEvent): SpanAttributes {
   return attributes;
 }
 
-/** Mountable webhook route; deps injected so tests pass a PGlite handle. */
 export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
   const deps: WebhookDispatchDeps = {
     ...routeDeps,
@@ -1135,8 +1120,6 @@ export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
         ? c.get("logger")
         : c.get("logger").child({ deliveryId });
 
-    // Verify the HMAC over the RAW body BEFORE any parsing, the exact bytes
-    // GitHub signed, never a JSON re-encode.
     const rawBody = await readRawBodyWithinLimit(
       c.req.raw,
       MAX_WEBHOOK_BODY_BYTES,
@@ -1167,7 +1150,6 @@ export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
       throw new Unauthorized(ApiErrorCodes.INVALID_SIGNATURE);
     }
 
-    // Signed, so now worth parsing. Bad JSON from a signer is still a 400.
     let payload: unknown;
     try {
       payload = JSON.parse(raw);
@@ -1175,14 +1157,11 @@ export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
       throw new BadRequest();
     }
 
-    // Zod boundary: malformed-but-signed handled payload → 400.
     const parsed = parseWebhookEvent({ eventName, payload });
     if (!parsed.ok) {
       throw new BadRequest();
     }
 
-    // Map the event to tenant-scoped writes. Unexpected throw → 500 with a
-    // sanitized body, internals never reach the caller.
     const event = parsed.value;
     let dispatched: Result<void, ConfirmationFailure>;
     try {

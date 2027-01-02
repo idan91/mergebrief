@@ -9,8 +9,6 @@ export interface PrPageTitleInput {
   readonly repoSlug?: string | undefined;
 }
 
-export type PageTitle = string;
-
 /**
  * Returns the segments verbatim: a PR title is user content, and the router is
  * the one escaper on the way into the document head.
@@ -18,7 +16,7 @@ export type PageTitle = string;
 export function buildPageTitle(
   translate: TFunction,
   segments: readonly string[],
-): PageTitle {
+): string {
   const product = translate("shell.pageTitle.product");
 
   return [...segments, product].join(PAGE_TITLE_SEPARATOR);
@@ -27,7 +25,7 @@ export function buildPageTitle(
 export function buildPrPageTitle(
   translate: TFunction,
   input: PrPageTitleInput,
-): PageTitle {
+): string {
   const prTitle = input.title?.trim() ?? "";
   const segments: string[] = [];
 

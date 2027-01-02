@@ -6,7 +6,7 @@ import {
 } from "../../../../utils/chips";
 import type { DigestRow } from "../../../../utils/digest";
 import rowStyles from "../../../../rows.module.scss";
-import type { ThreadComposerWiring } from "../../../../wiring";
+import type { ThreadChunkJump, ThreadComposerWiring } from "../../../../wiring";
 import { ThreadRowView } from "../../../ThreadRowView";
 
 export interface BotGroupRowViewProps {
@@ -16,10 +16,7 @@ export interface BotGroupRowViewProps {
   toggleGroup: (key: string) => void;
   expandedThreads: ReadonlySet<number>;
   toggleThread: (threadId: number) => void;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: ThreadChunkJump;
   composer: ThreadComposerWiring;
 }
 

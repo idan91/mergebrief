@@ -4,7 +4,7 @@ Repo-wide conventions apply (root AGENTS.md); refinements below.
 
 ## Map
 
-- `src/index.mjs` is the plugin (`meta.name: "house"`); `src/rules/` holds one file per rule, peers with no barrel, plus `test-titles.mjs`, the title reader `test-title` and `no-em-dash` share.
+- `src/index.mjs` is the plugin (`meta.name: "house"`); `src/rules/` holds one file per rule, peers with no barrel, plus two shared helpers: `test-titles.mjs`, the title reader `test-title` and `no-em-dash` share, and `rule-nodes.mjs`, the syntax-node guard.
 
 ## Invariants
 

@@ -1,5 +1,5 @@
 // The Inbox page from the store, plus the live stacks the caller reads.
-import type { InboxResponse } from "contract";
+import { InboxQueryBounds, type InboxResponse } from "contract";
 import {
   createInboxStore,
   type AppDatabase,
@@ -7,7 +7,6 @@ import {
   type PullRequestRow,
 } from "persistence";
 import { shapeViewer } from "../../viewer";
-import { INBOX_PAGE_SIZE } from "../../wire-bounds";
 import type { InboxPageDeps, InboxPageInput } from "../types";
 import { resolveRowPermissions, shapeInboxItem } from "./shape-item";
 
@@ -36,7 +35,7 @@ function listStoredPage(
     direction: input.direction,
     layout: input.layout,
     page: input.page,
-    pageSize: INBOX_PAGE_SIZE,
+    pageSize: InboxQueryBounds.PAGE_SIZE,
   });
 }
 

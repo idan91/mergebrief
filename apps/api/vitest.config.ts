@@ -45,9 +45,6 @@ export default defineConfig({
       },
     ],
     coverage: {
-      // Whole-tree measurement: without an explicit `include`, vitest 4 only
-      // reports files a test happened to import, so untested modules would
-      // not count against the floor at all.
       include: ["src/**"],
       exclude: coverageExclude,
       reporter: coverageReporter,

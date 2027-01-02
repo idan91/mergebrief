@@ -42,6 +42,7 @@ import type {
   InboxListedRowsReader,
 } from "./types";
 import { registerSharedPglite } from "../../../test/shared-pglite";
+import { brand } from "../../../test/fixtures";
 
 const VIEWER_TOKEN = "ghu_viewer";
 const OTHER_TOKEN = "ghu_other_reader";
@@ -50,21 +51,12 @@ const NOW = new Date("2026-09-20T12:00:00Z");
 const TEN_MINUTES_AGO = new Date("2026-09-20T11:50:00Z");
 const HEAD = "a".repeat(40);
 
-function brand<T extends bigint>(
-  value: bigint,
-  guard: (v: bigint) => v is T,
-): T {
-  if (!guard(value)) {
-    throw new Error("unbrandable fixture value");
-  }
-  return value;
-}
-const OWNER: ReviewerId = brand(501n, isReviewerId);
-const OTHER_READER: ReviewerId = brand(502n, isReviewerId);
-const REPO: RepoId = brand(777n, isRepoId);
+const OWNER: ReviewerId = brand(isReviewerId, 501n);
+const OTHER_READER: ReviewerId = brand(isReviewerId, 502n);
+const REPO: RepoId = brand(isRepoId, 777n);
 const OWNER_SCOPE = { ownerUserId: OWNER };
-const UNREAD_REPO: RepoId = brand(778n, isRepoId);
-const INSTALLATION = brand(9001n, isInstallationId);
+const UNREAD_REPO: RepoId = brand(isRepoId, 778n);
+const INSTALLATION = brand(isInstallationId, 9001n);
 const INSTALLATION_SCOPE = { installationId: INSTALLATION };
 
 const log: Logger = {
@@ -288,7 +280,7 @@ describe("readInboxRowsLive for url rows", () => {
 
     const outcome = await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
-    expect(outcome).toMatchObject({ read: 0, deferred: false });
+    expect(outcome).toMatchObject({ deferred: false });
     expect(listFactReads()).toHaveLength(1);
   });
 
@@ -305,9 +297,8 @@ describe("readInboxRowsLive for url rows", () => {
       closedAt: new Date("2026-09-01T00:00:00Z"),
     });
 
-    const outcome = await readOwnerRowsLive(buildLiveDeps(), OWNER);
+    await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
-    expect(outcome).toMatchObject({ read: 1, unreachable: 0 });
     const updated = await readRow(1);
     expect(updated.state).toBe(PrStates.OPEN);
     expect(updated.closedAt).toBeNull();
@@ -328,7 +319,7 @@ describe("readInboxRowsLive for url rows", () => {
     expect(listFactReads().map(([, size]) => size)).toEqual(
       Array.from({ length: LIVE_READ_MAX_CHUNKS }, () => LIVE_READ_PAGE_SIZE),
     );
-    expect(outcome).toMatchObject({ read: cap, deferred: true });
+    expect(outcome).toMatchObject({ deferred: true });
     expect((await readRow(cap + 1)).githubReadAt).toBeNull();
     expect((await readRow(cap)).githubReadAt).toEqual(NOW);
   });
@@ -342,17 +333,15 @@ describe("readInboxRowsLive for url rows", () => {
     );
     await seedRows(3);
 
-    const outcome = await readOwnerRowsLive(
-      buildLiveDeps({ operator: true }),
-      OWNER,
-    );
+    await readOwnerRowsLive(buildLiveDeps({ operator: true }), OWNER);
 
-    expect(outcome).toMatchObject({ read: 2, unreachable: 1 });
     expect(listFactReads()).toEqual([
       [VIEWER_TOKEN, 3],
       [OPERATOR_TOKEN, 2],
     ]);
-    expect((await readRow(2)).githubUnreachableAt).toBeNull();
+    const found = await readRow(2);
+    expect(found.githubReadAt).toEqual(NOW);
+    expect(found.githubUnreachableAt).toBeNull();
     const gone = await readRow(3);
     expect(gone.githubUnreachableAt).toEqual(NOW);
     expect(gone.githubReadAt).toEqual(NOW);
@@ -362,28 +351,27 @@ describe("readInboxRowsLive for url rows", () => {
   it("marks a missing row without an operator reader", async () => {
     await seedRows(1);
 
-    const outcome = await readOwnerRowsLive(buildLiveDeps(), OWNER);
+    await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
-    expect(outcome).toMatchObject({ read: 0, unreachable: 1 });
     expect((await readRow(1)).githubUnreachableAt).toEqual(NOW);
   });
 
   it("facts about another repository are refused", async () => {
-    arrangePulls(1, { repoId: brand(999n, isRepoId) });
+    arrangePulls(1, { repoId: brand(isRepoId, 999n) });
     await seedRows(1);
 
-    const outcome = await readOwnerRowsLive(buildLiveDeps(), OWNER);
+    await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
-    expect(outcome).toMatchObject({ read: 0, unreachable: 1 });
-    expect((await readRow(1)).title).toBeNull();
+    const row = await readRow(1);
+    expect(row.title).toBeNull();
+    expect(row.githubUnreachableAt).toEqual(NOW);
   });
 
   it("a row with no usable slug is marked unreachable, not re-read", async () => {
     await seedRows(1, "not-a-slug");
 
-    const outcome = await readOwnerRowsLive(buildLiveDeps(), OWNER);
+    await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
-    expect(outcome).toMatchObject({ read: 0, unreachable: 1 });
     expect(listFactReads()).toHaveLength(0);
     expect((await readRow(1)).githubUnreachableAt).toEqual(NOW);
   });
@@ -411,15 +399,28 @@ describe("readInboxRowsLive for url rows", () => {
     await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
     const again = await readOwnerRowsLive(buildLiveDeps(), OWNER);
-    const one = await readPullRequestRowLive(buildLiveDeps(), {
+    await readPullRequestRowLive(buildLiveDeps(), {
       scope: OWNER_SCOPE,
       row,
       repoFullName: "o/r",
     });
 
     expect(again).toMatchObject({ failed: true });
-    expect(one.outcome).toMatchObject({ failed: true });
     expect(listFactReads()).toHaveLength(1);
+  });
+
+  it("a read that throws cools the owner down for the window", async () => {
+    await seedRows(1);
+    const readPullRequestFacts = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const deps = buildLiveDeps({ github: { readPullRequestFacts } });
+    await readOwnerRowsLive(deps, OWNER);
+
+    const again = await readOwnerRowsLive(deps, OWNER);
+
+    expect(again).toMatchObject({ failed: true });
+    expect(readPullRequestFacts).toHaveBeenCalledTimes(1);
   });
 
   it("another reader's refusal does not cool the owner down", async () => {
@@ -434,10 +435,9 @@ describe("readInboxRowsLive for url rows", () => {
     await readPullRequestRowLive(other, target);
 
     const owner = await readOwnerRowsLive(buildLiveDeps(), OWNER);
-    const again = await readPullRequestRowLive(other, target);
+    await readPullRequestRowLive(other, target);
 
-    expect(owner).toMatchObject({ read: 1, failed: false });
-    expect(again.outcome).toMatchObject({ failed: true });
+    expect(owner).toMatchObject({ failed: false });
     expect(listFactReads().map(([token]) => token)).toEqual([
       OTHER_TOKEN,
       VIEWER_TOKEN,
@@ -455,7 +455,7 @@ describe("readInboxRowsLive for url rows", () => {
 
     const outcome = await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
-    expect(outcome).toMatchObject({ read: 1, unreachable: 0, failed: false });
+    expect(outcome).toMatchObject({ failed: false });
     expect(listFactReads().map(([token]) => token)).toEqual([VIEWER_TOKEN]);
     const row = await readRow(1);
     expect(row.githubReadAt).toEqual(NOW);
@@ -478,7 +478,7 @@ describe("readInboxRowsLive for url rows", () => {
       OWNER,
     );
 
-    expect(outcome).toMatchObject({ read: 2, unreachable: 0, failed: false });
+    expect(outcome).toMatchObject({ failed: false });
     expect(listFactReads()).toEqual([
       [VIEWER_TOKEN, 2],
       [OPERATOR_TOKEN, 1],
@@ -505,7 +505,7 @@ describe("readInboxRowsLive for url rows", () => {
       OWNER,
     );
 
-    expect(outcome).toMatchObject({ read: 1, unreachable: 0, failed: false });
+    expect(outcome).toMatchObject({ failed: false });
     const row = await readRow(1);
     expect(row.githubReadAt).toEqual(NOW);
     expect(row.githubUnreachableAt).toBeNull();
@@ -524,7 +524,7 @@ describe("readInboxRowsLive for url rows", () => {
       OWNER,
     );
 
-    expect(outcome).toMatchObject({ read: 0, unreachable: 1, failed: false });
+    expect(outcome).toMatchObject({ failed: false });
     expect(listFactReads().map(([token]) => token)).toEqual([
       VIEWER_TOKEN,
       OPERATOR_TOKEN,
@@ -542,7 +542,7 @@ describe("readInboxRowsLive for url rows", () => {
 
     const outcome = await readOwnerRowsLive(buildLiveDeps(), OWNER);
 
-    expect(outcome).toMatchObject({ read: 0, failed: true });
+    expect(outcome).toMatchObject({ failed: true });
     expect((await readRow(1)).githubReadAt).toBeNull();
     expect(log.warn).toHaveBeenCalledWith(
       "live read refused by GitHub, serving stored rows",
@@ -560,7 +560,7 @@ describe("readInboxRowsLive for url rows", () => {
       OWNER,
     );
 
-    expect(outcome).toMatchObject({ timedOut: true, read: 0 });
+    expect(outcome).toMatchObject({ timedOut: true });
     expect((await readRow(1)).githubReadAt).toBeNull();
     release();
     await vi.waitFor(async () => {
@@ -635,14 +635,12 @@ describe("readPullRequestRowLive", () => {
       row,
       repoFullName: "o/r",
     });
-    const again = await readPullRequestRowLive(buildLiveDeps(), {
+    await readPullRequestRowLive(buildLiveDeps(), {
       scope: OWNER_SCOPE,
-      row: first.row,
+      row: first,
       repoFullName: "o/r",
     });
 
-    expect(first.outcome).toMatchObject({ read: 1 });
-    expect(again.outcome).toMatchObject({ read: 0 });
     const reads = fake.listCalls("readPullRequestFacts");
     expect(reads.map((call) => call.input)).toEqual([[buildPullRef(2)]]);
     expect((await readRow(1)).githubReadAt).toBeNull();
@@ -661,8 +659,8 @@ describe("readPullRequestRowLive", () => {
       repoFullName: "o/r",
     });
 
-    expect(read.row).toEqual(await readRow(1));
-    expect(read.row.title).toBe("from GitHub");
+    expect(read).toEqual(await readRow(1));
+    expect(read.title).toBe("from GitHub");
     expect(row.title).toBeNull();
   });
 
@@ -679,8 +677,7 @@ describe("readPullRequestRowLive", () => {
       repoFullName: "o/r",
     });
 
-    expect(read.outcome).toMatchObject({ failed: true });
-    expect(read.row).toBe(row);
+    expect(read).toBe(row);
   });
 });
 
@@ -728,13 +725,8 @@ describe("readInboxRowsLive for installation rows", () => {
     arrangePulls(1, { draft: false });
     await seedInstallationRow(REPO, 1);
 
-    const outcome = await readInstallationRowsLive(
-      buildLiveDeps(),
-      INSTALLATION,
-      [REPO],
-    );
+    await readInstallationRowsLive(buildLiveDeps(), INSTALLATION, [REPO]);
 
-    expect(outcome).toMatchObject({ read: 1 });
     const row = await readInstallationRow(REPO, 1);
     expect(row?.draft).toBe(false);
     expect(row?.githubReadAt).toEqual(NOW);
@@ -764,7 +756,7 @@ describe("readInboxRowsLive for installation rows", () => {
       [REPO],
     );
 
-    expect(outcome).toMatchObject({ read: cap, deferred: true });
+    expect(outcome).toMatchObject({ deferred: true });
     expect(listFactReads()).toHaveLength(LIVE_READ_MAX_CHUNKS);
   });
 
@@ -836,13 +828,8 @@ describe("readInboxRowsLive for installation rows", () => {
   it("stamps a row GitHub shows nothing for and never marks it", async () => {
     await seedInstallationRow(REPO, 1);
 
-    const outcome = await readInstallationRowsLive(
-      buildLiveDeps(),
-      INSTALLATION,
-      [REPO],
-    );
+    await readInstallationRowsLive(buildLiveDeps(), INSTALLATION, [REPO]);
 
-    expect(outcome).toMatchObject({ read: 0, unreachable: 0 });
     const row = await readInstallationRow(REPO, 1);
     expect(row?.githubReadAt).toEqual(NOW);
     expect(row?.githubUnreachableAt).toBeNull();

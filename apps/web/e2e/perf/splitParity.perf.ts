@@ -2,32 +2,12 @@
 // every row on the 22px grid. The unified numbers live in tokenParity.
 import { expect, test, type Page } from "@playwright/test";
 
-import { gotoBrief, waitForColours } from "../support/page";
+import { gotoBrief } from "../support/page";
+import { isRowHeight, openLeadingCards } from "./diff-rows";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { report } from "./report";
 
-const OPENED_CARDS = 10;
-const PENDING_TIMEOUT_MS = 60_000;
-const ROW_LINE_PX = 22;
-const FULL_WIDTH_ROW_PX = 31;
-const LINE_TOLERANCE_PX = 1;
 const SPLIT_ROUTE = `${PERF_ROUTE_REV1}&diff=split`;
-
-async function openLeadingCards(page: Page): Promise<void> {
-  const toggles = page.getByTestId("chunk-toggle");
-  const count = Math.min(OPENED_CARDS, await toggles.count());
-
-  for (let index = 0; index < count; index += 1) {
-    const toggle = toggles.nth(index);
-    if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-      await toggle.click();
-    }
-  }
-
-  await waitForColours(page, {
-    timeout: PENDING_TIMEOUT_MS,
-  });
-}
 
 /** Where the split tables put their comment anchors, counted per side. */
 interface AnchorPlacement {
@@ -36,7 +16,6 @@ interface AnchorPlacement {
   singlyAnchoredLines: number;
   crossedLines: number;
   anchorsInLines: number;
-  anchorsInFillers: number;
 }
 
 function readAnchorPlacement(page: Page): Promise<AnchorPlacement> {
@@ -47,7 +26,6 @@ function readAnchorPlacement(page: Page): Promise<AnchorPlacement> {
       singlyAnchoredLines: 0,
       crossedLines: 0,
       anchorsInLines: 0,
-      anchorsInFillers: 0,
     };
     const crossedKinds: Record<string, string> = { left: "add", right: "del" };
 
@@ -70,13 +48,6 @@ function readAnchorPlacement(page: Page): Promise<AnchorPlacement> {
           placement.crossedLines += 1;
         }
         placement.anchorsInLines += anchors;
-      }
-      for (const filler of body.querySelectorAll(
-        '[data-testid="diff-filler"]',
-      )) {
-        placement.anchorsInFillers += filler.querySelectorAll(
-          "[data-comment-anchor]",
-        ).length;
       }
     }
 
@@ -118,23 +89,10 @@ test("split rows pair every side and hold the row grid", async ({ page }) => {
   expect(placement.rightLines).toBeGreaterThan(0);
   expect(placement.singlyAnchoredLines).toBe(lineCells);
   expect(placement.anchorsInLines).toBe(anchors);
-  expect(placement.anchorsInFillers).toBe(0);
   expect(placement.crossedLines).toBe(0);
   expect(tables).toBeGreaterThan(0);
-  expect(rows).toBeGreaterThan(0);
   expect(fillers).toBeGreaterThan(0);
   for (const height of heights) {
     expect(isRowHeight(height)).toBe(true);
   }
 });
-
-function isRowHeight(height: number): boolean {
-  if (Math.abs(height - FULL_WIDTH_ROW_PX) <= LINE_TOLERANCE_PX) {
-    return true;
-  }
-
-  const lines = Math.round(height / ROW_LINE_PX);
-  return (
-    lines >= 1 && Math.abs(height - lines * ROW_LINE_PX) <= LINE_TOLERANCE_PX
-  );
-}

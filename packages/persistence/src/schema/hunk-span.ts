@@ -26,7 +26,6 @@ export const hunkSpan = pgTable(
       .$type<PullRequestRowId>()
       .notNull()
       .references(() => pullRequest.id, { onDelete: "cascade" }),
-    /** The previous Brief's head, the hop's lower bound. */
     baselineSha: text("baseline_sha").notNull(),
     headSha: text("head_sha").notNull(),
     /** JSON `[{file, hunks:[{oldStart, oldLines, newStart, newLines}]}]`. */

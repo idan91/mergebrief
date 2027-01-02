@@ -1,7 +1,12 @@
-import { formatDisplayText } from "brief-core/hidden-chars";
+import {
+  formatDisplayText,
+  stripHiddenCharacters,
+} from "brief-core/hidden-chars";
+import { formatSemver, parseSemver } from "brief-core/semver";
 import type { Mutable } from "types";
 import {
   describeOtherProfiles,
+  isInstanceAnswer,
   isSendableHeader,
   type ApiClient,
 } from "../../client";
@@ -24,7 +29,6 @@ import {
 import { clearReadRevisions } from "../../profile/read-revisions";
 import type { CliDeps, GlobalOptions } from "../../types";
 import { isRecord } from "../../utils";
-import { formatSemver, parseSemver } from "../../version";
 import {
   createClient,
   readGitRemoteOwner,
@@ -32,9 +36,6 @@ import {
   resolveFromDisk,
 } from "../target";
 import {
-  DELETE_CODE,
-  LAST_C0_CODE,
-  LAST_C1_CODE,
   PATH_SEPARATOR,
   RELEASE_FLAG_FIELDS,
   RELEASE_STRING_FIELDS,
@@ -89,7 +90,8 @@ async function probeServer(client: ApiClient): Promise<ServerStatus> {
     if (error instanceof CliError && error.code === ExitCodes.AUTH) {
       return { reachable: true, authenticated: false, version: null };
     }
-    return { reachable: false, authenticated: null, version: null };
+    const reachable = error instanceof CliError && isInstanceAnswer(error);
+    return { reachable, authenticated: null, version: null };
   }
 }
 
@@ -106,38 +108,26 @@ async function buildAuthStatusBody(
   };
 }
 
-function describeAuthState(authenticated: boolean | null): string {
-  if (authenticated === true) {
+function describeAuthState(server: ServerStatus): string {
+  if (server.authenticated === true) {
     return "authenticated";
   }
-  if (authenticated === false) {
+  if (server.authenticated === false) {
     return "NOT authenticated (create a new token at <baseUrl>/settings)";
+  }
+  if (server.reachable) {
+    return "token not checked, the server answered with an error";
   }
   return "server unreachable";
 }
 
-function isPrintable(character: string): boolean {
-  const code = character.charCodeAt(0);
-  const isC0 = code <= LAST_C0_CODE;
-  const isDeleteOrC1 = code >= DELETE_CODE && code <= LAST_C1_CODE;
-  const printable = !isC0 && !isDeleteOrC1;
-  return printable;
-}
-
-/** A version as the terminal may show it: canonical when it parses, otherwise stripped of controls. */
+/** A version as the terminal may show it: canonical when it parses, otherwise stripped of what could drive it. */
 function describeVersionText(value: string): string {
   const parsed = parseSemver(value);
   if (parsed.ok) {
     return formatSemver(parsed.value);
   }
-  let printable = "";
-  for (const character of value) {
-    const keep = isPrintable(character);
-    if (keep) {
-      printable += character;
-    }
-  }
-  return printable;
+  return stripHiddenCharacters(value);
 }
 
 function emitStatus(
@@ -155,7 +145,7 @@ function emitStatus(
     body.server.authenticated === true
       ? ""
       : describeOtherProfiles(otherProfileNames);
-  const auth = `${describeAuthState(body.server.authenticated)}${otherProfiles}`;
+  const auth = `${describeAuthState(body.server)}${otherProfiles}`;
   const versions = [`cli ${describeVersionText(body.cli.version)}`];
   if (body.server.version !== null) {
     versions.unshift(`server ${describeVersionText(body.server.version)}`);
@@ -287,20 +277,17 @@ export async function runAuthLogin(
     clearRepoCache(deps.cacheDir, profileName);
     clearReadRevisions(deps.cacheDir, profileName);
   }
+  const savedProfile = shapeLoginProfile(existing, baseUrl, token);
   const next = {
     defaultProfile: config.defaultProfile ?? profileName,
     profiles: {
       ...config.profiles,
-      [profileName]: shapeLoginProfile(existing, baseUrl, token),
+      [profileName]: savedProfile,
     },
   };
   saveConfig(deps.configDir, next);
 
   // The login output IS an auth status, no third synthesized shape.
-  const savedProfile = next.profiles[profileName];
-  if (savedProfile === undefined) {
-    throw new Error("profile vanished after save"); // unreachable
-  }
   // Verify the credential BEING INSTALLED: the env override must not mask a
   // bad paste, so it never applies to login's own verification.
   const resolved: ResolvedProfile = {

@@ -91,17 +91,11 @@ A chunk carries both, and they must not be conflated:
 
 - **Counts (size):** git `+added/−deleted`, plus the **adjusted LoC** (counts after exclusions).
   - **Displayed = adjusted**, not raw git.
-  - **Moved** lines → `moved N`, excluded from +/−.
   - **Generated** Concern → collapsed, excluded from the adjusted split.
-  - Raw **git LoC** reachable on click; carries an "adjusted" badge.
 - **Location (where):** the *actual changed lines*, split by side:
   - **`(+) added`** = new-side line numbers; **`(−) removed`** = old-side line numbers.
   - Changed lines only, NOT the `@@` hunk window (which includes context).
   - Used for navigation and diff rendering; many disjoint ranges = scattered change = chunk-split candidate.
-
-This added/removed-by-side model is exactly how diff-viewer libraries (e.g. diffs.com / `@git-diff-view`, react-diff-view) represent hunks, so a Chunk's data maps directly onto the FE rendering primitive: `{ filePath, concern, role, group, addedRanges(new-side), removedRanges(old-side), gitAdded, gitDeleted, adjustedAdded, adjustedDeleted, movedCount }`. The chosen FE lib renders the diff; our chunk metadata overlays category/concern/role/risk on top.
-
-> **Naming:** this is **adjusted LoC** (objective: git minus moves minus generated). A future **signal LoC** (mechanically excluding blank/punctuation/import lines) is possible but deferred; it must be deterministic, never hand-judged, or it breaks inter-rater reproducibility and the git reconciliation.
 
 ---
 
@@ -185,13 +179,4 @@ Speed alone is not a Product change, so there is no performance area.
 - **`uncertain`**: valid output when confidence is below threshold on Category or a flag. Don't force a token; mark uncertain and move on.
 - **Expansion:** to add a Category / Concern / Risk-Surface attribute, register it *here first* (with status), then draft its detail (`risk-surface.md`); playbook drafting is parked with the playbook layer. Never invent a token inline in a brief.
 - **Deprecation:** drop a token here if it never fires across 10+ PRs or always co-fires with another (redundant), and update the deep files.
-
----
-
-## Status
-
-- Stable axes: Concern, Role, Risk Surface (starter set), LoC rules, boundary rule.
-- Intent-check buckets: five registered (three neutral, two alarm).
-- Product diff: seven areas and four before sources registered.
-- Category: eight registered; the playbook layer is parked to v2.
-- Contribution rules for tokens and risk attributes: repo-root [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+- **Contributing:** the rules for proposing a token or a risk attribute are in the repo-root [`CONTRIBUTING.md`](../../CONTRIBUTING.md).

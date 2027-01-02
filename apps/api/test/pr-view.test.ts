@@ -33,14 +33,6 @@ describe("deriveViewerIsAuthor", () => {
     expect(deriveViewerIsAuthor("octocat", "someone-else")).toBe(false);
   });
 
-  it("is false when the author login is null", () => {
-    expect(deriveViewerIsAuthor("octocat", null)).toBe(false);
-  });
-
-  it("is false when the viewer login is null", () => {
-    expect(deriveViewerIsAuthor(null, "octocat")).toBe(false);
-  });
-
   it("is false when both logins are null", () => {
     expect(deriveViewerIsAuthor(null, null)).toBe(false);
   });

@@ -1,19 +1,17 @@
 import { useTranslation } from "react-i18next";
-import type { SupersededStop } from "../../../types";
-import { StopNoteKeys } from "./consts";
 import { StatusCard } from "../StatusCard";
 
 export interface SupersededCardProps {
-  /** Why nothing comes after this run; absent while a newer push is on its way. */
-  stop?: SupersededStop | undefined;
+  /** Nothing comes after this run; false while a newer push is on its way. */
+  stopped: boolean;
 }
 
-export function SupersededCard({ stop }: SupersededCardProps) {
+export function SupersededCard({ stopped }: SupersededCardProps) {
   const { t } = useTranslation();
-  if (stop !== undefined) {
+  if (stopped) {
     return (
       <StatusCard
-        detail={t(StopNoteKeys[stop])}
+        detail={t("pulls.notOpenCopy")}
         heading={t("pulls.superseded.stoppedHeading")}
         headingId="superseded-heading"
       />

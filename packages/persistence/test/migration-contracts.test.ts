@@ -125,6 +125,42 @@ describe("judgeMigration", () => {
     }
   });
 
+  it("flags a NOT NULL column beside another column's default", () => {
+    const cases = [
+      'ALTER TABLE "brief" ADD COLUMN "a" int NOT NULL, ADD COLUMN "b" int DEFAULT 0',
+      'ALTER TABLE "brief" ADD COLUMN "a" int NOT NULL, ALTER COLUMN "b" SET DEFAULT 0',
+    ];
+
+    for (const statement of cases) {
+      expect(judgeMigration(`${statement};`)).toEqual({
+        kind: MigrationVerdicts.MISSING_CONTRACTS_LINE,
+        statements: [statement],
+      });
+    }
+  });
+
+  it("passes a nullable column beside a dropped NOT NULL", () => {
+    const verdict = judgeMigration(
+      'ALTER TABLE "brief" ADD COLUMN "a" int, ALTER COLUMN "b" DROP NOT NULL;',
+    );
+
+    expect(verdict).toEqual({ kind: MigrationVerdicts.OK });
+  });
+
+  it("flags a TRUNCATE but not a trigger that fires on one", () => {
+    const truncate = 'TRUNCATE "brief"';
+    const trigger =
+      'CREATE TRIGGER "t" BEFORE TRUNCATE ON "brief" EXECUTE FUNCTION f()';
+
+    expect(judgeMigration(`${truncate};`)).toEqual({
+      kind: MigrationVerdicts.MISSING_CONTRACTS_LINE,
+      statements: [truncate],
+    });
+    expect(judgeMigration(`${trigger};`)).toEqual({
+      kind: MigrationVerdicts.OK,
+    });
+  });
+
   it("passes a NOT NULL column added with a default", () => {
     const statement =
       'ALTER TABLE "brief" ADD COLUMN "n" integer DEFAULT 0 NOT NULL;';

@@ -162,7 +162,7 @@
     "condition": "{{reason}} ({{setBy}})",
     "quotedName": "“{{name}}”",
     "anyGroup": "One of these must change:",
-    "joinedReasons": "{{first}} and {{second}}",
+    "joinedReasons": "{{first}}. {{second}}",
     "unreadable": "Conditions this server could not read",
     "setBy": {
       "repo": "this repository's setting",
@@ -315,6 +315,7 @@
     "unknown": "Generation failed: {{detail}}"
   },
   "pulls": {
+    "notOpenCopy": "This pull request is no longer open, so its brief will not be generated.",
     "status": {
       "warmingChip": "Comparisons warming…"
     },
@@ -403,7 +404,6 @@
       "heading": "Brief available on demand",
       "notOpenHeading": "No brief generated",
       "copy": "A collaborator with push access can generate this pull request's brief. After that, its pushes are briefed as usual.",
-      "notOpenCopy": "This pull request is no longer open, so its brief will not be generated.",
       "generate": {
         "action": "Generate brief",
         "pending": "Generating…",
@@ -423,8 +423,7 @@
       "lead": {
         "waits": "It generates by itself once these finish.",
         "needs": "It won't generate by itself until the changes below are made.",
-        "unknown": "Its trigger conditions are not met yet.",
-        "notOpen": "This pull request is no longer open, so its brief will not be generated."
+        "unknown": "Its trigger conditions are not met yet."
       },
       "groups": {
         "waiting": "Waiting on",
@@ -459,8 +458,7 @@
     },
     "empty": {
       "heading": "No brief for this pull request yet",
-      "copy": "The next push (or a submitted review) is briefed as usual in a repository where the App is installed.",
-      "notOpenCopy": "This pull request is no longer open, so no brief will generate."
+      "copy": "The next push (or a submitted review) is briefed as usual in a repository where the App is installed."
     },
     "failed": {
       "heading": "Brief generation failed",
@@ -468,7 +466,6 @@
       "attempts_one": "{{count}} attempt so far.",
       "attempts_other": "{{count}} attempts so far.",
       "requeueNote": "A new push re-queues generation automatically.",
-      "notOpenNote": "This pull request is no longer open, so no brief will generate.",
       "repasteNote": "Paste this pull request's URL on the home page to retry it.",
       "repasteAfterPushNote": "A rerun of this push fails the same way. After a new push, paste this pull request's URL on the home page to brief it.",
       "exhaustedRequeueNote": "A new push, a submitted review or a review request queues a new run.",
@@ -487,10 +484,6 @@
         "unauthorized": "Your session expired. Sign in again to regenerate this brief.",
         "upstream": "MergeBrief could not queue the rerun. Try again in a moment."
       }
-    },
-    "headAdvanced": {
-      "notice": "This pull request has new commits since this brief's span.",
-      "action": "Go to the newest revision"
     },
     "announce": {
       "revisionDegraded": "That revision is unavailable. Showing the latest brief.",
@@ -632,7 +625,7 @@
     },
     "compare": {
       "navLabel": "Brief view and compare",
-      "viewLegend": "View",
+      "viewLegend": "Scope",
       "compareLegend": "Compare",
       "fullBrief": "Full brief",
       "changesOnly": "Changes only",
@@ -935,7 +928,6 @@
       }
     },
     "toolbar": {
-      "ariaLabelGroupStepper": "Step between change groups",
       "ariaLabelPreviousGroup": "Previous group",
       "ariaLabelNextGroup": "Next group",
       "ariaLabelChangeStepperLastReview": "Jump between changes since your last review",
@@ -985,7 +977,6 @@
       "selectedFlags_other": "{{count}} selected flags",
       "addressed": "Addressed",
       "reopen": "Reopen",
-      "titleReopen": "Put this risk back on the open list",
       "ariaLabelReopen": "Reopen the {{attr}} risk on {{file}}",
       "reopenAnnounce": "Risk reopened. It counts as unresolved again.",
       "riskSurface": "Risk surface",
@@ -1097,8 +1088,6 @@
       "generated": "Generated"
     },
     "story": {
-      "stepOf": "Step {{step}} of {{total}}",
-      "groupOf": "Change-group {{index}} of {{total}}",
       "dominantAnnounce": "Dominant category set to {{category}}, recorded on the receipt.",
       "splitterLabel": "Resize the change-group column beside the diffs",
       "splitterValueText": "Change-group column {{width}} pixels wide"
@@ -1273,7 +1262,6 @@
       "sessionUnavailable": "Your review session couldn't be loaded, so this brief is read-only. Reload to try again; commenting now could duplicate drafts you already have.",
       "fileBriefReadOnly": "This brief was loaded from a file, so there is no review session to save work to. It is read-only.",
       "staleRevisionReason": "This isn't the pull request's current revision. Switch to the latest revision to comment.",
-      "mockupSubmit": "Submitting is not available for this brief.",
       "ariaLabelShortcuts": "Keyboard shortcuts",
       "sessionFrozen": "This brief is superseded and read-only. Your review carried to the newest one."
     },
@@ -1324,14 +1312,6 @@
       "srDeEmphasized": ", de-emphasized by repo policy"
     },
     "timeline": {
-      "viewLegend": "Scope",
-      "compareLegend": "Compare",
-      "fullBrief": "Full brief",
-      "changesOnly": "Changes only",
-      "off": "Off",
-      "offOnlyFull": "Off is only available in Full brief",
-      "lastReview": "Your last review",
-      "previousBrief": "Previous brief",
       "viewingBrief": "Viewing brief {{index}} of {{total}}."
     },
     "chunk": {
@@ -1362,9 +1342,7 @@
       "addressedCount": "{{count}} addressed",
       "reviewCount_one": "{{count}} review comment",
       "reviewCount_other": "{{count}} review comments",
-      "ariaLabelAddFileComment": "Add a comment on {{file}}",
-      "collapseFileComments": "Collapse file comments",
-      "expandFileComments": "Expand file comments"
+      "ariaLabelAddFileComment": "Add a comment on {{file}}"
     },
     "coreLines": {
       "core": "Core lines",
@@ -1600,7 +1578,6 @@
       "dismissedRisks": "Dismissed risks",
       "openRisks": "Open risks at submit",
       "noEvidenceLinked": "No evidence linked",
-      "addressedWithoutEvidence": "addressed without linked evidence",
       "notAddressedNotDismissed": "Not addressed, not dismissed",
       "outlineRead": "Outline the grouping read",
       "outlineFormFull": "the full diff",
@@ -1810,6 +1787,7 @@
     "writeError": {
       "frozen": "This pull request has new commits and your review moved to the newer brief, so this view is read-only. Open the newest brief to continue.",
       "failed": "That change wasn't saved. It may or may not have reached the server. Try the same action again.",
+      "notFound": "That change wasn't saved. You may be signed in as someone else now, or no longer have access. Reload the page, then try again.",
       "draftLimit": "This review holds as many unposted comments as it can. Submit or delete one before adding another.",
       "recordLimit": "This review already holds as many marks and decisions as this brief allows, so that one can't be added.",
       "savedItemChanged": "This was changed somewhere else. Check it, then try again.",
@@ -1950,7 +1928,6 @@
     "scopeRequired": "Pick what the token is allowed to do.",
     "noExpiry": "No expiry",
     "ariaLabelRevoke": "Revoke {{name}}",
-    "nameTooLong": "Token names are capped at {{max}} characters.",
     "intro": "Tokens let the <0/> CLI and agents read and submit through the API as you, across every organization you can reach.",
     "expiry30": "30 days",
     "expiry90": "90 days",
@@ -2099,9 +2076,6 @@
       "none": "None",
       "notSet": "Not set",
       "builtIn": "Built-in default",
-      "forever": "Kept forever",
-      "notSetUp": "Not set up",
-      "noWait": "No wait",
       "providerAddress": "The provider's own address",
       "variable": "Read from <0/>",
       "withheld": "Not shown"
@@ -2357,7 +2331,6 @@
         "anyGroup": "At least one of these:"
       },
       "fault": {
-        "lead": "Not saved yet. The save would refuse what is marked.",
         "empty": "Set at least one condition, or choose Every push.",
         "anyGroup": "One of needs two conditions or more. Set a second row to One of, or make this one Required.",
         "refused": "The save would refuse this condition.",
@@ -2680,8 +2653,10 @@
         "purpose": "A model provider the generator can use.",
         "checking": "Checking the key with {{name}}.",
         "checkingNew": "Checking the new key with {{name}}. The key ending {{lastFour}} stays in use until it passes.",
+        "checkingNewNoFour": "Checking the new key with {{name}}. The current key stays in use until it passes.",
         "refused": "{{name}} refused this key.",
         "newKeyRefused": "{{name}} refused the new key. The key ending {{lastFour}} is still in use.",
+        "newKeyRefusedNoFour": "{{name}} refused the new key. The current key is still in use.",
         "replaced": "Ends in {{lastFour}}, set {{date}}. The previous key is deleted after {{when}}.",
         "replacedNoFour": "Set {{date}}. The previous key is deleted after {{when}}.",
         "removed": "Removed. The key is deleted after {{when}}.",
@@ -2762,8 +2737,10 @@
         "detail": {
           "checking": "Checking the token with {{name}}.",
           "checkingNew": "Checking the new token with {{name}}. The token ending {{lastFour}} stays in use until it passes.",
+          "checkingNewNoFour": "Checking the new token with {{name}}. The current token stays in use until it passes.",
           "refused": "{{name}} refused this token.",
           "newRefused": "{{name}} refused the new token. The token ending {{lastFour}} is still in use.",
+          "newRefusedNoFour": "{{name}} refused the new token. The current token is still in use.",
           "replaced": "Ends in {{lastFour}}, set {{date}}. The previous token is deleted after {{when}}.",
           "replacedNoFour": "Set {{date}}. The previous token is deleted after {{when}}.",
           "removed": "Removed. The token is deleted after {{when}}.",
@@ -3358,6 +3335,7 @@
         "linkCopied": "Link copied",
         "copyFailed": "Copy failed",
         "deleteFailed": "Delete failed; the row is still here",
+        "deleteIndeterminate": "We could not confirm this row was deleted. Refresh to check.",
         "deleteForbidden": "Only a repository admin can delete this pull request's briefs",
         "deleteHeld": "Wait until every matching row is read",
         "purgeAttachments": "Delete attachment branch",
@@ -3384,6 +3362,7 @@
         "unarchivedIndeterminate": "Unarchived {{done}} of {{total}}; we could not confirm the rest",
         "deletedMany_one": "Deleted {{count}}",
         "deletedMany_other": "Deleted {{count}}",
+        "deletedIndeterminate": "Deleted {{done}} of {{total}}; we could not confirm the rest",
         "deletedSome": "Deleted {{done}} of {{total}}; {{failed}} failed",
         "archivedMany_one": "Archived {{count}}",
         "archivedMany_other": "Archived {{count}}",

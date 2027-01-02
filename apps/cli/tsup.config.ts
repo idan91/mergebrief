@@ -40,8 +40,6 @@ const thirdPartyLicenses: EsbuildPlugin = {
 
 export default defineConfig({
   entry: { mergebrief: "src/bin.ts" },
-  // One version number: whatever package.json says at build time, the tag at
-  // publish and 0.0.0 in the repo.
   define: { __CLI_VERSION__: JSON.stringify(pkg.version) },
   format: ["esm"],
   banner: {

@@ -154,7 +154,6 @@ function resolveRouteDeps(deps: AppDeps): RouteDeps {
   };
 }
 
-/** Compose the `/api` router over injected deps. */
 export function apiRoutes(appDeps: AppDeps): ProductRouter<ApiRoutesEnv> {
   const deps = resolveRouteDeps(appDeps);
   const app = productRouter<ApiRoutesEnv>();

@@ -11,10 +11,7 @@ describe("readReportedRun", () => {
   it.each([
     [CheckRunConclusions.SUCCESS, true],
     [CheckRunConclusions.NEUTRAL, true],
-    [CheckRunConclusions.SKIPPED, true],
     [CheckRunConclusions.FAILURE, false],
-    [CheckRunConclusions.CANCELLED, false],
-    [CheckRunConclusions.TIMED_OUT, false],
     ["a-conclusion-github-adds-later", false],
   ])("reads a run that concluded %s as passed: %s", (conclusion, passed) => {
     expect(

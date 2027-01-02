@@ -2,16 +2,12 @@ import {
   buildPrimaryTicketText,
   DATA_REMINDER,
   readPrimary,
-  renderBranchFacts,
-  renderLinked,
-  renderPrDescription,
   renderPrimaryTicket,
-  renderPrTitle,
+  renderPrText,
   REPO_REMINDER,
 } from "../categorize";
 import type { Outline } from "../outline/types";
 import { buildGroupingSystemPrompt, renderGroupingAnchorView } from "../prompt";
-import { stripForgedRepoFences } from "../repo-context";
 import type { GroupingRequest, GroupingRequestInput } from "./types";
 
 function describeDiff(
@@ -33,10 +29,6 @@ export function buildGroupingRequest(
 ): GroupingRequest {
   const { pr, outline, fileCount, hunkCount, accepted, holdsMedia, anchor } =
     input;
-  const clean =
-    accepted.context === undefined
-      ? (text: string) => text
-      : stripForgedRepoFences;
   const primary = readPrimary(pr.primaryTicket);
   const primaryText =
     primary === undefined ? "" : buildPrimaryTicketText(primary);
@@ -45,16 +37,7 @@ export function buildGroupingRequest(
   const anchorBlock =
     anchor === undefined ? "" : `\n\n${renderGroupingAnchorView(anchor)}`;
 
-  const user = `PR: ${pr.meta.url}
-Repo: ${pr.locator.owner}/${pr.locator.repo}
-Number: ${pr.locator.number}
-Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
-
-## Description
-${renderPrDescription(pr.meta)}
-
-${clean(primaryBlock)}## Linked context
-${clean(renderLinked(pr.links))}${repoBlocks}${clean(anchorBlock)}
+  const user = `${renderPrText(pr, primaryBlock)}${repoBlocks}${anchorBlock}
 
 ${describeDiff(fileCount, outline, hunkCount)}
 <pr_diff>

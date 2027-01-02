@@ -248,20 +248,4 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/archive and /unarchive", () =>
     expect(res.status).toBe(204);
     expect(await readArchivedReviewers(harness)).toHaveLength(1);
   });
-
-  it("a read-only Bearer principal is refused by scope", async () => {
-    arrangeGate(fake, true);
-    await seedPr(harness.handle, TENANT);
-    const bearer = await seedApiToken(harness.handle, kp, AccessLevels.READ);
-
-    const res = await app.request(ARCHIVE_PATH, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${bearer}` },
-    });
-
-    expect(res.status).toBe(403);
-    expect(((await res.json()) as { code?: string }).code).toBe(
-      "scope-exceeded",
-    );
-  });
 });

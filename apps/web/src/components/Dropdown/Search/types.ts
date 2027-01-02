@@ -37,7 +37,6 @@ export interface SearchGroupHeaderRow extends SearchRowPlace {
   readonly group: string;
 }
 
-/** One row of the flat list: an option, or the header that opens a group. */
 export type SearchListRow<Row> = SearchOptionRow<Row> | SearchGroupHeaderRow;
 
 /** A mounted row: where it sits in the list and how far down it is drawn. */
@@ -54,14 +53,12 @@ export interface SearchRowRun<Row> {
   readonly entries: readonly SearchWindowEntry<Row>[];
 }
 
-/** What every mounted row reads from its list. */
 export interface SearchRowShared<Row> {
   readonly activeIndex: number | undefined;
   readonly selection: DropdownSelection;
   /** How many options the list holds; -1 while more pages may follow. */
   readonly setSize: number;
   readonly Label: ComponentType<DropdownSearchRowProps<Row>>;
-  readonly Glyph: ComponentType<DropdownSearchRowProps<Row>> | undefined;
   readonly getRowId: (index: number) => string;
   readonly measureRow: (node: Element | null) => void;
   readonly onPointAtRow: (index: number) => void;

@@ -1,4 +1,3 @@
-// The `spend` command's TTY line, capped and uncapped.
 import { describe, expect, it } from "vitest";
 import { formatSpendLine } from "../src/commands/spend/run";
 
@@ -13,6 +12,11 @@ describe("formatSpendLine", () => {
       name: "an uncapped Instance",
       slice: { startedRuns: 3 },
       line: "3 runs started today · no daily cap\n",
+    },
+    {
+      name: "an uncapped Instance's only run",
+      slice: { startedRuns: 1 },
+      line: "1 run started today · no daily cap\n",
     },
     {
       name: "an uncapped Instance's one large run",

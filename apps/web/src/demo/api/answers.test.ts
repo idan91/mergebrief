@@ -465,8 +465,9 @@ describe("answerDemoRequest reads", () => {
       `ref=${DEMO_REV2_HEAD}&path=README.md&from=1&to=10`,
     );
 
-    const payload = parseReviewSessionPayload(await session.json());
-    expect(payload.ok && payload.value.materialized).toBe(false);
+    const body: unknown = await session.json();
+    const payload = parseReviewSessionPayload(body);
+    expect(body).toMatchObject({ materialized: false });
     expect(payload.ok && payload.value.draftComments).toEqual([]);
     expect(parseApiErrorBody(await range.json())?.code).toBe(
       ApiErrorCodes.FILE_NOT_FOUND,
@@ -493,7 +494,7 @@ describe("answerDemoRequest writes", () => {
       {
         method: HttpMethods.POST,
         url: new URL(
-          `${buildOperationPath(ProductActionIds.SUBMIT_REVIEW, {
+          `${buildOperationPath(ProductActionIds.CONFIRM_REVIEW, {
             repoId: DEMO_PR.repoId,
             prNumber: DEMO_PR.prNumber,
           })}?${REV2_SPAN}`,
@@ -527,5 +528,17 @@ describe("answerDemoRequest writes", () => {
     );
 
     expect(response.status).toBe(HttpStatuses.NO_CONTENT);
+  });
+
+  it("lets signing out everywhere succeed too", () => {
+    const response = answerDemoRequest(
+      {
+        method: HttpMethods.DELETE,
+        url: new URL("/api/auth/sessions", ORIGIN),
+      },
+      createDemoSessionStore(),
+    );
+
+    expect(response.status).toBe(HttpStatuses.OK);
   });
 });

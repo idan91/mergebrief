@@ -36,10 +36,6 @@ import {
 import type { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 
-// ---------------------------------------------------------------------------
-// Row + input shapes.
-// ---------------------------------------------------------------------------
-
 export type PullRequestRow = typeof pullRequest.$inferSelect;
 export type CheckpointRow = typeof checkpoint.$inferSelect;
 
@@ -133,10 +129,6 @@ export interface CheckpointSubmitInput {
   readonly submittedAt: Date;
 }
 
-// ---------------------------------------------------------------------------
-// The repository surface.
-// ---------------------------------------------------------------------------
-
 export interface PullRequestRepository {
   /**
    * Idempotent natural-key upsert: an input carrying `githubUpdatedAt` older
@@ -145,20 +137,19 @@ export interface PullRequestRepository {
   upsert(input: PullRequestUpsertInput): Promise<PullRequestRow>;
   /**
    * Record GitHub's `updated_at` as the worker read it at generate time; a
-   * value older than the stored one is left alone. The one write a
-   * generation makes to the row's GitHub facts. `undefined` when no row in
-   * ctx's scope has the id.
+   * value no newer than the stored one writes nothing, `row_version`
+   * included, and returns the row as it is. The one write a generation makes
+   * to the row's GitHub facts. `undefined` when no row in ctx's scope has the
+   * id.
    */
   advanceGithubUpdatedAt(
     pullRequestId: PullRequestRowId,
     githubUpdatedAt: Date,
   ): Promise<PullRequestRow | undefined>;
-  /** Tenant-scoped read by (repo, number). Absence is a normal `undefined`. */
   getByNumber(
     repoId: RepoId,
     prNumber: number,
   ): Promise<PullRequestRow | undefined>;
-  /** Tenant-scoped read by row id (the worker's job-payload entry point). */
   getById(pullRequestId: PullRequestRowId): Promise<PullRequestRow | undefined>;
   /**
    * Compare-and-set the Entry comment id: `next` is written only while the
@@ -234,7 +225,6 @@ export interface CheckpointRepository {
    * throws `ScopeViolationError` without writing when it does not.
    */
   upsertOnSubmit(input: CheckpointSubmitInput): Promise<CheckpointRow>;
-  /** Tenant-scoped read; absence is a normal `undefined`. */
   get(
     pullRequestId: PullRequestRowId,
     reviewerId: ReviewerId,
@@ -247,7 +237,6 @@ export interface CheckpointRepository {
 }
 
 export interface TenantRepository {
-  readonly ctx: ScopeContext;
   readonly pullRequests: PullRequestRepository;
   readonly checkpoints: CheckpointRepository;
   /** The reviewer's own archive of Inbox rows, see `stores/inbox-archive.ts`. */
@@ -381,21 +370,13 @@ export function createTenantRepository(
     },
 
     async advanceGithubUpdatedAt(pullRequestId, githubUpdatedAt) {
-      // A held stamp is a no-op for the row: its own updated_at, which the
-      // pulls list sorts by, moves only when the GitHub time does.
-      const advances = sql`${pullRequest.githubUpdatedAt} is null or ${pullRequest.githubUpdatedAt} < ${githubUpdatedAt}`;
-      const rows = await db
-        .update(pullRequest)
-        .set({
-          githubUpdatedAt: sql`greatest(${pullRequest.githubUpdatedAt}, ${githubUpdatedAt})`,
-          updatedAt: sql`case when ${advances} then now() else ${pullRequest.updatedAt} end`,
-          rowVersion: buildNextRowVersion(),
-        })
-        .where(
-          and(scope.matchesPullRequest(), eq(pullRequest.id, pullRequestId)),
-        )
-        .returning();
-      return rows[0];
+      const stored = pullRequest.githubUpdatedAt;
+      const advances = sql`(${stored} is null or ${stored} < ${githubUpdatedAt})`;
+      return updateGuardedPullRequest(db, scope, {
+        pullRequestId,
+        set: { githubUpdatedAt },
+        guard: advances,
+      });
     },
 
     async swapEntryComment(pullRequestId, { seen, next }) {
@@ -623,7 +604,6 @@ export function createTenantRepository(
   };
 
   return {
-    ctx,
     pullRequests: traceStore("pullRequests", pullRequests),
     checkpoints: traceStore("checkpoints", checkpoints),
     archives: createInboxArchiveStore(handle, ctx),

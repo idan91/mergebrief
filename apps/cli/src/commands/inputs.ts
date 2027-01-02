@@ -31,13 +31,19 @@ export function parsePayloadSource(raw: string): unknown {
   }
 }
 
-/** A `-F` payload: read from its source, then parsed as JSON. */
 export async function readPayload(
   deps: CliDeps,
   source: string,
 ): Promise<unknown> {
   const raw = await readSource(deps, source);
   return parsePayloadSource(raw);
+}
+
+export async function readOptionalPayload(
+  deps: CliDeps,
+  source: string | undefined,
+): Promise<unknown> {
+  return source === undefined ? undefined : readPayload(deps, source);
 }
 
 /** `--body` beats `--body-file`; one of them is required. */

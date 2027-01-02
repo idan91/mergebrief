@@ -1,25 +1,23 @@
 // @vitest-environment jsdom
 // The accounts list through the Instance panel that mounts it: the real save
 // and its sign-in dialog, over a stubbed server.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { SETTINGS_PASSPHRASE_HEADER, encodeSettingsPassphrase } from "contract";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildViewerQueryOptions } from "@web/features/account/queries";
-import { ViewerStates, type ViewerState } from "@web/features/account/types";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { makeDeferred } from "@web/test/deferred";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { InstanceSectionIds } from "../../../types";
-import { InstancePanel } from "..";
+import {
+  confirmRemoval,
+  enterPassphrase,
+  expectShown,
+  mountAccess,
+  readSentRequest,
+  type SentRequest,
+} from "../allowed-lists/test-utils";
+import { refuse } from "../value-save/test-utils";
 
-const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
 const LISTS_PATH = "/api/instance-settings/allowed";
 const ACCOUNTS_PATH = `${LISTS_PATH}/accounts`;
@@ -52,14 +50,6 @@ const OCTO_ORG = { id: "11", githubId: "920", login: "octo-org" };
 const WIDGETS = { githubId: "930", login: "widgets" };
 const GIZMOS = { githubId: "940", login: "gizmos", avatarUrl: "https://a/940" };
 
-interface SentRequest {
-  readonly method: string;
-  readonly url: string;
-  readonly body: unknown;
-  /** The passphrase header as sent; absent when the request carried none. */
-  readonly passphrase?: string | undefined;
-}
-
 const PASSPHRASE = "correct horse";
 
 const PASSPHRASE_ON = {
@@ -69,7 +59,7 @@ const PASSPHRASE_ON = {
 };
 
 interface StubServer {
-  lists: { revision: string; users: object[]; accounts: object[] };
+  lists: { revision: string; users: object[]; accounts: { id: string }[] };
   candidates: object[];
   /** What the next candidates read, add and removal answer; absent is the success. */
   candidatesRead?: (() => Response | Promise<Response>) | undefined;
@@ -83,12 +73,19 @@ interface StubServer {
 const fetchMock = vi.fn<typeof fetch>();
 let server: StubServer;
 
-function refuse(code: string, status: number): Response {
-  return Response.json({ error: code, code }, { status });
+function storeAdd(): Response {
+  const entry = { id: "12", githubId: "930", login: "widgets" };
+  const accounts = [...server.lists.accounts, entry];
+  server.lists = { ...server.lists, revision: "8", accounts };
+  return Response.json({ revision: "8", entry }, { status: 201 });
 }
 
-function isoMinutesAgo(minutes: number): string {
-  return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
+function storeRemoval(path: string): Response {
+  const accounts = server.lists.accounts.filter(
+    (account) => !path.endsWith(`/${account.id}`),
+  );
+  server.lists = { ...server.lists, revision: "8", accounts };
+  return Response.json({ revision: "8" });
 }
 
 function route(method: string, url: string): Response | Promise<Response> {
@@ -109,37 +106,12 @@ function route(method: string, url: string): Response | Promise<Response> {
     );
   }
   if (path === ACCOUNTS_PATH && method === "POST") {
-    const entry = { id: "12", githubId: "930", login: "widgets" };
-    return (
-      server.add?.() ?? Response.json({ revision: "8", entry }, { status: 201 })
-    );
+    return server.add?.() ?? storeAdd();
   }
   if (path.startsWith(`${ACCOUNTS_PATH}/`) && method === "DELETE") {
-    return server.removal?.() ?? Response.json({ revision: "8" });
+    return server.removal?.() ?? storeRemoval(path);
   }
   return refuse("not-found", 404);
-}
-
-function readBody(init: RequestInit | undefined): unknown {
-  return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-}
-
-function readPassphraseHeader(
-  init: RequestInit | undefined,
-): string | undefined {
-  return (
-    new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ?? undefined
-  );
-}
-
-async function enterPassphrase(passphrase: string): Promise<HTMLElement> {
-  const dialog = await screen.findByRole("dialog", {
-    name: "Enter the host passphrase to save",
-  });
-  const field = within(dialog).getByLabelText("Host passphrase");
-  fireEvent.change(field, { target: { value: passphrase } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-  return dialog;
 }
 
 function sentTo(method: string, path?: string): SentRequest[] {
@@ -147,43 +119,6 @@ function sentTo(method: string, path?: string): SentRequest[] {
     (request) =>
       request.method === method &&
       (path === undefined || request.url.split("?")[0] === path),
-  );
-}
-
-function mountAccess(signedInMinutesAgo = 5) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const viewer: ViewerState = {
-    kind: ViewerStates.SIGNED_IN,
-    id: OPERATOR_ID,
-    login: "op",
-    avatarUrl: "https://a/1",
-    operator: true,
-    signedInAt: isoMinutesAgo(signedInMinutesAgo),
-  };
-  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <InstancePanel active namedByRail section={InstanceSectionIds.ACCESS} />
-    </QueryClientProvider>,
-  );
-}
-
-/** A saved change is said in a status region a sighted Operator reads too. */
-function expectShown(line: HTMLElement): void {
-  expect(line.getAttribute("role")).toBe("status");
-  expect(line.classList.contains("sr-only")).toBe(false);
-}
-
-/** Presses a row's trash control and confirms the removal its dialog names. */
-function confirmRemoval(trash: HTMLElement): void {
-  fireEvent.click(trash);
-  const dialog = screen.getByRole("dialog", {
-    name: /from the access list\?$/,
-  });
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: /^Remove (person|account)$/ }),
   );
 }
 
@@ -215,15 +150,9 @@ beforeEach(() => {
     sent: [],
   };
   fetchMock.mockImplementation((input, init) => {
-    const url = input instanceof Request ? input.url : input.toString();
-    const method = init?.method ?? "GET";
-    server.sent.push({
-      method,
-      url,
-      body: readBody(init),
-      passphrase: readPassphraseHeader(init),
-    });
-    return Promise.resolve(route(method, url));
+    const sent = readSentRequest(input, init);
+    server.sent.push(sent);
+    return Promise.resolve(route(sent.method, sent.url));
   });
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
@@ -434,11 +363,8 @@ describe("the accounts whose installations count", () => {
   });
 
   it("holds the candidates open while an add is out, so its refusal is seen", async () => {
-    let answerAdd: (response: Response) => void = () => {};
-    server.add = () =>
-      new Promise<Response>((resolve) => {
-        answerAdd = resolve;
-      });
+    const { promise, resolve: answerAdd } = makeDeferred<Response>();
+    server.add = () => promise;
     mountAccess();
     const region = await findAccounts();
     await openCandidates(region);
@@ -470,7 +396,7 @@ describe("the accounts whose installations count", () => {
     mountAccess(42);
     const region = await findAccounts();
     await openCandidates(region);
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
 
     fireEvent.click(
       within(region).getByRole("button", { name: "Add widgets" }),
@@ -484,13 +410,13 @@ describe("the accounts whose installations count", () => {
     );
     expect(sentTo("POST", ACCOUNTS_PATH)).toEqual([]);
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(true);
+      expect(shouldPromptOnLeave()).toBe(true);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(false);
+      expect(shouldPromptOnLeave()).toBe(false);
     });
   });
 

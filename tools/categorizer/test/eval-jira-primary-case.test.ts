@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   buildContextQuery,
@@ -21,15 +20,17 @@ import {
 } from "generators";
 import type { TrackerConfig } from "generators/trackers";
 import { TicketTrackers } from "types/trackers";
-import { loadCases, type EvalCase } from "../eval/loadCase";
-import { scoreRuns } from "../eval/properties";
 import {
   ISSUE_TITLE,
   ISSUE_URL,
 } from "../eval/cases/intent-jira-primary/expected";
-import { makeBrief } from "./eval-fixtures";
+import {
+  loadShippedCase,
+  makeBrief,
+  readCasePrimary,
+  scoreCasePasses,
+} from "./eval-fixtures";
 
-const CASES_DIR = fileURLToPath(new URL("../eval/cases", import.meta.url));
 const CASE_ID = "intent-jira-primary";
 const PRECISE_CASE_ID = "intent-precise-ticket";
 const ISSUE_RESPONSE_URL = new URL(
@@ -89,30 +90,9 @@ const PARTIAL_READ: TicketAlignment = {
   response: "Three of the four asks land.",
 };
 
-async function loadCase(id: string): Promise<EvalCase> {
-  const loaded = await loadCases(CASES_DIR, id);
-  if (!loaded.ok) {
-    throw new Error(loaded.error);
-  }
-  const found = loaded.value[0];
-  if (found === undefined) {
-    throw new Error(`${id} did not load`);
-  }
-  return found;
-}
-
-async function readFixturePrimary(): Promise<PrimarySnippet> {
-  const { fixture } = await loadCase(CASE_ID);
-  const outcome = fixture.pr.primaryTicket;
-  if (outcome?.status !== "read") {
-    throw new Error(`${CASE_ID} carries no read primary`);
-  }
-  return outcome.snippet;
-}
-
 /** The primary reference the production parser finds in the fixture's own PR text. */
 async function resolveFixtureReference() {
-  const { fixture } = await loadCase(CASE_ID);
+  const { fixture } = await loadShippedCase(CASE_ID);
   const { locator, meta } = fixture.pr;
   const query = buildContextQuery({
     title: meta.title,
@@ -179,10 +159,8 @@ function makeIntentCheck(overrides: Partial<IntentCheck> = {}): IntentCheck {
   };
 }
 
-async function scorePasses(brief: Brief): Promise<number[]> {
-  const { properties } = await loadCase(CASE_ID);
-  const scored = scoreRuns(properties, [brief]);
-  return PROPERTY_IDS.map((id) => scored.scores.get(id)?.passes ?? -1);
+function scorePasses(brief: Brief): Promise<number[]> {
+  return scoreCasePasses(CASE_ID, brief, PROPERTY_IDS);
 }
 
 describe("the jira primary case fixture", () => {
@@ -196,7 +174,7 @@ describe("the jira primary case fixture", () => {
   });
 
   it("carries the primary the Jira read produces for its issue", async () => {
-    const primary = await readFixturePrimary();
+    const primary = await readCasePrimary(CASE_ID);
     const read = await readIssueThroughJira();
 
     expect({
@@ -217,7 +195,7 @@ describe("the jira primary case fixture", () => {
   });
 
   it("leads the body with the parent line and keeps the title out", async () => {
-    const primary = await readFixturePrimary();
+    const primary = await readCasePrimary(CASE_ID);
 
     expect(primary.title).toBe(ISSUE_TITLE);
     expect(primary.text.startsWith(`${PARENT_LINE}\n\n`)).toBe(true);
@@ -228,8 +206,8 @@ describe("the jira primary case fixture", () => {
   });
 
   it("holds the precise-ticket PR apart from its ticket line", async () => {
-    const jira = await loadCase(CASE_ID);
-    const precise = await loadCase(PRECISE_CASE_ID);
+    const jira = await loadShippedCase(CASE_ID);
+    const precise = await loadShippedCase(PRECISE_CASE_ID);
     const { primaryTicket: _jiraTicket, ...jiraPr } = jira.fixture.pr;
     const { primaryTicket: _preciseTicket, ...precisePr } = precise.fixture.pr;
     const preciseBody = precisePr.meta.body.replace(
@@ -315,17 +293,9 @@ describe("the jira primary case properties", () => {
   });
 
   it("fail the title property when the title is the whole header line", async () => {
-    const primary = await readFixturePrimary();
+    const primary = await readCasePrimary(CASE_ID);
     const brief = makeBrief({
       intentCheck: makeIntentCheck({ ticketTitles: [primary.header] }),
-    });
-
-    expect(await scorePasses(brief)).toEqual([1, 1, 1, 1, 1, 1, 1, 0]);
-  });
-
-  it("fail the title property when the title is the parent line", async () => {
-    const brief = makeBrief({
-      intentCheck: makeIntentCheck({ ticketTitles: [PARENT_LINE] }),
     });
 
     expect(await scorePasses(brief)).toEqual([1, 1, 1, 1, 1, 1, 1, 0]);

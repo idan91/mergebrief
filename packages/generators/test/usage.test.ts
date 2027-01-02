@@ -1,40 +1,14 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { AnthropicError, type default as Anthropic } from "@anthropic-ai/sdk";
-import { afterEach, describe, expect, it } from "vitest";
+import type Anthropic from "@anthropic-ai/sdk";
+import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { AnthropicGenerator } from "../src/adapters/anthropic";
 import type { AnthropicStreamingClient } from "../src/adapters/anthropic";
 import { createOpenAiCore } from "../src/adapters/openai";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
 import type { TokenUsage } from "../src/contract/generator";
-import { getRequestUrl } from "./helpers";
-
-/**
- * onUsage reporting: adapters with provider-reported usage invoke the callback
- * once per underlying request, retries included, and callers sum. CLI adapters
- * never call it, and the OpenAI-compatible core asks the wire for usage only
- * when a callback is present, so existing callers see zero wire change.
- */
+import { getRequestUrl, makeTempDir } from "./helpers";
 
 const Schema = z.object({ ok: z.boolean() });
-
-const tempDirs: string[] = [];
-function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "usage-test-"));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-// ---------------------------------------------------------------------------
-// Anthropic: usage is on every final response, no wire change at all.
-// ---------------------------------------------------------------------------
 
 interface AnthropicWireUsage {
   input_tokens: number;
@@ -43,62 +17,9 @@ interface AnthropicWireUsage {
   cache_creation_input_tokens?: number | null;
 }
 
-type AnthropicUsageTurn =
-  | { raw: string; usage: AnthropicWireUsage }
-  | {
-      /** SDK eager-parse rejection AFTER a complete stream: replay
-       * message_start/message_delta usage events, then reject. */
-      sdkParseRejection: { streamUsage: AnthropicWireUsage };
-    };
-
-function messageStartEvent(
-  usage: AnthropicWireUsage,
-): Anthropic.MessageStreamEvent {
-  return {
-    type: "message_start",
-    message: {
-      id: "msg_test",
-      type: "message",
-      role: "assistant",
-      content: [],
-      model: "claude-opus-4-8",
-      stop_reason: null,
-      stop_sequence: null,
-      container: null,
-      stop_details: null,
-      usage: {
-        input_tokens: usage.input_tokens,
-        output_tokens: 0,
-        output_tokens_details: null,
-        cache_creation_input_tokens: usage.cache_creation_input_tokens ?? null,
-        cache_read_input_tokens: usage.cache_read_input_tokens ?? null,
-        cache_creation: null,
-        server_tool_use: null,
-        service_tier: null,
-        inference_geo: null,
-      },
-    },
-  };
-}
-
-function messageDeltaEvent(outputTokens: number): Anthropic.MessageStreamEvent {
-  return {
-    type: "message_delta",
-    delta: {
-      stop_reason: null,
-      stop_sequence: null,
-      container: null,
-      stop_details: null,
-    },
-    usage: {
-      output_tokens: outputTokens,
-      output_tokens_details: null,
-      input_tokens: null,
-      cache_creation_input_tokens: null,
-      cache_read_input_tokens: null,
-      server_tool_use: null,
-    },
-  };
+interface AnthropicUsageTurn {
+  raw: string;
+  usage: AnthropicWireUsage;
 }
 
 function usageStubClient(
@@ -113,30 +34,11 @@ function usageStubClient(
         if (!turn) {
           throw new Error("usage stub: no scripted turn left");
         }
-        let listener: ((event: Anthropic.MessageStreamEvent) => void) | null =
-          null;
         return {
-          on(
-            _event: "streamEvent",
-            handler: (event: Anthropic.MessageStreamEvent) => void,
-          ) {
-            listener = handler;
+          on() {
             return this;
           },
           async finalMessage() {
-            if ("sdkParseRejection" in turn) {
-              const usage = turn.sdkParseRejection.streamUsage;
-              listener?.(messageStartEvent(usage));
-              listener?.({
-                type: "content_block_delta",
-                index: 0,
-                delta: { type: "text_delta", text: '{"ok":tru' },
-              });
-              listener?.(messageDeltaEvent(usage.output_tokens));
-              throw new AnthropicError(
-                "Failed to parse structured output: truncated",
-              );
-            }
             return {
               stop_reason: "end_turn",
               usage: turn.usage,
@@ -164,7 +66,7 @@ describe("anthropic usage reporting", () => {
           },
         },
       ]),
-      tempDir(),
+      makeTempDir("usage-test-"),
     );
     await generator.generate({
       schema: Schema,
@@ -191,7 +93,7 @@ describe("anthropic usage reporting", () => {
         { raw: "not json", usage: { input_tokens: 100, output_tokens: 7 } },
         { raw: '{"ok":true}', usage: { input_tokens: 150, output_tokens: 9 } },
       ]),
-      tempDir(),
+      makeTempDir("usage-test-"),
     );
     await generator.generate({
       schema: Schema,
@@ -205,59 +107,7 @@ describe("anthropic usage reporting", () => {
     expect(seen[0]?.inputTokens).toBe(100);
     expect(seen[1]?.inputTokens).toBe(150);
   });
-
-  it("reports stream-event usage when the SDK's eager parse rejects", async () => {
-    const seen: TokenUsage[] = [];
-    const generator = new AnthropicGenerator(
-      usageStubClient([
-        {
-          sdkParseRejection: {
-            streamUsage: {
-              input_tokens: 2000,
-              output_tokens: 31999,
-              cache_read_input_tokens: 1500,
-              cache_creation_input_tokens: 400,
-            },
-          },
-        },
-        {
-          raw: '{"ok":true}',
-          usage: { input_tokens: 2000, output_tokens: 20 },
-        },
-      ]),
-      tempDir(),
-    );
-    await generator.generate({
-      schema: Schema,
-      system: "s",
-      user: "u",
-      effort: "medium",
-      label: "usage-parse-reject",
-      onUsage: (usage) => seen.push(usage),
-    });
-    // The pathological attempt (e.g. max_tokens truncation) is the expensive
-    // one, its usage must not vanish from the sum.
-    expect(seen).toEqual([
-      {
-        inputTokens: 2000,
-        outputTokens: 31999,
-        cacheReadTokens: 1500,
-        cacheWriteTokens: 400,
-      },
-      {
-        inputTokens: 2000,
-        outputTokens: 20,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      },
-    ]);
-  });
 });
-
-// ---------------------------------------------------------------------------
-// OpenAI-compatible core: usage exists on the wire only when requested via
-// stream_options.include_usage, sent iff the caller passed onUsage.
-// ---------------------------------------------------------------------------
 
 function sse(content: string, usage?: unknown, model?: string): Response {
   const stamp = model !== undefined ? { model } : {};
@@ -293,8 +143,7 @@ async function openAiGenerator(
   const result = await createOpenAiCore({
     apiKey: "k",
     model: "m",
-    failureDir: tempDir(),
-    provider: "openai",
+    failureDir: makeTempDir("usage-test-"),
     fetch: async (input, init) => {
       const url = getRequestUrl(input);
       if (url.includes("/models/")) {
@@ -397,35 +246,38 @@ describe("openai-core usage reporting", () => {
     expect(seen).toEqual([]);
   });
 
-  it("reports reasoningTokens from completion_tokens_details when present", async () => {
-    const bodies: unknown[] = [];
-    const seen: TokenUsage[] = [];
-    const generator = await openAiGenerator(bodies, () =>
-      sse('{"ok":true}', {
-        prompt_tokens: 800,
-        completion_tokens: 120,
-        completion_tokens_details: { reasoning_tokens: 64 },
-      }),
-    );
-    await generator.generate({
-      schema: Schema,
-      system: "s",
-      user: "u",
-      effort: "medium",
-      label: "usage-reasoning",
-      onUsage: (usage) => seen.push(usage),
-    });
-    expect(seen).toEqual([
-      {
-        inputTokens: 800,
-        outputTokens: 120,
-        cacheReadTokens: 0,
-        reasoningTokens: 64,
-      },
-    ]);
-  });
+  it.each([64, 0])(
+    "reports %i reasoningTokens when the provider does",
+    async (reasoningTokens) => {
+      const bodies: unknown[] = [];
+      const seen: TokenUsage[] = [];
+      const generator = await openAiGenerator(bodies, () =>
+        sse('{"ok":true}', {
+          prompt_tokens: 800,
+          completion_tokens: 120,
+          completion_tokens_details: { reasoning_tokens: reasoningTokens },
+        }),
+      );
+      await generator.generate({
+        schema: Schema,
+        system: "s",
+        user: "u",
+        effort: "medium",
+        label: "usage-reasoning",
+        onUsage: (usage) => seen.push(usage),
+      });
+      expect(seen).toEqual([
+        {
+          inputTokens: 800,
+          outputTokens: 120,
+          cacheReadTokens: 0,
+          reasoningTokens,
+        },
+      ]);
+    },
+  );
 
-  it("omits reasoningTokens when unreported or malformed, keeping 0 distinct", async () => {
+  it("omits reasoningTokens when unreported or malformed", async () => {
     const bodies: unknown[] = [];
     const seen: TokenUsage[] = [];
     const generator = await openAiGenerator(bodies, (call) =>
@@ -480,10 +332,6 @@ describe("openai-core usage reporting", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// OpenRouter assembly: stream_options must survive the wire-body translation.
-// ---------------------------------------------------------------------------
-
 const SLUG = "test/model";
 
 describe("openrouter usage passthrough", () => {
@@ -493,7 +341,7 @@ describe("openrouter usage passthrough", () => {
     const result = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir(),
+      failureDir: makeTempDir("usage-test-"),
       fetch: async (input, init) => {
         const url = getRequestUrl(input);
         if (url.endsWith("/models")) {

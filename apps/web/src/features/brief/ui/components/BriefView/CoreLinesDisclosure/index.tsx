@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 
 import { Callout } from "@web/components/Callout";
-import { isInsideCallout } from "@web/components/Callout/utils";
 import { LocSign, LocSigns } from "@web/components/LocSign";
+import { useScrollClosedAnchor } from "../hooks/useScrollClosedAnchor";
 import styles from "./CoreLinesDisclosure.module.scss";
 
 export interface CoreLinesDisclosureProps {
@@ -37,25 +37,12 @@ export function CoreLinesDisclosure({
   triggerClassName,
 }: CoreLinesDisclosureProps) {
   const { t } = useTranslation();
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const [anchor, setAnchor] = useScrollClosedAnchor();
   // Hover-open must anchor the BUTTON: in the header stats grid the wrapper
   // span is display:contents (no box), so its rect would place the callout
   // at the viewport origin.
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const detailId = useId();
-  // Close on scroll: the portal'd panel repositions a frame late (stutter).
-  useEffect(() => {
-    if (anchor === null) {
-      return;
-    }
-    const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setAnchor(null);
-      }
-    };
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [anchor]);
   return (
     // Hover EXIT is owned by Callout's safePolygon (its onClose): closing on
     // this span's mouseleave would kill the portal'd callout before the

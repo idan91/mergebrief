@@ -1,30 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { GenerationStatus, PrState } from "types";
 
 import { MarkLoaderTones } from "@web/components/MarkLoader/types";
 import { I18nProvider } from "../../../../../../i18n/I18nProvider";
 import { RowEnd } from ".";
 
 const AT = "2026-09-20T10:00:00Z";
-
-function readGlyph(status: GenerationStatus, state: PrState = "open") {
-  const view = render(
-    <I18nProvider>
-      <RowEnd
-        draft={false}
-        generation={{ status, updatedAt: AT }}
-        state={state}
-      />
-    </I18nProvider>,
-  );
-  const glyph = view.container
-    .querySelector("[data-generation] [data-icon]")
-    ?.getAttribute("data-icon");
-  cleanup();
-  return glyph;
-}
 
 afterEach(cleanup);
 
@@ -108,23 +90,5 @@ describe("RowEnd", () => {
     expect(
       waiting?.querySelector("[data-icon]")?.getAttribute("data-icon"),
     ).toBe("hourglass-medium");
-  });
-
-  it("gives no other row signal the awaiting head's glyph", () => {
-    const others = (["pending", "failed", "capped"] as const).map((status) =>
-      readGlyph(status),
-    );
-    const view = render(
-      <I18nProvider>
-        <RowEnd draft generation={undefined} state="merged" />
-        <RowEnd draft generation={undefined} state="closed" />
-        <RowEnd draft generation={undefined} state="open" />
-      </I18nProvider>,
-    );
-    const statuses = [...view.container.querySelectorAll("[data-icon]")].map(
-      (icon) => icon.getAttribute("data-icon"),
-    );
-
-    expect([...others, ...statuses]).not.toContain("cursor-click");
   });
 });

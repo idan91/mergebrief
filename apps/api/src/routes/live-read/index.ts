@@ -14,7 +14,6 @@ import {
   createLiveReadStore,
   type InboxRow,
   type InstallationId,
-  type LiveReadBaseline,
   type LiveReadFacts,
   type LiveReadStore,
   type PullRequestRow,
@@ -46,24 +45,21 @@ import type {
   InboxListedRowsReader,
   LiveReadDeps,
   LiveReadOutcome,
-  PullRequestRead,
   PullRequestReadTarget,
 } from "./types";
 
 const NOTHING_READ: LiveReadOutcome = {
-  read: 0,
-  unreachable: 0,
   deferred: false,
   timedOut: false,
   failed: false,
 };
 
 /**
- * Readers whose last read GitHub refused, and until when their next one
- * waits. A refusal stamps no row, so without this the next request would
- * ask again at once; the same window a good read earns applies. Keyed by
- * the credential refused, not the row owner: on brief open the reader may
- * be another user, whose token failing is no reason to freeze the owner.
+ * Readers whose last read failed, and until when their next one waits. A
+ * refusal stamps no row, so without this the next request would ask again
+ * at once; the same window a good read earns applies. Keyed by the
+ * credential that read, not the row owner: on brief open the reader may be
+ * another user, whose token failing is no reason to freeze the owner.
  */
 const cooldownUntil = new Map<string, number>();
 
@@ -71,7 +67,7 @@ function readerKey(deps: Pick<LiveReadDeps, "readerId">): string {
   return String(deps.readerId);
 }
 
-/** Whether GitHub refused the reader's last read so recently that none is asked for now. */
+/** Whether the reader's last read failed so recently that none is asked for now. */
 export function isCoolingDown(
   deps: Pick<LiveReadDeps, "readerId">,
   now: Date,
@@ -284,18 +280,18 @@ export async function readInboxRowsLive(
 export async function readPullRequestRowLive(
   deps: LiveReadDeps,
   target: PullRequestReadTarget,
-): Promise<PullRequestRead> {
+): Promise<PullRequestRow> {
   const { row, scope } = target;
   const now = deps.now?.() ?? new Date();
   if (isCoolingDown(deps, now)) {
-    return { outcome: { ...NOTHING_READ, failed: true }, row };
+    return row;
   }
   if (!isDue(row, now, LIVE_READ_STALE_MS)) {
-    return { outcome: NOTHING_READ, row };
+    return row;
   }
   const verified = parseOwnerAndName(target.repoFullName);
   if (verified === undefined) {
-    return { outcome: NOTHING_READ, row };
+    return row;
   }
 
   const stores = new Map([[row.id, createLiveReadStore(deps.handle, scope)]]);
@@ -312,7 +308,7 @@ export async function readPullRequestRowLive(
     false,
     flightKey,
   );
-  return { outcome: read.outcome, row: read.written.get(row.id) ?? row };
+  return read.written.get(row.id) ?? row;
 }
 
 /**
@@ -344,23 +340,24 @@ function keepWrittenRows(
     }
     return row;
   }
-  const kept = new Map<LiveReadStore, LiveReadStore>();
-  for (const store of new Set(stores.values())) {
-    kept.set(store, {
+  const keeping = new Map<PullRequestRowId, LiveReadStore>();
+  for (const [rowId, store] of stores) {
+    keeping.set(rowId, {
       ...store,
       record: (id, facts, baseline) => keep(store.record(id, facts, baseline)),
       stampAttempt: (id, readAt) => keep(store.stampAttempt(id, readAt)),
       markUnreachable: (id, readAt) => keep(store.markUnreachable(id, readAt)),
     });
   }
-  const keeping = new Map<PullRequestRowId, LiveReadStore>();
-  for (const [rowId, store] of stores) {
-    keeping.set(rowId, kept.get(store) ?? store);
-  }
   return keeping;
 }
 
-function startRead(
+/**
+ * A throw inside the read is the same failure as a refusal: the stored rows
+ * are served and the reader cools down, in the foreground and past the
+ * ceiling alike.
+ */
+async function startRead(
   deps: LiveReadDeps,
   stores: RowStores,
   plan: ReadPlan,
@@ -368,15 +365,17 @@ function startRead(
   deferred: boolean,
 ): Promise<FlightResult> {
   const written = new Map<PullRequestRowId, PullRequestRow>();
-  // A throw inside the read is the same failure as a refusal: the stored
-  // rows are served, and the foreground and background paths agree.
-  return readPlan(deps, keepWrittenRows(stores, written), plan, now)
-    .then((outcome) => ({ outcome: { ...outcome, deferred }, written }))
-    .catch((error: unknown) => {
-      deps.log.warn("live read failed, serving stored rows", { err: error });
-      const outcome = { ...NOTHING_READ, deferred, failed: true };
-      return { outcome, written };
-    });
+  let outcome: LiveReadOutcome;
+  try {
+    outcome = await readPlan(deps, keepWrittenRows(stores, written), plan, now);
+  } catch (error) {
+    deps.log.warn("live read failed, serving stored rows", { err: error });
+    outcome = { ...NOTHING_READ, failed: true };
+  }
+  if (outcome.failed) {
+    cooldownUntil.set(readerKey(deps), now.getTime() + LIVE_READ_STALE_MS);
+  }
+  return { outcome: { ...outcome, deferred }, written };
 }
 
 async function readWithinCeiling(
@@ -428,24 +427,13 @@ async function readPlan(
 ): Promise<LiveReadOutcome> {
   // A row with no usable slug: nothing can be asked about it, and stamping
   // it keeps it from leading every read.
-  const unreachable = await settleMissingRows(stores, plan.unaddressable, now);
+  await settleMissingRows(stores, plan.unaddressable, now);
   const chunks = splitChunks(plan.targets, LIVE_READ_PAGE_SIZE);
   const outcomes = await Promise.all(
     chunks.map((chunk) => readChunk(deps, stores, chunk, now)),
   );
-  const total = outcomes.reduce(
-    (sum, outcome) => ({
-      ...sum,
-      read: sum.read + outcome.read,
-      unreachable: sum.unreachable + outcome.unreachable,
-      failed: sum.failed || outcome.failed,
-    }),
-    { ...NOTHING_READ, unreachable },
-  );
-  if (total.failed) {
-    cooldownUntil.set(readerKey(deps), now.getTime() + LIVE_READ_STALE_MS);
-  }
-  return total;
+  const failed = outcomes.some((outcome) => outcome.failed);
+  return { ...NOTHING_READ, failed };
 }
 
 async function readChunk(
@@ -466,7 +454,7 @@ async function readChunk(
 
   const recorded = await recordPage(stores, chunk, page.value, now);
   const retried = await retryUnderFallback(deps, stores, recorded, now);
-  const unreachable = await settleMissingRows(
+  await settleMissingRows(
     stores,
     retried.missing.map((target) => target.row),
     now,
@@ -480,42 +468,30 @@ async function readChunk(
       rows: unanswered.length,
     });
   }
-  return {
-    ...NOTHING_READ,
-    read: recorded.read + retried.read,
-    unreachable,
-  };
+  return NOTHING_READ;
 }
 
 /**
  * Rows GitHub showed nothing for. A url row is marked unreachable; an
  * installation row only waits the window, since a reader's token missing it
- * says nothing about the webhooks that keep it. Returns the count marked.
+ * says nothing about the webhooks that keep it.
  */
 async function settleMissingRows(
   stores: RowStores,
   rows: readonly PullRequestRow[],
   now: Date,
-): Promise<number> {
-  const settled = await runInBatches(
-    rows,
-    LIVE_READ_WRITE_WIDTH,
-    async (row) => {
-      const store = getRowStore(stores, row);
-      if (!isUrlRow(row)) {
-        await store.stampAttempt(row.id, now);
-        return undefined;
-      }
-      return store.markUnreachable(row.id, now);
-    },
-  );
-  const marked = settled.filter((row) => row !== undefined);
-  return marked.length;
+): Promise<void> {
+  await runInBatches(rows, LIVE_READ_WRITE_WIDTH, async (row) => {
+    const store = getRowStore(stores, row);
+    if (!isUrlRow(row)) {
+      await store.stampAttempt(row.id, now);
+      return;
+    }
+    await store.markUnreachable(row.id, now);
+  });
 }
 
 interface RecordedPage {
-  /** Rows the store took the facts for. */
-  readonly read: number;
   /** Targets GitHub showed nothing for. */
   readonly missing: readonly ReadTarget[];
   /** Targets GitHub withheld: stamped, never marked. */
@@ -546,17 +522,13 @@ async function recordPage(
     }
     answered.push({ target, facts });
   }
-  const recorded = await runInBatches(
-    answered,
-    LIVE_READ_WRITE_WIDTH,
-    ({ target, facts }) => {
-      const store = getRowStore(stores, target.row);
-      const shaped = shapeLiveReadFacts(facts, now);
-      return store.record(target.row.id, shaped, shapeBaseline(target.row));
-    },
-  );
-  const read = recorded.filter((row) => row !== undefined).length;
-  return { read, missing, unanswered };
+  await runInBatches(answered, LIVE_READ_WRITE_WIDTH, ({ target, facts }) => {
+    const store = getRowStore(stores, target.row);
+    const shaped = shapeLiveReadFacts(facts, now);
+    const { id, rowVersion } = target.row;
+    return store.record(id, shaped, { rowVersion });
+  });
+  return { missing, unanswered };
 }
 
 function isUrlTarget(target: ReadTarget): boolean {
@@ -578,9 +550,8 @@ async function retryUnderFallback(
 ): Promise<RecordedPage> {
   const unseen = [...recorded.missing, ...recorded.unanswered];
   const targets = unseen.filter(isUrlTarget);
-  const standing = { ...recorded, read: 0 };
   if (targets.length === 0 || deps.operator === undefined) {
-    return standing;
+    return recorded;
   }
 
   const page = await deps.operator.readPullRequestFacts(
@@ -590,7 +561,7 @@ async function retryUnderFallback(
     deps.log.warn("live read fallback token rejected by GitHub", {
       code: page.error.code,
     });
-    return standing;
+    return recorded;
   }
 
   const retried = await recordPage(stores, targets, page.value, now);
@@ -608,14 +579,9 @@ async function retryUnderFallback(
     (target) => !isUrlTarget(target),
   );
   return {
-    read: retried.read,
     missing: [...keptMissing, ...missing],
     unanswered: [...keptUnanswered, ...retried.unanswered, ...refused],
   };
-}
-
-function shapeBaseline(row: PullRequestRow): LiveReadBaseline {
-  return { rowVersion: row.rowVersion };
 }
 
 export function shapeLiveReadFacts(

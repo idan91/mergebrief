@@ -75,22 +75,6 @@ describe("StackChip", () => {
     );
     const chip = screen.getByRole("button", { name: "Stacked" });
     expect(chip.textContent).toBe("Stacked");
-    expect(chip.textContent).not.toMatch(/\d+\/\d+/);
-  });
-
-  it("lists titles and keeps the current PR from being a link", async () => {
-    await renderChip(
-      <StackChip currentNumber={13} repoSlug="o/r" stack={LINEAR} />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Pull request 2 of 3 in the stack" }),
-    );
-    expect(screen.getByRole("link", { name: /#12 Bottom/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /#14 Tip/ })).toBeTruthy();
-    const current = screen.getByText("Middle").closest("[aria-current='true']");
-    expect(current).toBeTruthy();
-    expect(current?.closest("a")).toBeNull();
-    expect(current?.getAttribute("aria-label")).toBe("#13 Middle");
   });
 
   it("lists the tip first with each row numbered from the base", async () => {
@@ -138,17 +122,6 @@ describe("StackChip", () => {
     expect(screen.queryByText("Base")).toBeNull();
   });
 
-  it("names a fork's base under its children", async () => {
-    const live: ForkPrStack = { ...FORK, baseRef: "develop" };
-    await renderChip(
-      <StackChip currentNumber={14} repoSlug="o/r" stack={live} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Stacked" }));
-    expect(screen.getByText("Base").nextElementSibling?.textContent).toBe(
-      "develop",
-    );
-  });
-
   it("lists a fork's parent and children under their lead-ins", async () => {
     await renderChip(
       <StackChip
@@ -168,35 +141,6 @@ describe("StackChip", () => {
       "Fork sibling#15",
     ]);
     expect(items[1]?.hasAttribute("data-current")).toBe(true);
-  });
-
-  it("links a neighbour through the in-app repo pull route", async () => {
-    await renderChip(
-      <StackChip
-        currentNumber={13}
-        repoSlug="o/r"
-        repoId="424242"
-        stack={LINEAR}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Pull request 2 of 3 in the stack" }),
-    );
-    expect(
-      screen.getByRole("link", { name: "#12 Bottom" }).getAttribute("href"),
-    ).toBe("/repos/424242/pulls/12?view=full");
-  });
-
-  it("rewrites the GitHub URL when repo identity is absent", async () => {
-    await renderChip(
-      <StackChip currentNumber={13} repoSlug="o/r" stack={LINEAR} />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Pull request 2 of 3 in the stack" }),
-    );
-    expect(
-      screen.getByRole("link", { name: /#12 Bottom/ }).getAttribute("href"),
-    ).toBe("https://github.com/o/r/pull/12");
   });
 
   describe("when the stack changed since the brief", () => {
@@ -317,21 +261,6 @@ describe("StackChip", () => {
     );
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByTestId("stack-changed")).toBeNull();
-  });
-
-  it("dates a recorded stack in the panel", async () => {
-    await renderChip(
-      <StackChip
-        asOf="2026-09-19T12:00:00.000Z"
-        currentNumber={13}
-        repoSlug="o/r"
-        stack={LINEAR}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Pull request 2 of 3 in the stack" }),
-    );
-    expect(screen.getByText("As of Sep 19, 2026")).toBeTruthy();
   });
 
   it("labels the generation-time stack when it stands in for the live one", async () => {

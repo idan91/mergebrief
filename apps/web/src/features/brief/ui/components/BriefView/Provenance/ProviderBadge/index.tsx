@@ -15,7 +15,6 @@ import {
  * distinct from an API/SDK run: the CLI owns routing and auth, so
  * "claude-code" and "anthropic" are different trust shapes even when the
  * same model served. Carried in TEXT (the end tag), never color alone.
- * One entry per `Providers` value, which the type check holds.
  */
 const PROVIDER_CLASS_TAG: Record<string, ProviderGenerationType> = {
   anthropic: ProviderGenerationTypes.API,
@@ -76,9 +75,7 @@ export function ProviderBadge({ generation }: ProviderBadgeProps) {
         {effort ? <span>{effort}</span> : null}
       </span>
       {classTag !== undefined ? (
-        <span className={styles["classTag"]}>
-          <span>{classTag}</span>
-        </span>
+        <span className={styles["classTag"]}>{classTag}</span>
       ) : null}
     </span>
   );

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Pages that met a GitHub outage and recover by themselves: the real router
 // and queries over a stubbed fetch.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRouter,
@@ -18,6 +18,7 @@ import { QUICK_ANSWER_HEADER } from "contract";
 import { HttpMethods } from "types/http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { ApiErrorCodes } from "@web/data/apiFetch";
 import { ASK_AGAIN_DELAYS_MS } from "@web/hooks/useAskAgain";
 import { routeTree } from "../../routeTree.gen";
@@ -26,6 +27,7 @@ import { ViewerStates, type ViewerState } from "../account/types";
 import { buildInboxQueryOptions } from "../inbox/queries";
 import { wireInboxPageFixture } from "../inbox/test-utils";
 import { InboxStates, type InboxState } from "../inbox/types";
+import { stubQueryClient } from "./test-utils";
 
 const META_PATH = "/api/repos/424242/pulls/7";
 const INBOX_PATH = "/api/inbox";
@@ -42,6 +44,7 @@ const WIRE_META = {
   state: "open",
   headSha: "b".repeat(40),
   briefAvailable: false,
+  headBriefStored: false,
   draft: false,
   viewerIsAuthor: false,
   viewerCanResolve: false,
@@ -131,10 +134,7 @@ function stubShortInboxOutage(): void {
 /** Holds the paste box's submit until the returned function refuses it. */
 function holdSubmit(): () => void {
   const answerOthers = fetchMock.getMockImplementation();
-  let refuse: (response: Response) => void = () => {};
-  const refusal = new Promise<Response>((resolve) => {
-    refuse = resolve;
-  });
+  const { promise: refusal, resolve: refuse } = makeDeferred<Response>();
   fetchMock.mockImplementation(async (input, init) => {
     if (input === GENERATE_PATH) {
       return refusal;
@@ -150,9 +150,7 @@ function countReads(path: string): number {
 }
 
 async function openPage(path: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, VIEWER);
   const router = createRouter({
     routeTree,

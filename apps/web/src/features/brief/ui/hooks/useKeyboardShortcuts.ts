@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
+import { useLatestRef } from "@web/hooks/useLatestRef";
 import { isTypingTarget } from "../../../../utils/typingTarget";
 import { isInsideMenuOrDialog } from "../../../../utils/overlay-target";
 import {
@@ -239,10 +240,7 @@ function resolveShortcutHandler<Type extends ShortcutActionType>(
  * options through a ref, so navigation does not churn the handler.
  */
 export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
-  const latest = useRef(options);
-  useEffect(() => {
-    latest.current = options;
-  });
+  const latest = useLatestRef(options);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -290,5 +288,5 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions): void {
       document.documentElement.removeAttribute(SHORTCUTS_LIVE_ATTRIBUTE);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
+  }, [latest]);
 }

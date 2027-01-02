@@ -47,8 +47,8 @@ export type SubmitReviewResult =
   | { kind: typeof SubmitReviewResultKinds.NO_WRITE_ACCESS }
   /** 403, GitHub refused the viewer's review on this pull request; not a retry. */
   | { kind: typeof SubmitReviewResultKinds.GITHUB_PERMISSION }
-  /** 502/anything else, GitHub rejected or is unreachable. */
   | { kind: typeof SubmitReviewResultKinds.DISABLED }
+  /** 502/anything else, GitHub rejected or is unreachable. */
   | { kind: typeof SubmitReviewResultKinds.UPSTREAM }
   /**
    * 504 from the web proxy: its budget ran out while the API was still

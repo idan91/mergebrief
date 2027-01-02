@@ -37,7 +37,6 @@ export function ThisPr({
 }: ThisPrProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
-  // The Sidebar sheet shows This PR where you are, not at the first group.
   useEffect(() => {
     if (selected !== true) {
       return;

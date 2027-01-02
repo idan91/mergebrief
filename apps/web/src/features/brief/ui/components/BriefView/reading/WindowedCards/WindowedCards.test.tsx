@@ -36,7 +36,6 @@ function stubWindow(
     scrollMargin: LIST_TOP,
     viewportBottom,
     active: true,
-    indexOfKey: () => -1,
     scrollToKey: () => false,
     holdScrollCompensation: vi.fn(),
   };

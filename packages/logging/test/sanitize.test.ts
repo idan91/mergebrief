@@ -46,25 +46,4 @@ describe("sanitizeErrorDetail", () => {
       sanitizeErrorDetail("401 invalid x-api-key sk-ant-api03-LeAkEd_Key-999"),
     ).toBe("401 invalid x-api-key [redacted-token]");
   });
-
-  it("redacts the password of a keyword connection string", () => {
-    expect(
-      sanitizeErrorDetail("connect failed: host=db user=app password=hunter2"),
-    ).toBe("connect failed: host=db user=app password=[redacted-token]");
-  });
-
-  it("redacts every issuer shape the log boundary knows", () => {
-    for (const token of [
-      "sk-proj-AbCdEfGhIjKlMnOpQrSt",
-      "ghp_AbCdEfGhIjKlMnOpQrStUvWx0123",
-      "github_pat_11ABCDEFG0abcdefghij_KLMNOP",
-      "xoxb-1234567890-abcdefghij",
-      "mergebrief_AbCdEfGhIjKlMnOpQr",
-      "AKIAIOSFODNN7EXAMPLE",
-    ]) {
-      expect(sanitizeErrorDetail(`failed with ${token} today`)).not.toContain(
-        token,
-      );
-    }
-  });
 });

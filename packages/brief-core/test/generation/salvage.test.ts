@@ -88,7 +88,6 @@ describe("salvageDroppableEnums over the brief salvage list", () => {
       BriefGenerationSchema,
       droppable,
     );
-    expect(result).not.toBeNull();
     expect(result?.issues).toEqual([]);
   });
 
@@ -99,7 +98,6 @@ describe("salvageDroppableEnums over the brief salvage list", () => {
       "refactor-everything",
     ] as never;
     const result = salvageDroppableEnums(raw, BriefGenerationSchema, droppable);
-    expect(result).not.toBeNull();
     expect(result?.value.changeGroups[0]?.secondaryCategories).toEqual([
       "logic-refactor",
     ]);
@@ -119,7 +117,6 @@ describe("salvageDroppableEnums over the brief salvage list", () => {
       "no-tests",
     ] as never;
     const result = salvageDroppableEnums(raw, BriefGenerationSchema, droppable);
-    expect(result).not.toBeNull();
     expect(result?.value.changeGroups[0]?.secondaryCategories).toEqual([]);
     expect(result?.value.chunks[0]?.riskSurface).toEqual([
       "mutates-state",
@@ -137,7 +134,6 @@ describe("salvageDroppableEnums over the brief salvage list", () => {
       ],
     });
     const result = salvageDroppableEnums(raw, BriefGenerationSchema, droppable);
-    expect(result).not.toBeNull();
     expect(result?.value.chunks[0]?.riskNotes).toEqual([
       { attr: "mutates-state", note: "writes the cache" },
     ]);
@@ -170,7 +166,6 @@ describe("salvageDroppableEnums over the brief salvage list", () => {
       "bad-three",
     ] as never;
     const result = salvageDroppableEnums(raw, BriefGenerationSchema, droppable);
-    expect(result).not.toBeNull();
     expect(result?.value.chunks[0]?.riskSurface).toEqual([
       "mutates-state",
       "no-tests",

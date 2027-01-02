@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// The submit label's count is selected from the store inside the composer:
-// this pins the store-to-label wiring itself, not just the
-// reviewCommentSubmitLabel helper.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -17,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button, ButtonVariants } from "@web/components/Button";
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { buildBriefViewModel, type Brief } from "@web/features/brief/model";
 import { type CommentAnchor } from "../../utils/comments";
 import { appI18n } from "../../../../i18n/I18nProvider";
@@ -34,6 +31,7 @@ import {
   type ReviewFlowStore,
   type ReviewSessionPayload,
 } from "../../session";
+import { stubReviewFlowStore } from "../../test-utils";
 import { CommentComposer } from ".";
 import composerFormStyles from "./ComposerForm/ComposerForm.module.scss";
 import { useComposerFormFacade } from "./ComposerForm/useComposerFormFacade";
@@ -112,7 +110,6 @@ function sessionWith(
   draftComments: ReviewSessionPayload["draftComments"],
 ): ReviewSessionPayload {
   return {
-    materialized: false,
     attention: [],
     reviewOutcome: "comment",
     draftComments,
@@ -123,20 +120,6 @@ function sessionWith(
   };
 }
 
-/** The page live region an upload reports to; nothing here uploads. */
-function makeFlowStore() {
-  return createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
-}
-
 function renderComposer(draftComments: ReviewSessionPayload["draftComments"]) {
   render(
     <ReviewSessionProvider
@@ -144,7 +127,7 @@ function renderComposer(draftComments: ReviewSessionPayload["draftComments"]) {
       model={buildBriefViewModel(brief)}
       session={sessionWith(draftComments)}
     >
-      <ReviewFlowProvider store={makeFlowStore()}>
+      <ReviewFlowProvider store={stubReviewFlowStore()}>
         <CommentComposer anchor={anchor} cancel={vi.fn()} save={vi.fn()} />
       </ReviewFlowProvider>
     </ReviewSessionProvider>,
@@ -216,7 +199,7 @@ describe("CommentComposer line count", () => {
         model={buildBriefViewModel(brief)}
         session={sessionWith([])}
       >
-        <ReviewFlowProvider store={makeFlowStore()}>
+        <ReviewFlowProvider store={stubReviewFlowStore()}>
           <CommentComposer
             anchor={{ ...anchor, startLine: 2, endLine: 4, rowIds: [] }}
             cancel={vi.fn()}
@@ -233,13 +216,13 @@ describe("CommentComposer line count", () => {
 describe("CommentComposer navigation-guard registration", () => {
   it("registers while holding never-saved text, releases on unmount", () => {
     renderComposer([]);
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
     fireEvent.change(screen.getByLabelText("Comment"), {
       target: { value: "wip thought" },
     });
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
     cleanup();
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 });
 
@@ -340,7 +323,7 @@ describe("CommentComposer mention source hand-off", () => {
         model={buildBriefViewModel(brief)}
         session={sessionWith([])}
       >
-        <ReviewFlowProvider store={makeFlowStore()}>
+        <ReviewFlowProvider store={stubReviewFlowStore()}>
           <CommentComposer
             anchor={anchor}
             cancel={vi.fn()}
@@ -376,7 +359,7 @@ function ComposerHarness({ cancel, saving, children }: ComposerHarnessProps) {
       model={buildBriefViewModel(brief)}
       session={sessionWith([])}
     >
-      <ReviewFlowProvider store={makeFlowStore()}>
+      <ReviewFlowProvider store={stubReviewFlowStore()}>
         <CommentComposer
           anchor={anchor}
           cancel={cancel}
@@ -395,6 +378,16 @@ describe("CommentComposer while the save is in flight", () => {
     render(<ComposerHarness cancel={cancel} />);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open when Escape cancels a composition", () => {
+    const cancel = vi.fn();
+    render(<ComposerHarness cancel={cancel} />);
+    fireEvent.keyDown(screen.getByLabelText("Comment"), {
+      key: "Escape",
+      isComposing: true,
+    });
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   it("ignores Escape while saving", () => {
@@ -615,7 +608,7 @@ describe("CommentComposer unsaved text", () => {
     typeComment("only here");
 
     expect(readComposerText()).toBe("only here");
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
   });
 
   it("drops an upload placeholder that will never land and says so", () => {
@@ -693,6 +686,6 @@ describe("CommentComposer unsaved text", () => {
 
     typeComment("persisted as typed");
 
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 });

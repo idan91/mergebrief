@@ -1,3 +1,4 @@
+@use "functions";
 @use "mixins";
 
 @mixin section-heading {
@@ -10,5 +11,68 @@
 
   svg {
     flex: none;
+  }
+}
+
+@mixin editor-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
+
+  @include mixins.for-phone {
+    padding: var(--space-4);
+  }
+}
+
+@mixin text-field {
+  block-size: functions.to-rem(38px);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  color: var(--color-text-1);
+  font-size: var(--font-size-2);
+
+  @include mixins.touch-field-text;
+
+  &[aria-invalid="true"] {
+    border-color: var(--color-negative);
+  }
+
+  @media (pointer: coarse) {
+    block-size: functions.to-rem(44px);
+  }
+}
+
+// A labelled SegmentedControl with its legend on a row over the options.
+@mixin stacked-choice {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  border: 0;
+
+  > legend {
+    line-height: var(--line-height-compact);
+  }
+}
+
+// A loading row. Its box tracks AllowedRow's, so the rows land where their
+// shapes sat.
+@mixin allowed-row-shape {
+  display: grid;
+  gap: var(--space-2);
+  align-content: center;
+  min-block-size: functions.to-rem(56px);
+  padding-inline: var(--space-5);
+
+  & + & {
+    border-block-start: 1px solid var(--color-line);
+  }
+
+  [data-layer="shine"] & {
+    border-block-start-color: transparent;
   }
 }

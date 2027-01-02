@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useCallback, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { PrStack } from "../../../../model/types";
 import { StackChipOpeners, type StackChipOpener } from "./types";
@@ -33,7 +33,7 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
     ? undefined
     : t("brief.header.stackDisclosureAria");
 
-  const close = useCallback(() => {
+  const close = () => {
     const panelEl = document.getElementById(detailId);
     const focusWasInside = panelEl?.contains(document.activeElement) ?? false;
     setOpen(false);
@@ -42,7 +42,7 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
     if (focusWasInside) {
       triggerEl?.focus();
     }
-  }, [detailId, triggerEl]);
+  };
 
   const openPreview = () => {
     openerRef.current = StackChipOpeners.HOVER;

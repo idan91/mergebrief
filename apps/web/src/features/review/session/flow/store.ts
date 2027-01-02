@@ -17,16 +17,14 @@ import {
   type ComposerState,
 } from "./types";
 import {
-  armReanchorState,
+  CLOSED_COMPOSER,
   cancelComposerState,
-  disarmReanchorState,
   dismissComposer,
   getComposerAnchor,
   getComposerHost,
   getReanchorDraftId,
   isComposerSaving,
   isSameComposerPlace,
-  openComposerState,
   settleComposerSave,
   startComposerSave,
 } from "./utils";
@@ -122,7 +120,6 @@ export interface ReviewFlowActions {
   updateComment: (commentId: string, body: string) => Promise<boolean>;
   deleteComment: (commentId: string) => void;
   toggleComment: (commentId: string) => void;
-  /** @description Flip one inline thread's disclosure under its chunk key. */
   toggleConversationThread: (chunkKey: string, threadId: number) => void;
   /** @description Replaces the selection whole; a pick never spans chunks. */
   selectLines: (selection: LineSelection) => void;
@@ -130,13 +127,7 @@ export interface ReviewFlowActions {
   setDismissTarget: (target: DismissTarget | null) => void;
   setEvidenceTarget: (target: EvidenceTarget | null) => void;
   setSavedListOpen: (open: boolean) => void;
-  toggleRiskFlag: (flagId: string) => void;
-  /**
-   * @description Group toggle: every open member selected → deselect all;
-   * otherwise select all. An empty group is a no-op.
-   */
   toggleRiskGroup: (flagIds: readonly string[]) => void;
-  /** @description Drop the given flags from the selection (post-disposition sweep). */
   clearRiskSelection: (flagIds: readonly string[]) => void;
   setReviewComment: (body: string) => void;
   /**
@@ -145,10 +136,6 @@ export interface ReviewFlowActions {
    * made while the request was in flight is never silently dropped.
    */
   consumeReviewComment: (sent: string) => void;
-  /**
-   * @description Page live-region announce, clear-then-set: an identical
-   * repeat message still produces a DOM change and restarts the hide timer.
-   */
   announce: (message: string) => void;
   /**
    * @description The same clear-then-set into the hidden live region, for a
@@ -182,7 +169,7 @@ export type ReviewFlowSessionActions = Pick<
 function initialReviewFlowState(briefId: string | undefined): ReviewFlowState {
   return {
     briefId,
-    composer: { kind: ComposerStateKinds.CLOSED },
+    composer: CLOSED_COMPOSER,
     dismissTarget: null,
     evidenceTarget: null,
     savedListOpen: false,
@@ -197,13 +184,6 @@ function initialReviewFlowState(briefId: string | undefined): ReviewFlowState {
   };
 }
 
-/**
- * Ephemeral review-flow store (zustand-in-context, the ReviewSessionProvider
- * pattern): created once per screen mount, never a module singleton. The
- * comment CRUD actions delegate the durable half to the injected session
- * actions and keep the UI half (composer close, toast copy) here: one call
- * site per gesture, state next to the action that mutates it.
- */
 export function createReviewFlowStore(
   session: ReviewFlowSessionActions,
   /**
@@ -217,7 +197,6 @@ export function createReviewFlowStore(
   return createStore<ReviewFlowStoreValue>((set, get) => {
     let announceTimer: number | undefined;
     const announce = (message: string) => {
-      // Clear tick now, message on the next: repeat messages re-announce.
       window.clearTimeout(announceTimer);
       set({ toast: "" });
       announceTimer = window.setTimeout(
@@ -287,7 +266,7 @@ export function createReviewFlowStore(
               announce(translate("review.announce.reanchorPathTooLong"));
               return;
             }
-            set({ composer: disarmReanchorState(composer) });
+            set({ composer: CLOSED_COMPOSER });
             // A draft deleted while placement was armed leaves nothing to
             // move: the gesture falls through to a fresh composer rather than
             // announcing a placement that never happened.
@@ -302,8 +281,7 @@ export function createReviewFlowStore(
           // A file comment places no draft: it ends re-anchoring, and the
           // armed draft keeps its lines.
           get().actions.cancelReanchor();
-          const current = get().composer;
-          set({ composer: openComposerState(current, anchor, host) });
+          set({ composer: { kind: ComposerStateKinds.OPEN, anchor, host } });
         },
         cancelComposer() {
           if (refuseWhileSaving()) {
@@ -347,18 +325,17 @@ export function createReviewFlowStore(
             return;
           }
           set({
-            composer: armReanchorState(composer, draftId),
+            composer: { kind: ComposerStateKinds.REANCHORING, draftId },
             lineSelection: null,
           });
           // The mode banner shows it; the hidden region only says it.
           announceQuietly(translate("review.announce.reanchorArmed"));
         },
         cancelReanchor() {
-          const { composer } = get();
-          if (getReanchorDraftId(composer) === undefined) {
+          if (getReanchorDraftId(get().composer) === undefined) {
             return;
           }
-          set({ composer: disarmReanchorState(composer) });
+          set({ composer: CLOSED_COMPOSER });
           announceQuietly(translate("review.announce.reanchorCancelled"));
         },
         async saveComment(anchor, body) {
@@ -442,11 +419,6 @@ export function createReviewFlowStore(
         },
         setSavedListOpen(open) {
           set({ savedListOpen: open });
-        },
-        toggleRiskFlag(flagId) {
-          set((state) => ({
-            selectedRiskFlags: toggleSet(state.selectedRiskFlags, flagId),
-          }));
         },
         toggleRiskGroup(flagIds) {
           if (flagIds.length === 0) {

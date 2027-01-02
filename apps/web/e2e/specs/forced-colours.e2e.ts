@@ -18,7 +18,6 @@ interface SystemColors {
   highlightText: string;
 }
 
-/** What the browser resolves each system colour to on this page. */
 async function readSystemColors(page: Page): Promise<SystemColors> {
   return page.evaluate(() => {
     const resolveColor = (name: string) => {

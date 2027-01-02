@@ -3,14 +3,10 @@
 // under the current key and queues its check, and a passing check puts it
 // back in use. No Operator saves anything.
 import { randomBytes } from "node:crypto";
-import { JiraTransports, NotionTransports } from "brief-core";
-import type { JobHelpers } from "graphile-worker";
 import {
   createConnectionStore,
   createEnvKeyProvider,
-  createInstanceSettingsReader,
   createInstanceSettingsStore,
-  createProviderModelStore,
   type ConnectionSummary,
   type KeyProvider,
   type ReviewerId,
@@ -24,8 +20,12 @@ import {
 import { QueueTasks } from "types/jobs";
 import { describe, expect, it } from "vitest";
 import { prepareConnections } from "../src/connections/boot";
-import { createCheckConnectionTask } from "../src/task/check-connection";
-import { captureLogger, makeReviewerId } from "./generate/helpers";
+import {
+  captureLogger,
+  makeReviewerId,
+  openConnectionCheck,
+  makeTrackerTransports,
+} from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
@@ -36,7 +36,6 @@ const OLD_KEY = { [OLD_KEY_REF]: randomBytes(32).toString("base64") };
 const NEW_KEY = { [NEW_KEY_REF]: randomBytes(32).toString("base64") };
 const BOTH_KEYS = { ...OLD_KEY, ...NEW_KEY };
 const OWNER = makeReviewerId(4242n);
-const FIRST_ATTEMPT = { attempts: 1, max_attempts: 5 };
 
 interface SealedRow {
   readonly type: ConnectionType;
@@ -96,30 +95,22 @@ async function readCheckedIds(): Promise<unknown[]> {
 
 /** The check, run with every vendor answering that the secret is good. */
 function runPassingCheck(keyProvider: KeyProvider, id: string) {
-  const notion = NotionTransports.HTTP.create();
-  const task = createCheckConnectionTask({
-    store: createConnectionStore(shared.handle),
-    models: createProviderModelStore(shared.handle),
+  const { notion, jira } = makeTrackerTransports();
+  const check = openConnectionCheck(shared.handle, {
     keyProvider,
     fileGenerator: { provider: "claude-code" },
-    settings: createInstanceSettingsReader(
-      createInstanceSettingsStore(shared.handle),
-    ),
     trackers: {
       notion: {
         ...notion,
         readBotUser: () => Promise.resolve({ ok: true, value: undefined }),
       },
-      jira: JiraTransports.HTTP.create(),
+      jira,
     },
     github: {
       readTokenOwner: () => Promise.resolve({ ok: true, value: OWNER }),
     },
-    envSecrets: [],
-    log: captureLogger().logger,
-    maxRetries: 0,
   });
-  return task({ connection_id: id }, { job: FIRST_ATTEMPT } as JobHelpers);
+  return check.run(id);
 }
 
 async function readState(id: string): Promise<string | undefined> {

@@ -27,18 +27,19 @@ import {
   type HarnessTimeoutOverrides,
   type HarnessTimeouts,
 } from "../harness/run";
+import { parseStdoutObject } from "../harness/stdout-line";
+import type { HarnessProbeProfile } from "../harness/probe";
 import type { CliVersionPolicy } from "../harness/version-floor";
 import {
   createHarnessWorkDir,
   removeHarnessWorkDir,
 } from "../harness/work-dir";
-import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import {
   stripInjectedNulls,
   withAllRequired,
 } from "../validation/openaiStrict";
 import type { Generation } from "../contract/generation";
-import { joinUserText } from "./utils";
+import { buildWireSchema, joinUserText } from "./utils";
 
 /* oxlint-disable house/comment-run -- five adapter invariants, one of them the
    no-secrets-in-errors rule, decide whether a change here is safe */
@@ -113,24 +114,12 @@ export class CodexGenerator implements Generator {
   ): Promise<z.infer<S>> {
     const log = req.log ?? (() => {});
 
-    let wireSchema: Record<string, unknown>;
-    let codexWireSchema: Record<string, unknown>;
-    try {
-      wireSchema = enumPreservingJsonSchema(req.schema);
-      // The CLI forwards --output-schema to an OpenAI-lineage backend, whose
-      // strict mode rejects optional properties ("'required' ... must include
-      // every key in properties"), send the all-required null-union variant
-      // and strip the stand-in nulls back out below (same shim as openaiCore).
-      codexWireSchema = withAllRequired(wireSchema);
-    } catch (error) {
-      throw new GeneratorError(
-        GeneratorErrorKinds.CONFIG,
-        `schema for ${req.label} is not representable as a strict JSON schema: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`,
-        { cause: error },
-      );
-    }
+    const wireSchema = buildWireSchema(req);
+    // The CLI forwards --output-schema to an OpenAI-lineage backend, whose
+    // strict mode rejects optional properties ("'required' ... must include
+    // every key in properties"), send the all-required null-union variant
+    // and strip the stand-in nulls back out below (same shim as openaiCore).
+    const codexWireSchema = withAllRequired(wireSchema);
 
     // The schema travels by file (--output-schema takes a PATH); one temp
     // dir per generate() covers both attempts, removed best-effort below.
@@ -138,8 +127,7 @@ export class CodexGenerator implements Generator {
     const schemaFile = join(workDir.root, "output-schema.json");
 
     const floorArgs: RunWithSchemaFloorArgs<S> = {
-      schema: req.schema,
-      label: req.label,
+      ...req,
       failureDir: this.failureDir,
       log,
       attempt: async (feedback) => {
@@ -153,12 +141,7 @@ export class CodexGenerator implements Generator {
           `${feedback ? "retrying" : "generating"} ${req.label} via ${this.command}…`,
         );
         const argv = [
-          "exec",
-          "--json",
-          "--skip-git-repo-check",
-          "--ephemeral",
-          "--ignore-user-config",
-          "--ignore-rules",
+          ...CODEX_BASE_ARGV,
           "--output-schema",
           schemaFile,
           ...buildCodexConfigArgs(this.env),
@@ -176,7 +159,6 @@ export class CodexGenerator implements Generator {
           stdin: prompt,
           timeouts: this.timeouts,
           cwd: workDir.cwd,
-          log,
         };
         if (req.signal) {
           runArgs.signal = req.signal;
@@ -185,19 +167,6 @@ export class CodexGenerator implements Generator {
         return interpretCodexRun(this.command, req.label, run, wireSchema);
       },
     };
-    if (req.salvageFields) {
-      floorArgs.salvageFields = req.salvageFields;
-    }
-    if (req.onWarning) {
-      floorArgs.onWarning = req.onWarning;
-    }
-    if (req.redact) {
-      floorArgs.redact = req.redact;
-    }
-    if (req.screenAttempt) {
-      floorArgs.screenAttempt = req.screenAttempt;
-    }
-
     try {
       writeFileSync(schemaFile, JSON.stringify(codexWireSchema), {
         mode: 0o600,
@@ -284,20 +253,11 @@ function interpretCodexRun(
   return { raw: lastAnswer };
 }
 
-/** One parsed JSONL line, narrowed to what the adapter reads. */
 type CodexEvent = { kind: "agent-message"; text: string } | { kind: "failure" };
 
 function parseCodexLine(line: string): CodexEvent | null {
-  if (line.trim() === "") {
-    return null;
-  }
-  let value: unknown;
-  try {
-    value = JSON.parse(line);
-  } catch {
-    return null; // Non-JSON noise is not ours to interpret.
-  }
-  if (typeof value !== "object" || value === null) {
+  const value = parseStdoutObject(line);
+  if (value === undefined) {
     return null;
   }
   const type = Reflect.get(value, "type");
@@ -322,6 +282,15 @@ function parseCodexLine(line: string): CodexEvent | null {
   }
   return null;
 }
+
+export const CODEX_BASE_ARGV: readonly string[] = [
+  "exec",
+  "--json",
+  "--skip-git-repo-check",
+  "--ephemeral",
+  "--ignore-user-config",
+  "--ignore-rules",
+];
 
 /**
  * codex reads its login from `CODEX_HOME`; `CODEX_API_KEY` and
@@ -388,19 +357,21 @@ export function buildCodexConfigArgs(
 }
 
 /** The codex version the hardening was last checked on. */
-export const CODEX_VERSION_POLICY: CliVersionPolicy = {
+const CODEX_VERSION_POLICY: CliVersionPolicy = {
   cli: "codex",
   tested: "0.163.0",
   updateHint: "update the CLI (`npm install -g @openai/codex`)",
 };
 
-/** Boot-probe wiring shared with the registry entry. */
-export const CODEX_PROBE = {
+export const CODEX_PROBE: HarnessProbeProfile = {
   versionArgv: ["--version"],
   authArgv: ["login", "status"],
   authFailureHint:
     "run `codex login` interactively (or `codex login --device-auth` headless)",
-} as const;
+  cliEnv: CODEX_CLI_ENV,
+  versionPolicy: CODEX_VERSION_POLICY,
+  interpretAuthOutput: interpretCodexLoginStatus,
+};
 
 const CODEX_SUBSCRIPTION_LOGIN = "Logged in using ChatGPT";
 const CODEX_API_KEY_LOGIN = "Logged in using an API key";
@@ -411,7 +382,7 @@ const CODEX_API_KEY_LOGIN = "Logged in using an API key";
  * operator's OpenAI account while the provider promises the subscription),
  * and wording it cannot read warns.
  */
-export function interpretCodexLoginStatus(
+function interpretCodexLoginStatus(
   stdout: string,
   stderr: string,
 ): Result<string | null, ConfigError> {

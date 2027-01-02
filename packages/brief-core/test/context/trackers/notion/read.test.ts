@@ -1,20 +1,10 @@
-/**
- * Key path: databases → data source schema → query by unique_id number, page
- * prefix equal to the tracker's case-insensitively; a prefix miss, an empty
- * query and a 404 are all `not-found`. URL path: one page read, counted only
- * when the page sits in a board the repo lists. Body: one line per block,
- * nested indented, pages of 100, capped at 20,000 chars. Header: title, Status,
- * Type, Priority, assignees, key. 401/403 `no-credential`, 429 `rate-limited`,
- * abort `timeout`. Every request carries the bearer and API version; no detail
- * or log line carries the token; bad JSON or shape never throws.
- */
 import { describe, expect, it } from "vitest";
-import { createNotionRead } from "../../../../src/context/trackers/notion";
 import {
+  createNotionRead,
   NotionTransports,
-  type NotionHttpTransportOptions,
 } from "../../../../src/context/trackers/notion";
 import { ReadAheadBudget } from "../../../../src/context/trackers/notion/read-ahead-budget";
+import type { NotionHttpTransportOptions } from "../../../../src/context/trackers/notion/transport/http";
 import {
   ContextProviderTypes,
   type ContextProviderDeps,
@@ -296,10 +286,6 @@ function readWith(options: NotionHttpTransportOptions = {}) {
 }
 
 describe("createNotionRead", () => {
-  it("declares the notion kind for a root that lists Notion with its token", () => {
-    expect(readWith().kind).toBe("notion");
-  });
-
   it("refuses a root with no Notion slot", () => {
     const read = createNotionRead(SHARED, undefined);
     expect(read.ok).toBe(false);
@@ -366,23 +352,6 @@ describe("createNotionRead", () => {
     const text = unset.error.issues.join("; ");
     expect(text).toContain("MY_NOTION");
     expect(text).not.toContain("ntn_");
-  });
-
-  it("refuses a token pasted where the var NAME belongs without echoing it", () => {
-    const read = createNotionRead(
-      {
-        env: {},
-        contextSources: [{ type: "notion", tokenEnv: "ntn_pasted-value" }],
-      },
-      NotionTransports.HTTP.create(),
-    );
-    expect(read.ok).toBe(false);
-    if (read.ok) {
-      return;
-    }
-    const text = read.error.issues.join("; ");
-    expect(text).toContain("NAME");
-    expect(text).not.toContain("ntn_pasted");
   });
 
   it("reads a key via its named data source: data source, query, blocks", async () => {
@@ -641,21 +610,14 @@ describe("createNotionRead", () => {
     });
   });
 
-  it("sends the bearer, the API version and JSON on every request", async () => {
+  it("sends the bearer and version on every request, refusing redirects", async () => {
     const { calls } = await readThroughProvider(KEY_ROUTES, makeKeyReference());
     for (const call of calls) {
       expect(call.headers["Authorization"]).toBe(`Bearer ${TOKEN}`);
       expect(call.headers["Notion-Version"]).toBe("2025-09-03");
+      expect(call.redirect).toBe("error");
     }
     expect(calls[3]?.headers["Content-Type"]).toBe("application/json");
-  });
-
-  it("refuses to follow a redirect on every request", async () => {
-    const { calls } = await readThroughProvider(KEY_ROUTES, makeKeyReference());
-    expect(calls.length).toBeGreaterThan(0);
-    expect(calls.map((call) => call.redirect)).toEqual(
-      calls.map(() => "error"),
-    );
   });
 
   it("stops the block walk at 50 child-list calls", async () => {
@@ -808,45 +770,6 @@ describe("createNotionRead", () => {
     });
     expect(result.ok).toBe(true);
     expect(logs.some((l) => l.includes("block walk ended early"))).toBe(true);
-  });
-
-  it("keeps what was read when a nested children call fails", async () => {
-    const routes = {
-      ...URL_ROUTES,
-      [`GET /v1/blocks/${PAGE_ID_DASHED}/children`]: [
-        {
-          status: 200,
-          body: makeListPage([
-            makeBlock("p1", "paragraph", "First"),
-            { ...makeBlock("t1", "toggle", "Toggle"), has_children: true },
-            makeBlock("p2", "paragraph", "Last"),
-          ]),
-        },
-      ],
-      "GET /v1/blocks/t1/children": [
-        { status: 403, body: { code: "restricted_resource" } },
-      ],
-    };
-    const { result } = await readThroughProvider(routes, makeUrlReference());
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
-    expect(result.value.text).toBe("First\nToggle");
-  });
-
-  it("stays a failure when the page's own first block call fails", async () => {
-    const routes = {
-      ...URL_ROUTES,
-      [`GET /v1/blocks/${PAGE_ID_DASHED}/children`]: [
-        { status: 403, body: { code: "restricted_resource" } },
-      ],
-    };
-    const { result } = await readThroughProvider(routes, makeUrlReference());
-    expect(result).toMatchObject({
-      ok: false,
-      error: { reason: "no-credential" },
-    });
   });
 
   it("does not ask again after a 429 that names no wait", async () => {

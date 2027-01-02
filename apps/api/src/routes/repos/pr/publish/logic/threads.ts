@@ -84,7 +84,7 @@ export async function postReviewThreads(
       const inputs = unattached.map((comment) =>
         shapeThreadInput(reviewNodeId, comment),
       );
-      const posted = await poster.postThreads(inputs);
+      const posted = await poster.addPullRequestReviewThreads(inputs);
       if (!posted.ok) {
         return { ok: false, error: shapeRequestFailure(posted.error) };
       }
@@ -102,7 +102,7 @@ export async function postReviewThreads(
       if (hasExpired()) {
         return EXPIRED;
       }
-      const posted = await poster.postThread(
+      const posted = await poster.addPullRequestReviewThread(
         shapeThreadInput(reviewNodeId, comment),
       );
       if (posted.ok) {

@@ -2,12 +2,7 @@ import { useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { useLatestRef } from "@web/hooks/useLatestRef";
 import type { MentionCandidate, MentionSuggestions } from "./types";
-import {
-  activeMentionQuery,
-  filterByHandlePrefix,
-  insertMention,
-  readMentionHandle,
-} from "./utils";
+import { activeMentionQuery, insertMention, readMentionHandle } from "./utils";
 
 const MAX_MENTION_OPTIONS = 5;
 
@@ -29,9 +24,7 @@ export interface MentionAutocomplete {
   activeOptionId: string | undefined;
   /** The open list is waiting on the caller's answer. */
   searching: boolean;
-  /** Report the caret position (from change/select events). */
   onCaretMove: (caret: number) => void;
-  /** Close the popup when the textarea loses focus. */
   onBlur: () => void;
   /**
    * Popup keyboard handling; returns true when the event was consumed;
@@ -44,8 +37,7 @@ export interface MentionAutocomplete {
 export interface MentionAutocompleteArgs {
   value: string;
   onChange: (value: string) => void;
-  candidates: readonly MentionCandidate[];
-  /** Present, the caller answers the reported query and `candidates` is unused. */
+  /** The caller's answer to the reported query; absent turns mentions off. */
   suggestions: MentionSuggestions | undefined;
   onQueryChange: ((query: string | undefined) => void) | undefined;
   /** A read-only surface is inert: the popup must not open or insert. */
@@ -55,16 +47,13 @@ export interface MentionAutocompleteArgs {
 }
 
 /**
- * `@`-mention autocomplete. With a candidate pool, filtering is prefix on
- * the handle in POOL ORDER; the caller's ordering IS the ranking. With
- * caller suggestions, the list is the caller's answer to the reported
- * query, shown as given. Combobox-with-listbox keyboard contract;
- * suppressed inside code fences.
+ * `@`-mention autocomplete. The list is the caller's answer to the reported
+ * query, shown as given. Combobox-with-listbox keyboard contract; suppressed
+ * inside code fences.
  */
 export function useMentionAutocomplete({
   value,
   onChange,
-  candidates,
   suggestions,
   onQueryChange,
   readOnly,
@@ -80,8 +69,7 @@ export function useMentionAutocomplete({
   // in) clears the latch.
   const [blurred, setBlurred] = useState(false);
 
-  const enabled =
-    !readOnly && (suggestions !== undefined || candidates.length > 0);
+  const enabled = !readOnly && suggestions !== undefined;
   const mention = enabled ? activeMentionQuery(value, caret) : null;
   const query = mention?.query;
 
@@ -124,19 +112,12 @@ export function useMentionAutocomplete({
   // close for a frame on every keystroke.
   const pending =
     suggestions !== undefined && (suggestions.pending || !answered);
-  const shown =
-    suggestions === undefined
-      ? filterByHandlePrefix(candidates, query ?? "")
-      : (adopted?.candidates ?? []);
+  const shown = adopted?.candidates ?? [];
   const options = mention === null ? [] : shown.slice(0, MAX_MENTION_OPTIONS);
-  const hasContent =
-    suggestions === undefined
-      ? options.length > 0
-      : pending || (answered && options.length > 0);
+  const hasContent = pending || (answered && options.length > 0);
   const open =
     mention !== null && hasContent && !blurred && dismissedAt !== mention.start;
 
-  // Highlight resets when the query narrows the list under it.
   const [highlightedQuery, setHighlightedQuery] = useState(query);
   if (highlightedQuery !== query) {
     setHighlightedQuery(query);

@@ -28,6 +28,7 @@ export {
   VIDEO_ASSETS_MISSING_PARAM,
   ATTACHMENT_THUMBNAIL_PARAM,
 } from "./consts";
+export { sniffImageMediaType } from "./sniff-image";
 export {
   AttachmentMediaTypes,
   AttachmentParseErrorCodes,
@@ -171,7 +172,6 @@ export function parseAttachmentSource(
   return parseBranchPath(parsed);
 }
 
-/** The asset id of either shape. */
 export function parseAttachmentAssetId(
   url: string,
 ): ParseResult<AttachmentAssetId> {

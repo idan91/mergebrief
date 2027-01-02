@@ -11,11 +11,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { persistRunBriefs } from "../eval/specimens";
 
-/**
- * Specimens are the only inspectable evidence for flaky properties. An
- * all-failure invocation must never destroy the previous run's specimens.
- */
-
 const tempDirs: string[] = [];
 function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "eval-specimens-"));

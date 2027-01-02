@@ -38,7 +38,6 @@ function readEnvNumber(name: string, fallback: number): number {
 export const E2E_PORT = readEnvNumber("MERGEBRIEF_E2E_PORT", 3311);
 export const E2E_BASE_URL = `http://localhost:${String(E2E_PORT)}`;
 
-/** The API runs as its own process now; the web tier proxies `/api/*` to it. */
 export const E2E_API_PORT = readEnvNumber("MERGEBRIEF_E2E_API_PORT", 3312);
 export const E2E_API_ORIGIN = `http://127.0.0.1:${String(E2E_API_PORT)}`;
 
@@ -223,11 +222,6 @@ export function writeThrowawayGitHubKey(): string {
   return GITHUB_APP_KEY_PATH;
 }
 
-/**
- * The API process env. It holds every credential and the database, because
- * that is where they now live; the GitHub stub intercepts `api.github.com`
- * inside this process, which is what keeps the suite network-free.
- */
 /** The instance closes to everyone it omits, so the seeded viewer and the Operator are listed. */
 function writeInstanceConfig(): string {
   mkdirSync(ARTIFACTS_DIR, { recursive: true });
@@ -247,6 +241,11 @@ function writeInstanceConfig(): string {
   return path;
 }
 
+/**
+ * The API process env. It holds every credential and the database, because
+ * that is where they now live; the GitHub stub intercepts `api.github.com`
+ * inside this process, which is what keeps the suite network-free.
+ */
 export function buildApiServerEnv(): Record<string, string> {
   return {
     DATABASE_URL: E2E_DATABASE_URL,

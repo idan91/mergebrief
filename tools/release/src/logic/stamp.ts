@@ -81,27 +81,11 @@ export function planPackageStamp(
   return { ok: true, value: serializeManifest(stamped) };
 }
 
-export function stampPackage(
-  path: string,
-  version: string,
-): Result<void, StampError> {
-  const planned = planPackageStamp(path, version);
-  if (!planned.ok) {
-    return planned;
-  }
-  writeFileSync(path, planned.value);
-  return { ok: true, value: undefined };
-}
-
 /**
  * The published manifest text, nothing written: `private` and
- * `dependencies` dropped from a stamped manifest. The bundle inlines every
- * runtime dependency, and the repo keeps them under `dependencies` so
- * `pnpm audit --prod` still sees them; the shipped manifest must carry
- * none, or a publisher would rewrite the `workspace:` range to a public
- * package of the same name. Runs after the build: pnpm reinstalls before
- * a script whose manifest no longer matches the lockfile, which would
- * prune the bundle's inputs.
+ * `dependencies` dropped from a stamped manifest. Runs after the build:
+ * pnpm reinstalls before a script whose manifest no longer matches the
+ * lockfile, which would prune the bundle's inputs.
  */
 export function planManifestPrune(path: string): Result<string, StampError> {
   const manifest = readManifest(path);
@@ -122,60 +106,25 @@ export function planManifestPrune(path: string): Result<string, StampError> {
   return { ok: true, value: serializeManifest(pruned) };
 }
 
-export function pruneManifest(path: string): Result<void, StampError> {
-  const planned = planManifestPrune(path);
-  if (!planned.ok) {
-    return planned;
-  }
-  writeFileSync(path, planned.value);
-  return { ok: true, value: undefined };
-}
-
-interface ComposeStamp {
-  readonly text: string;
-  readonly swapped: number;
-}
-
 /** The compose text with every `image: ...:dev` line swapped, nothing written. */
 export function planComposeStamp(
   path: string,
   version: string,
-): Result<ComposeStamp, StampError> {
+): Result<string, StampError> {
   const text = readFileSync(path, "utf8");
-  const lines = text.split("\n");
   const releaseLine = `image: ${IMAGE_REPOSITORY}:${version}`;
+  const stamped = text
+    .split("\n")
+    .map((line) => line.replace(DEV_IMAGE_PATTERN, `$1${releaseLine}$2`))
+    .join("\n");
 
-  let swapped = 0;
-  const stamped = lines.map((line) => {
-    const pinned = DEV_IMAGE_PATTERN.test(line);
-    if (!pinned) {
-      return line;
-    }
-    swapped += 1;
-    return line.replace(DEV_IMAGE_PATTERN, `$1${releaseLine}$2`);
-  });
-
-  if (swapped === 0) {
+  if (stamped === text) {
     return { ok: false, error: { path, reason: `no ${DEV_IMAGE_LINE} line` } };
   }
-  return { ok: true, value: { text: stamped.join("\n"), swapped } };
-}
-
-/** Swaps every `image: ...:dev` line for the version; the count comes back. */
-export function stampComposeImage(
-  path: string,
-  version: string,
-): Result<number, StampError> {
-  const planned = planComposeStamp(path, version);
-  if (!planned.ok) {
-    return planned;
-  }
-  writeFileSync(path, planned.value.text);
-  return { ok: true, value: planned.value.swapped };
+  return { ok: true, value: stamped };
 }
 
 /**
- * The CLI manifest and both compose files under `root`, in that order.
  * Every file is planned before the first write, so a refusal leaves the
  * tree untouched and the sentinel check still passes on the retry.
  */
@@ -203,7 +152,7 @@ export function stampTree(
     if (!compose.ok) {
       return compose;
     }
-    writes.push({ path: fullPath, content: compose.value.text });
+    writes.push({ path: fullPath, content: compose.value });
   }
 
   for (const write of writes) {
@@ -212,12 +161,12 @@ export function stampTree(
   return { ok: true, value: [CLI_PACKAGE_PATH, ...COMPOSE_PATHS] };
 }
 
-/** Drops the publish-only keys from the CLI manifest under `root`. */
 export function pruneTree(root: string): Result<string, StampError> {
   const manifestPath = join(root, CLI_PACKAGE_PATH);
-  const pruned = pruneManifest(manifestPath);
+  const pruned = planManifestPrune(manifestPath);
   if (!pruned.ok) {
     return pruned;
   }
+  writeFileSync(manifestPath, pruned.value);
   return { ok: true, value: CLI_PACKAGE_PATH };
 }

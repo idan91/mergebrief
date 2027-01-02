@@ -2,6 +2,13 @@ import type { FileDiff } from "../diff/file-diff";
 import { HUNK_HEADER } from "../diff/chunk-layout/consts";
 import { REMOVED_TAG_MARK } from "./fences";
 import {
+  isRequirementGroupTable,
+  normalizePythonPackageName,
+  PyprojectArrays,
+  readPyprojectLine,
+  type PyprojectArray,
+} from "./pyproject-requirements";
+import {
   inAttributeScope,
   type CustomRiskAttributeInput,
 } from "./repo-context";
@@ -113,19 +120,13 @@ export function validateNarrativeGroups(
 export function validateReadingOrder(
   readingOrder: Pick<ReadingOrderStep, "groupId">[] | undefined,
   groups: Pick<ChangeGroup, "id">[],
-  /**
-   * Frozen groups are withheld from the model's output but their ids are live
-   * anchors, the contract demands the whole ordering, so they join both the
-   * known-id set and the required set.
-   */
-  carriedGroupIds: readonly string[] = [],
 ): string[] {
   if (readingOrder === undefined) {
     return [];
   }
 
   const issues: string[] = [];
-  const groupIds = new Set([...groups.map((g) => g.id), ...carriedGroupIds]);
+  const groupIds = new Set(groups.map((g) => g.id));
   const stepIds = readingOrder.map((s) => s.groupId);
   const seen = new Set<string>();
 
@@ -333,9 +334,6 @@ export function validateIntentCheck(
   changeGroups: Pick<ChangeGroup, "id">[],
   injectedUrls: readonly string[],
   fetchedContent: readonly IntentSource[],
-  /** Frozen group ids are live anchors, never pruned as unknown; the stitch
-   * re-verifies against the merged brief. */
-  carriedGroupIds: readonly string[] = [],
   primary?: PrimaryTicketFacts,
 ): CheckedIntent {
   const issues: string[] = [];
@@ -383,10 +381,7 @@ export function validateIntentCheck(
   const contentByUrl = new Map(
     fetchedContent.map((s) => [s.url, normalizeQuoteText(s.content)]),
   );
-  const groupIds = new Set([
-    ...changeGroups.map((g) => g.id),
-    ...carriedGroupIds,
-  ]);
+  const groupIds = new Set(changeGroups.map((g) => g.id));
 
   function keepSource(
     bucket: string,
@@ -425,7 +420,7 @@ export function validateIntentCheck(
   }
 
   function pruneGroups(bucket: string, ids: string[]): string[] {
-    return ids.filter((id) => {
+    return [...new Set(ids)].filter((id) => {
       if (groupIds.has(id)) {
         return true;
       }
@@ -450,11 +445,6 @@ export function validateIntentCheck(
     return { ...item, acknowledged: false };
   }
 
-  /**
-   * Alarm quotes need non-empty, sufficiently specific source substrings after whitespace
-   * normalization. The word floor prevents generic fragments from laundering fabricated alarms;
-   * neutral buckets instead warn and keep.
-   */
   function quoteVerifies(
     bucket: string,
     item: { intent: string; quote: string; sourceUrl: string },
@@ -488,7 +478,6 @@ export function validateIntentCheck(
     return true;
   }
 
-  /** Drop-not-warn sanitation shared by both alarm buckets (rule 6). */
   function sanitizeAlarmBucket(
     bucket: "deviations" | "maskedFixes",
     items: IntentCheck["deviations"],
@@ -598,6 +587,7 @@ export function validateIntentCheck(
 type ManifestFormat =
   | "json"
   | "toml"
+  | "pyproject"
   | "requirements"
   | "gomod"
   | "gemfile"
@@ -608,18 +598,29 @@ type ManifestFormat =
 const MANIFEST_FORMATS = new Map<string, ManifestFormat>([
   ["package.json", "json"],
   ["composer.json", "json"],
-  ["pyproject.toml", "toml"],
+  ["pyproject.toml", "pyproject"],
   ["Cargo.toml", "toml"],
-  ["requirements.txt", "requirements"],
   ["go.mod", "gomod"],
   ["Gemfile", "gemfile"],
   ["pom.xml", "pom"],
   ["build.gradle", "gradle"],
+  ["build.gradle.kts", "gradle"],
 ]);
 
+const REQUIREMENTS_FILE =
+  /^(?:requirements(?:[-_.].*)?|.*[-_.]requirements)\.(?:txt|in)$/;
+const REQUIREMENTS_FOLDER = "requirements";
+const REQUIREMENTS_EXTENSION = /\.(?:txt|in)$/;
+
 function manifestFormat(file: string): ManifestFormat | undefined {
-  const base = file.split("/").pop() ?? file;
-  return MANIFEST_FORMATS.get(base);
+  const segments = file.split("/");
+  const base = segments.at(-1) ?? file;
+  const inRequirementsFolder = segments.at(-2) === REQUIREMENTS_FOLDER;
+  const listsRequirements =
+    REQUIREMENTS_FILE.test(base) ||
+    (inRequirementsFolder && REQUIREMENTS_EXTENSION.test(base));
+
+  return listsRequirements ? "requirements" : MANIFEST_FORMATS.get(base);
 }
 
 /** JSON object keys whose members are dependency entries. */
@@ -736,8 +737,14 @@ function depKeyFromLine(
         ? key
         : undefined;
     }
+    case "pyproject": {
+      const name = isRequirementGroupTable(ctx.tomlTable)
+        ? undefined
+        : depKeyFromLine(content, "toml", ctx);
+      return name === undefined ? undefined : normalizePythonPackageName(name);
+    }
     case "toml": {
-      const m = /^([A-Za-z_][\w.-]*)\s*=\s*(.+)$/.exec(content.trim());
+      const m = /^([A-Za-z_][\w.-]*)\s*=\s*(.+)$/s.exec(content.trim());
       if (!m) {
         return undefined;
       }
@@ -844,10 +851,10 @@ function collectDepEntries(
 ): DepEntry[] {
   const entries: DepEntry[] = [];
   const changedMarker = side === "added" ? "+" : "-";
-  const oppositeMarker = side === "added" ? "-" : "+";
   let lineNo = 0;
   let jsonSection: JsonSection | undefined;
   let tomlTable: string | undefined;
+  let pyprojectArray: PyprojectArray = PyprojectArrays.UNSEEN;
   let inPomDependencies = false;
 
   for (const raw of patch.split("\n")) {
@@ -856,33 +863,36 @@ function collectDepEntries(
       lineNo = Number(side === "added" ? hunk["newStart"] : hunk["oldStart"]);
       jsonSection = undefined;
       tomlTable = undefined;
+      pyprojectArray = PyprojectArrays.UNSEEN;
       inPomDependencies = false;
       continue;
     }
-    if (
-      raw.startsWith("+++ ") ||
-      raw.startsWith("--- ") ||
-      raw.startsWith("diff --git") ||
-      raw.startsWith("index ") ||
-      raw.startsWith("\\")
-    ) {
+    if (raw.startsWith("+++ ") || raw.startsWith("--- ")) {
       continue;
     }
     const marker = raw === "" ? " " : raw[0];
-    if (marker === oppositeMarker) {
-      continue;
-    }
     if (marker !== " " && marker !== changedMarker) {
       continue;
     }
     const content = raw.slice(1);
+    let listedNames: readonly string[] = [];
 
     if (format === "json") {
       jsonSection = advanceJsonSection(content, jsonSection);
-    } else if (format === "toml") {
-      const table = /^\s*\[+([^\]]+)\]/.exec(content);
+    } else if (format === "toml" || format === "pyproject") {
+      const table = /^\s*\[\[?([^\]]+)\]/.exec(content);
       if (table) {
         tomlTable = table[1];
+      }
+      if (format === "pyproject") {
+        const line = readPyprojectLine(
+          content,
+          tomlTable,
+          pyprojectArray,
+          side,
+        );
+        listedNames = line.names;
+        pyprojectArray = line.array;
       }
     } else if (format === "pom") {
       if (/<dependenc(?:y|ies)>/.test(content)) {
@@ -901,6 +911,9 @@ function collectDepEntries(
       });
       if (key !== undefined) {
         entries.push({ key, line: lineNo });
+      }
+      for (const name of listedNames) {
+        entries.push({ key: name, line: lineNo });
       }
     }
     lineNo++;

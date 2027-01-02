@@ -21,7 +21,6 @@ export interface TreeFolderProps {
   children: ReactNode;
 }
 
-/** A folder row that opens and closes the branch under it. */
 export function TreeFolder({
   folder,
   depth,

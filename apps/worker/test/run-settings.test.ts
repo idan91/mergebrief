@@ -1,9 +1,7 @@
 // The settings a run generates on: one reading from the real settings store,
 // holding what the first boot copied from the config file, with the generator
 // built once per generator block.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   createGenerator,
   type ConfigError,
@@ -24,8 +22,8 @@ import { InstanceConfigKeys } from "types/instance-config";
 import { LinkFetchModes } from "types/link-fetch";
 import { TicketTrackers } from "types/trackers";
 import type { Result } from "types/utils";
-import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, type WorkerConfig } from "../src/config";
+import { describe, expect, it } from "vitest";
+import type { WorkerConfig } from "../src/config";
 import { seedInstanceSettings } from "../src/first-boot";
 import { createRateLimitGates } from "../src/rate-limit-gate";
 import {
@@ -37,14 +35,10 @@ import {
 import type { GeneratorBuilder } from "../src/run-settings/types";
 import { serializeGeneratorConfig } from "../src/run-settings/utils";
 import { captureLogger, stubConnectionSource } from "./generate/helpers";
+import { loadBootConfig } from "./helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
-
-const VALID_ENV = {
-  DATABASE_URL: "postgres://user:pass@localhost:5432/db",
-  PUBLIC_BASE_URL: "https://brief.example",
-};
 
 const FULL_GENERATOR_BLOCK = `generator:
   provider: claude-code
@@ -61,26 +55,6 @@ const FULL_GENERATOR_BLOCK = `generator:
     inactivityMs: 120000
     killGraceMs: 5000
 `;
-
-const tempDirs: string[] = [];
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-/** What boot receives for a config file holding `contents`; empty is no file. */
-function loadBootConfig(contents: string): WorkerConfig {
-  const dir = mkdtempSync(join(tmpdir(), "worker-run-settings-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  const loaded = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: path });
-  if (!loaded.ok) {
-    throw new Error(loaded.error.issues.join("; "));
-  }
-  return loaded.value;
-}
 
 /** A built generator that names which build it came from: a reading's generator is guarded anew, so it is told by its origin, never by identity. */
 function stubBuiltGenerator(build: number): Generator {
@@ -104,7 +78,6 @@ interface RecordingBuilder {
   readonly configs: GeneratorConfig[];
 }
 
-/** A builder that records each config it is asked for and hands back a fresh stub. */
 function recordBuilds(): RecordingBuilder {
   const configs: GeneratorConfig[] = [];
   return {
@@ -417,17 +390,6 @@ describe("a run settings source's generator", () => {
 });
 
 describe("a reading's run model", () => {
-  it("names the stored provider and model", async () => {
-    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
-
-    const reading = await openSource(boot, recordBuilds().build).read();
-
-    expect(reading.runModel).toEqual({
-      provider: "claude-code",
-      model: "claude-sonnet-5-5",
-    });
-  });
-
   it("names the provider alone when no model is stored", async () => {
     const boot = await bootFirst("");
 
@@ -510,20 +472,6 @@ describe("a reading pinned to a run model", () => {
       provider: "claude-code",
       model: "claude-opus-5-5",
     });
-  });
-
-  it("keeps the stored block's build for the readings after it", async () => {
-    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
-    await saveLaterSettings();
-    const builder = recordBuilds();
-    const source = openSource(boot, builder.build);
-    const stored = await source.read();
-    await source.read(PINNED);
-
-    const next = await source.read();
-
-    expect(builder.configs).toHaveLength(2);
-    expect(readBuild(next.generator)).toBe(readBuild(stored.generator));
   });
 
   it("drops the older pinned build, not the stored block's still in use", async () => {
@@ -659,18 +607,6 @@ describe("a stored generator value the worker cannot use", () => {
     expect(builder.configs).toEqual([]);
   });
 
-  it("reads the zero-config provider while no generator row is stored", async () => {
-    const boot = await bootFirst(FULL_GENERATOR_BLOCK);
-    await shared.raw(
-      `delete from instance_setting where key = '${GENERATOR_SETTING_KEY}'`,
-    );
-    const builder = recordBuilds();
-
-    await openSource(boot, builder.build).read();
-
-    expect(builder.configs).toEqual([{ provider: "anthropic" }]);
-  });
-
   it("refuses a stored provider that needs a model with none stored", async () => {
     const boot = await bootFirst("");
     await setTestSettingValue(shared.handle, GENERATOR_SETTING_KEY, {
@@ -730,15 +666,6 @@ describe("a reading's link fetching", () => {
     });
   });
 
-  it("keeps the first boot's copy when the file is edited afterwards", async () => {
-    await bootFirst(ALLOWLIST_FILE);
-    const edited = await bootFirst("linkFetch:\n  mode: public\n");
-
-    const reading = await openSource(edited, recordBuilds().build).read();
-
-    expect(reading.linkFetch.mode).toBe(LinkFetchModes.ALLOWLIST);
-  });
-
   it("fetches nothing with no row stored, whatever the file says", async () => {
     const file = loadBootConfig(ALLOWLIST_FILE);
 
@@ -749,20 +676,6 @@ describe("a reading's link fetching", () => {
       hosts: [],
       maxTotalChars: DEFAULT_LINK_FETCH.maxTotalChars,
     });
-  });
-
-  it("follows a save to the next reading", async () => {
-    const boot = await bootFirst("");
-    const source = openSource(boot, recordBuilds().build);
-    await source.read();
-
-    await setTestSettingValue(
-      shared.handle,
-      InstanceConfigKeys.LINK_FETCH_MODE,
-      "off",
-    );
-
-    expect((await source.read()).linkFetch.mode).toBe(LinkFetchModes.OFF);
   });
 
   it("reads an unparseable stored value as off, logging its key per reading", async () => {

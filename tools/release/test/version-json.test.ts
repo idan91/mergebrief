@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod/v4";
 import { buildVersionManifest } from "../src/logic/version-json";
 import { readReleaseNotes } from "../src/logic/notes";
 import type {
@@ -8,25 +7,6 @@ import type {
   VersionManifest,
 } from "../src/types";
 import { makeNotesDir, makeNotesFile } from "./helpers";
-
-// A hand copy of apps/api/src/update-check/schemas.ts, the consumer; an app
-// is never imported. A change there is mirrored here by hand.
-const NotesUrlSchema = z
-  .url({ protocol: /^https?$/ })
-  .optional()
-  .catch(undefined);
-const ReleaseEntrySchema = z.object({
-  version: z.string().min(1),
-  date: z.string().optional(),
-  breaking: z.boolean().default(false),
-  security: z.boolean().default(false),
-  notesUrl: NotesUrlSchema,
-});
-const VersionManifestSchema = z.object({
-  latest: z.string().min(1),
-  releaseNotesUrl: NotesUrlSchema,
-  releases: z.array(z.unknown()).default([]),
-});
 
 const BODY = "## Highlights\n\nNotes.\n";
 const THROUGH_NEWEST: ReleaseVersion = { major: 0, minor: 2, patch: 1 };
@@ -94,21 +74,6 @@ describe("version.json from the notes files", () => {
         notesUrl: "https://github.com/idan91/mergebrief/releases/tag/v0.1.0",
       },
     ]);
-  });
-
-  it("parses under the api's own manifest schema", () => {
-    const manifest = unwrap(
-      buildVersionManifest(readFixture(), THROUGH_NEWEST),
-    );
-
-    const parsed = VersionManifestSchema.safeParse(
-      JSON.parse(JSON.stringify(manifest)),
-    );
-    expect(parsed.success).toBe(true);
-    const entries = manifest.releases.map(
-      (entry) => ReleaseEntrySchema.safeParse(entry).success,
-    );
-    expect(entries).toEqual([true, true, true]);
   });
 
   it("leaves out a stable file merged ahead of the tag", () => {

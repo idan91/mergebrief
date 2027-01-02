@@ -16,6 +16,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PermanentJobError, TransientJobError } from "../src/task/failure";
 import { createGitHubPort, openAutomaticReader } from "../src/task/github-port";
 import {
+  captureLogger,
   makeGitHub,
   makeReviewerId,
   openTestPort,
@@ -26,7 +27,6 @@ import {
   HEAD_1,
   VIEWER_TOKEN,
 } from "./generate/helpers";
-import { createNoopLogger } from "../src/task/generate/utils";
 
 setUpHarness();
 
@@ -69,7 +69,7 @@ function makeUrlBoxRequest(grantId: GrantRowId, ownerUserId = OWNER) {
     repoSlug: "acme/widget",
     prNumber: PR_REF.prNumber,
     ownerUserId,
-    log: createNoopLogger(),
+    log: captureLogger().logger,
   };
 }
 

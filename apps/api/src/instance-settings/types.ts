@@ -54,7 +54,6 @@ export interface OperatorSettingsSave {
   readonly replacedEntry?: ReplacedEntry;
 }
 
-/** A list entry a form save replaces: its id and what it stands for. */
 export interface ReplacedEntry {
   readonly entryId: bigint;
   readonly entryKey: string;
@@ -65,6 +64,12 @@ export interface SaveSettingDeps {
   readonly now: () => Date;
   /** `SETTINGS_PASSPHRASE`; absent, no save asks for one. */
   readonly passphrase?: SettingsPassphrase | undefined;
+}
+
+/** What a route that saves Instance settings reads and writes through. */
+export interface SettingSaveContext {
+  readonly store: InstanceSettingsStore;
+  readonly saveDeps: SaveSettingDeps;
 }
 
 /** Why the rules refused a save before the store saw it. */

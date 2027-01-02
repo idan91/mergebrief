@@ -7,6 +7,7 @@ import type {
   UnmetPlainCondition,
 } from "types/trigger-conditions";
 import type { ValueOf } from "types/utils";
+import type { SettingSaveBody } from "./setting-values";
 
 /** `read-trigger-conditions`, and the answer to a save: the stored block, or `null` when none is stored or it is unreadable. */
 export interface TriggerConditionsView {
@@ -17,10 +18,8 @@ export interface TriggerConditionsView {
 }
 
 /** `set-trigger-conditions`: the whole block in the file's shape, or `null` to store none. */
-export interface SetTriggerConditionsBody {
-  readonly value: StoredTriggerConditions | null;
-  readonly readRevision: string;
-}
+export type SetTriggerConditionsBody =
+  SettingSaveBody<StoredTriggerConditions | null>;
 
 /** How many pull requests `list-trigger-condition-pulls` answers, and the longest draft `try-trigger-conditions` takes, for the page to mirror. */
 export const TriggerConditionsTryBounds = {

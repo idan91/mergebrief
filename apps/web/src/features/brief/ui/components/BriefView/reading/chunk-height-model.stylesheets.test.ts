@@ -37,9 +37,7 @@ const SRC_DIRECTORY = fileURLToPath(
 const STYLES_DIRECTORY = `${SRC_DIRECTORY}styles`;
 const BRIEF_VIEW_DIRECTORY = `${SRC_DIRECTORY}features/brief/ui/components/BriefView`;
 const PLEX_MONO_ADVANCE_EM = 0.6;
-const PHONE_QUERY = new RegExp(
-  `(max-width: |width <= )${String(MOBILE_BREAKPOINT_PX)}px`,
-);
+const PHONE_QUERY = `width <= ${String(MOBILE_BREAKPOINT_PX)}px`;
 const LANDSCAPE_QUERY = "(orientation: landscape)";
 const VAR_REFERENCE = /var\((--[\w-]+)\)/g;
 const REM_LENGTH = /(\d*\.?\d+)rem/g;
@@ -61,7 +59,7 @@ function isOutsideMedia(rule: CompiledRule): boolean {
 }
 
 function isUnderPhoneQuery(rule: CompiledRule): boolean {
-  return PHONE_QUERY.test(rule.media ?? "");
+  return rule.media?.includes(PHONE_QUERY) ?? false;
 }
 
 function isUnderBleedQuery(rule: CompiledRule): boolean {

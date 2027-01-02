@@ -9,8 +9,9 @@ Start with the [self-host guide](https://github.com/idan91/mergebrief/tree/main/
 then the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md).
 Coding agents use the [`mergebrief` skill](https://github.com/idan91/mergebrief/tree/main/skills/mergebrief).
 
-Always-latest is safe: the output contract is additive within a major (see
-below). Pinning is supported but never required for compatibility.
+Always-latest is safe: a field is removed or renamed no earlier than the
+release after the one that announced it (see below). Pinning is supported but
+never required for compatibility.
 
 ## Quickstart
 
@@ -67,7 +68,7 @@ npx skills add idan91/mergebrief --skill mergebrief -a <your-agent>
 
 ## Output contract and exit codes
 
-Exit 0 means stdout is the documented JSON (the raw diff for `diff`, or empty for a command whose success has no body); any other exit means stdout is empty and stderr is one line. Within a major version fields are only added. The full contract and the exit code table, with the next move for each code, are in the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md#reference).
+Exit 0 means stdout is the documented JSON (the raw diff for `diff`, or empty for a command whose success has no body); any other exit means stdout is empty and stderr is one line. Any release can add a field. One is removed or renamed only after the [API changelog](https://github.com/idan91/mergebrief/blob/main/docs/api-changelog.md) announced it, and no earlier than the release after that one. The full contract and the exit code table, with the next move for each code, are in the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md#reference).
 
 ## Commands
 
@@ -423,14 +424,13 @@ again. If the response is lost, check the original attempt before retrying
 that same confirmation. A confirmed review returns the following receipt.
 
 ```json
-{"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":2}
+{"reviewId":990012,"commentsFolded":0,"commentsTotal":2}
 ```
 
 `commentsFolded` counts the comments GitHub refused to anchor out of
 `commentsTotal`; those were folded into the review body, the rest landed
 as threads. The review **did** post (a stderr warning fires in both
-output modes when the count is above zero; do not re-submit).
-`commentsDegraded` mirrors `commentsFolded > 0` for one release. GitHub
+output modes when the count is above zero; do not re-submit). GitHub
 rejects `approve`/`request-changes` on your own PR (`comment` passes);
 that relays as a server error; don't retry-loop it.
 
@@ -458,7 +458,8 @@ present), the CLI's own version, and server (reachable, authenticated,
 **server version** (the API changelog is keyed to it), plus the newest
 release the server knows of, when its update check has an answer). Dead
 token and unreachable server are data (exit 0), so scripts can diagnose
-without special-casing failures.
+without special-casing failures. `reachable: true` with `authenticated: null`
+means the instance answered with an error, so the token was not checked.
 
 ## Profiles
 
@@ -514,7 +515,6 @@ MergeBrief: PR briefs for humans and agents, over your deployment's API
 Options:
   -V, --version                               output the version number
   --json                                      machine output: the documented JSON contract (default: false)
-  --agents                                    deprecated: prints where the agent guide moved (default: false)
   --profile <name>                            config profile (default: owners match, then the default profile)
   -R, --repo <owner/name>                     target repository (default: the origin remote)
   -h, --help                                  display help for command
@@ -651,6 +651,38 @@ your PRs (no argument), or one PR's metadata
 
 Arguments:
   number      PR number in the target repository
+
+Options:
+  -h, --help  display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief generation`
+
+```
+Usage: mergebrief generation [options] <number>
+
+the PR head's generation claims, last failure and takeover job
+
+Arguments:
+  number      PR number
+
+Options:
+  -h, --help  display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief shared-span`
+
+```
+Usage: mergebrief shared-span [options] <number>
+
+the latest stored Brief span without private review history
+
+Arguments:
+  number      PR number
 
 Options:
   -h, --help  display help for command
@@ -842,20 +874,70 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief delta`
+### `mergebrief reply`
 
 ```
-Usage: mergebrief delta [options] <number>
+Usage: mergebrief reply [options] <commentId>
 
-what changed since your last review (union: available | not)
+reply to a review comment (the viewer's own voice)
 
 Arguments:
-  number            PR number
+  commentId           the review comment id (see `conversation <n>`)
 
 Options:
-  --baseline <sha>  override the checkpoint baseline (with --head)
-  --head <sha>      override the head (with --baseline)
-  -h, --help        display help for command
+  --pr <number>       the PR the comment belongs to
+  --body <text>       reply text
+  --body-file <path>  reply text from a file, or "-" for stdin
+  -h, --help          display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief reviews`
+
+```
+Usage: mergebrief reviews [options] <number>
+
+read reviews shared on GitHub through MergeBrief for a brief revision
+
+Arguments:
+  number          PR number
+
+Options:
+  --attempt <id>  check private delivery status without submitting
+  --revision <n>  a brief revision by number (`pr <n> --json` lists them)
+  --base <sha>    span base (with --head)
+  --head <sha>    span head (with --base)
+  -h, --help      display help for command
+
+Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
+```
+
+### `mergebrief submit`
+
+```
+Usage: mergebrief submit [options] <number>
+
+preview a review with its saved drafts, then confirm the preview to publish
+
+Arguments:
+  number                PR number
+
+Options:
+  -F, --payload <path>  full JSON payload from a file, or "-" for stdin
+  --preview             preview without publishing to GitHub
+  --confirm <id>        publish exactly the review returned by --preview
+  --include-receipt     share aggregate counts in this preview
+  --file <path>         the same as --payload
+  --outcome <outcome>   comment | approve | request-changes (flag form)
+  --body <text>         review body (flag form)
+  --revision <n>        the brief revision you reviewed
+  --base <sha>          span base of the brief you reviewed
+  --head <sha>          span head of the brief you reviewed
+  -h, --help            display help for command
+
+Example payload:
+  {"outcome":"comment","body":"one question inline"}
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
@@ -1354,70 +1436,33 @@ Options:
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief reply`
+### `mergebrief spend`
 
 ```
-Usage: mergebrief reply [options] <commentId>
+Usage: mergebrief spend [options]
 
-reply to a review comment (the viewer's own voice)
-
-Arguments:
-  commentId           the review comment id (see `conversation <n>`)
+today's started runs against the daily cap (Operators only)
 
 Options:
-  --pr <number>       the PR the comment belongs to
-  --body <text>       reply text
-  --body-file <path>  reply text from a file, or "-" for stdin
-  -h, --help          display help for command
+  -h, --help  display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```
 
-### `mergebrief reviews`
+### `mergebrief delta`
 
 ```
-Usage: mergebrief reviews [options] <number>
+Usage: mergebrief delta [options] <number>
 
-read reviews shared on GitHub through MergeBrief for a brief revision
+what changed since your last review (union: available | not)
 
 Arguments:
-  number          PR number
+  number            PR number
 
 Options:
-  --attempt <id>  check private delivery status without submitting
-  --revision <n>  a brief revision by number (`pr <n> --json` lists them)
-  --base <sha>    span base (with --head)
-  --head <sha>    span head (with --base)
-  -h, --help      display help for command
-
-Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
-```
-
-### `mergebrief submit`
-
-```
-Usage: mergebrief submit [options] <number>
-
-preview a review with its saved drafts, then confirm the preview to publish
-
-Arguments:
-  number                PR number
-
-Options:
-  -F, --payload <path>  full JSON payload from a file, or "-" for stdin
-  --preview             preview without publishing to GitHub
-  --confirm <id>        publish exactly the review returned by --preview
-  --include-receipt     share aggregate counts in this preview
-  --file <path>         the same as --payload
-  --outcome <outcome>   comment | approve | request-changes (flag form)
-  --body <text>         review body (flag form)
-  --revision <n>        the brief revision you reviewed
-  --base <sha>          span base of the brief you reviewed
-  --head <sha>          span head of the brief you reviewed
-  -h, --help            display help for command
-
-Example payload:
-  {"outcome":"comment","body":"one question inline"}
+  --baseline <sha>  override the checkpoint baseline (with --head)
+  --head <sha>      override the head (with --baseline)
+  -h, --help        display help for command
 
 Global options: --json, --profile <name>, -R <owner/name> (see mergebrief --help)
 ```

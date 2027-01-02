@@ -20,7 +20,6 @@ export interface ToolAccessWarning {
   fields: { evt: "generator.tool-access"; provider: Provider };
 }
 
-/** The operator warning for a provider that runs with tool access, if it does. */
 export function buildToolAccessWarning(
   provider: Provider,
 ): ToolAccessWarning | undefined {

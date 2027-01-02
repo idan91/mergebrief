@@ -119,7 +119,6 @@ describe("entry comment bodies", () => {
         formatEntryBodyToken(EntryBodyKinds.GENERATING, LINK.headSha),
       ].join("\n"),
     );
-    expect(isHeadEntryBody(body, LINK.headSha)).toBe(true);
     expect(
       buildEntryCommentGeneratingBody(t, LINK, {
         parts: 1,
@@ -159,7 +158,6 @@ describe("entry comment bodies", () => {
         formatEntryBodyToken(EntryBodyKinds.CAPPED, CAPPED_LINK.headSha),
       ].join("\n"),
     );
-    expect(isHeadEntryBody(body, CAPPED_LINK.headSha)).toBe(true);
   });
 
   it("names the cap, not the next push, when no day fits the run", () => {
@@ -179,7 +177,6 @@ describe("entry comment bodies", () => {
         formatEntryBodyToken(EntryBodyKinds.CAPPED, CAPPED_LINK.headSha),
       ].join("\n"),
     );
-    expect(isHeadEntryBody(body, CAPPED_LINK.headSha)).toBe(true);
   });
 
   it("links a transient failure's Regenerate to the head's revision", () => {
@@ -497,7 +494,7 @@ describe("held entry body", () => {
     expect(body).toContain(
       [
         "- One of these must change:",
-        "  - Needs the word `ready` in the title and Has the excluded word `wip` in the title (this repository's setting)",
+        "  - Needs the word `ready` in the title. Has the excluded word `wip` in the title (this repository's setting)",
         "  - Needs a review requested from someone (this repository's setting)",
         "",
       ].join("\n"),

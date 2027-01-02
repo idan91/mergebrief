@@ -1,7 +1,3 @@
-// Submit mutation tests: the event and body ride as variables, an absent body
-// stays absent, and every failure is sanitized. GraphQL is stubbed at the
-// `octokit.graphql` interface.
-import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
@@ -14,11 +10,7 @@ import {
   graphqlResponseError,
   makeSecondaryLimitError,
 } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit, readSentInput } from "./helpers";
 
 const REVIEW_NODE_ID = "PRR_kwDOABCD";
 
@@ -26,18 +18,6 @@ function makeSubmitResponse(): unknown {
   return {
     submitPullRequestReview: { pullRequestReview: { id: REVIEW_NODE_ID } },
   };
-}
-
-function readSentInput(graphql: ReturnType<typeof vi.fn>): object {
-  const [, variables] = graphql.mock.calls[0] ?? [];
-  const input: unknown =
-    typeof variables === "object" && variables !== null && "input" in variables
-      ? variables.input
-      : undefined;
-  if (typeof input !== "object" || input === null) {
-    throw new Error("expected a mutation input");
-  }
-  return input;
 }
 
 describe("submitPullRequestReview", () => {
@@ -86,10 +66,7 @@ describe("submitPullRequestReview", () => {
       body: "note",
     });
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     const serialized = JSON.stringify(result.error);
     expect(serialized).not.toContain(LEAKED_TOKEN);
@@ -101,6 +78,7 @@ describe("submitPullRequestReview", () => {
     null,
     { pullRequestReview: null },
     { pullRequestReview: { id: "another" } },
+    1,
   ])(
     "requires an acknowledgement for this pending review for %j",
     async (payload) => {
@@ -115,7 +93,10 @@ describe("submitPullRequestReview", () => {
           body: "note",
         },
       );
-      expect(result.ok).toBe(false);
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: GitHubApiErrorCodes.REQUEST_FAILED },
+      });
     },
   );
 
@@ -134,20 +115,5 @@ describe("submitPullRequestReview", () => {
         retryAfterSeconds: 60,
       },
     });
-  });
-
-  it("flags an ill-shaped mutation response as an unexpected shape", async () => {
-    const graphql = vi.fn().mockResolvedValue({ submitPullRequestReview: 1 });
-    const result = await submitPullRequestReview(mockGraphqlOctokit(graphql), {
-      reviewNodeId: REVIEW_NODE_ID,
-      event: ReviewEvents.COMMENT,
-      body: "note",
-    });
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 });

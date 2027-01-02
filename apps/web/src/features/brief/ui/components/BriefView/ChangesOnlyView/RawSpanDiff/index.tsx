@@ -1,8 +1,3 @@
-// Inside the Changes Only pane, a switch that swaps the netted-out comparison
-// summary for the raw diff of the SAME span. The toggle is ephemeral: the
-// parent keys this component by the span descriptor, so switching the comparison
-// or revision resets it to off. The span diff is fetched when the toggle
-// first opens.
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 import { ToolbarButton } from "@web/components/ToolbarButton";
@@ -11,7 +6,7 @@ import {
   useReviewActions,
   useReviewFlow,
 } from "@web/features/review/session";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import {
   type ReactNode,
   type RefObject,
@@ -24,7 +19,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
-import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import { buildRawSpanDiffChunks } from "../../../../../model/utils/raw-span-diff";
 import type { BriefChunk } from "../../../../../model/types";
 import { DiffTimeoutNotice } from "../../../DiffTimeoutNotice";
@@ -43,7 +37,7 @@ export interface RawSpanDiffProps {
   fallback?: boolean;
   pending?: boolean;
   /** Live span-diff descriptor for the active baseline → selected head. */
-  query: ComparisonQuery<string>;
+  query: UseQueryOptions<string>;
   /** What the guest tables need to take a comment; absent leaves every row inert. */
   review?: ChangesReviewWiring | undefined;
   /** The Changes Only summary, shown when the raw diff is toggled off. */
@@ -56,7 +50,6 @@ interface RawSpanDiffState {
   toggle: () => void;
   isLoading: boolean;
   isError: boolean;
-  /** The fetch SUCCEEDED, an empty `chunks` then means a no-change span. */
   isSuccess: boolean;
   /** GitHub did not render the span in time; the body offers a retry. */
   timeout: DiffFetchRetry | undefined;
@@ -75,7 +68,7 @@ interface RawSpanDiffState {
  * the raw view until the reviewer chooses a mode or the summary arrives.
  */
 function useRawSpanDiff(
-  query: ComparisonQuery<string>,
+  query: UseQueryOptions<string>,
   fallback: boolean,
   pending: boolean,
 ): RawSpanDiffState {

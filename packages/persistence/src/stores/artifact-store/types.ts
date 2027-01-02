@@ -4,7 +4,6 @@ import type { comparisonMarks } from "../../schema/comparison-marks";
 import type { delta } from "../../schema/delta";
 import type { hunkSpan } from "../../schema/hunk-span";
 import type { revisionNarrative } from "../../schema/revision-narrative";
-import type { ScopeContext } from "../scope-context";
 import type { BriefRowId, PullRequestRowId } from "../../types";
 
 export type BriefRow = typeof brief.$inferSelect;
@@ -28,24 +27,22 @@ export interface ComparisonSpanRow {
   readonly headSha: string;
 }
 
-/** A delta span, and whether its body is the span's skip or no-change record instead of a Delta Brief. */
+/** A delta span, and whether its body is the span's skip record instead of a Delta Brief. */
 export interface DeltaSpanRow extends ComparisonSpanRow {
   readonly skipped: boolean;
-  readonly unchanged: boolean;
 }
 
-/** The prevHead/head pair and the no-change and skip stamps, never the body. */
+/** The prevHead/head pair and the skip stamp, never the body. */
 export interface NarrativeSpanRow {
   readonly prevHeadSha: string;
   readonly headSha: string;
-  readonly unchanged: boolean;
   readonly skipped: boolean;
 }
 export type DeltaRow = typeof delta.$inferSelect;
 /** The sidecar row with its body as stored text; the api serves it verbatim. */
 export type ChunkLayoutRow = Pick<
   typeof chunkLayout.$inferSelect,
-  "id" | "briefId" | "body" | "createdAt"
+  "briefId" | "body"
 >;
 export type RevisionNarrativeRow = typeof revisionNarrative.$inferSelect;
 export type ComparisonMarksRow = typeof comparisonMarks.$inferSelect;
@@ -228,11 +225,6 @@ export interface DeltaStore {
     baselineSha: string,
     headSha: string,
   ): Promise<DeltaRow | undefined>;
-  /**
-   * All delta spans on a PR: the SHA pair and the `skipped` column, never
-   * the body. One query backs the per-revision lastReview join; existence is
-   * derived in memory, never one probe per revision.
-   */
   listForPullRequest(pullRequestId: PullRequestRowId): Promise<DeltaSpanRow[]>;
 }
 
@@ -243,10 +235,6 @@ export interface RevisionNarrativeStore {
     prevHeadSha: string,
     headSha: string,
   ): Promise<RevisionNarrativeRow | undefined>;
-  /**
-   * All narrative spans on a PR: the prevHead/head pair only, never the
-   * body. One query backs the per-revision previousBrief narrative join.
-   */
   listForPullRequest(
     pullRequestId: PullRequestRowId,
   ): Promise<NarrativeSpanRow[]>;
@@ -266,6 +254,11 @@ export interface ComparisonCertificate extends ComparisonSpanRow {
 }
 
 export interface ComparisonMarksStore {
+  /**
+   * All marks spans on a PR, never a body. One query backs BOTH per-revision
+   * joins (previousBrief marks, lastReview marks); existence is derived in
+   * memory, never one probe per revision.
+   */
   listCertificates(
     pullRequestId: PullRequestRowId,
   ): Promise<ComparisonCertificate[]>;
@@ -281,14 +274,6 @@ export interface ComparisonMarksStore {
     baselineSha: string,
     headSha: string,
   ): Promise<ComparisonMarksRow | undefined>;
-  /**
-   * All marks spans on a PR: the SHA pair only, never the body. One query
-   * backs BOTH per-revision joins (previousBrief marks, lastReview marks);
-   * existence is derived in memory, never one probe per revision.
-   */
-  listForPullRequest(
-    pullRequestId: PullRequestRowId,
-  ): Promise<ComparisonSpanRow[]>;
   /** Drops the key's row before anything under the key is rewritten from other bases; none in scope is a no-op. */
   delete(
     pullRequestId: PullRequestRowId,
@@ -330,7 +315,6 @@ export interface ChunkLayoutStore {
 }
 
 export interface ArtifactStore {
-  readonly ctx: ScopeContext;
   readonly briefs: BriefStore;
   readonly chunkLayouts: ChunkLayoutStore;
   readonly deltas: DeltaStore;

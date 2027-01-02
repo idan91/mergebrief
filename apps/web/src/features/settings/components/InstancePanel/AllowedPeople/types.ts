@@ -17,8 +17,6 @@ export interface TypingFlow {
 
 export interface LookingFlow {
   readonly kind: typeof AddSteps.LOOKING;
-  /** Names this lookup, so an answer to an earlier one changes nothing. */
-  readonly token: number;
 }
 
 export interface FoundFlow {

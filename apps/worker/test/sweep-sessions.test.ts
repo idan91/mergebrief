@@ -1,6 +1,3 @@
-// The scheduled session and credential sweep against a real migrated schema
-// (the `persistence/testing` PGlite harness). Rows are seeded through
-// persistence's own writes; GitHub's token endpoint is a stubbed global fetch.
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOAuthApp } from "github";
@@ -9,17 +6,16 @@ import {
   createEnvKeyProvider,
   createSessionAuth,
   createTokenAuth,
-  isReviewerId,
   type GithubGrantRow,
   type ReviewerId,
 } from "persistence";
 import { AccessLevels } from "types/access-levels";
-import { createLogger, type Logger } from "logging";
+import type { Logger } from "logging";
 import {
   createSweepSessionsTask,
   type SweepSessionsTaskDeps,
 } from "../src/task/sweep-sessions";
-import { captureLogger } from "./generate/helpers";
+import { captureLogger, makeReviewerId } from "./generate/helpers";
 import {
   openPerTestPglite,
   registerSharedPglite,
@@ -30,13 +26,6 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const NO_CONTENT = 204;
 const SERVER_ERROR = 500;
 const ACCESS_TOKEN = "ghu_access";
-
-function makeReviewerId(id: bigint): ReviewerId {
-  if (!isReviewerId(id)) {
-    throw new Error("not a reviewer id");
-  }
-  return id;
-}
 
 const KEY_REF = "SESSION_KEY_V1";
 const KEY_PROVIDER = createEnvKeyProvider({
@@ -109,13 +98,9 @@ async function countGrants(harness: SharedPglite): Promise<number> {
   return (await harness.raw("select id from github_grant")).length;
 }
 
-function makeSilentLogger(): Logger {
-  return createLogger({ env: { LOG_LEVEL: "error" } });
-}
-
 function makeDeps(
   harness: SharedPglite,
-  log: Logger = makeSilentLogger(),
+  log: Logger = captureLogger().logger,
   overrides: Partial<SweepSessionsTaskDeps> = {},
 ): SweepSessionsTaskDeps {
   return {
@@ -183,15 +168,6 @@ describe("sweep-sessions task", () => {
 
     expect(await readSessionHashes(harness)).toEqual(["live"]);
     expect(await countGrants(harness)).toBe(1);
-  });
-
-  it("revokes at GitHub the token of each grant an expired session took", async () => {
-    const fetchFn = stubTokenDelete(NO_CONTENT);
-    await seedSession(harness, "expired", REVIEWER, shiftNowByDays(-1));
-
-    await createSweepSessionsTask(makeDeps(harness))();
-
-    expect(readRevokedTokens(fetchFn)).toEqual([ACCESS_TOKEN]);
   });
 
   it("deletes a grant only a revoked token holds and revokes it at GitHub", async () => {

@@ -7,7 +7,6 @@ import {
   applyMarkdownWrap,
   applyOrderedListPrefix,
   continueListOnEnter,
-  filterByHandlePrefix,
   fitListToAnchor,
   indentListSelection,
   insertMention,
@@ -17,14 +16,9 @@ import {
   findUploadPlaceholders,
   hasUploadPlaceholder,
   insertPlaceholder,
-  parseRetryAfterSeconds,
   replacePlaceholder,
 } from "./utils";
-import {
-  MentionCandidateKinds,
-  RetryAfterRejections,
-  type MentionCandidate,
-} from "./types";
+import { MentionCandidateKinds } from "./types";
 import { createI18n } from "i18n";
 
 const t = createI18n().t;
@@ -49,15 +43,26 @@ describe("applyMarkdownWrap", () => {
 
 describe("applyLinePrefix", () => {
   it("prefixes every selected line and collapses the caret to the end", () => {
-    expect(applyLinePrefix("one\ntwo", 0, 7, "- ")).toEqual({
+    expect(applyLinePrefix("one\ntwo", 0, 7, () => "- ")).toEqual({
       text: "- one\n- two",
       selectionStart: 11,
       selectionEnd: 11,
     });
   });
 
+  it("puts the marker at the line start when the selection begins mid-line", () => {
+    expect(applyLinePrefix("see docs", 4, 8, () => "- ")).toEqual({
+      text: "- see docs",
+      selectionStart: 10,
+      selectionEnd: 10,
+    });
+    expect(applyLinePrefix("one two\nthree four", 4, 13, () => "> ").text).toBe(
+      "> one two\n> three four",
+    );
+  });
+
   it("inserts only the marker at a collapsed selection, no placeholder", () => {
-    expect(applyLinePrefix("", 0, 0, "- [ ] ")).toEqual({
+    expect(applyLinePrefix("", 0, 0, () => "- [ ] ")).toEqual({
       text: "- [ ] ",
       selectionStart: 6,
       selectionEnd: 6,
@@ -65,7 +70,7 @@ describe("applyLinePrefix", () => {
   });
 
   it("puts the marker at the line start when the caret sits mid-line", () => {
-    expect(applyLinePrefix("note", 4, 4, "> ")).toEqual({
+    expect(applyLinePrefix("note", 4, 4, () => "> ")).toEqual({
       text: "> note",
       selectionStart: 6,
       selectionEnd: 6,
@@ -211,6 +216,14 @@ describe("applyOrderedListPrefix", () => {
     });
   });
 
+  it("numbers the whole line when the selection begins mid-line", () => {
+    expect(applyOrderedListPrefix("see docs", 4, 8)).toEqual({
+      text: "1. see docs",
+      selectionStart: 11,
+      selectionEnd: 11,
+    });
+  });
+
   it("numbers a multi-line selection sequentially", () => {
     const text = "a\nb";
     expect(applyOrderedListPrefix(text, 0, 3)).toEqual({
@@ -298,35 +311,6 @@ describe("readMentionHandle", () => {
         name: "Core",
       }),
     ).toBe("acme/core");
-  });
-});
-
-describe("filterByHandlePrefix", () => {
-  const CANDIDATES: readonly MentionCandidate[] = [
-    { kind: MentionCandidateKinds.USER, login: "Alice" },
-    { kind: MentionCandidateKinds.USER, login: "malice" },
-    { kind: MentionCandidateKinds.USER, login: "albert" },
-    {
-      kind: MentionCandidateKinds.TEAM,
-      combinedSlug: "acme/core",
-      name: "Alpha core",
-    },
-  ];
-
-  it("keeps handles starting with the query, ignoring case, in pool order", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "AL")).toEqual([
-      CANDIDATES[0],
-      CANDIDATES[2],
-    ]);
-  });
-
-  it("matches a team on its combined slug, never its name", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "acme/c")).toEqual([CANDIDATES[3]]);
-    expect(filterByHandlePrefix(CANDIDATES, "alpha")).toEqual([]);
-  });
-
-  it("keeps the whole pool for an empty query", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "")).toEqual(CANDIDATES);
   });
 });
 
@@ -466,59 +450,5 @@ describe("replacePlaceholder", () => {
 
   it("declines when the writer edited the placeholder away", () => {
     expect(replacePlaceholder("a\nb", "P", "![Image](u)")).toBeNull();
-  });
-});
-
-describe("parseRetryAfterSeconds", () => {
-  const RETRY_AT = "Wed, 21 Oct 2026 07:28:00 GMT";
-  const RETRY_AT_MS = Date.UTC(2026, 9, 21, 7, 28, 0);
-  const JUST_UNDER_TWO_MINUTES_MS = 119_500;
-  const FIVE_SECONDS_MS = 5_000;
-
-  it("reads whole seconds", () => {
-    expect(parseRetryAfterSeconds("120", RETRY_AT_MS)).toEqual({
-      ok: true,
-      value: 120,
-    });
-    expect(parseRetryAfterSeconds("0", RETRY_AT_MS)).toEqual({
-      ok: true,
-      value: 0,
-    });
-  });
-
-  it("reads the seconds until an HTTP-date, rounded up", () => {
-    const nowMs = RETRY_AT_MS - JUST_UNDER_TWO_MINUTES_MS;
-
-    expect(parseRetryAfterSeconds(RETRY_AT, nowMs)).toEqual({
-      ok: true,
-      value: 120,
-    });
-  });
-
-  it("reads an HTTP-date in the past as no wait", () => {
-    const nowMs = RETRY_AT_MS + FIVE_SECONDS_MS;
-
-    expect(parseRetryAfterSeconds(RETRY_AT, nowMs)).toEqual({
-      ok: true,
-      value: 0,
-    });
-  });
-
-  it.each([
-    ["soon", RetryAfterRejections.UNRECOGNIZED],
-    ["1.5", RetryAfterRejections.UNRECOGNIZED],
-    ["-3", RetryAfterRejections.UNRECOGNIZED],
-    ["12s", RetryAfterRejections.UNRECOGNIZED],
-    ["99999999999999999999", RetryAfterRejections.OUT_OF_RANGE],
-    ["Wed, 21 Oct 2026 07:28:00", RetryAfterRejections.UNRECOGNIZED],
-    ["Wed, 21 Oct 2026 07:28:00 PST", RetryAfterRejections.UNRECOGNIZED],
-    ["21 Oct 2026 07:28:00 GMT", RetryAfterRejections.UNRECOGNIZED],
-    ["Wednesday, 21-Oct-26 07:28:00 GMT", RetryAfterRejections.UNRECOGNIZED],
-    ["Wed, 99 Oct 2026 07:28:00 GMT", RetryAfterRejections.INVALID_DATE],
-  ])("refuses a retry-after of %s", (retryAfter, rejection) => {
-    expect(parseRetryAfterSeconds(retryAfter, RETRY_AT_MS)).toEqual({
-      ok: false,
-      error: rejection,
-    });
   });
 });

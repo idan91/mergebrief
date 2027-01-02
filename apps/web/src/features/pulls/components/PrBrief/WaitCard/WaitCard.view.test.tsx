@@ -90,7 +90,6 @@ function stubReadLine(placement: ReadLinePlacement): void {
   );
 }
 
-/** Frames the page asked for and has not been given. */
 const pendingFrames: FrameRequestCallback[] = [];
 
 /** Makes whatever the page measures `width` wide, as a narrow or a wide list would be. */
@@ -372,7 +371,7 @@ describe("WaitCard diff view on a narrow list", () => {
     renderWait();
 
     const hints = screen.getByTestId("file-key-hints");
-    expect(within(hints).queryByText(VIEW_KEY)).toBeNull();
+    expect(within(hints).queryByText(VIEW_KEYCAP)).toBeNull();
     expect(screen.queryByTestId("wait-diff-view")).toBeNull();
   });
 

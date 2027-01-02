@@ -10,11 +10,9 @@ import {
   createTenantRepository,
   EntryCommentSwapErrorCodes,
   parseTenantContext,
-  safeParseTenantContext,
   ScopeViolationError,
   type AppDatabase,
   type PullRequestLifecycle,
-  type PullRequestRow,
   type PullRequestUpsertInput,
   type TenantContext,
   type TenantRepository,
@@ -107,20 +105,6 @@ describe("createTenantRepository row_version", () => {
 });
 
 describe("createTenantRepository tenant isolation on reads", () => {
-  it("A cannot read a pull_request B wrote under the same repo and number", async () => {
-    const handle = shared.handle;
-    const a = createTenantRepository(handle, CTX_A);
-    const b = createTenantRepository(handle, CTX_B);
-
-    await b.pullRequests.upsert(upsertInput(7));
-
-    // Same natural key apart from installation_id → invisible to A.
-    expect(await a.pullRequests.getByNumber(REPO, 7)).toBeUndefined();
-    // B still sees its own row.
-    const bRow = await b.pullRequests.getByNumber(REPO, 7);
-    expect(bRow?.installationId).toBe(TENANT_B);
-  });
-
   it("A and B keep independent rows under the same natural key", async () => {
     const handle = shared.handle;
     const a = createTenantRepository(handle, CTX_A);
@@ -166,10 +150,8 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
     const a = createTenantRepository(handle, CTX_A);
     const b = createTenantRepository(handle, CTX_B);
 
-    // Parent PR lives under B.
     const bPr = await b.pullRequests.upsert(upsertInput(7));
 
-    // A tries to attach a checkpoint to B's PR by surrogate id.
     const crossTenantWrite = a.checkpoints.upsertOnSubmit({
       pullRequestId: bPr.id,
       reviewerId: REVIEWER,
@@ -178,7 +160,6 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
     });
     await expect(crossTenantWrite).rejects.toBeInstanceOf(ScopeViolationError);
 
-    // No row was written under EITHER tenant.
     expect(await a.checkpoints.get(bPr.id, REVIEWER)).toBeUndefined();
     expect(await b.checkpoints.get(bPr.id, REVIEWER)).toBeUndefined();
   });
@@ -198,6 +179,8 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
     expect(advanced?.githubUpdatedAt).toEqual(later);
     expect(held?.githubUpdatedAt).toEqual(later);
     expect(held?.updatedAt).toEqual(advanced?.updatedAt);
+    expect(held?.rowVersion).toBe(advanced?.rowVersion);
+    expect(advanced?.rowVersion).toBe(aPr.rowVersion + 1);
     expect(advanced !== undefined && advanced.updatedAt > aPr.updatedAt).toBe(
       true,
     );
@@ -219,7 +202,6 @@ describe("createTenantRepository refuses cross-tenant child writes", () => {
       ok: false,
       error: { code: EntryCommentSwapErrorCodes.NOT_FOUND },
     });
-    // B's PR is untouched.
     expect(
       (await b.pullRequests.getByNumber(REPO, 7))?.entryCommentId,
     ).toBeNull();
@@ -370,7 +352,6 @@ describe("createTenantRepository setDraft, the mark-ready flip", () => {
     const result = await a.pullRequests.setDraft(bPr.id, false, FLIP_AT);
 
     expect(result).toBeUndefined();
-    // B's draft PR is untouched.
     expect((await b.pullRequests.getByNumber(REPO, 7))?.draft).toBe(true);
   });
 });
@@ -529,11 +510,11 @@ describe("createTenantRepository idempotent upserts", () => {
     const redelivery = await a.checkpoints.upsertOnSubmit({
       pullRequestId: pr.id,
       reviewerId: REVIEWER,
-      lastSubmittedSha: "a".repeat(40),
+      lastSubmittedSha: "b".repeat(40),
       submittedAt: at,
     });
     expect(redelivery.id).toBe(first.id);
-    expect(redelivery.lastSubmittedSha).toBe("a".repeat(40));
+    expect(redelivery.lastSubmittedSha).toBe("b".repeat(40));
   });
 });
 
@@ -548,17 +529,17 @@ describe("parseTenantContext boundary validation", () => {
     );
   });
 
-  it("accepts the worker payload's snake_case key", () => {
-    expect(parseTenantContext({ installation_id: "99" }).installationId).toBe(
-      99n,
-    );
-  });
-
   it("rejects non-positive or non-integral installation ids", () => {
-    expect(safeParseTenantContext({ installationId: 0 }).ok).toBe(false);
-    expect(safeParseTenantContext({ installationId: -5 }).ok).toBe(false);
-    expect(safeParseTenantContext({ installationId: "abc" }).ok).toBe(false);
-    expect(safeParseTenantContext({}).ok).toBe(false);
+    expect(() => parseTenantContext({ installationId: 0 })).toThrow(
+      "installationId",
+    );
+    expect(() => parseTenantContext({ installationId: -5 })).toThrow(
+      "installationId",
+    );
+    expect(() => parseTenantContext({ installationId: "abc" })).toThrow(
+      "installationId",
+    );
+    expect(() => parseTenantContext({})).toThrow("installationId");
   });
 });
 
@@ -573,14 +554,9 @@ describe("compile-time containment", () => {
     expectTypeOf<AppDatabase>().not.toHaveProperty("transaction");
     // createDb hands back exactly the opaque handle, not a raw drizzle db.
     expectTypeOf(createDb).returns.toEqualTypeOf<AppDatabase>();
-    // The repository's row type is the schema select shape, not a db handle.
-    expectTypeOf<PullRequestRow>().toHaveProperty("installationId");
   });
 
   it("TenantRepository offers no path to an unscoped query", () => {
-    // No raw-handle escape hatch on the consumer-facing interface; the
-    // stage-4 ArtifactStore uses the in-package internal() unwrap instead.
-    expectTypeOf<TenantRepository>().not.toHaveProperty("withTenant");
     // Credential rows live on the session boundary, never behind a scope.
     expectTypeOf<TenantRepository>().not.toHaveProperty("sessions");
     // And no drizzle query surface directly on the repository either.

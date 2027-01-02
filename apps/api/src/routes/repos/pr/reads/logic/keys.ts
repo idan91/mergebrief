@@ -1,4 +1,3 @@
-// Pure key/body builders for the reads ops.
 import type { PrSpanRefs } from "brief-core/pr-span";
 import type { RepoId } from "persistence";
 
@@ -20,14 +19,6 @@ export function buildDiffCacheKey(input: {
     return pairKey;
   }
   return `${pairKey}:span:${input.refs.prevBase}:${input.refs.newBase}`;
-}
-
-/**
- * The brief-context envelope. `repoConfig` is ALREADY validated JSON from
- * the column (or null for older rows), composed, never re-parsed.
- */
-export function composeBriefContextBody(repoConfig: string | null): string {
-  return `{"repoConfig":${repoConfig ?? "null"}}`;
 }
 
 /**

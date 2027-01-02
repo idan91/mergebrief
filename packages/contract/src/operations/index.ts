@@ -7,309 +7,153 @@ import {
   type ProductOperationTable,
 } from "./types";
 
+/** `Path` keeps each path a literal, which the endpoint union is built from. */
+function defineQuery<Path extends string>(path: Path) {
+  return {
+    kind: OperationKinds.QUERY,
+    classification: AccessLevels.READ,
+    method: HttpMethods.GET,
+    path,
+  } as const;
+}
+
 // The one place an operation's full path is written; the api asserts every
 // composed route against its row.
 export const ProductOperations = {
-  [ProductQueryIds.LIST_INBOX]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/inbox",
-  },
-  [ProductQueryIds.LIST_REPOS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos",
-  },
-  [ProductQueryIds.LIST_TOKENS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/auth/tokens",
-  },
-  [ProductQueryIds.LIST_COLLABORATORS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/collaborators",
-  },
-  [ProductQueryIds.SEARCH_MENTION_SUGGESTIONS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/mention-suggestions",
-  },
-  [ProductQueryIds.RESOLVE_MENTION_TARGETS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/mention-targets",
-  },
-  [ProductQueryIds.READ_CONVERSATION]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/conversation",
-  },
-  [ProductQueryIds.READ_EXPLANATION]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/explanation",
-  },
-  [ProductQueryIds.READ_EXPLANATION_HISTORY]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/explanation/history",
-  },
-  [ProductQueryIds.READ_EXPLANATION_EVIDENCE]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/explanation/:resultId/evidence",
-  },
-  [ProductQueryIds.ESTIMATE_EXPLANATION]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/explanation/estimate",
-  },
-  [ProductQueryIds.READ_EXPLANATION_REQUEST]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/explanation/requests/:id",
-  },
-  [ProductQueryIds.READ_SHARED_SPAN]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/shared-span",
-  },
-  [ProductQueryIds.READ_PULL]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber",
-  },
-  [ProductQueryIds.READ_GENERATION_CLAIMS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/generation",
-  },
-  [ProductQueryIds.READ_SPEND]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/spend",
-  },
-  [ProductQueryIds.READ_EXPLANATION_POLICY]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/explanation-policy",
-  },
-  [ProductQueryIds.READ_INSTANCE_CONFIG]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-config",
-  },
-  [ProductQueryIds.READ_ALLOWED_LISTS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/allowed",
-  },
-  [ProductQueryIds.FIND_ALLOWED_PERSON]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/allowed/users/lookup",
-  },
-  [ProductQueryIds.LIST_ALLOWED_ACCOUNT_CANDIDATES]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/allowed/accounts/candidates",
-  },
-  [ProductQueryIds.READ_CONNECTIONS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/connections",
-  },
-  [ProductQueryIds.READ_TRACKERS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/trackers",
-  },
-  [ProductQueryIds.LIST_PROVIDER_MODELS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/models/:provider",
-  },
-  [ProductQueryIds.READ_TRIGGER_CONDITIONS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/trigger-conditions",
-  },
-  [ProductQueryIds.LIST_TRIGGER_CONDITION_PULLS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/trigger-conditions/pulls",
-  },
-  [ProductQueryIds.TRY_TRIGGER_CONDITIONS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/instance-settings/trigger-conditions/try",
-  },
-  [ProductQueryIds.READ_BRIEF]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/brief",
-  },
-  [ProductQueryIds.READ_BRIEF_CONTEXT]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/brief-context",
-  },
-  [ProductQueryIds.READ_BRIEF_LAYOUT]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/brief-layout",
-  },
-  [ProductQueryIds.READ_PLANNED_GROUPS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/planned-groups",
-  },
-  [ProductQueryIds.READ_MARKS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/marks",
-  },
-  [ProductQueryIds.READ_DELTA]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/delta",
-  },
-  [ProductQueryIds.READ_NARRATIVE]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/narrative",
-  },
-  [ProductQueryIds.READ_DIFF]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/diff",
-  },
-  [ProductQueryIds.READ_SAVED_ITEMS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/session/saved-items",
-  },
-  [ProductQueryIds.READ_REVIEW_SESSION]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/session",
-  },
-  [ProductQueryIds.READ_CAPABILITIES]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/capabilities",
-  },
-  [ProductQueryIds.READ_FILE_RANGE]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/file-range",
-  },
-  [ProductQueryIds.READ_STACK]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/stack",
-  },
-  [ProductQueryIds.READ_ATTACHMENT]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/attachments/:assetId",
-  },
-  [ProductQueryIds.READ_COMMITTED_FILE]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/committed-file",
-  },
-  [ProductQueryIds.LIST_VIDEO_ASSETS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/video-assets",
-  },
-  [ProductQueryIds.LIST_LOCAL_BRIEFS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/local-briefs",
-  },
-  [ProductQueryIds.READ_LOCAL_BRIEF]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/local-briefs/:briefId",
-  },
-  [ProductQueryIds.READ_LOCAL_BRIEF_DIFFS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/local-briefs/:briefId/diffs",
-  },
-  [ProductQueryIds.READ_LOCAL_COMPARISON_MARKS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/local-briefs/:briefId/comparison-marks",
-  },
-  [ProductQueryIds.READ_LOCAL_REVISION_NARRATIVE]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/local-briefs/:briefId/revision-narrative",
-  },
-  [ProductQueryIds.READ_REVIEW_ATTEMPT]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/review/attempts/:id",
-  },
-  [ProductQueryIds.READ_SHARED_REVIEWS]: {
-    kind: OperationKinds.QUERY,
-    classification: AccessLevels.READ,
-    method: HttpMethods.GET,
-    path: "/api/repos/:repoId/pulls/:prNumber/reviews/shared",
-  },
+  [ProductQueryIds.LIST_INBOX]: defineQuery("/api/inbox"),
+  [ProductQueryIds.LIST_REPOS]: defineQuery("/api/repos"),
+  [ProductQueryIds.LIST_TOKENS]: defineQuery("/api/auth/tokens"),
+  [ProductQueryIds.LIST_COLLABORATORS]: defineQuery(
+    "/api/repos/:repoId/collaborators",
+  ),
+  [ProductQueryIds.SEARCH_MENTION_SUGGESTIONS]: defineQuery(
+    "/api/repos/:repoId/mention-suggestions",
+  ),
+  [ProductQueryIds.RESOLVE_MENTION_TARGETS]: defineQuery(
+    "/api/repos/:repoId/mention-targets",
+  ),
+  [ProductQueryIds.READ_CONVERSATION]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/conversation",
+  ),
+  [ProductQueryIds.READ_EXPLANATION]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/explanation",
+  ),
+  [ProductQueryIds.READ_EXPLANATION_HISTORY]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/explanation/history",
+  ),
+  [ProductQueryIds.READ_EXPLANATION_EVIDENCE]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/explanation/:resultId/evidence",
+  ),
+  [ProductQueryIds.ESTIMATE_EXPLANATION]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/explanation/estimate",
+  ),
+  [ProductQueryIds.READ_EXPLANATION_REQUEST]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/explanation/requests/:id",
+  ),
+  [ProductQueryIds.READ_SHARED_SPAN]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/shared-span",
+  ),
+  [ProductQueryIds.READ_PULL]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber",
+  ),
+  [ProductQueryIds.READ_GENERATION_CLAIMS]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/generation",
+  ),
+  [ProductQueryIds.READ_SPEND]: defineQuery("/api/spend"),
+  [ProductQueryIds.READ_EXPLANATION_POLICY]: defineQuery(
+    "/api/instance-settings/explanation-policy",
+  ),
+  [ProductQueryIds.READ_INSTANCE_CONFIG]: defineQuery("/api/instance-config"),
+  [ProductQueryIds.READ_ALLOWED_LISTS]: defineQuery(
+    "/api/instance-settings/allowed",
+  ),
+  [ProductQueryIds.FIND_ALLOWED_PERSON]: defineQuery(
+    "/api/instance-settings/allowed/users/lookup",
+  ),
+  [ProductQueryIds.LIST_ALLOWED_ACCOUNT_CANDIDATES]: defineQuery(
+    "/api/instance-settings/allowed/accounts/candidates",
+  ),
+  [ProductQueryIds.READ_CONNECTIONS]: defineQuery(
+    "/api/instance-settings/connections",
+  ),
+  [ProductQueryIds.READ_TRACKERS]: defineQuery(
+    "/api/instance-settings/trackers",
+  ),
+  [ProductQueryIds.LIST_PROVIDER_MODELS]: defineQuery(
+    "/api/instance-settings/models/:provider",
+  ),
+  [ProductQueryIds.READ_TRIGGER_CONDITIONS]: defineQuery(
+    "/api/instance-settings/trigger-conditions",
+  ),
+  [ProductQueryIds.LIST_TRIGGER_CONDITION_PULLS]: defineQuery(
+    "/api/instance-settings/trigger-conditions/pulls",
+  ),
+  [ProductQueryIds.TRY_TRIGGER_CONDITIONS]: defineQuery(
+    "/api/instance-settings/trigger-conditions/try",
+  ),
+  [ProductQueryIds.READ_BRIEF]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/brief",
+  ),
+  [ProductQueryIds.READ_BRIEF_CONTEXT]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/brief-context",
+  ),
+  [ProductQueryIds.READ_BRIEF_LAYOUT]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/brief-layout",
+  ),
+  [ProductQueryIds.READ_PLANNED_GROUPS]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/planned-groups",
+  ),
+  [ProductQueryIds.READ_MARKS]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/marks",
+  ),
+  [ProductQueryIds.READ_DELTA]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/delta",
+  ),
+  [ProductQueryIds.READ_NARRATIVE]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/narrative",
+  ),
+  [ProductQueryIds.READ_DIFF]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/diff",
+  ),
+  [ProductQueryIds.READ_SAVED_ITEMS]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/session/saved-items",
+  ),
+  [ProductQueryIds.READ_REVIEW_SESSION]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/session",
+  ),
+  [ProductQueryIds.READ_CAPABILITIES]: defineQuery("/api/capabilities"),
+  [ProductQueryIds.READ_FILE_RANGE]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/file-range",
+  ),
+  [ProductQueryIds.READ_STACK]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/stack",
+  ),
+  [ProductQueryIds.READ_ATTACHMENT]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/attachments/:assetId",
+  ),
+  [ProductQueryIds.READ_COMMITTED_FILE]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/committed-file",
+  ),
+  [ProductQueryIds.LIST_VIDEO_ASSETS]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/video-assets",
+  ),
+  [ProductQueryIds.LIST_LOCAL_BRIEFS]: defineQuery("/api/local-briefs"),
+  [ProductQueryIds.READ_LOCAL_BRIEF]: defineQuery("/api/local-briefs/:briefId"),
+  [ProductQueryIds.READ_LOCAL_BRIEF_DIFFS]: defineQuery(
+    "/api/local-briefs/:briefId/diffs",
+  ),
+  [ProductQueryIds.READ_LOCAL_COMPARISON_MARKS]: defineQuery(
+    "/api/local-briefs/:briefId/comparison-marks",
+  ),
+  [ProductQueryIds.READ_LOCAL_REVISION_NARRATIVE]: defineQuery(
+    "/api/local-briefs/:briefId/revision-narrative",
+  ),
+  [ProductQueryIds.READ_REVIEW_ATTEMPT]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/review/attempts/:id",
+  ),
+  [ProductQueryIds.READ_SHARED_REVIEWS]: defineQuery(
+    "/api/repos/:repoId/pulls/:prNumber/reviews/shared",
+  ),
   [ProductActionIds.REQUEST_EXPLANATION]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.EXTERNAL_WRITE,
@@ -327,12 +171,6 @@ export const ProductOperations = {
     classification: AccessLevels.EXTERNAL_WRITE,
     method: HttpMethods.POST,
     path: "/api/repos/:repoId/pulls/:prNumber/review/confirm",
-  },
-  [ProductActionIds.SUBMIT_REVIEW]: {
-    kind: OperationKinds.ACTION,
-    classification: AccessLevels.EXTERNAL_WRITE,
-    method: HttpMethods.POST,
-    path: "/api/repos/:repoId/pulls/:prNumber/review",
   },
   [ProductActionIds.MARK_READY]: {
     kind: OperationKinds.ACTION,

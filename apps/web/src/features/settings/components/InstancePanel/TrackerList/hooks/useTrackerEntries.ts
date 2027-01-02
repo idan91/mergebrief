@@ -140,15 +140,7 @@ export interface TrackerEntries {
   readonly removalAsk: RemovalAsk | undefined;
 }
 
-/**
- * The instance's trackers, by kind: one form open at a time, each save through
- * the panel's one save at the revision read. An add or a change widens what
- * runs read, so it asks for the passphrase; a removal never does, and is
- * confirmed by name before the one removal is sent.
- * Focus: Cancel returns to the opener, a kept removal to its trash control; a
- * saved change lands on its row's Edit, a new board on Add board, a removal
- * on the kind's add control, an edited tracker gone on its notice.
- */
+/** An add or a change widens what runs read, so it asks for the passphrase; a removal never does. */
 export function useTrackerEntries({
   siblingRepos,
   saver,
@@ -198,11 +190,6 @@ export function useTrackerEntries({
     }
   }, [editedGone]);
 
-  function takeFocus(control: HTMLButtonElement): void {
-    awaitedControl.current = undefined;
-    control.focus();
-  }
-
   /** Hands focus to a named control now, or once it is on the page. */
   function focusControl(name: string): void {
     const control = controls.current.get(name);
@@ -210,7 +197,8 @@ export function useTrackerEntries({
       awaitedControl.current = name;
       return;
     }
-    takeFocus(control);
+    awaitedControl.current = undefined;
+    control.focus();
   }
 
   function registerControl(
@@ -421,7 +409,6 @@ export function useTrackerEntries({
     setAsked(undefined);
   }
 
-  /** Closes the confirmation and sends its removal, once. */
   function confirmRemoval(): void {
     if (asked === undefined) {
       return;
@@ -486,5 +473,3 @@ export function useTrackerEntries({
     removalAsk: asked?.ask,
   };
 }
-
-/** The trackers as the Connections list draws them under each tracker service's row. */

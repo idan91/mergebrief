@@ -93,14 +93,11 @@
     grid-column: 2;
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-2);
-    column-gap: inherit;
     align-items: center;
     min-inline-size: 0;
-    color: inherit;
     text-decoration: none;
     outline: 0;
 
-    /* The whole row is the target; the link's box stays where the text is. */
     &::after {
       position: absolute;
       inset: 0;
@@ -201,7 +198,6 @@
 
   .repo {
     flex: 0 1 auto;
-    min-inline-size: 0;
     overflow: hidden;
     color: var(--color-text-soft);
     text-overflow: ellipsis;
@@ -209,7 +205,6 @@
 
   .sub > .reason {
     flex: 0 1 auto;
-    min-inline-size: 0;
   }
 
   .source {
@@ -242,8 +237,6 @@
 
     .titleText {
       display: -webkit-box;
-      flex: 0 1 auto;
-      min-inline-size: 0;
       white-space: normal;
       overflow-wrap: anywhere;
       -webkit-box-orient: vertical;
@@ -253,7 +246,6 @@
     .end {
       grid-row: 2;
       grid-column: 2 / -1;
-      gap: var(--space-3);
       flex-wrap: wrap;
       justify-content: flex-end;
     }

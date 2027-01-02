@@ -3,11 +3,8 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { SYNTAX_PALETTE, resolveClassId, TEXT_CLASS_ID } from "./palette";
-import {
-  MERGEBRIEF_DARK,
-  MERGEBRIEF_THEME_NAME,
-  listThemeForegrounds,
-} from "./theme";
+import { resolvePaletteClassId } from "./test-utils";
+import { MERGEBRIEF_DARK, MERGEBRIEF_THEME_NAME } from "./theme";
 
 const SAMPLE = [
   "// a note",
@@ -46,17 +43,6 @@ function readSampleClassIdStartingWith(prefix: string): number {
   );
 }
 
-function resolvePaletteClassId(token: string): number {
-  const index = SYNTAX_PALETTE.findIndex(
-    (candidate) => candidate.token === token,
-  );
-  if (index < 0) {
-    throw new Error(`no palette entry named ${token}`);
-  }
-
-  return index;
-}
-
 beforeAll(async () => {
   highlighter = await createHighlighterCore({
     themes: [MERGEBRIEF_DARK],
@@ -67,7 +53,12 @@ beforeAll(async () => {
 
 describe("mergebrief dark theme", () => {
   it("resolves every foreground it can emit to a palette class", () => {
-    for (const hex of listThemeForegrounds(MERGEBRIEF_DARK)) {
+    const foregrounds = (MERGEBRIEF_DARK.tokenColors ?? []).flatMap(
+      (rule) => rule.settings?.foreground?.toLowerCase() ?? [],
+    );
+
+    expect(foregrounds).not.toEqual([]);
+    for (const hex of foregrounds) {
       expect(SYNTAX_PALETTE[resolveClassId(hex)]?.hex).toBe(hex);
     }
   });

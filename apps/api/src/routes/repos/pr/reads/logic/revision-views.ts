@@ -1,28 +1,28 @@
 import type { Mutable } from "types/utils";
-// Shapes one browsable revision entry from the pre-joined artifact listings,
-// pure composition over the tested derivations in revision-comparisons.
 import { buildSelection, matchesRevision } from "./comparison-selection";
 import type { BriefSpanRow, ComparisonCertificate } from "persistence";
 import type {
   AvailableLastReviewComparisonView,
+  AvailablePreviousBriefComparisonView,
   LastReviewComparisonView,
   PreviousBriefComparisonView,
+  RevisionComparisons,
   RevisionView,
 } from "contract";
-import {
-  comparisonSpanSet,
-  derivePreviousBriefComparison,
-  deriveLastReviewComparison,
-  type CheckpointBaseline,
-  type DeltaSpanSets,
-  type NarrativeSpanSets,
-} from "./revision-comparisons";
+import { resolveUnmarkedSpanReason, spanKey } from "./revision-comparisons";
+
+/** The requesting reviewer's own checkpoint. */
+export interface CheckpointBaseline {
+  readonly lastSubmittedSha: string;
+}
 
 export interface RevisionViewContext {
   readonly briefs: readonly BriefSpanRow[];
   readonly certificates: ReadonlyMap<string, readonly ComparisonCertificate[]>;
-  readonly deltaSpans: DeltaSpanSets;
-  readonly narrativeSpans: NarrativeSpanSets;
+  /** Spans without marks whose delta is a skip record. */
+  readonly skippedDeltas: ReadonlySet<string>;
+  /** Spans without marks whose narrative is a skip record. */
+  readonly skippedNarratives: ReadonlySet<string>;
   readonly checkpoint: CheckpointBaseline | undefined;
   /** First-enqueue time per head; fallback is the artifact's own write time. */
   readonly generatedAtByHead: ReadonlyMap<string, Date>;
@@ -30,12 +30,9 @@ export interface RevisionViewContext {
   readonly currentBaseSha: string | null;
   /** The current head's brief generation is still running. */
   readonly latestBriefPending: boolean;
-  readonly latestPendingProbe: (baselineSha: string) => Promise<boolean>;
 }
 
-export function buildRevisionViews(
-  ctx: RevisionViewContext,
-): Promise<RevisionView[]> {
+export function buildRevisionViews(ctx: RevisionViewContext): RevisionView[] {
   const checkpointSha = ctx.checkpoint?.lastSubmittedSha;
   const newestCheckpoint = ctx.briefs.findLast(
     (row) => row.headSha === checkpointSha,
@@ -43,7 +40,7 @@ export function buildRevisionViews(
   let earlierCheckpoint: BriefSpanRow | undefined;
   let latest: BriefSpanRow | undefined;
   let previous: BriefSpanRow | undefined;
-  const views = ctx.briefs.map((entry) => {
+  return ctx.briefs.map((entry) => {
     if (entry.headSha !== latest?.headSha) {
       previous = latest;
     }
@@ -73,7 +70,6 @@ export function buildRevisionViews(
       certifyRevision(reviewRow, entry, checkpoint),
     );
   });
-  return Promise.all(views);
 }
 
 function certifyRevision(
@@ -90,77 +86,111 @@ function certifyRevision(
   return row;
 }
 
-async function buildRevisionView(
+/**
+ * Against the newest earlier brief on another head. Its marks row decides what
+ * is offered: a missing narrative only downgrades `narrativeAvailable`.
+ */
+function shapePreviousBrief(
+  entry: BriefSpanRow,
+  previous: BriefSpanRow | undefined,
+  row: ComparisonCertificate | undefined,
+  ctx: RevisionViewContext,
+  targetPending: boolean,
+): PreviousBriefComparisonView | undefined {
+  if (!previous) {
+    return undefined;
+  }
+  const baseline = {
+    baselineSha: previous.headSha,
+    baselineIndex: previous.headIndex,
+  };
+  if (!row) {
+    const span = spanKey(previous.headSha, entry.headSha);
+    const skipped = ctx.skippedNarratives.has(span);
+    const unavailable = resolveUnmarkedSpanReason(skipped, targetPending);
+    return { ...baseline, unavailable };
+  }
+
+  const narrativeAvailable =
+    row.narrativeBriefId === entry.id && row.narrativeDigest !== null;
+  const view: Mutable<AvailablePreviousBriefComparisonView> = {
+    ...baseline,
+    spanSelection: buildSelection(row, "span"),
+    selection: buildSelection(row, "narrative"),
+    narrativeAvailable,
+  };
+  if (narrativeAvailable && row.narrativeUnchanged) {
+    view.unchanged = true;
+  }
+  return view;
+}
+
+/** Absent when there is nothing to compare: no checkpoint, or it is this head. */
+function shapeLastReview(
+  entry: BriefSpanRow,
+  prior: BriefSpanRow | undefined,
+  row: ComparisonCertificate | undefined,
+  ctx: RevisionViewContext,
+  targetPending: boolean,
+): LastReviewComparisonView | undefined {
+  const baselineSha = ctx.checkpoint?.lastSubmittedSha;
+  if (baselineSha === undefined || baselineSha === entry.headSha) {
+    return undefined;
+  }
+  if (!row) {
+    const skipped = ctx.skippedDeltas.has(spanKey(baselineSha, entry.headSha));
+    return { unavailable: resolveUnmarkedSpanReason(skipped, targetPending) };
+  }
+
+  const view: Mutable<AvailableLastReviewComparisonView> = {
+    baselineSha,
+    spanSelection: buildSelection(row, "span"),
+    selection: buildSelection(row, "delta"),
+    deltaAvailable:
+      row.deltaDigest !== null && !row.deltaSkipped && !row.deltaUnchanged,
+  };
+  if (prior) {
+    view.baselineIndex = prior.headIndex;
+  }
+  if (row.deltaSkipped) {
+    view.deltaSkipped = true;
+  }
+  if (row.deltaUnchanged) {
+    view.deltaUnchanged = true;
+  }
+  return view;
+}
+
+function buildRevisionView(
   entry: BriefSpanRow,
   ctx: RevisionViewContext,
   previous: BriefSpanRow | undefined,
   prior: BriefSpanRow | undefined,
   previousRow: ComparisonCertificate | undefined,
   reviewRow: ComparisonCertificate | undefined,
-): Promise<RevisionView> {
+): RevisionView {
   const isCurrentHead = entry.headSha === ctx.currentHeadSha;
+  const targetPending = isCurrentHead && ctx.latestBriefPending;
 
-  const previousBrief = derivePreviousBriefComparison(
+  const previousBrief = shapePreviousBrief(
     entry,
-    previous ? [previous] : [],
-    comparisonSpanSet(previousRow ? [previousRow] : []),
-    ctx.narrativeSpans,
-    isCurrentHead && ctx.latestBriefPending,
+    previous,
+    previousRow,
+    ctx,
+    targetPending,
   );
-  const lastReview = await deriveLastReviewComparison(
-    entry.headSha,
-    ctx.checkpoint,
-    prior ? [prior] : [],
-    comparisonSpanSet(reviewRow ? [reviewRow] : []),
-    ctx.deltaSpans,
-    isCurrentHead ? ctx.latestPendingProbe : undefined,
+  const lastReview = shapeLastReview(
+    entry,
+    prior,
+    reviewRow,
+    ctx,
+    targetPending,
   );
-  const comparisons: {
-    previousBrief?: PreviousBriefComparisonView;
-    lastReview?: LastReviewComparisonView;
-  } = {};
-  if (previousBrief && "narrativeAvailable" in previousBrief) {
-    const row = previousRow;
-    if (row) {
-      const available =
-        row.narrativeBriefId === entry.id && row.narrativeDigest !== null;
-      const view = {
-        baselineSha: previousBrief.baselineSha,
-        baselineIndex: previousBrief.baselineIndex,
-        spanSelection: buildSelection(row, "span"),
-        selection: buildSelection(row, "narrative"),
-        narrativeAvailable: available,
-      };
-      comparisons.previousBrief =
-        available && row.narrativeUnchanged
-          ? { ...view, unchanged: true }
-          : view;
-    }
-  } else if (previousBrief) {
+  const comparisons: Mutable<RevisionComparisons> = {};
+  if (previousBrief) {
     comparisons.previousBrief = previousBrief;
   }
-  if (lastReview && "deltaAvailable" in lastReview) {
-    const row = reviewRow;
-    if (row) {
-      const view: Mutable<AvailableLastReviewComparisonView> = {
-        baselineSha: lastReview.baselineSha,
-        spanSelection: buildSelection(row, "span"),
-        selection: buildSelection(row, "delta"),
-        deltaAvailable:
-          row.deltaDigest !== null && !row.deltaSkipped && !row.deltaUnchanged,
-      };
-      if (prior) {
-        view.baselineIndex = prior.headIndex;
-      }
-      if (row.deltaSkipped) {
-        view.deltaSkipped = true;
-      }
-      if (row.deltaUnchanged) {
-        view.deltaUnchanged = true;
-      }
-      comparisons.lastReview = view;
-    }
-  } else if (lastReview) {
+  if (lastReview) {
     comparisons.lastReview = lastReview;
   }
   return {

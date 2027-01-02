@@ -1,13 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  pruneManifest,
-  pruneTree,
-  stampComposeImage,
-  stampPackage,
-  stampTree,
-} from "../src/logic/stamp";
+import { pruneTree, stampTree } from "../src/logic/stamp";
 import { makeTempRoot, writeTree } from "./helpers";
 
 const PACKAGE_JSON = `{
@@ -57,7 +51,7 @@ describe("stamping the release version", () => {
     const root = makeRepo();
     const path = join(root, "apps/cli/package.json");
 
-    const result = stampPackage(path, "0.1.0");
+    const result = stampTree(root, "0.1.0");
 
     expect(result.ok).toBe(true);
     expect(readFileSync(path, "utf8")).toBe(
@@ -68,9 +62,9 @@ describe("stamping the release version", () => {
   it("the prune drops private and the bundled dependencies", () => {
     const root = makeRepo();
     const path = join(root, "apps/cli/package.json");
-    stampPackage(path, "0.1.0");
+    stampTree(root, "0.1.0");
 
-    const result = pruneManifest(path);
+    const result = pruneTree(root);
 
     expect(result.ok).toBe(true);
     expect(readFileSync(path, "utf8")).toBe(`{
@@ -100,22 +94,20 @@ describe("stamping the release version", () => {
 
   it("refuses a manifest without a string version", () => {
     const root = makeRepo();
-    const path = join(root, "apps/cli/package.json");
     writeTree(root, {
       "apps/cli/package.json": '{ "name": "x", "version": 1 }\n',
     });
 
-    const result = stampPackage(path, "0.1.0");
+    const result = stampTree(root, "0.1.0");
 
     expect(!result.ok && result.error.reason).toContain("string version");
   });
 
   it("refuses to stamp a manifest that is not the dev sentinel", () => {
     const root = makeRepo();
-    const path = join(root, "apps/cli/package.json");
-    stampPackage(path, "0.1.0");
+    stampTree(root, "0.1.0");
 
-    const result = stampPackage(path, "0.1.1");
+    const result = stampTree(root, "0.1.1");
 
     expect(!result.ok && result.error.reason).toContain("0.1.0");
   });
@@ -124,9 +116,9 @@ describe("stamping the release version", () => {
     const root = makeRepo();
     const path = join(root, "docker-compose.yml");
 
-    const result = stampComposeImage(path, "0.1.0");
+    const result = stampTree(root, "0.1.0");
 
-    expect(result.ok && result.value).toBe(2);
+    expect(result.ok).toBe(true);
     expect(readFileSync(path, "utf8")).toBe(`services:
   postgres:
     image: postgres:17-alpine
@@ -142,18 +134,6 @@ describe("stamping the release version", () => {
     image: ghcr.io/idan91/mergebrief:devel
     # image: ghcr.io/idan91/mergebrief:dev
 `);
-  });
-
-  it("refuses a compose file with no dev pin", () => {
-    const root = makeRepo();
-    const path = join(root, "docker-compose.yml");
-    stampComposeImage(path, "0.1.0");
-
-    const result = stampComposeImage(path, "0.1.0");
-
-    expect(!result.ok && result.error.reason).toBe(
-      "no image: ghcr.io/idan91/mergebrief:dev line",
-    );
   });
 
   it("stamps the whole tree in one call and reports the files", () => {
@@ -179,6 +159,9 @@ describe("stamping the release version", () => {
 
     expect(!result.ok && result.error.path.endsWith("docker-compose.yml")).toBe(
       true,
+    );
+    expect(!result.ok && result.error.reason).toBe(
+      "no image: ghcr.io/idan91/mergebrief:dev line",
     );
     expect(readFileSync(join(root, "apps/cli/package.json"), "utf8")).toBe(
       PACKAGE_JSON,

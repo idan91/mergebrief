@@ -16,6 +16,7 @@ import {
   type TokenState,
 } from "./reviewer-token";
 import type {
+  CallRunner,
   PatientCallRunner,
   RateLimitPatience,
   ReviewerBindingOptions,
@@ -29,7 +30,7 @@ function createTokenRunner(
   state: TokenState,
   buildClient: (token: string, patience?: RateLimitPatience) => Octokit,
 ): PatientCallRunner {
-  return (call, _context, patience) =>
+  return (call, patience) =>
     runOnReviewerToken(state, (token) => call(buildClient(token, patience)));
 }
 
@@ -48,6 +49,7 @@ export function bindReviewerGitHub(
   const own = createTokenRunner(state, (token, patience) =>
     createOctokit(token, { quickReads, maxRetryAfterSeconds, ...patience }),
   );
+  const runOwn: CallRunner = (call) => own(call);
   const create = createTokenRunner(state, (token) =>
     createOctokit(token, CREATE_OCTOKIT_OPTIONS),
   );
@@ -60,7 +62,7 @@ export function bindReviewerGitHub(
     );
     const runners: ReviewerRunners = {
       read: createRepoReadRunner(
-        own,
+        runOwn,
         (token) => createOctokit(token, { maxRetryAfterSeconds }),
         fallback,
       ),
@@ -71,26 +73,18 @@ export function bindReviewerGitHub(
   }
 
   return {
-    ...buildAccountReader(own),
+    ...buildAccountReader(runOwn),
     forRepo,
     listUserInstallations() {
-      return own(
-        (octokit) => fetchUserInstallations(octokit),
-        "list user installations",
-      );
+      return own((octokit) => fetchUserInstallations(octokit));
     },
     listInstallationRepositories(installationId) {
-      return own(
-        (octokit) =>
-          listInstallationRepositoriesForUser(octokit, installationId),
-        "list installation repositories",
+      return own((octokit) =>
+        listInstallationRepositoriesForUser(octokit, installationId),
       );
     },
     fetchPersonByLogin(login) {
-      return own(
-        (octokit) => fetchPersonByLogin(octokit, login),
-        "fetch person by login",
-      );
+      return own((octokit) => fetchPersonByLogin(octokit, login));
     },
   };
 }

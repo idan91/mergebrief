@@ -30,12 +30,10 @@ for (const { name, viewport } of WIDTHS) {
     const groups = sidebar.getByRole("button", { name: /^Change groups/ });
     const files = sidebar.getByRole("button", { name: /^Files/ });
     await expect(groups).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath("rest.png") });
 
     await search.fill(QUERY);
     await expect(groups).toHaveAttribute("aria-expanded", "true");
     await expect(files).toHaveAttribute("aria-expanded", "true");
-    await page.screenshot({ path: testInfo.outputPath("results.png") });
     await expectNoSeriousAxeViolations(page, testInfo, `Search on ${name}`);
 
     await groups.click();

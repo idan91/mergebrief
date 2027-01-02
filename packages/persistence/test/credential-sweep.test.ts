@@ -1,7 +1,3 @@
-// The hourly dead-credential sweep: a grant no session and no live token
-// holds is deleted with its sealed pair, one no row references only after its
-// first day, and a token revoked or expired more than 30 days ago is deleted
-// outright.
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { sweepDeadCredentials } from "../src/auth/credential-sweep";
@@ -28,20 +24,23 @@ const shared = registerSharedPglite();
 
 const USER: ReviewerId = brandWith(isReviewerId, 777n);
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-// Liveness reads the database clock, so the fixtures sit around the real now.
-const NOW = new Date();
 const BACKLOG_GRANTS = 501;
 
 async function runCredentialSweep(handle: AppDatabase) {
   const orphanedGrants: OrphanedGrant[] = [];
-  const tokensDeleted = await sweepDeadCredentials(handle, NOW, (grants) => {
-    orphanedGrants.push(...grants);
-  });
+  const tokensDeleted = await sweepDeadCredentials(
+    handle,
+    new Date(),
+    (grants) => {
+      orphanedGrants.push(...grants);
+    },
+  );
   return { orphanedGrants, tokensDeleted };
 }
 
+// Liveness reads the database clock, so the fixtures sit around the real now.
 function shiftDays(days: number): Date {
-  return new Date(NOW.getTime() + days * MS_PER_DAY);
+  return new Date(Date.now() + days * MS_PER_DAY);
 }
 
 async function makeToken(
@@ -170,7 +169,7 @@ describe("sweepDeadCredentials: grants", () => {
 
   it("keeps a grant no row references inside its first day", async () => {
     const grant = await makeGrant(shared.handle, USER);
-    await setGrantCreatedAt(grant, new Date(NOW.getTime() - MS_PER_DAY / 2));
+    await setGrantCreatedAt(grant, shiftDays(-0.5));
 
     const swept = await runCredentialSweep(shared.handle);
 
@@ -274,7 +273,7 @@ describe("sweepDeadCredentials: a failing batch", () => {
     );
     const handedOver: OrphanedGrant[] = [];
 
-    const sweep = sweepDeadCredentials(handle, NOW, (grants) => {
+    const sweep = sweepDeadCredentials(handle, new Date(), (grants) => {
       handedOver.push(...grants);
     });
 

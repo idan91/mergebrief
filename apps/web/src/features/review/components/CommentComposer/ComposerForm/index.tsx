@@ -66,8 +66,8 @@ export function ComposerForm({
     cancel();
   }
   const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
-    const ownEscape =
-      event.key === "Escape" && !isInsideMenuOrDialog(event.target);
+    const pressedEscape = event.key === "Escape" && !event.isComposing;
+    const ownEscape = pressedEscape && !isInsideMenuOrDialog(event.target);
     const closesComposer = ownEscape && !saving;
     if (closesComposer) {
       cancelComposer();

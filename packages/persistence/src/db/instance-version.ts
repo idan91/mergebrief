@@ -2,10 +2,14 @@
 // schema records the version it runs, logs the upgrade when the row moves
 // forward, and warns, never refuses, when the database is ahead. A refusal
 // would kill rollback by compose file.
+import {
+  compareSemver,
+  isDevVersion,
+  parseSemver,
+  type Semver,
+} from "brief-core/semver";
 import type { Logger } from "logging";
 import { Pool } from "pg";
-import type { Semver } from "../version";
-import { compareSemver, isDevVersion, parseSemver } from "../version";
 
 /** One parameterized query round-trip; pg in production, PGlite in tests. */
 export type VersionQueryExecutor = (
@@ -107,7 +111,6 @@ export async function recordInstanceVersionWith(
   }
 }
 
-/** `recordInstanceVersionWith` over a short-lived single-connection pool. */
 export async function recordInstanceVersion(
   databaseUrl: string,
   running: string,

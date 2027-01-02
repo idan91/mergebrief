@@ -7,6 +7,7 @@ import {
   type LinkFetchMode,
   type LinkFetchPolicy,
 } from "types/link-fetch";
+import type { SettingSaveBody, SettingSavedResponse } from "./setting-values";
 
 /** The most hosts one allowlist save carries, for the page to mirror. */
 export const LinkFetchBounds = {
@@ -25,16 +26,10 @@ export interface LinkFetchForm {
 }
 
 /** `set-link-fetch`: the whole form. */
-export interface SetLinkFetchBody {
-  readonly value: LinkFetchForm;
-  readonly readRevision: string;
-}
+export type SetLinkFetchBody = SettingSaveBody<LinkFetchForm>;
 
 /** The answer to a save: the form as stored, each host once. */
-export interface LinkFetchSavedResponse {
-  readonly revision: string;
-  readonly value: LinkFetchPolicy;
-}
+export type LinkFetchSavedResponse = SettingSavedResponse<LinkFetchPolicy>;
 
 /** How many links each mode lets the fetcher read, from none up. */
 const MODE_REACH: Readonly<Record<LinkFetchMode, number>> = {
@@ -43,14 +38,6 @@ const MODE_REACH: Readonly<Record<LinkFetchMode, number>> = {
   [LinkFetchModes.PUBLIC]: 2,
 };
 
-/**
- * What a save of the link fetching form does to the Instance's guard. A
- * wider mode (public, or an allowlist after off) or a host the allowlist did
- * not hold is loosening, even beside a removed one; a narrower mode or a
- * removed host alone is tightening; the budget alone is neither. The server
- * judges it against the stored form; the page judges it against the form it
- * read, to know whether to ask for the host passphrase first.
- */
 export function decideLinkFetchEffect(
   current: LinkFetchPolicy,
   next: LinkFetchPolicy,

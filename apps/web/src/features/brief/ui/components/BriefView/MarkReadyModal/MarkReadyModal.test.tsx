@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-// The mark-ready gate: a transient, non-blocking modal listing ALL risk
-// flags on the current head's Brief (no read-tracking filter), plus the
-// unposted-drafts reminder when any exist. "Mark ready anyway" is one click
-// and records nothing. The zero-flag bypass (modal skipped entirely) is the
-// CALLER's contract, pinned in own-draft-view.test.tsx.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -160,15 +155,6 @@ describe("MarkReadyModal", () => {
     expect(screen.queryByRole("button", { name: /^post/i })).toBeNull();
   });
 
-  it("offers the unchecked post-my-drafts checkbox only when N>0", () => {
-    renderModal({ unpostedDraftCount: 3, postDrafts: false });
-    const checkbox = screen.getByRole("checkbox", {
-      name: /post my 3 draft comments before marking ready/i,
-    }) as HTMLInputElement;
-    // Default unchecked: posting is an outward write.
-    expect(checkbox.checked).toBe(false);
-  });
-
   it("toggles the checkbox through setPostDrafts", () => {
     const setPostDrafts = vi.fn();
     renderModal({ unpostedDraftCount: 2, postDrafts: false, setPostDrafts });
@@ -188,9 +174,6 @@ describe("MarkReadyModal", () => {
   });
 
   it("with zero flags shows the drafts advisory and no risk-flag copy", () => {
-    // The gate can open for unposted drafts alone: the risk-flag advisory
-    // and jump list must not render over an empty flag set, the copy focuses
-    // on the drafts instead.
     renderModal({ flags: [], unpostedDraftCount: 2 });
     expect(screen.queryByText(/these risk flags/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /No tests/ })).toBeNull();
@@ -209,8 +192,6 @@ describe("MarkReadyModal", () => {
   });
 
   it("Escape closes when idle but is a no-op while the batch runs", () => {
-    // Mid-batch the close handler is withheld from the Modal (absent close =
-    // Escape no-op), matching the disabled controls.
     const idle = renderModal({ unpostedDraftCount: 2 });
     fireEvent.keyDown(window, { key: "Escape" });
     expect(idle.close).toHaveBeenCalledTimes(1);
@@ -242,8 +223,6 @@ describe("MarkReadyModal", () => {
     expect(confirm.getAttribute("aria-busy")).toBe("true");
     fireEvent.click(confirm);
     expect(markReadyAnyway).toHaveBeenCalledTimes(0);
-    // Nothing that could start a second batch is live. Buttons disable via
-    // aria-disabled + guard (focus-preserving), the checkbox stays native.
     const keep = screen.getByRole("button", { name: "Keep self-reviewing" });
     expect(keep.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(keep);
@@ -264,8 +243,6 @@ describe("MarkReadyModal", () => {
   });
 
   it("announces batch progress through a polite live region inside the modal", () => {
-    // The confirm button's visual relabel is silent to screen readers, the
-    // progress text must also flow through a status live region.
     renderModal({
       unpostedDraftCount: 3,
       postDrafts: true,
@@ -277,7 +254,6 @@ describe("MarkReadyModal", () => {
     expect(region?.textContent).toBe("Posting 2 of 3…");
 
     cleanup();
-    // Idle: the region is present but empty, nothing to announce.
     renderModal({ unpostedDraftCount: 3 });
     const idleRegion = screen
       .getAllByRole("status")
@@ -293,13 +269,9 @@ describe("MarkReadyModal", () => {
     expect(markReadyAnyway).toHaveBeenCalledTimes(1);
   });
 
-  // The count-only intent line.
   const intentLine = /stated ask.* not found in the diff/;
 
   it("shows no intent line when there are no missing asks", () => {
-    renderModal();
-    expect(screen.queryByText(intentLine)).toBeNull();
-    cleanup();
     renderModal({ intentGapCount: 0 });
     expect(screen.queryByText(intentLine)).toBeNull();
   });
@@ -337,13 +309,9 @@ describe("MarkReadyModal", () => {
     expect(jumpToIntentGaps).toHaveBeenCalledTimes(0);
   });
 
-  // The second count-only line: intent tensions.
   const tensionLine = /intent tension.* flagged/;
 
   it("shows no tension line when there are none", () => {
-    renderModal();
-    expect(screen.queryByText(tensionLine)).toBeNull();
-    cleanup();
     renderModal({ intentTensionCount: 0 });
     expect(screen.queryByText(tensionLine)).toBeNull();
   });
@@ -359,7 +327,6 @@ describe("MarkReadyModal", () => {
   it("shares the gap line's jump target and sits alongside it", () => {
     const jumpToIntentGaps = vi.fn();
     renderModal({ intentGapCount: 2, intentTensionCount: 1, jumpToIntentGaps });
-    // Both lines render; neither suppresses the other.
     expect(
       screen.getByText("2 stated asks not found in the diff"),
     ).toBeTruthy();

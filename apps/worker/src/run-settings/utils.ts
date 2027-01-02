@@ -14,7 +14,6 @@ import {
 import { readStoredLinkFetch } from "generators/link-fetch";
 import { readStoredTrackers } from "generators/stored-trackers";
 import { readStoredJiraLinkHosts } from "generators/tracker-connections";
-import type { TrackerConfig } from "generators/trackers";
 import { LIVE_STATES, type InstanceSettingsReading } from "persistence";
 import { InstanceConfigKeys } from "types/instance-config";
 import type { ConnectionType } from "types/connections";
@@ -106,16 +105,10 @@ export function composeRunValues(
     {
       linkFetch: linkFetch.policy,
       jiraLinkHosts: linkHosts.hosts,
-      trackers: readTrackerConfigs(trackers.entries),
+      trackers: trackers.entries.map((entry) => entry.tracker),
     },
   );
   return { values: { ok: true, value }, ...unreadable };
-}
-
-function readTrackerConfigs(
-  entries: readonly { readonly tracker: TrackerConfig }[],
-): readonly TrackerConfig[] {
-  return entries.map((entry) => entry.tracker);
 }
 
 function sortObjectKeys(_key: string, value: unknown): unknown {

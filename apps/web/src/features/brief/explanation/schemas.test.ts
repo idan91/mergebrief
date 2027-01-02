@@ -1,8 +1,4 @@
-import type {
-  ExplanationEstimateResponse,
-  ExplanationResult,
-  ExplanationHistoryResponse,
-} from "contract";
+import type { ExplanationEstimateResponse } from "contract";
 import type { Equals } from "types/utils";
 import type { z } from "zod/v4";
 import { describe, expect, it } from "vitest";
@@ -12,36 +8,17 @@ import {
   buildExplanationSchema,
   type attemptSchema,
   type estimateSchema,
-  type buildHistorySchema,
-  type buildEvidenceSchema,
 } from "./schemas";
 
-const schemas = {
-  view: true satisfies Equals<
-    z.output<ReturnType<typeof buildExplanationSchema>>,
-    ExplanationView
-  >,
-  attempt: true satisfies Equals<
-    z.output<typeof attemptSchema>,
-    ExplanationAttempt
-  >,
-  estimate: true satisfies Equals<
-    z.output<typeof estimateSchema>,
-    ExplanationEstimateResponse
-  >,
-  history: true satisfies Equals<
-    z.output<ReturnType<typeof buildHistorySchema>>,
-    ExplanationHistoryResponse
-  >,
-  evidence: true satisfies Equals<
-    z.output<ReturnType<typeof buildEvidenceSchema>>,
-    ExplanationResult
-  >,
-};
-
-it("keeps the web reader aligned with the shared wire contract", () => {
-  expect(Object.values(schemas)).not.toContain(false);
-});
+true satisfies Equals<
+  z.output<ReturnType<typeof buildExplanationSchema>>,
+  ExplanationView
+>;
+true satisfies Equals<z.output<typeof attemptSchema>, ExplanationAttempt>;
+true satisfies Equals<
+  z.output<typeof estimateSchema>,
+  ExplanationEstimateResponse
+>;
 
 const SCOPE = { base: "a".repeat(40), head: "b".repeat(40) };
 

@@ -11,6 +11,7 @@ import {
 import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
@@ -361,6 +362,23 @@ describe("a stored generator setting that cannot be read", () => {
   });
 });
 
+describe("a stored provider this page does not know", () => {
+  it("lists the setting read-only and offers no form", async () => {
+    server.generator = undefined;
+    server.extraKeys = [
+      {
+        key: "provider",
+        livesIn: "database",
+        value: { type: "scalar", scalar: "gemini" },
+      },
+    ];
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    expect(await screen.findByText("gemini")).toBeTruthy();
+    expect(screen.queryByRole("form", { name: "Generator" })).toBeNull();
+  });
+});
+
 describe("the host passphrase on a generator save", () => {
   beforeEach(() => {
     server.passphraseOn = true;
@@ -645,6 +663,26 @@ describe("Refresh", () => {
     expect(screen.getByText("Asking OpenAI for its models")).toBeTruthy();
   });
 
+  it("waits past a refresh someone else made since the page read", async () => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    await findModelTrigger("gpt-5.2");
+    await screen.findByText(/^List refreshed /);
+    server.models["openai"] = {
+      refreshedAt: REFRESHED_AT,
+      items: [{ id: "gpt-5.2", isLead: true }],
+    };
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, FIRST_POLL_MS));
+    });
+
+    expect(screen.queryByText("The model list is refreshed.")).toBe(null);
+    expect(screen.getByText("Asking OpenAI for its models")).toBeTruthy();
+  });
+
   it("asks for a new list while the list's time cannot be read", async () => {
     server.modelsFail = true;
     mountInstance(InstanceSectionIds.GENERATION);
@@ -683,16 +721,16 @@ describe("Refresh", () => {
   });
 
   it("starts no wait when the provider changes while the refresh is out", async () => {
-    let take: (answer: Response) => void = () => undefined;
-    server.modelRefresh = () =>
-      new Promise<Response>((resolve) => {
-        take = resolve;
-      });
+    const { promise, resolve: take } = makeDeferred<Response>();
+    server.modelRefresh = () => promise;
     mountInstance(InstanceSectionIds.GENERATION);
     await findModelTrigger("gpt-5.2");
     fireEvent.click(
       screen.getByRole("button", { name: "Refresh the OpenAI model list" }),
     );
+    await waitFor(() => {
+      expect(countRefreshAsks("openai")).toBe(1);
+    });
     await chooseProvider("OpenAI", "Anthropic");
     await findModelTrigger("Provider's default");
     const before = countListReads("openai");

@@ -126,7 +126,6 @@ export const sessionReclassificationSchema = z.object({
 });
 
 export const sessionCarriedFromSchema = z.object({
-  sessionId: z.string(),
   headSha: z.string(),
   revisions: z.int().min(1),
   items: z.int().min(0),
@@ -172,7 +171,6 @@ export const sessionAttentionItemSchema = z.object({
 
 export const reviewSessionPayloadSchema = dropNullKeys(
   z.object({
-    materialized: z.boolean(),
     carriedFrom: sessionCarriedFromSchema.exactOptional(),
     attention: z.array(sessionAttentionItemSchema),
     reviewOutcome: buildOpenEnumSchema(ReviewOutcomes),

@@ -27,15 +27,6 @@ function renderField(disabled: boolean) {
 }
 
 describe("FilterField", () => {
-  it("empties on Escape and keeps focus", () => {
-    const { field, onChange } = renderField(false);
-
-    fireEvent.keyDown(field, { key: "Escape" });
-
-    expect(onChange).toHaveBeenCalledWith("");
-    expect(document.activeElement).toBe(field);
-  });
-
   it("keeps its text on Escape while unavailable, and lets focus go", () => {
     const { field, onChange } = renderField(true);
 

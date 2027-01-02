@@ -5,6 +5,12 @@
 // about the instance.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  compareSemver,
+  formatSemver,
+  isDevVersion,
+  parseSemver,
+} from "brief-core/semver";
 import { z } from "zod/v4";
 import {
   NO_VERSION_WARNING_ENV,
@@ -14,14 +20,7 @@ import {
   UPDATE_CHECK_MAX_AGE_MS,
   UPDATE_CHECK_TIMEOUT_MS,
 } from "./consts";
-import {
-  buildUpdateCommand,
-  compareSemver,
-  detectLaunchForm,
-  formatSemver,
-  isDevVersion,
-  parseSemver,
-} from "./index";
+import { buildUpdateCommand, detectLaunchForm } from "./index";
 
 /** `fetch`-compatible; aborts through the signal. */
 export type UpdateFetch = (
@@ -183,9 +182,7 @@ export function startUpdateCheck(deps: UpdateCheckDeps): UpdateCheckHandle {
       return undefined;
     }
     const nag = buildNag(deps.cliVersion, cached.latest, deps.env);
-    if (nag !== undefined) {
-      writeCache(deps.cacheDir, { ...cached, notified: true });
-    }
+    writeCache(deps.cacheDir, { ...cached, notified: true });
     return nag;
   }
 

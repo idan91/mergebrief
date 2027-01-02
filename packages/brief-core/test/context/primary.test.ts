@@ -49,10 +49,7 @@ const snippet: PrimarySnippet = {
 };
 
 const query: ContextQuery = {
-  title: "t",
   body: "fixes #7",
-  headRef: "",
-  repo: { owner: "o", repo: "r" },
   trackers: [],
   primary: reference,
   references: [reference],
@@ -71,7 +68,7 @@ function stubReads(read: PrimaryRead): TrackerReads {
 }
 
 function stubRead(readPrimary: PrimaryRead["readPrimary"]): PrimaryRead {
-  return { kind: "github", readPrimary };
+  return { readPrimary };
 }
 
 describe("fetchContextSnippets: the primary ticket", () => {

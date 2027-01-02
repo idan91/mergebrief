@@ -1,5 +1,3 @@
-// A command's request URL: the operation row's path, then its query in the
-// order given, each value percent-encoded the way the commands always sent it.
 import { ProductQueryIds } from "contract";
 import { describe, expect, it } from "vitest";
 import { buildRequestPath } from "../src/commands/request-path";

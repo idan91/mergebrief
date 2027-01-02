@@ -11,7 +11,6 @@ import {
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
-  createArtifactStore,
   createGenerationPartStore,
   createGenerationProjection,
   createInstanceSettingsReader,
@@ -42,6 +41,7 @@ import {
   trigger,
   type CapturedLogger,
   type ThreeGroupStubGenerator,
+  readBriefRow,
 } from "./helpers";
 import type { ConnectionSource } from "../../src/connections";
 import { seedInstanceSettings } from "../../src/first-boot";
@@ -223,14 +223,6 @@ async function listPartKeys(pr: PullRequestRow): Promise<string[]> {
   return rows.map((row) => row.partKey);
 }
 
-async function readBrief(pr: PullRequestRow) {
-  return createArtifactStore(harness.handle, ctx).briefs.get(
-    pr.id,
-    BASE,
-    HEAD_1,
-  );
-}
-
 /** Every attempt row's provider and model, oldest first. */
 async function listAttemptRunModels(): Promise<unknown[]> {
   const rows = await harness.raw(
@@ -262,9 +254,13 @@ describe("a retry over stored parts", () => {
       "detail:2",
     ]);
     expect(instance.generatorFor(SAVED).calls).toEqual([]);
-    const brief = await readBrief(pr);
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief?.model).toBe(WRITER_MODEL);
     expect(brief?.effort).toBe("high");
+    expect(await listAttemptRunModels()).toEqual([
+      ["anthropic", WRITER_MODEL],
+      ["anthropic", WRITER_MODEL],
+    ]);
   });
 
   it("finishes on the model that wrote them after a restart", async () => {
@@ -278,21 +274,7 @@ describe("a retry over stored parts", () => {
     await retry(instance.openSource());
 
     expect(instance.generatorFor(SAVED).calls).toEqual([]);
-    expect((await readBrief(pr))?.model).toBe(WRITER_MODEL);
-  });
-
-  it("records the writer's provider and model on both attempt rows", async () => {
-    const instance = await bootInstance();
-    const runSettings = instance.openSource();
-    const { retry } = await failFirstAttempt(instance, runSettings);
-    await setTestSettingValue(harness.handle, GENERATOR_SETTING_KEY, SAVED);
-
-    await retry(runSettings);
-
-    expect(await listAttemptRunModels()).toEqual([
-      ["anthropic", WRITER_MODEL],
-      ["anthropic", WRITER_MODEL],
-    ]);
+    expect((await readBriefRow(pr, HEAD_1))?.model).toBe(WRITER_MODEL);
   });
 
   it("starts over on the saved provider once the writer's Connection is gone", async () => {
@@ -314,7 +296,7 @@ describe("a retry over stored parts", () => {
       "detail:1",
       "detail:2",
     ]);
-    expect((await readBrief(pr))?.model).toBe(OTHER_PROVIDER_MODEL);
+    expect((await readBriefRow(pr, HEAD_1))?.model).toBe(OTHER_PROVIDER_MODEL);
     expect(listWarnings(instance.log)).toContain(
       "generate: the provider and model that wrote the stored part(s) can no longer run, taking the newest reading",
     );
@@ -368,7 +350,7 @@ describe("a retry over stored parts", () => {
       "detail:1",
       "detail:2",
     ]);
-    expect(await readBrief(pr)).toBeDefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeDefined();
     expect(listWarnings(instance.log)).toContain(
       "generate: stored part(s) on another provider or model, starting the run over",
     );
@@ -385,7 +367,7 @@ describe("a retry over stored parts", () => {
     expect(instance.generatorFor(WRITER).calls.slice(0, 1)).toEqual([
       "grouping",
     ]);
-    expect((await readBrief(pr))?.model).toBe(WRITER_MODEL);
+    expect((await readBriefRow(pr, HEAD_1))?.model).toBe(WRITER_MODEL);
   });
 
   it("drops the parts when the provider no longer serves their model", async () => {
@@ -409,7 +391,7 @@ describe("a retry over stored parts", () => {
       "detail:1",
       "detail:2",
     ]);
-    expect((await readBrief(pr))?.model).toBe(SAVED_MODEL);
+    expect((await readBriefRow(pr, HEAD_1))?.model).toBe(SAVED_MODEL);
   });
 
   it("keeps the parts when the provider refuses a call for another reason", async () => {
@@ -489,7 +471,7 @@ describe("a run with no stored parts", () => {
       runSettings: instance.openSource(),
     })(payload);
 
-    expect((await readBrief(pr))?.model).toBe(SAVED_MODEL);
+    expect((await readBriefRow(pr, HEAD_1))?.model).toBe(SAVED_MODEL);
     expect(await listAttemptRunModels()).toEqual([["anthropic", SAVED_MODEL]]);
   });
 });

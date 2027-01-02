@@ -17,17 +17,19 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appI18n } from "../../../../i18n/I18nProvider";
-import { makeConnectionEntry } from "../../test-utils/fixtures";
+import {
+  CONNECTIONS_PATH,
+  countConnectionReads,
+  makeConnectionEntry,
+} from "../../test-utils";
 import { InstanceSectionIds, type InstanceSectionId } from "../../types";
-import { CONNECTIONS_PATH, MODELS_PATH } from "./value-save/test-utils";
+import { MODELS_PATH } from "./value-save/test-utils";
 import { InstancePanel } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
 const NO_MODELS = {
-  provider: "anthropic",
   refreshedAt: null,
   hasList: false,
-  total: 0,
   items: [],
   nextOffset: null,
 };
@@ -173,7 +175,6 @@ function mountPanel(options: MountOptions = {}) {
       <QueryClientProvider client={queryClient}>
         <InstancePanel
           active={options.active ?? true}
-          namedByRail
           section={options.section}
           onSectionChange={options.onSectionChange}
         />
@@ -241,6 +242,7 @@ describe("InstancePanel", () => {
 
     const operators = await findRow("Operators");
     expect(operators.textContent).toContain("101, 202");
+    expect(within(operators).queryAllByRole("listitem")).toEqual([]);
 
     fireEvent.click(screen.getByRole("tab", { name: "Data" }));
     expect(onSectionChange).toHaveBeenCalledWith(InstanceSectionIds.DATA);
@@ -327,15 +329,6 @@ describe("InstancePanel", () => {
     expect(
       screen.queryByText("Command", { selector: "th[scope=row]" }),
     ).toBeNull();
-  });
-
-  it("lists a list of ids on one line", async () => {
-    answer(() => respond(CONFIG));
-    mountPanel({ section: InstanceSectionIds.CONNECTIONS });
-
-    const operators = await findRow("Operators");
-    expect(within(operators).queryAllByRole("listitem")).toEqual([]);
-    expect(operators.textContent).toContain("101, 202");
   });
 
   it("leaves the daily runs unread and nothing busy on another sub-tab", async () => {
@@ -438,13 +431,6 @@ describe("InstancePanel", () => {
   });
 });
 
-function countConnectionReads(): number {
-  const urls = fetchMock.mock.calls.map(([input]) =>
-    input instanceof Request ? input.url : input.toString(),
-  );
-  return urls.filter((url) => url.includes(CONNECTIONS_PATH)).length;
-}
-
 describe("the failing Connections badge", () => {
   it("counts a failing key on the Connections tab from Overview", async () => {
     answer(
@@ -501,7 +487,7 @@ describe("the failing Connections badge", () => {
     mountPanel();
 
     await waitFor(() => {
-      expect(countConnectionReads()).toBe(1);
+      expect(countConnectionReads(fetchMock)).toBe(1);
     });
     await screen.findByRole("checkbox", { name: "Version check" });
     expect(screen.getByRole("tab", { name: "Connections" })).toBeTruthy();
@@ -514,7 +500,7 @@ describe("the failing Connections badge", () => {
     );
     mountPanel();
     await waitFor(() => {
-      expect(countConnectionReads()).toBe(1);
+      expect(countConnectionReads(fetchMock)).toBe(1);
     });
 
     await act(async () => {
@@ -523,7 +509,7 @@ describe("the failing Connections badge", () => {
       await Promise.resolve();
     });
 
-    expect(countConnectionReads()).toBe(1);
+    expect(countConnectionReads(fetchMock)).toBe(1);
     expect(screen.getByRole("tab", { name: "Connections" })).toBeTruthy();
   });
 });

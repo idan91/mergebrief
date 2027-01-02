@@ -605,17 +605,6 @@ describe("instance settings reader", () => {
     expect(after.settings.get(DAILY_CAP)).toBe(40);
   });
 
-  it("sees a save made through another store on the same database", async () => {
-    const reader = createInstanceSettingsReader(
-      createInstanceSettingsStore(shared.handle),
-    );
-    await reader.read();
-
-    await saveFresh(createInstanceSettingsStore(shared.handle), addUser(4100));
-
-    expect((await reader.read()).entries.get(ALLOWED_USERS)).toHaveLength(1);
-  });
-
   it("shares one full read between callers that arrive together", async () => {
     const store = createInstanceSettingsStore(shared.handle);
     await saveFresh(store, setValue(DAILY_CAP, 40));

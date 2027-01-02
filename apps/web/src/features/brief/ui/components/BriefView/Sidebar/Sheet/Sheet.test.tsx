@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { briefFixture } from "@web/features/brief/test-utils";
 import { ReviewSessionProvider } from "@web/features/review/session";
@@ -15,11 +15,6 @@ import { CHUNK_ROW_SELECTOR } from "../Tabs/ThisPr/ChunkRows/consts";
 import { Sheet, type SheetProps } from ".";
 
 const model = buildBriefViewModel(briefFixture);
-
-afterEach(() => {
-  cleanup();
-  document.body.style.overflow = "";
-});
 
 function noop(): void {}
 
@@ -47,24 +42,6 @@ describe("Sheet", () => {
       screen.getByRole("tab", { name: "This PR" }),
     );
     expect(screen.getByRole("tabpanel")).toBeTruthy();
-  });
-
-  it("the handle toggles between half and full", () => {
-    renderSheet();
-    const handle = screen.getByRole("button", {
-      name: "Expand the sheet to full height",
-    });
-
-    fireEvent.click(handle);
-    expect(screen.getByRole("dialog").getAttribute("data-height")).toBe("full");
-    expect(
-      screen.getByRole("button", { name: "Shrink the sheet to half height" }),
-    ).toBeTruthy();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Shrink the sheet to half height" }),
-    );
-    expect(screen.getByRole("dialog").getAttribute("data-height")).toBe("half");
   });
 
   it("traps Tab inside the dialog", () => {

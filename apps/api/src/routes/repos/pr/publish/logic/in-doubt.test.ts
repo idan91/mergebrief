@@ -50,7 +50,7 @@ function makeListedComment(
 }
 
 function shapeFoldedReviewBody(): string {
-  return foldCommentsIntoBody("verdict", [COMMENT], 2) ?? "";
+  return foldCommentsIntoBody("verdict", [COMMENT], 2);
 }
 
 describe("hasReviewFoldedComment", () => {

@@ -2,9 +2,6 @@
 // map entry, the --require fail-closed matrix, and tolerant-read on unknown
 // server fields, over a stub client. One runCli pass
 // wires the real command against the real map.
-import { createHash, randomBytes } from "node:crypto";
-import { isReviewerId, createTokenAuth } from "persistence";
-import { seedGrant } from "persistence/testing";
 import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import type { ApiClient } from "../src/client";
@@ -17,7 +14,8 @@ import { CliError, ExitCodes } from "../src/exit";
 import { runCli } from "../src/program";
 import type { CliDeps, CommandIo } from "../src/types";
 import { startCliApiHarness } from "./harness/api";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { seedCliToken } from "./harness/online";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AccessLevels } from "types/access-levels";
@@ -32,7 +30,7 @@ const WEB_ONLY = { reason: "browser flow", owner: "maintainer" };
 
 const MAP = {
   "read-pull": { command: "mergebrief pr" },
-  "submit-review": { gap: GAP },
+  "confirm-review": { gap: GAP },
   "mint-token": { webOnly: WEB_ONLY },
   "read-gone": { command: "mergebrief gone" },
 };
@@ -46,7 +44,7 @@ const OPERATIONS = [
     futureField: "passes through",
   },
   {
-    id: "submit-review",
+    id: "confirm-review",
     kind: "action",
     classification: "external-write",
     endpoint: "POST /api/x",
@@ -133,7 +131,7 @@ describe("runCapabilities --require is fail-closed", () => {
         io: c.io,
         requireIds: [
           "read-gone",
-          "submit-review",
+          "confirm-review",
           "mint-token",
           "brand-new-op",
           "read-pull",
@@ -147,7 +145,7 @@ describe("runCapabilities --require is fail-closed", () => {
     }
     expect(error.code).toBe(ExitCodes.INCOMPATIBLE);
     expect(error.message).toContain("read-gone");
-    expect(error.message).toContain("submit-review");
+    expect(error.message).toContain("confirm-review");
     expect(error.message).toContain("mint-token");
     expect(error.message).toContain("brand-new-op");
     expect(error.message).not.toContain("read-pull");
@@ -161,7 +159,6 @@ function cliDeps(body: unknown): {
   err: string[];
 } {
   const configDir = mkdtempSync(join(tmpdir(), "mb-caps-"));
-  mkdirSync(configDir, { recursive: true });
   writeFileSync(
     join(configDir, "config.json"),
     JSON.stringify({
@@ -290,38 +287,15 @@ const joinedBodySchema = z.object({
 describe("mergebrief capabilities against the real api", () => {
   it("exit 0 with every server operation known to this CLI", async () => {
     const world = await startCliApiHarness();
-    const harness = world.harness;
-    const kp = world.keyProvider;
     try {
-      const reviewerId = BigInt(555);
-      if (!isReviewerId(reviewerId)) {
-        throw new Error("bad id");
-      }
-      const grant = await seedGrant(harness.handle, {
-        userId: reviewerId,
-        accessToken: "ghu_A",
-        refreshToken: "ghr_R",
-        keyProvider: kp,
-        keyRef: "SESSION_KEY_V1",
-        refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-      });
-      const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-      await createTokenAuth(harness.handle).mintToken({
-        scope: AccessLevels.READ,
-        userId: reviewerId,
-        name: "caps-test",
-        tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-        grantId: grant.id,
-        expiresAt: null,
-      });
-
+      const token = await seedCliToken(world, AccessLevels.READ);
       const { deps: d, out, err } = cliDeps({});
       const code = await runCli(
         ["capabilities", "--json", "--require", "read-capabilities"],
         {
           ...d,
           fetch: world.fetch,
-          env: { MERGEBRIEF_TOKEN: plaintext },
+          env: { MERGEBRIEF_TOKEN: token },
         },
       );
       expect(code).toBe(ExitCodes.OK);

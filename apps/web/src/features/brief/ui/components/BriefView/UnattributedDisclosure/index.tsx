@@ -1,13 +1,6 @@
 import type { OpenChangeReason } from "@floating-ui/react";
 import { useTranslation } from "react-i18next";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type MouseEvent,
-} from "react";
+import { useId, useRef, type FocusEvent, type MouseEvent } from "react";
 
 import { Button } from "@web/components/Button";
 import { Callout } from "@web/components/Callout";
@@ -15,11 +8,11 @@ import {
   CALLOUT_ROOT_SELECTOR,
   FOCUS_GUARD_ATTRIBUTE,
 } from "@web/components/Callout/consts";
-import { isInsideCallout } from "@web/components/Callout/utils";
 import { LocSign, LocSigns } from "@web/components/LocSign";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import { resolveGroupName } from "../../../../model/utils/resolve-group-name";
 import type { UnattributedRemainderGroupView } from "../../../../model/utils/view-model";
+import { useScrollClosedAnchor } from "../hooks/useScrollClosedAnchor";
 import styles from "./UnattributedDisclosure.module.scss";
 
 export interface UnattributedDisclosureProps {
@@ -45,7 +38,7 @@ export function UnattributedDisclosure({
 }: UnattributedDisclosureProps) {
   const { t } = useTranslation();
 
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const [anchor, setAnchor] = useScrollClosedAnchor();
 
   // Hover-open must anchor the BUTTON: in the header stats grid the wrapper
   // span is display:contents (no box), so its rect would place the callout
@@ -54,20 +47,6 @@ export function UnattributedDisclosure({
   const panelRef = useRef<HTMLSpanElement | null>(null);
   const ignoreFocusOpenRef = useRef(false);
   const detailId = useId();
-
-  // Close on scroll: the portal'd panel repositions a frame late (stutter).
-  useEffect(() => {
-    if (anchor === null) {
-      return;
-    }
-    const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setAnchor(null);
-      }
-    };
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [anchor]);
 
   const closeUnlessInside = (event: FocusEvent<HTMLElement>) => {
     const next = event.relatedTarget;
@@ -189,7 +168,6 @@ export function UnattributedDisclosure({
             <Button
               className={styles["jump"]}
               size="sm"
-              type="button"
               onClick={jumpFromCallout}
             >
               {t("brief.unattributed.jumpToGroup")}

@@ -1,6 +1,3 @@
-// The revision change stepper walks the comparison's rails in document
-// order: each step lands on the next rail, and a step back returns to the one
-// before, wherever in the reading band the last landing left its rail.
 import { expect, type Page, test } from "@playwright/test";
 
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
@@ -117,7 +114,6 @@ for (const view of ["unified", "split"]) {
     page,
   }) => {
     await gotoSettledBrief(page, `${COMPARED_FULL}&diff=${view}`);
-    await waitForSettledDiffs(page);
     const row = page.locator('#c4 tr:has([data-line-new="542"])').first();
     const number = row.locator("[data-gutter] + [data-select-anchor]").last();
     await number.evaluate((cell) =>

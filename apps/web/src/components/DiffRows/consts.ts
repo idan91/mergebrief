@@ -36,7 +36,6 @@ export const LINE_NUMBER_SELECTOR = "[data-line-number]";
 /** The right-side number cell of an expanded split row; its code cell follows it. */
 export const EXPANDED_RIGHT_NUMBER_SELECTOR = `td[data-side="right"]${EXPANDED_ORIGIN_SELECTOR}${LINE_NUMBER_SELECTOR}`;
 
-/** The line a number cell shows per side; read back only by `buildLineCellSelector`. */
 export const LINE_ATTRIBUTES: Record<DiffSide, string> = {
   [DiffSides.OLD]: "data-line-old",
   [DiffSides.NEW]: "data-line-new",

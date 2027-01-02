@@ -17,7 +17,10 @@ import { PopoverFocusTargets } from "../Popover/types";
 import { usePopover, type PopoverOptions } from "../Popover/usePopover";
 import { MenuItem } from "./Item";
 
-export interface MenuProps extends Omit<PopoverOptions, "focusOnOpen"> {
+export interface MenuProps extends Pick<
+  PopoverOptions,
+  "placement" | "onOpen" | "anchor"
+> {
   children: ReactNode;
 }
 
@@ -25,18 +28,9 @@ export interface MenuProps extends Omit<PopoverOptions, "focusOnOpen"> {
  * The action list: a menu button whose rows fire `onSelect`. Same keys as
  * Dropdown; a row closes the menu unless it states a choice with `checked`.
  */
-function MenuRoot({
-  placement,
-  offsetPx,
-  portal,
-  onOpen,
-  anchor,
-  children,
-}: MenuProps) {
+function MenuRoot({ placement, onOpen, anchor, children }: MenuProps) {
   const popover = usePopover({
     placement,
-    offsetPx,
-    portal,
     onOpen,
     anchor,
     focusOnOpen: PopoverFocusTargets.LIST,
@@ -53,7 +47,6 @@ function MenuRoot({
   const { close } = popover;
   const menuValue = useMemo<DropdownContextValue>(
     () => ({
-      role: DropdownRoles.MENU,
       selection: undefined,
       activeIndex,
       elementsRef,

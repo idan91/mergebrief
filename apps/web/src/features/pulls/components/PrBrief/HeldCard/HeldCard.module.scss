@@ -57,10 +57,8 @@
   }
 
   .heading {
-    margin: 0;
     color: var(--color-text-1);
     font-size: var(--font-size-5);
-    font-weight: 600;
     line-height: var(--line-height-heading);
     letter-spacing: -0.01em;
     overflow-wrap: anywhere;
@@ -68,7 +66,6 @@
   }
 
   .lead {
-    margin: 0;
     max-inline-size: 56ch;
     color: var(--color-text-soft);
     font-size: var(--font-size-3);

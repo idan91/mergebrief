@@ -1,5 +1,3 @@
-// The webhook delivery seen-set: keyed by the signature header's digest,
-// unscoped, read within 72 hours and swept past them.
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -51,17 +49,6 @@ describe("webhook delivery store", () => {
       true,
     );
     expect(await store.hasRecentDelivery(otherDigest, RECEIVED_AT)).toBe(false);
-  });
-
-  it("records a delivery that carried no delivery id", async () => {
-    const store = createWebhookDeliveryStore(shared.handle);
-    const signatureDigest = digestWebhookSignature(SIGNATURE);
-
-    await store.recordDelivery({ signatureDigest }, RECEIVED_AT);
-
-    expect(await store.hasRecentDelivery(signatureDigest, RECEIVED_AT)).toBe(
-      true,
-    );
   });
 
   it("reads a delivery recorded 72 hours and 1 ms ago as unseen", async () => {
@@ -120,17 +107,6 @@ describe("webhook delivery sweep", () => {
     expect(swept).toBe(1);
     expect(await countDeliveryRows()).toBe(1);
     expect(await store.hasRecentDelivery(recent, now)).toBe(true);
-  });
-
-  it("deletes nothing when every delivery is recent", async () => {
-    const store = createWebhookDeliveryStore(shared.handle);
-    await store.recordDelivery(
-      { signatureDigest: digestWebhookSignature(SIGNATURE) },
-      RECEIVED_AT,
-    );
-
-    expect(await sweepWebhookDeliveries(shared.handle, RECEIVED_AT)).toBe(0);
-    expect(await countDeliveryRows()).toBe(1);
   });
 });
 

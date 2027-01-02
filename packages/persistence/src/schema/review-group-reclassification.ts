@@ -20,7 +20,6 @@ export const reviewGroupReclassification = pgTable(
       .references(() => reviewSession.id, { onDelete: "cascade" }),
     /** Brief-local Change-group id. */
     changeGroupId: text("change_group_id").notNull(),
-    /** CHECK-constrained in lockstep with `ChangeGroupCategory`. */
     category: text("category").$type<ChangeGroupCategory>().notNull(),
     ...stampColumns(),
   },

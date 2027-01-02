@@ -40,12 +40,6 @@ function getAt(root: unknown, path: (string | number)[]): unknown {
   return current;
 }
 
-/**
- * From one round of Zod issues, find the array elements that may be dropped:
- * for each issue, the nearest enclosing array index whose field name is in
- * `droppable`. Deduped; same-array removals ordered highest-index-first so
- * earlier splices don't shift later ones.
- */
 /** The slice of a Zod issue this module needs (structural, version-stable). */
 interface IssueLike {
   path: readonly PropertyKey[];
@@ -70,6 +64,7 @@ function findDroppableElement(
   return undefined;
 }
 
+/** Removals in one array run highest index first, so a splice never shifts the next one. */
 function collectRemovals(
   issues: readonly IssueLike[],
   droppable: ReadonlySet<string>,

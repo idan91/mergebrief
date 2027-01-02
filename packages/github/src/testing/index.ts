@@ -8,13 +8,8 @@ export {
 } from "./operator-owner";
 export { CredentialKinds, FakeFactsHidings, FakeFailures } from "./types";
 export type {
-  CredentialKind,
-  FakeCommentThread,
-  FakeCompare,
   FakeCredential,
-  FakeFactsHiding,
   FakeFailure,
-  FakeFileRef,
   FakeGitHub,
   FakeGitHubCall,
   FakePullRequest,

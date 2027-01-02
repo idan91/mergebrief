@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 
 import type { EntryRow } from "../../allowed-lists/types";
+import { AllowedRow } from "../../AllowedRow";
 import { RemoveButton } from "../../RemoveButton";
-import styles from "./AllowedEntry.module.scss";
 
 export interface AllowedEntryProps {
   row: EntryRow;
@@ -27,11 +27,7 @@ export function AllowedEntry({
   const { t } = useTranslation();
 
   return (
-    <li className={styles["row"]}>
-      <div className={styles["text"]}>
-        <span className={styles["name"]}>{row.name}</span>
-        <span className={styles["detail"]}>{row.detail}</span>
-      </div>
+    <AllowedRow detail={row.detail} name={row.name}>
       <RemoveButton
         disabled={busy}
         label={t("instance.allowed.removeLabel", { name: row.name })}
@@ -43,6 +39,6 @@ export function AllowedEntry({
           onRemove(row.id, opener);
         }}
       />
-    </li>
+    </AllowedRow>
   );
 }

@@ -1,13 +1,13 @@
 import {
   compareSemver,
   formatSemver,
+  isDevVersion,
   parseSemver,
   type Semver,
-} from "persistence";
+} from "brief-core/semver";
 import type { Mutable, Result } from "types/utils";
 import {
   BOOT_DELAY_MS,
-  DEV_VERSIONS,
   FETCH_TIMEOUT_MS,
   MAX_MANIFEST_BYTES,
   MAX_SNAPSHOT_AGE_MS,
@@ -21,11 +21,6 @@ import type {
 } from "./types";
 
 export type { UpdateCheck, UpdateCheckDeps, VersionSnapshot } from "./types";
-
-interface CachedAnswer {
-  readonly snapshot: VersionSnapshot;
-  readonly checkedAtMs: number;
-}
 
 /** The body as text, or `undefined` once it passes `maxBytes`; the rest is cancelled. */
 async function readBoundedText(
@@ -96,10 +91,10 @@ function parseJson(text: string): Result<unknown, string> {
 export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
   const runningParse = parseSemver(deps.serverVersion);
   const running = runningParse.ok ? runningParse.value : undefined;
-  const active = running !== undefined && !DEV_VERSIONS.has(deps.serverVersion);
+  const active = running !== undefined && !isDevVersion(deps.serverVersion);
   const bootDelayMs = deps.bootDelayMs ?? BOOT_DELAY_MS;
 
-  let cached: CachedAnswer | undefined;
+  let cached: VersionSnapshot | undefined;
   let lastFetchMs: number | undefined;
   let switchedOn = true;
   let started = false;
@@ -221,15 +216,14 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
       reportFailure("latest is not a version");
       return;
     }
-    const checkedAt = new Date();
     const snapshot = shapeSnapshot(
       deps.serverVersion,
       running,
       latest.value,
       manifest,
-      checkedAt,
+      new Date(),
     );
-    cached = { snapshot, checkedAtMs: checkedAt.getTime() };
+    cached = snapshot;
     announce(snapshot);
   }
 
@@ -266,7 +260,7 @@ export function createUpdateCheck(deps: UpdateCheckDeps): UpdateCheck {
       if (started) {
         void startRefresh(false);
       }
-      return cached?.snapshot ?? { version: deps.serverVersion };
+      return cached ?? { version: deps.serverVersion };
     },
   };
 }

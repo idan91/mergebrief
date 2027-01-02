@@ -119,7 +119,6 @@ export function resolveStrandedRows(
   return stranded;
 }
 
-/** Derives everything a commentable diff row needs to render. Pure, no DOM, no React. */
 export function getDiffRowView({
   line,
   index,
@@ -151,7 +150,7 @@ export function getDiffRowView({
     return strandedRowIds.get(comment.id) === id;
   });
   const rowAddressedComments = addressedComments.filter((comment) =>
-    reviewCommentMatchesDiffLine(comment, chunk.file, line, chunk.diff),
+    reviewCommentMatchesDiffLine(comment, chunk.file, line),
   );
   const isSelected = dragIndexes.has(index) || activeRowIds.has(id);
   const showComposer =

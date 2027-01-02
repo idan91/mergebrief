@@ -1,6 +1,3 @@
-// The Inbox is one surface: the fold line sits between its rows with no gap.
-// On a phone a row stacks its states and actions under its facts; on a
-// desktop they stay beside the title.
 import { expect, test, type Page } from "@playwright/test";
 
 import {
@@ -23,6 +20,7 @@ const MIN_TARGET_PX = 24;
 async function gotoInbox(page: Page): Promise<void> {
   await page.goto("/");
   await waitForFirstLoad(page);
+  await expect(page.getByTestId("inbox-row").first()).toBeVisible();
 }
 
 async function readRowBoxes(page: Page): Promise<Box[]> {

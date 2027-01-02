@@ -1,7 +1,7 @@
 // The session span as a request carries it, and the write seam the comments
 // and review-submit adapters bind through before they call GitHub.
 import { EXPECTED_VIEWER_HEADER } from "contract";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import type { PullRequestEnv } from "../../../../../access/types";
 import { BadRequest, NotFound } from "../../../../../shared-errors/api-error";
 import {
@@ -21,6 +21,17 @@ export function checkReviewer(c: Context<PullRequestEnv>): void {
     throw new NotFound();
   }
 }
+
+/** The CLI, agents and older tabs name no viewer, and keep working. */
+export const checkNamedReviewer: MiddlewareHandler<PullRequestEnv> = async (
+  c,
+  next,
+) => {
+  if (c.req.header(EXPECTED_VIEWER_HEADER) !== undefined) {
+    checkReviewer(c);
+  }
+  await next();
+};
 
 /** The Brief span the query names, or `undefined` when it names none. */
 export function parseSpanQuery(

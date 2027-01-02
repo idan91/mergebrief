@@ -20,3 +20,38 @@ export function truncateToCodeUnits(text: string, maxUnits: number): string {
   }
   return text.slice(0, maxUnits);
 }
+
+export const NOT_FOUND = -1;
+
+export type ForwardFinder = (from: number) => number;
+
+/**
+ * A search asked at rising positions. A hit still ahead is the answer again,
+ * and a miss holds for every later position, so text
+ * full of openers that never close costs one scan, not one each.
+ */
+function createForwardFinder(search: ForwardFinder): ForwardFinder {
+  let hit = NOT_FOUND;
+  let missedFrom = Number.POSITIVE_INFINITY;
+  return (from) => {
+    if (from >= missedFrom) {
+      return NOT_FOUND;
+    }
+    if (hit < from) {
+      hit = search(from);
+      missedFrom = hit === NOT_FOUND ? from : missedFrom;
+    }
+    return hit;
+  };
+}
+
+/** Where `pattern`, which must be global, next matches in `text`, asked at rising positions. */
+export function createPatternFinder(
+  pattern: RegExp,
+  text: string,
+): ForwardFinder {
+  return createForwardFinder((from) => {
+    pattern.lastIndex = from;
+    return pattern.exec(text)?.index ?? NOT_FOUND;
+  });
+}

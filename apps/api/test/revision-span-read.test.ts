@@ -35,7 +35,6 @@ import {
   SECRET,
   brandInstallationId,
   brandRepoId,
-  brandReviewerId,
   createKeyProvider,
 } from "./fixtures";
 import { testLogger } from "./logging";
@@ -43,6 +42,7 @@ import {
   UNUSED_INSTALLATION_DEPS,
   arrangeFakeGate,
   buildFakeAuthDeps,
+  buildOverriddenAuthDeps,
 } from "./reviewer-github";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 import { seedSignIn } from "./sign-in";
@@ -59,7 +59,6 @@ const HEAD_2 = "2".repeat(40);
 const CHECKPOINT = "c".repeat(40);
 /** A merge base no head descends from: the push rewrote history. */
 const FORK_POINT = "f".repeat(40);
-const OTHER_REVIEWER_ID = 999n;
 const PAST_FILE_BOUND = 301;
 const FILE_PATH = "src/a.ts";
 const FILE_LINES = 12;
@@ -265,19 +264,6 @@ async function seedSkippedDelta(
   });
 }
 
-async function seedCheckpoint(
-  handle: AppDatabase,
-  pr: PullRequestRow,
-  reviewerId: bigint,
-): Promise<void> {
-  await createTenantRepository(handle, CTX).checkpoints.upsertOnSubmit({
-    pullRequestId: pr.id,
-    reviewerId: brandReviewerId(reviewerId),
-    lastSubmittedSha: CHECKPOINT,
-    submittedAt: new Date(),
-  });
-}
-
 /** A PR retargeted from OLD_BASE to NEW_BASE between its two briefed heads. */
 async function seedRetarget(handle: AppDatabase): Promise<PullRequestRow> {
   const pr = await seedPullRequest(handle, NEW_BASE);
@@ -301,33 +287,6 @@ function readComparedPairs(fake: FakeGitHub): string[] {
     return `${input.base.slice(0, 1)}...${input.head.slice(0, 1)}`;
   });
   return pairs.toSorted();
-}
-
-/** Holds every merge-base read until `release`, so concurrent reads overlap. */
-function buildHeldAuthDeps(
-  kp: KeyProvider,
-  fake: FakeGitHub,
-  release: Promise<void>,
-): AuthDeps {
-  return {
-    ...buildFakeAuthDeps(kp, fake),
-    bindReviewerGitHub(credential, options) {
-      const github = fake.bindReviewerGitHub(credential, options);
-      return {
-        ...github,
-        forRepo(repo) {
-          const client = github.forRepo(repo);
-          async function fetchMergeBase(
-            span: Parameters<typeof client.fetchMergeBase>[0],
-          ) {
-            await release;
-            return client.fetchMergeBase(span);
-          }
-          return { ...client, fetchMergeBase };
-        },
-      };
-    },
-  };
 }
 
 /** Every marks-row read fails as a dropped connection does. */
@@ -507,24 +466,6 @@ describe("diff read of a marked span", () => {
       "b...2",
       "e...2",
     ]);
-  });
-
-  it("serves another reviewer's Checkpoint SHA with marks as a span", async () => {
-    const pr = await seedPullRequest(harness.handle, NEW_BASE);
-    await seedBrief(harness.handle, pr, {
-      base: NEW_BASE,
-      head: HEAD_2,
-      headIndex: 1,
-    });
-    await seedCheckpoint(harness.handle, pr, OTHER_REVIEWER_ID);
-    const refs = { ...RETARGET_REFS, prevBase: NEW_BASE, prevHead: CHECKPOINT };
-    await seedMarks(harness.handle, pr, refs);
-    arrangeSpanWorld(fake, makeRewriteWorld(refs, "aaaaaaa..1111111"));
-
-    const res = await readDiff({ base: CHECKPOINT, head: HEAD_2 });
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get(DIFF_MODE_HEADER)).toBe(DiffModes.REVISION_SPAN);
   });
 
   it("compares a head still generating, then reads its span once marked", async () => {
@@ -717,7 +658,14 @@ describe("diff read of a marked span", () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    app = buildApp(buildHeldAuthDeps(kp, fake, held));
+    app = buildApp(
+      buildOverriddenAuthDeps(kp, fake, (client) => ({
+        async fetchMergeBase(span) {
+          await held;
+          return client.fetchMergeBase(span);
+        },
+      })),
+    );
     const pr = await seedRetarget(harness.handle);
     await seedMarks(harness.handle, pr, RETARGET_REFS);
     const world = makeRewriteWorld(RETARGET_REFS, "aaaaaaa..1111111");

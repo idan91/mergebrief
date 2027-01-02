@@ -1,7 +1,5 @@
 import type {
-  AddReviewThreadInput,
   AuthoredReview,
-  GitHubCall,
   GitHubCallFailure,
   InlineReviewCommentResult,
   ListedReviewComment,
@@ -10,7 +8,6 @@ import type {
   ReviewerRepoClient,
   ReviewSubjectTypes,
   ReviewThread,
-  ReviewThreadOutcomes,
 } from "github";
 import type { Logger } from "logging";
 import type {
@@ -57,7 +54,6 @@ export interface PublishComment {
   readonly body: string;
 }
 
-/** What the anchor mapper reads off a stored draft. */
 export type PublishableDraft = Pick<ReviewDraftCommentRow, "anchor" | "body">;
 
 /** The session bookkeeping a publish attempt answers to once GitHub has. */
@@ -68,52 +64,34 @@ export interface ClaimLedger {
   ): Promise<Result<number, SessionWriteFailure>>;
 }
 
-/** What an in-doubt check asks GitHub about: `viewerId`'s writes since a claim. */
-export interface InDoubtQuery {
+/** In-doubt drafts to look for on GitHub, the first to match winning. */
+export interface PostedCommentQuery<Draft extends PublishableDraft> {
   readonly viewerId: bigint;
   /** When the attempt that may have written began. */
   readonly claimedAt: Date;
-}
-
-/** In-doubt drafts to look for on GitHub, the first to match winning. */
-export interface PostedCommentQuery<
-  Draft extends PublishableDraft,
-> extends InDoubtQuery {
   readonly drafts: readonly Draft[];
   /** A listed comment in one of these still PENDING is held, never published. */
   readonly viewerReviews: readonly AuthoredReview[];
 }
 
-/** The draft GitHub holds a comment for, and that comment. */
 export interface PostedCommentMatch<Draft extends PublishableDraft> {
   readonly draft: Draft;
   readonly posted: InlineReviewCommentResult;
 }
 
-/** Listed review comments, split by whether a viewer's pending review holds them. */
 export interface PartitionedReviewComments {
   readonly published: ListedReviewComment[];
   readonly pending: ListedReviewComment[];
 }
 
-/**
- * `draft-in-pending-review`: no draft is published, but one sits unsent in a
- * viewer's pending review, which submitting on GitHub would post.
- */
 export type PostedCommentLookupFailure =
   | GitHubDeniedFailure<GitHubCallFailure>
-  | { readonly kind: "listing-incomplete" }
-  | { readonly kind: "draft-in-pending-review" };
+  | { readonly kind: "lookup-unsettled" };
 
 /** `undefined` when GitHub holds a comment for none of the drafts. */
 export type PostedCommentLookupResult<Draft extends PublishableDraft> = Result<
   PostedCommentMatch<Draft> | undefined,
   PostedCommentLookupFailure
->;
-
-export type ViewerReviewListResult = Result<
-  readonly AuthoredReview[],
-  GitHubCallFailure
 >;
 
 export type CommentPublishFailure = GitHubDeniedFailure<GitHubCallFailure>;
@@ -176,7 +154,7 @@ export interface ReviewPublishInput {
   ): Promise<boolean>;
   readonly pin: CommentPin;
   readonly outcome: ReviewOutcome;
-  readonly body: string | undefined;
+  readonly body: string;
   readonly drafts: readonly PublishableDraft[];
   /** No thread or submit leaves after this; see `deriveWriteDeadline`. */
   readonly writeDeadline: Date;
@@ -200,7 +178,6 @@ export interface SentReview extends PendingReview {
   readonly comments: readonly PendingReviewComment[];
 }
 
-/** A pending review with its threads attached, ready for the submit. */
 export interface PreparedSubmit {
   /** The review body with every rejected comment folded in. */
   readonly body: string;
@@ -213,20 +190,11 @@ export type PendingReviewResult = Result<
   GitHubCallFailure | PendingReviewHeldFailure
 >;
 
-/** One thread mutation on the viewer's retry-off client. */
-export type PostThread = (
-  input: AddReviewThreadInput,
-) => GitHubCall<ReviewThread>;
-
-/** Several threads in one request on the viewer's retry-off client. */
-export type PostThreads = (
-  inputs: readonly AddReviewThreadInput[],
-) => GitHubCall<ReviewThreadOutcomes>;
-
-export interface ThreadPoster {
-  readonly postThread: PostThread;
-  readonly postThreads: PostThreads;
-}
+/** The two thread mutations on the viewer's retry-off client. */
+export type ThreadPoster = Pick<
+  ReviewerRepoClient,
+  "addPullRequestReviewThread" | "addPullRequestReviewThreads"
+>;
 
 export interface PostThreadsOptions {
   /** No thread leaves once this says so. */
@@ -288,7 +256,6 @@ export interface PendingReviewCheck {
   readonly landed: readonly LandedThread[];
 }
 
-/** A pending review ready for the submit, and what the submit sends. */
 export interface SubmittableReview {
   readonly pending: PendingReview;
   readonly prepared: PreparedSubmit;

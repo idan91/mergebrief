@@ -19,10 +19,6 @@ export const PANEL_ROWS_ATTR = "data-panel-rows";
 /** Frames the hold keeps correcting after the landing commit: measurement passes resize cards for a few more. */
 export const HOLD_FRAMES = 12;
 
-interface Hold {
-  release: () => void;
-}
-
 function ignoreRelease(): void {}
 
 function listWindowedCards(): Element[] {
@@ -54,11 +50,10 @@ function startHold(
   anchor: ScreenAnchor,
   releaseCompensation: () => void,
   onEnd: () => void,
-): Hold {
+): () => void {
   let framesLeft = HOLD_FRAMES;
   let heldScrollY = window.scrollY;
   let frame: number | undefined;
-  let released = false;
 
   const correct = (): void => {
     const drift = readAnchorDrift(anchor);
@@ -67,28 +62,17 @@ function startHold(
       heldScrollY = window.scrollY;
     }
   };
-  const stopIfScrolledAway = (): void => {
-    if (window.scrollY !== heldScrollY) {
-      framesLeft = 0;
-    }
-  };
   const release = (): void => {
-    if (released) {
-      return;
-    }
-    released = true;
     if (frame !== undefined) {
       window.cancelAnimationFrame(frame);
       frame = undefined;
     }
-    window.removeEventListener("scroll", stopIfScrolledAway);
     releaseCompensation();
   };
   const tick = (): void => {
     frame = undefined;
-    stopIfScrolledAway();
     framesLeft -= 1;
-    if (framesLeft <= 0) {
+    if (framesLeft <= 0 || window.scrollY !== heldScrollY) {
       release();
       onEnd();
       return;
@@ -97,10 +81,9 @@ function startHold(
     frame = window.requestAnimationFrame(tick);
   };
 
-  window.addEventListener("scroll", stopIfScrolledAway, { passive: true });
   correct();
   frame = window.requestAnimationFrame(tick);
-  return { release };
+  return release;
 }
 
 /**
@@ -131,7 +114,7 @@ export function useHeldCardPosition(
 ): void {
   const anchor = useRef<ScreenAnchor | undefined>(undefined);
   const wasPending = useRef(codePending);
-  const hold = useRef<Hold | undefined>(undefined);
+  const hold = useRef<(() => void) | undefined>(undefined);
   const landingCompensation = useRef<(() => void) | undefined>(undefined);
 
   // Before the commit attaches refs, where the windows measure their cards.
@@ -173,7 +156,7 @@ export function useHeldCardPosition(
 
     const releaseCompensation = landingCompensation.current ?? ignoreRelease;
     landingCompensation.current = undefined;
-    hold.current?.release();
+    hold.current?.();
     hold.current = undefined;
     const held = anchor.current;
     anchor.current = undefined;
@@ -188,7 +171,7 @@ export function useHeldCardPosition(
 
   useEffect(
     () => () => {
-      hold.current?.release();
+      hold.current?.();
       hold.current = undefined;
       landingCompensation.current?.();
       landingCompensation.current = undefined;

@@ -15,15 +15,10 @@ import {
 } from "./context-sources";
 import { nameProviderKeyVariable } from "./generator-settings";
 import {
-  DEFAULT_INSTANCE_POLICY,
   parseInstancePolicyRoot,
   type LoadedInstancePolicy,
 } from "./instancePolicy";
-import {
-  loadGeneratorConfig,
-  parseGeneratorConfigRoot,
-  type LoadedGeneratorConfig,
-} from "./loader";
+import { parseGeneratorConfigRoot, type LoadedGeneratorConfig } from "./loader";
 import { readConfigRoot, type ConfigRoot } from "./readRoot";
 
 /** The whole Instance config one process read, and which of its keys the file sets. */
@@ -150,6 +145,7 @@ export interface FoundContextSources {
   readonly jira?: JiraContextSource;
 }
 
+const NO_CONFIG_FILE = { ok: true, value: null } as const;
 const EXTENSION_KEY_PREFIX = "x-";
 const ENTRY_NAME_FIELDS: readonly string[] = ["type", "kind"];
 const MAX_KEY_DEPTH = 3;
@@ -162,11 +158,7 @@ const MAX_KEY_DEPTH = 3;
 export function loadInstanceConfig(
   source: string | null,
 ): Result<LoadedInstanceConfig, ConfigError> {
-  if (source === null) {
-    return loadZeroConfig();
-  }
-
-  const root = readConfigRoot(source);
+  const root = source === null ? NO_CONFIG_FILE : readConfigRoot(source);
   if (!root.ok) {
     return root;
   }
@@ -248,21 +240,6 @@ function toCredentialVariable(name: string | undefined): CredentialVariable {
 
 function nameVariable(candidate: string): CredentialVariable {
   return ENV_VAR_NAME.test(candidate) ? { name: candidate } : {};
-}
-
-function loadZeroConfig(): Result<LoadedInstanceConfig, ConfigError> {
-  const config = loadGeneratorConfig({});
-  if (!config.ok) {
-    return config;
-  }
-  const policy: LoadedInstancePolicy = {
-    ...DEFAULT_INSTANCE_POLICY,
-    source: null,
-  };
-  return {
-    ok: true,
-    value: { policy, config: config.value, fileKeys: new Set() },
-  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

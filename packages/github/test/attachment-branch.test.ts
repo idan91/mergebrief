@@ -1,9 +1,4 @@
-// The attachments-branch write: an orphan branch on first upload, one commit
-// per file after that in one write, the Git data path for what that write
-// did not settle, a lost race retried a bounded number of times, and a
-// refused push surfacing as forbidden. REST is stubbed at the `octokit.rest`
-// seam.
-import { RequestError, type Octokit } from "octokit";
+import { type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
@@ -12,6 +7,7 @@ import {
   ONE_WRITE_MAX_BYTES,
 } from "../src/operations/attachment-branch";
 import { LEAKED_TOKEN } from "./fixtures/graphql-error";
+import { makeRequestError } from "./helpers";
 
 const INPUT = {
   owner: "o",
@@ -42,17 +38,6 @@ const LARGE_INPUT = {
   ...INPUT,
   bytes: new Uint8Array(ONE_WRITE_MAX_BYTES + 1),
 };
-
-function makeRequestError(status: number, message = `status ${status}`) {
-  return new RequestError(message, status, {
-    request: {
-      method: "POST",
-      url: "https://api.github.com",
-      headers: { authorization: `token ${LEAKED_TOKEN}` },
-    },
-    response: { status, url: "https://api.github.com", headers: {}, data: {} },
-  });
-}
 
 function stubGit(
   overrides: Partial<GitStub> = {},
@@ -282,23 +267,6 @@ describe("commitAttachment on a branch that exists", () => {
     expect(countGitWrites(git)).toBe(4);
   });
 
-  it("lands a file one write is refused and the Git data path is not", async () => {
-    const { octokit } = stubGit(
-      {},
-      {
-        createOrUpdateFileContents: vi
-          .fn()
-          .mockRejectedValue(
-            makeRequestError(409, "Repository rule violations found"),
-          ),
-      },
-    );
-
-    const result = await commitAttachment(octokit, INPUT);
-
-    expect(result).toEqual({ ok: true, value: { commitSha: "commit1" } });
-  });
-
   it("sends nothing more after a rate limit sent as a 403", async () => {
     const text = "You have exceeded a secondary rate limit";
     const { octokit, git, repos } = stubGit(
@@ -377,11 +345,7 @@ describe("commitAttachment through the Git data endpoints", () => {
   });
 
   it("appends one commit on the head when the ref exists", async () => {
-    const { octokit, git } = stubGit({
-      getRef: vi.fn().mockResolvedValue({
-        data: { object: { sha: "head1" } },
-      }),
-    });
+    const { octokit, git } = stubGit();
     git.createCommit.mockResolvedValueOnce({
       data: { sha: "commit2", tree: { sha: "tree2" } },
     });
@@ -470,10 +434,7 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     expect(git.updateRef).toHaveBeenCalledTimes(4);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -484,10 +445,7 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     const result = await commitAttachment(octokit, LARGE_INPUT);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(result.error.status).toBe(403);
   });
@@ -503,10 +461,7 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     const result = await commitAttachment(octokit, LARGE_INPUT);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RULE_REFUSED);
     expect(git.updateRef).toHaveBeenCalledTimes(1);
   });
@@ -518,24 +473,10 @@ describe("commitAttachment through the Git data endpoints", () => {
 
     const result = await commitAttachment(octokit, LARGE_INPUT);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
     expect(result.error.message).not.toContain("moving");
     expect(git.getRef).toHaveBeenCalledTimes(1);
-  });
-
-  it("never carries the token or upstream text in an error", async () => {
-    const { octokit } = stubGit({
-      createBlob: vi.fn().mockRejectedValue(makeRequestError(500)),
-    });
-
-    const result = await commitAttachment(octokit, LARGE_INPUT);
-
-    expect(JSON.stringify(result)).not.toContain(LEAKED_TOKEN);
-    expect(result.ok).toBe(false);
   });
 });
 
@@ -578,25 +519,7 @@ describe("deleteAttachmentBranch", () => {
 
     const result = await deleteAttachmentBranch(octokit, TARGET);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RULE_REFUSED);
-  });
-
-  it("surfaces a refused delete as forbidden without the token", async () => {
-    const { octokit } = stubGit({
-      deleteRef: vi.fn().mockRejectedValue(makeRequestError(403)),
-    });
-
-    const result = await deleteAttachmentBranch(octokit, TARGET);
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-    expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
   });
 });

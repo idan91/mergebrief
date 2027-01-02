@@ -64,10 +64,6 @@ function showFile(
 
   const text = patches.map((patch) => patch.text).join("");
   const bytes = room.measure(text);
-  if (!Number.isSafeInteger(bytes)) {
-    return { ok: false, error: PacketFailures.UNMEASURABLE };
-  }
-
   const rows = text.split("\n").length - 1;
   const cuts = patches.flatMap(({ masked }) => masked ?? []);
   const named = room.lists.measureFiles(cuts);

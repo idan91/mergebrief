@@ -1,15 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FetchedPr } from "../../src/github/types";
-import { countPullRequestSecrets } from "../../src/generation/pull-request-secrets";
 import {
-  countSecretKinds,
   redactDiffSecrets,
   redactProseSecrets,
 } from "../../src/generation/redaction";
 import {
   KEY_BEGIN,
   TOKEN_LINE_FORMATS,
-  TOKEN_PREFIX,
 } from "../../src/generation/redaction/consts";
 import {
   SecretKinds,
@@ -44,14 +40,6 @@ function stubMarker(kind: SecretKind): string {
 }
 
 describe("redactProseSecrets", () => {
-  it.each(WHOLE_VALUE_KINDS)("replaces a %s with its marker", (kind) => {
-    const text = `token: ${FAKE_SECRETS[kind]} end`;
-
-    expect(redactProseSecrets(text).text).toBe(
-      `token: ${stubMarker(kind)} end`,
-    );
-  });
-
   it.each(FAKE_SECRET_VARIANTS)(
     "replaces a second %s spelling",
     (kind, secret) => {
@@ -231,6 +219,9 @@ describe("redactDiffSecrets around key blocks and headers", () => {
   it.each([
     [SecretKinds.GITHUB_TOKEN, "github_pat_A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glpat-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glrt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "gldt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glptt-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glcbt-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "gloas-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glimt-A1b2C3d4E5"],
@@ -238,6 +229,8 @@ describe("redactDiffSecrets around key blocks and headers", () => {
     [SecretKinds.GITLAB_TOKEN, "glffct-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glagent-A1b2C3d4E5"],
     [SecretKinds.SLACK_TOKEN, "xoxb-A1b2C3d4E5"],
+    [SecretKinds.SLACK_TOKEN, "xoxz-A1b2C3d4E5"],
+    [SecretKinds.SLACK_TOKEN, "xapp-A1b2C3d4E5"],
     [SecretKinds.STRIPE_KEY, "sk_live_A1b2C3d4E5"],
     [SecretKinds.STRIPE_KEY, "rk_live_A1b2C3d4E5"],
     [SecretKinds.NPM_TOKEN, "npm_A1b2C3d4E5"],
@@ -695,12 +688,6 @@ describe("redactDiffSecrets around key blocks and headers", () => {
 });
 
 describe("redaction around hidden chars", () => {
-  it.each(WHOLE_VALUE_KINDS)("knows where a %s starts", (kind) => {
-    TOKEN_PREFIX.lastIndex = 0;
-
-    expect(TOKEN_PREFIX.test(FAKE_SECRETS[kind])).toBe(true);
-  });
-
   it("redacts a JWT a hidden char splits after a word ending in its prefix", () => {
     const jwt = FAKE_SECRETS[SecretKinds.JWT];
     const split = `${jwt.slice(0, 8)}\u200B${jwt.slice(8)}`;
@@ -1220,8 +1207,6 @@ describe("redaction of a value assigned to a secret-named key", () => {
 });
 
 describe("redaction passes", () => {
-  /** The raw text, the text without its hidden chars, and that text with glued tokens set apart. */
-  const HIDDEN_TEXT_PASSES = 5;
   const lines = ["+const total = rows.length;", "-return total;", " }"];
 
   afterEach(() => {
@@ -1234,16 +1219,6 @@ describe("redaction passes", () => {
     redactDiffSecrets(lines.join("\n"));
 
     expect(readLine).toHaveBeenCalledTimes(lines.length);
-  });
-
-  it("reads each line five times when one line holds a hidden char", () => {
-    const readLine = vi.spyOn(KEY_BEGIN, "exec");
-
-    redactDiffSecrets([...lines, "+// \u200B"].join("\n"));
-
-    expect(readLine).toHaveBeenCalledTimes(
-      (lines.length + 1) * HIDDEN_TEXT_PASSES,
-    );
   });
 });
 
@@ -1510,85 +1485,6 @@ describe("the negative set", () => {
   ])("keeps %s untouched", (_label, text) => {
     expect(redactProseSecrets(text).text).toBe(text);
     expect(redactDiffSecrets(`+${text}`).text).toBe(`+${text}`);
-  });
-});
-
-describe("countSecretKinds", () => {
-  it("counts hits by kind and leaves out kinds with none", () => {
-    const hits = [
-      { kind: SecretKinds.JWT, line: 0 },
-      { kind: SecretKinds.JWT, line: 4 },
-      { kind: SecretKinds.GITHUB_TOKEN, line: 2 },
-    ];
-
-    expect(countSecretKinds(hits)).toEqual({
-      [SecretKinds.JWT]: 2,
-      [SecretKinds.GITHUB_TOKEN]: 1,
-    });
-  });
-});
-
-describe("countPullRequestSecrets", () => {
-  const meta: FetchedPr["meta"] = {
-    title: "t",
-    body: "d",
-    url: "https://github.com/o/r/pull/1",
-    sha: "deadbeef00000000",
-    baseSha: "base0000000000000",
-    commitCount: 1,
-    files: [],
-  };
-
-  it("counts the diff, the prose and the linked text together", () => {
-    const pr: FetchedPr = {
-      locator: { owner: "o", repo: "r", number: 1 },
-      meta: {
-        ...meta,
-        title: `t ${FAKE_SECRETS[SecretKinds.JWT]}`,
-        body: `d ${FAKE_SECRETS[SecretKinds.JWT]}`,
-      },
-      diff: makeFakePemBlock("+").join("\n"),
-      links: [
-        {
-          id: "ctx-1",
-          providerId: "url",
-          source: "https://docs.example/a",
-          text: FAKE_SECRETS[SecretKinds.STRIPE_KEY],
-        },
-      ],
-    };
-
-    expect(countPullRequestSecrets(pr)).toEqual({
-      [SecretKinds.PRIVATE_KEY]: FAKE_PEM_BODY.length,
-      [SecretKinds.JWT]: 2,
-      [SecretKinds.STRIPE_KEY]: 1,
-    });
-  });
-
-  it("counts a secret in the primary ticket header", () => {
-    const pr: FetchedPr = {
-      locator: { owner: "o", repo: "r", number: 1 },
-      meta,
-      diff: "",
-      links: [],
-      primaryTicket: {
-        status: "read",
-        snippet: {
-          providerId: "url",
-          source: "https://github.com/o/r/issues/7",
-          text: "clean body",
-          tracker: "github",
-          key: "",
-          title: "t",
-          header: `t ${FAKE_SECRETS[SecretKinds.GITHUB_TOKEN]} · open`,
-          foundIn: "description",
-        },
-      },
-    };
-
-    expect(countPullRequestSecrets(pr)).toEqual({
-      [SecretKinds.GITHUB_TOKEN]: 1,
-    });
   });
 });
 

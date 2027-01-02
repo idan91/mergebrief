@@ -1,7 +1,3 @@
-/**
- * Folder barrel for the ContextSource boundary: the query, the snippet, the
- * provider port, the fan-out, and the built-in providers.
- */
 export type {
   ContextProvider,
   ContextQuery,

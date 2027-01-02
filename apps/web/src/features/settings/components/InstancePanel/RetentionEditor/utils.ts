@@ -47,8 +47,7 @@ export function parseRetentionDraft(
     return { ok: true, value: null };
   }
   const days = WHOLE_NUMBER.test(draft) ? Number(draft) : Number.NaN;
-  const inWindow = days >= spec.floorDays && days <= spec.ceilingDays;
-  const valid = Number.isSafeInteger(days) && inWindow;
+  const valid = days >= spec.floorDays && days <= spec.ceilingDays;
   return valid ? { ok: true, value: days } : { ok: false };
 }
 
@@ -83,7 +82,6 @@ export function describeRetention(t: TFunction, days: RetentionDays): string {
     : t("instance.retention.days", { count: days });
 }
 
-/** Whether the typed text is the phrase, ignoring case and runs of spaces. */
 export function matchesConfirmation(typed: string, phrase: string): boolean {
   const normalise = (text: string) =>
     text.trim().replace(SPACES, " ").toLocaleLowerCase();

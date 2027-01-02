@@ -14,11 +14,6 @@
   background: var(--color-surface-3);
   box-shadow: var(--shadow-float);
   color: var(--color-text-1);
-  white-space: normal;
-  font-family: var(--font-sans);
-
-  // The pointer may travel into the callout — to copy text today, to
-  // interact tomorrow (safePolygon keeps it open on the way in).
   user-select: text;
 }
 

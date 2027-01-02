@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { truncateToCodeUnits } from "../../src/context/utils";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createPatternFinder,
+  truncateToCodeUnits,
+} from "../../src/context/utils";
 
 const EMOJI = "\u{1F600}";
 
@@ -27,5 +30,18 @@ describe("truncateToCodeUnits", () => {
   it("returns nothing for a cap of zero or less", () => {
     expect(truncateToCodeUnits("abc", 0)).toBe("");
     expect(truncateToCodeUnits("abc", -2)).toBe("");
+  });
+});
+
+describe("createPatternFinder", () => {
+  it("searches once per hit and once for the final miss", () => {
+    const pattern = /X/g;
+    const search = vi.spyOn(pattern, "exec");
+    const find = createPatternFinder(pattern, "..X..X..");
+
+    const found = Array.from({ length: 8 }, (_unused, from) => find(from));
+
+    expect(found).toEqual([2, 2, 2, 5, 5, 5, -1, -1]);
+    expect(search).toHaveBeenCalledTimes(3);
   });
 });

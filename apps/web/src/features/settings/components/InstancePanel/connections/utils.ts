@@ -64,7 +64,6 @@ const CLOCK_TIME: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
-/** The rows one type holds, in the read's order. */
 export function listTypeRows(
   connections: readonly ConnectionEntry[],
   type: ConnectionType,
@@ -178,6 +177,28 @@ function sayReplaced(
   });
 }
 
+function sayCheckingNew(
+  t: TFunction,
+  live: ConnectionEntry,
+  { name, copy }: ReadingContext,
+): string {
+  const { lastFour } = live;
+  return lastFour === ""
+    ? t(copy.checkingNewNoFour, { name })
+    : t(copy.checkingNew, { name, lastFour });
+}
+
+function sayNewRefused(
+  t: TFunction,
+  live: ConnectionEntry,
+  { name, copy }: ReadingContext,
+): string {
+  const { lastFour } = live;
+  return lastFour === ""
+    ? t(copy.newRefusedNoFour, { name })
+    : t(copy.newRefused, { name, lastFour });
+}
+
 function sayRefusal(
   t: TFunction,
   row: ConnectionEntry,
@@ -240,10 +261,7 @@ function sayConnectedDetail(
   context: ReadingContext,
 ): string {
   if (findState(rows, ConnectionStates.REJECTED) !== undefined) {
-    return t(context.copy.newRefused, {
-      name: context.name,
-      lastFour: live.lastFour,
-    });
+    return sayNewRefused(t, live, context);
   }
   const retainedDeletionMs = findLatestDeletionMs(rows, context.nowMs);
   if (retainedDeletionMs !== undefined) {
@@ -273,7 +291,6 @@ function sayNotConnectedDetail(
   return t(context.purposeKey);
 }
 
-/** The second line under a status's badge. */
 function sayStatusDetail(
   t: TFunction,
   rows: readonly ConnectionEntry[],
@@ -286,7 +303,7 @@ function sayStatusDetail(
   if (status === ConnectionStatuses.CHECKING) {
     return live === undefined
       ? t(copy.checking, { name })
-      : t(copy.checkingNew, { name, lastFour: live.lastFour });
+      : sayCheckingNew(t, live, context);
   }
   if (status === ConnectionStatuses.FAILING && live !== undefined) {
     return sayRefusedDetail(t, live, context);
@@ -346,7 +363,6 @@ export function buildTrackerServiceRow(
   };
 }
 
-/** One service's row from the rows its type holds. */
 export function readService(
   t: TFunction,
   rows: readonly ConnectionEntry[],

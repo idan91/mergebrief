@@ -57,7 +57,6 @@ describe("SegmentedControl", () => {
   });
 
   it("refuses an unavailable option and leaves the selection alone", () => {
-    // The guard is the ONLY thing stopping selection now.
     const { onChange } = renderControl([
       OPTIONS[0]!,
       {
@@ -119,6 +118,30 @@ describe("SegmentedControl", () => {
     expect(wrapper?.getAttribute("data-tip-open")).toBeNull();
     fireEvent.focus(unavailable);
     expect(wrapper?.getAttribute("data-tip-open")).toBe("true");
+  });
+
+  it("dismisses a hovered reason with Escape from anywhere", () => {
+    renderControl([
+      OPTIONS[0]!,
+      {
+        value: "changes",
+        label: "Changes Only",
+        unavailableReason: "Needs a baseline",
+      },
+    ]);
+    const wrapper = screen.getByRole("radio", {
+      name: "Changes Only",
+    }).parentElement!;
+    fireEvent.mouseEnter(wrapper);
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(wrapper.getAttribute("data-tip-dismissed")).toBe("true");
+
+    fireEvent.pointerLeave(wrapper);
+    fireEvent.mouseLeave(wrapper);
+    fireEvent.mouseEnter(wrapper);
+    expect(wrapper.getAttribute("data-tip-open")).toBe("true");
+    expect(wrapper.getAttribute("data-tip-dismissed")).toBeNull();
   });
 
   it("opens the reason from the mouse events a touch tap sends", () => {

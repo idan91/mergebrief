@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
+import { useLatestRef } from "@web/hooks/useLatestRef";
 import { readStepOffset } from "./utils";
 
 /**
@@ -10,11 +11,7 @@ export function useLightboxKeys(
   open: boolean,
   onStep: (offset: number) => void,
 ): void {
-  const latestStep = useRef(onStep);
-
-  useEffect(() => {
-    latestStep.current = onStep;
-  });
+  const latestStep = useLatestRef(onStep);
 
   useEffect(() => {
     if (!open) {
@@ -33,5 +30,5 @@ export function useLightboxKeys(
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [latestStep, open]);
 }

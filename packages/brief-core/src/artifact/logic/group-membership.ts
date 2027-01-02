@@ -4,7 +4,6 @@ import {
   type ArtifactIssue,
   type ArtifactIssueCode,
   type GroupMembership,
-  type SharedGroupIdIssues,
   type StoredChunkRead,
 } from "../types";
 
@@ -32,7 +31,7 @@ export function reportSharedGroupIds(
   groups: readonly Pick<ChangeGroup, "id">[],
   listPath: string,
   code: ArtifactIssueCode,
-): SharedGroupIdIssues {
+): ArtifactIssue[] {
   const seenIds = new Set<string>();
 
   return groups.flatMap((group, position): ArtifactIssue[] => {
@@ -56,7 +55,6 @@ export function splitGroupMembership(
 ): GroupMembership {
   const groupIds = new Set(changeGroups.map((group) => group.id));
   const membership: GroupMembership = {
-    changeGroups,
     chunks: [],
     orphans: [],
     issues: reportSharedGroupIds(changeGroups, GROUPS_PATH, SHARED_GROUP_ID),

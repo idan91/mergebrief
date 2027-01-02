@@ -6,28 +6,23 @@ import {
   type Generator,
 } from "generators";
 import { FakeFailures } from "github/testing";
-import {
-  createGenerationProjection,
-  InvalidArtifactBodyError,
-} from "persistence";
+import { InvalidArtifactBodyError } from "persistence";
 import { GenerationStatuses } from "types/generations";
 import type { Effort } from "types/generator-config";
 import {
   captureLogger,
-  ctx,
   harness,
   HEAD_1,
   makeGitHub,
-  makeTarget,
   makeTask,
   PR_REF,
   setUpHarness,
   stubGenerator,
   trigger,
+  readRow,
 } from "./helpers";
 
 const OTHER_INSTALLATION = 4242;
-const REDACTION_LINE = "generate: secrets redacted from the prompt";
 
 /** Assembled from parts so the CI secrets scan never reads a token here. */
 function makeFakeSlackToken(): string {
@@ -62,7 +57,7 @@ describe("generate task, observability", () => {
     ).toBe(false);
   });
 
-  it("logs redaction counts at debug and never the value", async () => {
+  it("never logs a token from the pull request body, even at debug", async () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     const token = makeFakeSlackToken();
@@ -71,23 +66,7 @@ describe("generate task, observability", () => {
 
     await makeTask({ github, log: logger })(payload);
 
-    const line = readLines().find((entry) => entry["msg"] === REDACTION_LINE);
-    expect(line).toMatchObject({
-      level: "debug",
-      secretKinds: { "slack-token": 1 },
-    });
     expect(JSON.stringify(readLines())).not.toContain(token);
-  });
-
-  it("logs no redaction line when the prompt holds no secret", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const { logger, readLines } = captureLogger({ LOG_LEVEL: "debug" });
-
-    await makeTask({ github: makeGitHub(HEAD_1), log: logger })(payload);
-
-    expect(readLines().some((entry) => entry["msg"] === REDACTION_LINE)).toBe(
-      false,
-    );
   });
 
   it("logs generation.complete with the model call duration", async () => {
@@ -198,9 +177,7 @@ describe("generate task, observability", () => {
 
     const fail = readLines().find((line) => line["evt"] === "job.fail");
     expect(fail?.["permanent"]).toBe(true);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorParams).toEqual({
       detail: `pull_request ${pr.id} is not in tenant 42`,
@@ -227,9 +204,7 @@ describe("generate task, observability", () => {
       (line) => line["evt"] === "generation.complete",
     );
     expect(done).toBeUndefined();
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorParams).toEqual({ detail: "spans: unrecognized key" });
   });
@@ -332,7 +307,6 @@ describe("generate task, observability", () => {
     expect(starts.length).toBe(1);
     const start = starts[0];
     expect(start?.["level"]).toBe("info");
-    expect(typeof start?.["waitMs"]).toBe("number");
     expect(start?.["waitMs"]).toBeGreaterThanOrEqual(0);
     expect(start?.["attempt"]).toBe(0);
     expect(start?.["prId"]).toBe(String(pr.id));

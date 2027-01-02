@@ -43,8 +43,6 @@ export function ReceiptView({
   backToVerdict,
 }: ReceiptViewProps) {
   const { t } = useTranslation();
-  // Only this view mounts the receipt, so walking every comment and flag no
-  // longer needs a guard against the parent's per-keystroke re-render.
   const rawLines = listReceiptLines(receipt);
   return (
     <>

@@ -282,21 +282,6 @@ function buildNarrative(scale: Scale, chunks: ChunkSpec[]) {
   };
 }
 
-function buildComments(chunks: ChunkSpec[]) {
-  return chunks.slice(0, 3).map((chunk, index) => ({
-    id: String(2001 + index),
-    file: chunk.file,
-    startLine: null,
-    line: chunk.addedRanges[0]?.start ?? 1,
-    originalStartLine: null,
-    originalLine: chunk.addedRanges[0]?.start ?? 1,
-    author: "fixture-reviewer",
-    body: `Synthetic review comment ${String(index + 1)} for the perf fixture.`,
-    inReplyToId: null,
-    outdated: false,
-  }));
-}
-
 function assertOk<T>(
   result: { ok: true; value: T } | { ok: false; error: string },
   what: string,
@@ -355,10 +340,8 @@ async function main(): Promise<void> {
   await Promise.all([
     write(`${PERF_FIXTURE_REV1_ID}.brief.json`, rev1),
     write(`${PERF_FIXTURE_REV1_ID}.diffs.json`, diffs),
-    write(`${PERF_FIXTURE_REV1_ID}.comments.json`, buildComments(chunks)),
     write(`${PERF_FIXTURE_REV2_ID}.brief.json`, rev2),
     write(`${PERF_FIXTURE_REV2_ID}.diffs.json`, diffs),
-    write(`${PERF_FIXTURE_REV2_ID}.comments.json`, buildComments(chunks)),
     write(`${PERF_COMPARISON_ID}.comparison.json`, comparison),
     write(`${PERF_FIXTURE_REV2_ID}.revision-narrative.json`, narrative),
   ]);

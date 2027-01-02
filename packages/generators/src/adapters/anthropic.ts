@@ -2,7 +2,6 @@ import { DEFAULT_ANTHROPIC_MODEL } from "../config/generator-config";
 import Anthropic, {
   AnthropicError,
   APIConnectionError,
-  RetryableError,
   type ClientOptions,
 } from "@anthropic-ai/sdk";
 import type { Effort } from "types/generator-config";
@@ -18,7 +17,6 @@ import {
   schemaFeedbackMessage,
   type RunWithSchemaFloorArgs,
 } from "../validation/enforceSchema";
-import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type { Generation } from "../contract/generation";
 import { DEFAULT_ANTHROPIC_BASE_URL } from "../config/consts";
 import {
@@ -27,6 +25,7 @@ import {
   type ResendOptions,
 } from "./provider-overload";
 import {
+  buildWireSchema,
   CLAUDE_OUTPUT_MAX_TOKENS,
   NO_REDIRECT_FETCH_OPTIONS,
   readClaudeOutputCeiling,
@@ -42,7 +41,6 @@ import {
 
 // Keep the real SDK assignable while tests fake this narrow slice with satisfies.
 
-/** The response fields the adapter reads off a finished stream. */
 export interface AnthropicStreamResponse {
   stop_reason: string | null;
   usage: {
@@ -54,7 +52,6 @@ export interface AnthropicStreamResponse {
   content: { type: string }[];
 }
 
-/** The stream-handle surface the adapter drives. */
 export interface AnthropicStreamHandle {
   on(
     event: "streamEvent",
@@ -63,7 +60,6 @@ export interface AnthropicStreamHandle {
   finalMessage(): Promise<AnthropicStreamResponse>;
 }
 
-/** The client surface the adapter needs, `Anthropic` satisfies it as-is. */
 export interface AnthropicStreamingClient {
   messages: {
     stream(
@@ -73,12 +69,6 @@ export interface AnthropicStreamingClient {
   };
 }
 
-/**
- * Cache the stable system prefix and stream to avoid the SDK's adaptive-thinking timeout guard.
- * Send schema without an SDK parse callback: eager parsing would bypass salvage/retry/dump.
- * Convert residual JSON parsing rejections into floor-visible attempts.
- * The shared schema floor owns validation regardless of native structured-output enforcement.
- */
 const CUT_STOP_REASON: Anthropic.StopReason = "max_tokens";
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
@@ -192,22 +182,10 @@ export class AnthropicGenerator implements Generator {
 
     // Built once per generate(): an unrepresentable schema is a programmer/
     // config error (taxonomy kind config), not a generation failure.
-    let wireSchema: Record<string, unknown>;
-    try {
-      wireSchema = enumPreservingJsonSchema(req.schema);
-    } catch (error) {
-      throw new GeneratorError(
-        GeneratorErrorKinds.CONFIG,
-        `schema for ${req.label} is not representable as a strict JSON schema: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`,
-        { cause: error },
-      );
-    }
+    const wireSchema = buildWireSchema(req);
 
     const floor: RunWithSchemaFloorArgs<S> = {
-      schema: req.schema,
-      label: req.label,
+      ...req,
       failureDir: this.failureDir,
       log,
       attempt: async (feedback) => {
@@ -222,7 +200,7 @@ export class AnthropicGenerator implements Generator {
             ]
           : baseMessages;
 
-        const outcome = await sendRequest(req, () =>
+        const response = await sendRequest(req, () =>
           rideOutOverload(
             (resend) => this.request(req, wireSchema, messages, log, resend),
             { waits: this.overloadWaits, signal: req.signal, log },
@@ -232,17 +210,6 @@ export class AnthropicGenerator implements Generator {
             throw classifySdkError(error);
           }),
         );
-        if ("sdkParseFailure" in outcome) {
-          // The SDK's eager JSON.parse rejected (non-JSON output): hand the
-          // delta-accumulated raw to the pipeline as a failed attempt so
-          // salvage/retry/dump still run, unless the stream stopped at the cap.
-          if (outcome.stopReason === CUT_STOP_REASON) {
-            return { raw: outcome.raw, cut: true };
-          }
-          return { raw: outcome.raw, invalidReason: outcome.sdkParseFailure };
-        }
-
-        const response = outcome.response;
         if (response.stop_reason === CUT_STOP_REASON) {
           return { raw: textContent(response), cut: true };
         }
@@ -267,49 +234,29 @@ export class AnthropicGenerator implements Generator {
       },
     };
 
-    if (req.salvageFields) {
-      floor.salvageFields = req.salvageFields;
-    }
-    if (req.onWarning) {
-      floor.onWarning = req.onWarning;
-    }
-    if (req.redact) {
-      floor.redact = req.redact;
-    }
-    if (req.screenAttempt) {
-      floor.screenAttempt = req.screenAttempt;
-    }
-
     return runWithSchemaFloor(floor);
   }
 
-  /** One streamed request with live progress + heartbeat logging. */
   private async request<S extends z.ZodType>(
     req: GenerateRequest<S>,
     wireSchema: Record<string, unknown>,
     messages: Anthropic.MessageParam[],
     log: Logger,
     resend: ResendOptions,
-  ): Promise<
-    | { response: AnthropicStreamResponse }
-    | {
-        sdkParseFailure: string;
-        raw: string;
-        stopReason: Anthropic.StopReason | undefined;
-      }
-  > {
+  ): Promise<AnthropicStreamResponse> {
     // The request options' `signal` aborts the HTTP stream itself, the SDK
     // rejects with APIUserAbortError and no further output tokens are billed.
     const requestedOutputTokens =
       req.maxOutputTokens ?? CLAUDE_OUTPUT_MAX_TOKENS;
     const ceiling = readClaudeOutputCeiling(this.model);
+    // Streaming avoids the SDK's timeout guard on long thinking requests.
     const stream = this.client.messages.stream(
       {
         model: this.model,
         max_tokens: Math.min(requestedOutputTokens, ceiling),
         thinking: { type: "adaptive" },
         output_config: {
-          // Schema only, never a client parse callback (see class docs).
+          // Schema only, never a client parse callback: parsing in the SDK would throw past the floor.
           format: { type: "json_schema", schema: wireSchema },
           effort: req.effort,
         },
@@ -326,42 +273,15 @@ export class AnthropicGenerator implements Generator {
     );
 
     // Live progress: phase + elapsed + output size. A heartbeat covers the long
-    // silent stretches (e.g. extended thinking) where no deltas arrive. The
-    // accumulated text doubles as the raw output when the SDK's eager parse
-    // rejects the final message before we can read it.
+    // silent stretches (e.g. extended thinking) where no deltas arrive.
     const start = Date.now();
     const elapsed = (): string =>
       `${((Date.now() - start) / 1000).toFixed(0)}s`;
     let phase: "thinking" | "writing" = "thinking";
     let collected = "";
-    let stopReason: Anthropic.StopReason | undefined;
-    // Usage accumulated from stream events: the fallback source when the
-    // SDK's eager parse rejects finalMessage(), the truncated attempt is
-    // the EXPENSIVE one, and its spend must not vanish from onUsage sums.
-    // Boxed because closure writes don't survive TS's flow narrowing.
-    const streamUsage: {
-      current: {
-        input: number;
-        output: number;
-        cacheRead: number;
-        cacheWrite: number;
-      } | null;
-    } = { current: null };
     stream.on("streamEvent", (event) => {
       if (event.type === "message_start") {
         req.onResponseStart?.();
-        streamUsage.current = {
-          input: event.message.usage.input_tokens,
-          output: event.message.usage.output_tokens,
-          cacheRead: event.message.usage.cache_read_input_tokens ?? 0,
-          cacheWrite: event.message.usage.cache_creation_input_tokens ?? 0,
-        };
-      } else if (event.type === "message_delta") {
-        stopReason = event.delta.stop_reason ?? undefined;
-        // Cumulative per the API: overwrite, never add.
-        if (streamUsage.current) {
-          streamUsage.current.output = event.usage.output_tokens;
-        }
       } else if (
         event.type === "content_block_start" &&
         event.content_block.type === "text"
@@ -384,24 +304,6 @@ export class AnthropicGenerator implements Generator {
     let response: AnthropicStreamResponse;
     try {
       response = await stream.finalMessage();
-    } catch (error) {
-      if (
-        error instanceof AnthropicError &&
-        error.message.startsWith("Failed to parse structured output")
-      ) {
-        // The stream completed and was billed, the rejection is the SDK's
-        // parse, not the request. Report what the events carried.
-        if (streamUsage.current) {
-          req.onUsage?.({
-            inputTokens: streamUsage.current.input,
-            outputTokens: streamUsage.current.output,
-            cacheReadTokens: streamUsage.current.cacheRead,
-            cacheWriteTokens: streamUsage.current.cacheWrite,
-          });
-        }
-        return { sdkParseFailure: error.message, raw: collected, stopReason };
-      }
-      throw error;
     } finally {
       clearInterval(heartbeat);
     }
@@ -417,7 +319,7 @@ export class AnthropicGenerator implements Generator {
       cacheReadTokens: usage.cache_read_input_tokens ?? 0,
       cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
     });
-    return { response };
+    return response;
   }
 }
 
@@ -433,9 +335,8 @@ export function classifySdkError(error: unknown): unknown {
       { cause: sanitizeProviderCause(error) },
     );
   }
-  // Statusless-but-retryable SDK failures (connection errors, middleware
-  // RetryableError surfacing after retry exhaustion) are provider-transient.
-  if (error instanceof APIConnectionError || error instanceof RetryableError) {
+  // A connection error carries no status; it is provider-transient.
+  if (error instanceof APIConnectionError) {
     return new GeneratorError(
       GeneratorErrorKinds.PROVIDER_TRANSIENT,
       redactProviderMessage(error.message),
@@ -515,7 +416,6 @@ function wrapStatuslessSdkError(error: unknown): unknown {
   return error;
 }
 
-/** The response's text content, the raw (possibly invalid) structured output. */
 function textContent(response: { content: { type: string }[] }): string {
   return response.content
     .filter(

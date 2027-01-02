@@ -2,10 +2,8 @@ import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
 
 import type { BriefRouteState } from "../../utils/briefRouteState";
-import type {
-  DbTimelinePoint,
-  DbTimelineSelection,
-} from "../../utils/dbTimeline";
+import type { RevisionSummary } from "../../types";
+import type { DbTimelineSelection } from "../../utils/dbTimeline";
 import type { BriefHandOff, WaitingRouteState } from "./types";
 import {
   buildRevisionSpansKey,
@@ -17,19 +15,25 @@ import {
   parseRevisionSpansKey,
   readPinnedRev,
   selectBriefHandOff,
-  shouldPinRev,
 } from "./utils";
 
 function makePoint(
   headIndex: number,
   headSha: string,
   baseSha = "base-1",
-): DbTimelinePoint {
-  return { headIndex, headSha, baseSha, comparisons: {} };
+): RevisionSummary {
+  return {
+    headIndex,
+    headSha,
+    baseSha,
+    createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
+    comparisons: {},
+  };
 }
 
 function makeTimeline(
-  points: readonly DbTimelinePoint[],
+  points: readonly RevisionSummary[],
   selectedIndex: number,
   degraded = false,
 ): DbTimelineSelection {
@@ -125,17 +129,6 @@ describe("readPinnedRev", () => {
       undefined,
     );
     expect(readPinnedRev(undefined)).toBeUndefined();
-  });
-});
-
-describe("shouldPinRev", () => {
-  it("writes when the rev differs or a legacy span key remains", () => {
-    expect(shouldPinRev({ rev: 2 }, 2)).toBe(false);
-    expect(shouldPinRev({}, 2)).toBe(true);
-    expect(shouldPinRev({ rev: 1 }, 2)).toBe(true);
-    expect(shouldPinRev({ rev: 2, head: "head-2" }, 2)).toBe(true);
-    expect(shouldPinRev({ rev: 2, base: "base-1" }, 2)).toBe(true);
-    expect(shouldPinRev({ head: "head-2" }, undefined)).toBe(false);
   });
 });
 

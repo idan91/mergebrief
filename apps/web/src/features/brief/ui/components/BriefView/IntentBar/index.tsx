@@ -13,7 +13,6 @@ import { Chip } from "@web/components/Chip";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import {
   CLAMP_THRESHOLD,
   CLAMP_VISIBLE,
@@ -167,7 +166,6 @@ function IntentBucket({
   );
 }
 
-/** One frozen default so the prop keeps its identity across renders. */
 const NO_GROUP_TITLES: Readonly<Record<string, string>> = {};
 
 /**
@@ -182,8 +180,6 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
 
-    // Stable handle: `setOpen` is referentially fixed, so the empty dep
-    // array keeps the ref identity constant across renders.
     useImperativeHandle(ref, () => ({ expand: () => setOpen(true) }), []);
 
     const { specificity, scopeNote, primaryTicket, alignment } = intentCheck;
@@ -248,7 +244,6 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     return (
       <CollapsibleBar
         data-intent-bar=""
-        headingLevel={BarHeadingLevels.H2}
         id={INTENT_BAR_ID}
         open={open}
         summary={summary}

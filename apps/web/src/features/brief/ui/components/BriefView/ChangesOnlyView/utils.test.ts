@@ -6,7 +6,6 @@ import { appI18n } from "../../../../../../i18n/I18nProvider";
 import { type Brief, type BriefChunk } from "../../../../model/types";
 import {
   collectNarrativeRows,
-  countLines,
   resolveCardOwnerChunkId,
   shapeGuestRows,
 } from "./utils";
@@ -266,17 +265,6 @@ describe("shapeGuestRows", () => {
       ["ctx", "m"],
       ["add", "c"],
     ]);
-  });
-});
-
-describe("countLines", () => {
-  it("sums inclusive ranges", () => {
-    expect(
-      countLines([
-        { start: 3, end: 5 },
-        { start: 9, end: 9 },
-      ]),
-    ).toBe(4);
   });
 });
 

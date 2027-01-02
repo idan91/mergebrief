@@ -92,16 +92,9 @@ interface ClassicEntry {
   fields: Map<string, string>;
 }
 
-function readQuoted(token: string): string | undefined {
-  if (!token.startsWith('"')) {
-    return token;
-  }
-  try {
-    const value: unknown = JSON.parse(token);
-    return typeof value === "string" ? value : undefined;
-  } catch {
-    return undefined;
-  }
+/** `TOKEN` admits no escape inside quotes, so the text between them is the value. */
+function readQuoted(token: string): string {
+  return token.startsWith('"') ? token.slice(1, -1) : token;
 }
 
 /** Splits at every comma outside a quoted token, as yarn's tokenizer does. */
@@ -111,9 +104,7 @@ function splitUnquotedCommas(text: string): string[] {
   let quoted = false;
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index];
-    if (quoted && char === "\\") {
-      index += 1;
-    } else if (char === '"') {
+    if (char === '"') {
       quoted = !quoted;
     } else if (char === DESCRIPTOR_SEPARATOR && !quoted) {
       tokens.push(text.slice(start, index));
@@ -138,9 +129,7 @@ function readClassicDescriptors(keyText: string): string[] | undefined {
     const readable = spaced && BARE_TOKEN.test(token);
     const descriptor = readable ? readQuoted(token) : undefined;
     const usable =
-      descriptor !== undefined &&
-      descriptor !== "" &&
-      !descriptor.includes(DESCRIPTOR_SEPARATOR);
+      descriptor !== undefined && !descriptor.includes(DESCRIPTOR_SEPARATOR);
     if (!usable) {
       return undefined;
     }
@@ -330,11 +319,7 @@ function readClassicField(
   if (rawValue === undefined) {
     return ClassicFieldReads.BLOCK;
   }
-  const value = readQuoted(rawValue);
-  if (value === undefined) {
-    return undefined;
-  }
-  entry.fields.set(key, value);
+  entry.fields.set(key, readQuoted(rawValue));
   return ClassicFieldReads.VALUE;
 }
 

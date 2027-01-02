@@ -26,7 +26,6 @@ export interface FileRowProps {
   open: boolean;
   /** The most lines one listed file changes: the change bar that fills its track. */
   largestChange: number;
-  /** The diff view the list draws. */
   view: DiffView;
   onToggle: (path: string) => void;
   /** Told when a later diff takes the file off the page while it holds focus. */

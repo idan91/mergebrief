@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createGenerationProjection,
-  createIngestRoutines,
-  type PullRequestRow,
-} from "persistence";
+import { createIngestRoutines, type PullRequestRow } from "persistence";
 import { parseInstanceTriggerConditions } from "generators/trigger-conditions";
 import type { FakeGitHub } from "github/testing";
 import { RepoConfigPaths } from "repo-config";
@@ -15,13 +11,13 @@ import {
   HEAD_1,
   interceptInstallationRepo,
   makeGitHub,
-  makeTarget,
   makeTask,
   PR_REF,
   setUpHarness,
   stubGenerator,
   stubMultiCallGenerator,
   trigger,
+  readRow,
 } from "./helpers";
 
 setUpHarness();
@@ -72,16 +68,11 @@ async function failCutWithFollowUp() {
   const cut = stubMultiCallGenerator(["brief", "grouping"]);
 
   await makeTask({ github, generator: cut })(payload);
+  expect(cut.calls).toEqual(["brief", "grouping"]);
 
   const followUp = await readFollowUpPayload(pr);
   const startedRuns = await countStartedRuns();
   return { pr, followUp, startedRuns };
-}
-
-async function readRow(pr: PullRequestRow) {
-  return createGenerationProjection(harness.handle, ctx).get(
-    makeTarget(pr, HEAD_1),
-  );
 }
 
 describe("a follow-up job after a failure a rerun cannot help", () => {
@@ -93,7 +84,7 @@ describe("a follow-up job after a failure a rerun cannot help", () => {
 
     expect(generator.calls).toEqual([]);
     expect(await countStartedRuns()).toBe(startedRuns);
-    const row = await readRow(pr);
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.OUTPUT_CUT);
   });
@@ -112,7 +103,7 @@ describe("a follow-up job after a failure a rerun cannot help", () => {
 
     expect(generator.calls).toEqual([]);
     expect(await countStartedRuns()).toBe(startedRuns);
-    const row = await readRow(pr);
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.OUTPUT_CUT);
     expect(row?.unmetConditions).toBeNull();

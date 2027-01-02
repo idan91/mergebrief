@@ -1,5 +1,3 @@
-// The one reader of a wire error body: a known code with its English line
-// comes back typed, anything else is no body at all.
 import { describe, expect, it } from "vitest";
 import { ApiErrorCodes, parseApiErrorBody } from "../src/index";
 

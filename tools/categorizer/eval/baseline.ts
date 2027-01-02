@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import type { Result, ValueOf } from "types/utils";
+import type { PropertyScore } from "./verdicts";
 
 /**
  * How a run relates to the checked-in baseline: `compare` (the default
@@ -106,4 +107,60 @@ export function saveBaseline(path: string, baseline: CaseBaseline): void {
     ),
   };
   writeFileSync(path, `${JSON.stringify(sorted, null, 2)}\n`);
+}
+
+/** What one case's runs scored, as the baseline compares or stores it. */
+export interface ScoredCaseRuns {
+  readonly key: string;
+  /** Runs that produced something to score. */
+  readonly runs: number;
+  /** One message per failed run. */
+  readonly failureMessages: readonly string[];
+  readonly scores: ReadonlyMap<string, PropertyScore>;
+}
+
+export interface AppliedBaseline {
+  /** Compare mode only, and null for a case with no baseline yet. */
+  readonly baseline: CaseBaseline | null;
+  /** Rebaseline mode only: true when this case's baseline was written. */
+  readonly rebaselined: boolean;
+}
+
+/** Load the case's baseline, or write it: never from runs of which one failed. */
+export function applyBaseline(
+  mode: BaselineMode,
+  evalCase: { readonly id: string; readonly dir: string },
+  scored: ScoredCaseRuns,
+  progress: (message: string) => void,
+): Result<AppliedBaseline, string> {
+  const path = join(evalCase.dir, "baseline.json");
+  if (mode === BaselineModes.COMPARE) {
+    const loaded = loadBaseline(path, scored.key);
+    if (!loaded.ok) {
+      return loaded;
+    }
+    return { ok: true, value: { baseline: loaded.value, rebaselined: false } };
+  }
+  if (mode === BaselineModes.NONE) {
+    return { ok: true, value: { baseline: null, rebaselined: false } };
+  }
+
+  if (scored.failureMessages.length > 0) {
+    progress(
+      `  ${evalCase.id}: NOT rebaselining, ${scored.failureMessages.length} failed runs`,
+    );
+    for (const message of scored.failureMessages) {
+      progress(`    ${message}`);
+    }
+    return { ok: true, value: { baseline: null, rebaselined: false } };
+  }
+
+  const passes = [...scored.scores].map(([id, score]) => [id, score.passes]);
+  saveBaseline(path, {
+    key: scored.key,
+    runs: scored.runs,
+    properties: Object.fromEntries(passes),
+  });
+  progress(`  ${evalCase.id}: baseline written (${scored.key})`);
+  return { ok: true, value: { baseline: null, rebaselined: true } };
 }

@@ -1,5 +1,3 @@
-// A row's path filled by id: every param encoded, a missing or dot-segment
-// param refused before any request is built.
 import { describe, expect, it } from "vitest";
 import {
   buildOperationPath,

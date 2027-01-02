@@ -14,7 +14,6 @@ export interface LinkProblem {
   href: string;
 }
 
-/** `v<version>` for a release build, `main` otherwise. */
 export type GitHubRef = `v${string}` | "main";
 
 export interface LinkContext {

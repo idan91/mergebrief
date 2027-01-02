@@ -9,6 +9,7 @@ import type {
 } from "../../types";
 
 const CENTRE = 0.5;
+const MIN_FITTED_SIDE_PX = 1;
 
 function clampFraction(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -22,9 +23,11 @@ export function readFittedSize(
   const widthScale = box.width / natural.width;
   const heightScale = box.height / natural.height;
   const scale = Math.min(1, widthScale, heightScale);
+  const width = Math.floor(natural.width * scale);
+  const height = Math.floor(natural.height * scale);
   return {
-    width: Math.floor(natural.width * scale),
-    height: Math.floor(natural.height * scale),
+    width: Math.max(MIN_FITTED_SIDE_PX, width),
+    height: Math.max(MIN_FITTED_SIDE_PX, height),
   };
 }
 

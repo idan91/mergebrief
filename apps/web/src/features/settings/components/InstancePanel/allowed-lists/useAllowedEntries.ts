@@ -12,6 +12,7 @@ import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import { buildAllowedListsQueryOptions } from "../../../queries";
 import type { RemovalAsk } from "../RemovalDialog/types";
 import type { SettingSaver } from "../setting-save/types";
+import { pickFocusAfterRemoval } from "../utils";
 import { ENTRY_REMOVERS, LIST_COPY } from "./consts";
 import {
   SentChangeKinds,
@@ -25,7 +26,6 @@ import {
   explainSaveFailure,
   listEntryRows,
   nameEntry,
-  pickFocusAfterRemoval,
   readListEntries,
   withEntryAdded,
   withEntryRemoved,
@@ -48,13 +48,14 @@ export interface AllowedEntries {
   readonly retry: () => void;
   readonly readLists: () => AllowedListsView | undefined;
   readonly rereadLists: () => void;
-  readonly clearSaved: () => void;
+  readonly clearOutcome: () => void;
   readonly sendMarked: <Answer>(
     change: SentChange,
     send: () => Promise<Answer>,
   ) => Promise<Answer>;
   readonly writeAdded: (answer: AllowedEntryAddedResponse) => void;
   readonly showSaved: (next: string) => void;
+  readonly showProblem: (problem: ListNotice) => void;
   readonly askRemove: (entryId: string, opener: HTMLElement) => void;
   readonly keepRemoval: () => void;
   readonly confirmRemoval: () => void;
@@ -64,7 +65,8 @@ export interface AllowedEntries {
     entryId: string,
     button: HTMLButtonElement | null,
   ) => void;
-  readonly removalProblem: ListNotice | undefined;
+  /** Why the last removal was not saved, or an add the block no longer shows. */
+  readonly problem: ListNotice | undefined;
   /** The GitHub id whose add is on the wire. */
   readonly addingId: string | undefined;
   /** What the last save did, shown under the list until the next change is sent. */
@@ -72,12 +74,8 @@ export interface AllowedEntries {
 }
 
 /**
- * One `allowed` list as a block edits it. A saved change lands in the cached
- * reading at the revision the save answered; a refused one reads again. A
- * removal is confirmed by name first, and only the confirm sends it.
- * Focus after a removal: the next row's Remove, else the one before, else
- * `addStart`; a kept one returns to its own Remove. A saved change is said
- * in a line under the list.
+ * Saved or refused, the lists are read again, which drops a read still out
+ * from before the save.
  */
 export function useAllowedEntries({
   listKey,
@@ -89,7 +87,7 @@ export function useAllowedEntries({
   const queryClient = useQueryClient();
   const listsQuery = buildAllowedListsQueryOptions();
   const lists = useQuery({ ...listsQuery, enabled: shown });
-  const [removalProblem, setRemovalProblem] = useState<ListNotice>();
+  const [problem, setProblem] = useState<ListNotice>();
   const [sent, setSent] = useState<SentChange>();
   const [asked, setAsked] = useState<{
     readonly entryId: string;
@@ -110,8 +108,9 @@ export function useAllowedEntries({
   }
 
   /** The last outcome no longer says what the list is doing once a new change is handed over. */
-  function clearSaved(): void {
+  function clearOutcome(): void {
     showSaved("");
+    setProblem(undefined);
   }
 
   /**
@@ -137,6 +136,7 @@ export function useAllowedEntries({
         ? undefined
         : withEntryAdded(current, listKey, answer),
     );
+    rereadLists();
   }
 
   function remove(entryId: string, opener: HTMLElement): void {
@@ -152,8 +152,7 @@ export function useAllowedEntries({
     const removal = { entryId, readRevision: reading.revision };
     const removeEntry = ENTRY_REMOVERS[listKey];
     const change = { kind: SentChangeKinds.REMOVE, entryId };
-    clearSaved();
-    setRemovalProblem(undefined);
+    clearOutcome();
     saver.submit({
       summary: t(LIST_COPY[listKey].removeSummary, { name }),
       effect: SaveEffects.TIGHTENING,
@@ -163,7 +162,10 @@ export function useAllowedEntries({
         const latest = readLists();
         const latestEntries =
           latest === undefined ? [] : readListEntries(latest, listKey);
-        const nextId = pickFocusAfterRemoval(latestEntries, entryId);
+        const nextId = pickFocusAfterRemoval(
+          latestEntries.map((item) => item.id),
+          entryId,
+        );
         const nextButton =
           nextId === undefined ? undefined : removeButtons.current.get(nextId);
         // Before the row goes, so focus never falls to the page.
@@ -173,12 +175,11 @@ export function useAllowedEntries({
             ? undefined
             : withEntryRemoved(current, listKey, entryId, answer.revision),
         );
+        rereadLists();
         showSaved(t(LIST_COPY[listKey].removed, { name }));
       },
       onFailed: (error) => {
-        setRemovalProblem(
-          explainSaveFailure(error, { listKey, name, removal: true }),
-        );
+        setProblem(explainSaveFailure(error, { listKey, name, removal: true }));
         rereadLists();
       },
     });
@@ -249,16 +250,17 @@ export function useAllowedEntries({
     retry,
     readLists,
     rereadLists,
-    clearSaved,
+    clearOutcome,
     sendMarked,
     writeAdded,
     showSaved,
+    showProblem: setProblem,
     askRemove,
     keepRemoval,
     confirmRemoval,
     removalAsk: asked?.ask,
     registerRemove,
-    removalProblem,
+    problem,
     addingId,
     savedLine,
   };

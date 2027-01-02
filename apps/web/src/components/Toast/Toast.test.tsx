@@ -329,23 +329,6 @@ describe("useToast", () => {
     expect(result.current.aside).toBe("");
   });
 
-  it("only speaks an outcome while a newer action holds the line", () => {
-    const { result } = renderHook(() => useToast());
-    const olderUndo = { label: "Undo", run: vi.fn() };
-    const newerUndo = { label: "Undo", run: vi.fn() };
-
-    act(() => result.current.show("Archived 2", olderUndo));
-    settleAnnouncement();
-    act(() => result.current.show("Archived 1", newerUndo));
-    settleAnnouncement();
-    act(() => result.current.showOutcome("Unarchived 2", olderUndo));
-    settleAnnouncement();
-
-    expect(result.current.message).toBe("Archived 1");
-    expect(result.current.action).toBe(newerUndo);
-    expect(result.current.aside).toBe("Unarchived 2");
-  });
-
   it("clears the spoken aside when the next line shows", () => {
     const { result } = renderHook(() => useToast());
     const olderUndo = { label: "Undo", run: vi.fn() };

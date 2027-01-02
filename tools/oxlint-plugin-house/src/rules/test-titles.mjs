@@ -8,6 +8,8 @@ const MODIFIERS = new Set([
   "sequential",
   "fails",
 ]);
+/** Forms called with a table or a condition before the title. */
+const CALLED_FORMS = new Set(["each", "for", "skipIf", "runIf"]);
 
 /**
  * @param {import("../types").RuleNode} node
@@ -18,8 +20,9 @@ function namesTestCallee(node) {
 }
 
 /**
- * True for `it`, `it.skip`, `it.only`, `it.todo`, `it.each(table)`, and the
- * `test` and `describe` forms of the same.
+ * True for `it`, `it.skip`, `it.only`, `it.todo`, `it.each(table)`, an `each`
+ * table template, `it.skipIf(condition)`, and the `test` and `describe` forms
+ * of the same.
  * @param {import("../types").RuleNode} callee
  * @returns {boolean}
  */
@@ -29,16 +32,17 @@ function isTestCallee(callee) {
   }
   if (callee.type === "MemberExpression" && callee.object !== undefined) {
     const propertyName = callee.property?.name ?? "";
-    const knownForm = MODIFIERS.has(propertyName) || propertyName === "each";
+    const knownForm =
+      MODIFIERS.has(propertyName) || CALLED_FORMS.has(propertyName);
     return knownForm && isTestCallee(callee.object);
   }
-  if (callee.type === "CallExpression" && callee.callee !== undefined) {
-    const inner = callee.callee;
-    const isEach =
-      inner.type === "MemberExpression" && inner.property?.name === "each";
-    return isEach && inner.object !== undefined && isTestCallee(inner.object);
-  }
-  return false;
+
+  const form =
+    callee.type === "TaggedTemplateExpression" ? callee.tag : callee.callee;
+  const isCalledForm =
+    form?.type === "MemberExpression" &&
+    CALLED_FORMS.has(form.property?.name ?? "");
+  return isCalledForm && isTestCallee(form);
 }
 
 /**

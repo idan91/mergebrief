@@ -1,7 +1,7 @@
 import type { useInteractions } from "@floating-ui/react";
 import { createContext, useContext, type MutableRefObject } from "react";
 
-import type { DropdownRole, DropdownSelection } from "./types";
+import type { DropdownSelection } from "./types";
 
 /** Where a search part reports itself, so its root hands the keys to the part's field. */
 export interface DropdownSearchPresence {
@@ -9,9 +9,7 @@ export interface DropdownSearchPresence {
   readonly setPresent: (present: boolean) => void;
 }
 
-/** What the rows and the panel read from a Dropdown root. */
 export interface DropdownContextValue {
-  readonly role: DropdownRole;
   readonly selection: DropdownSelection | undefined;
   readonly activeIndex: number | null;
   readonly elementsRef: MutableRefObject<(HTMLElement | null)[]>;

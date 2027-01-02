@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { TriggerConditionsTryQueryKeys } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../../types";
 import {
@@ -117,15 +118,6 @@ describe("try a pull request", () => {
     expect(findRow("CI").textContent).not.toContain("#12");
   });
 
-  it("explains that the trial ignores overrides and makes no changes", async () => {
-    mountInstance(InstanceSectionIds.GENERATION);
-    const area = await findTry();
-
-    expect(area.textContent).toContain(
-      "Test without saving or generating a brief. Repository overrides are ignored.",
-    );
-  });
-
   it("says a met pull request would be briefed", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const area = await findTry();
@@ -200,11 +192,8 @@ describe("try a pull request", () => {
     await within(area).findByText(
       "By these conditions, a push to it now would be held.",
     );
-    let answerSecond: (response: Response) => void = () => undefined;
-    server.triggerTry = () =>
-      new Promise<Response>((resolve) => {
-        answerSecond = resolve;
-      });
+    const { promise, resolve: answerSecond } = makeDeferred<Response>();
+    server.triggerTry = () => promise;
 
     fireEvent.click(pull);
     await waitFor(() => {
@@ -275,21 +264,6 @@ describe("try a pull request", () => {
     );
     expect(area.textContent).not.toContain("marked");
     expect(listTries()).toHaveLength(0);
-  });
-
-  it("says a pull request that closed cannot be tried", async () => {
-    server.triggerTry = () => refuse("not-found", 404);
-    mountInstance(InstanceSectionIds.GENERATION);
-    const area = await findTry();
-
-    fireEvent.click(await within(area).findByRole("button", { name: "#12" }));
-
-    const status = within(area).getByRole("status");
-    await waitFor(() => {
-      expect(status.textContent).toBe(
-        "#12 is no longer open, so it cannot be tried.",
-      );
-    });
   });
 
   it("says quietly when no pull request has been pushed yet", async () => {

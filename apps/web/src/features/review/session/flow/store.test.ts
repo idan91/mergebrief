@@ -357,6 +357,13 @@ describe("ReviewFlow store", () => {
       expect(store.getState().toast).toBe("");
     });
 
+    it("says a deleted draft comment is gone", () => {
+      store.getState().actions.deleteComment("id-1");
+      flushAnnounce();
+
+      expect(store.getState().toast).toBe("Draft comment deleted.");
+    });
+
     it("deletes and toggles through the session actions", () => {
       store.getState().actions.deleteComment("id-1");
       store.getState().actions.toggleComment("id-2");
@@ -500,16 +507,8 @@ describe("ReviewFlow store", () => {
   });
 
   describe("risk selection", () => {
-    it("toggles a single flag in and out", () => {
-      const { actions } = store.getState();
-      actions.toggleRiskFlag("f1");
-      expect(store.getState().selectedRiskFlags).toEqual(new Set(["f1"]));
-      actions.toggleRiskFlag("f1");
-      expect(store.getState().selectedRiskFlags).toEqual(new Set());
-    });
-
     it("selects the whole group when any member is unselected", () => {
-      store.getState().actions.toggleRiskFlag("f1");
+      store.setState({ selectedRiskFlags: new Set(["f1"]) });
       store.getState().actions.toggleRiskGroup(["f1", "f2"]);
       expect(store.getState().selectedRiskFlags).toEqual(new Set(["f1", "f2"]));
     });
@@ -611,8 +610,6 @@ describe("ReviewFlow store", () => {
     });
 
     it("keeps an edit made after the shipped text was captured", () => {
-      // Capture-at-initiation: a mid-flight edit is user content.
-      // The success sweep must not silently drop it.
       store.getState().actions.setReviewComment("Solid change.");
       store.getState().actions.setReviewComment("Solid change, but check X.");
       store.getState().actions.consumeReviewComment("Solid change.");

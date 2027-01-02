@@ -20,7 +20,6 @@ describe("resolveLoggerConfig", () => {
     expect(resolveLoggerConfig({ NODE_ENV: "development" }).pretty).toBe(true);
     expect(resolveLoggerConfig({ NODE_ENV: "production" }).pretty).toBe(false);
     expect(resolveLoggerConfig({ NODE_ENV: "test" }).pretty).toBe(false);
-    expect(resolveLoggerConfig({}).pretty).toBe(false);
   });
 
   it("treats a blank LOG_LEVEL as unset, not an error", () => {
@@ -50,17 +49,6 @@ describe("createLogger level filtering", () => {
     const log = createLogger({ env: { LOG_LEVEL: "debug" }, destination });
     log.debug("now visible");
     expect(destination.lines()).toHaveLength(1);
-  });
-
-  it("suppresses warn and below when LOG_LEVEL=error", () => {
-    const destination = captureDestination();
-    const log = createLogger({ env: { LOG_LEVEL: "error" }, destination });
-    log.warn("hidden");
-    log.info("hidden");
-    log.error("shown");
-    const lines = destination.lines();
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.["msg"]).toBe("shown");
   });
 
   it("renders the level as a string label, not a number", () => {

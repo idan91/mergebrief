@@ -53,7 +53,7 @@ import {
 } from "persistence/testing";
 import { PrStates, type Result } from "types";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { QueueTasks, type QueueTask } from "types/jobs";
+import { QueueTasks } from "types/jobs";
 import { expect, onTestFinished, vi, type Mock } from "vitest";
 import { createConnectionSource } from "../../src/connections";
 import {
@@ -270,16 +270,9 @@ async function seedAccess(
   };
 }
 
-const EXPLANATION_TASKS = [
-  QueueTasks.EXPLANATION,
-  QueueTasks.EXPLANATION_LARGE,
-];
-
-/** What a worker that knows only `tasks` runs of the queue. */
 async function drainQueue(
   connectionString: string,
   consume: ConsumeExplanation,
-  tasks: readonly QueueTask[] = EXPLANATION_TASKS,
 ) {
   const delivered: bigint[] = [];
   const task = createExplanationTask(async (id) => {
@@ -290,7 +283,7 @@ async function drainQueue(
   await runOnce({
     connectionString,
     logger,
-    taskList: Object.fromEntries(tasks.map((name) => [name, claim])),
+    taskList: { [QueueTasks.EXPLANATION]: claim },
   });
   // Graphile records task failures without rejecting runOnce.
   expect(claim).toHaveBeenCalledTimes(delivered.length);
@@ -348,7 +341,11 @@ export interface Journey {
     changes?: Partial<StoredBriefTarget>,
   ) => Promise<LogLine[]>;
   /** `extendTo` records the time the explanation asked for. */
-  readonly explainNow: (signal?: AbortSignal) => Promise<{
+  readonly explainNow: (
+    signal?: AbortSignal,
+    /** Absent, the journey's own consumer. */
+    consume?: ConsumeExplanation,
+  ) => Promise<{
     readonly lines: LogLine[];
     readonly extendTo: Mock<BriefExplanationLimit["extendTo"]>;
   }>;
@@ -371,7 +368,7 @@ export interface Journey {
   >;
   readonly inputs: ExplanationInputs;
   readonly requestFresh: () => Promise<Result<Receipt, string>>;
-  readonly drain: (tasks?: readonly QueueTask[]) => Promise<bigint[]>;
+  readonly drain: () => Promise<bigint[]>;
   readonly fetch: Mock<typeof globalThis.fetch>;
   readonly replay: (id: bigint, signal?: AbortSignal) => Promise<void>;
   readonly countCharges: () => Promise<number>;
@@ -421,9 +418,7 @@ export async function seedJourney(
     throw new Error(prepared.error);
   }
   const { inputs } = prepared.value;
-  const requests = createExplanationRequests(handle, ctx, {
-    consumerAvailable: true,
-  });
+  const requests = createExplanationRequests(handle, ctx);
   const history = createExplanationHistory(handle, ctx);
   const projection = createGenerationProjection(handle, ctx);
   async function request(queued = inputs, mergedAtConfirmation = false) {
@@ -482,17 +477,18 @@ export async function seedJourney(
       connections,
       fetch,
       rateLimits: createRateLimitGates(warnings.logger, QUICK_WAITS),
+      secrets: [],
       failureDir,
     });
   const openReader = vi.fn(
     async (): Promise<typeof reader | undefined> => reader,
   );
-  const makeExplainer = () =>
+  const makeExplainer = (consume = makeConsumer()) =>
     createBriefExplainer({
       handle,
       route: routes,
       openReader,
-      consume: makeConsumer(),
+      consume,
     });
   const brief: StoredBriefTarget = { ...target, repoSlug: pull.repoFullName };
   return {
@@ -509,12 +505,12 @@ export async function seedJourney(
       await makeExplainer().queue({ ...brief, ...changes }, logs.logger);
       return logs.readLines();
     },
-    async explainNow(signal = new AbortController().signal) {
+    async explainNow(signal = new AbortController().signal, consume) {
       const logs = captureLogger();
       const startedAt = Date.now();
       const extendTo = vi.fn((limitMs: number) => startedAt + limitMs);
       const limit = { signal, extendTo };
-      await makeExplainer().write(brief, logs.logger, limit);
+      await makeExplainer(consume).write(brief, logs.logger, limit);
       return { lines: logs.readLines(), extendTo };
     },
     async isOwed(changes: Partial<StoredBriefTarget> = {}) {
@@ -537,12 +533,12 @@ export async function seedJourney(
       }),
     readLatest: () => {
       const { briefDigest } = inputs;
-      return requests.status(target, { briefDigest }, async () => true);
+      return requests.status(target, { briefDigest });
     },
     readLogs: warnings.readLines,
     moveKey: (host: string) => moveStoredKeys(connectionString, host),
     readFailure: (id: bigint) => readStoredFailure(connectionString, id),
-    status: (id: bigint) => requests.status(target, id, async () => true),
+    status: (id: bigint) => requests.status(target, id),
     membership,
     authorize,
     inputs,
@@ -557,11 +553,11 @@ export async function seedJourney(
         inputs: fresh.value.inputs,
       });
     },
-    drain: (tasks) => drainQueue(connectionString, makeConsumer(), tasks),
+    drain: () => drainQueue(connectionString, makeConsumer()),
     fetch,
     replay: (id: bigint, signal?: AbortSignal) => makeConsumer()(id, signal),
     countCharges: () => projection.countStartedRuns(utcDayBounds(new Date())),
-    readAnswers: () => history.results(target, async () => true),
+    readAnswers: () => history.results(target),
   };
 }
 

@@ -4,9 +4,9 @@
 import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
-  GitHubApiErrorCodes,
   mapGraphqlError,
   mapRequestError,
+  pullRequestNotFoundError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
@@ -19,6 +19,7 @@ import {
   type ReviewVerdictState,
   type ThreadSubjectType,
 } from "types";
+import type { PullRequestRef } from "./pull-request/types";
 import { PullRequestReviewStates } from "./review";
 
 export interface ConversationAuthor {
@@ -98,16 +99,6 @@ export interface PrConversation {
   readonly hasMoreReviews: boolean;
   readonly hasMorePrComments: boolean;
 }
-
-export interface FetchPullRequestConversationInput {
-  readonly owner: string;
-  readonly repo: string;
-  readonly prNumber: number;
-}
-
-// ---------------------------------------------------------------------------
-// Wire schemas, Zod-validated at the boundary (no bare `as` off the wire).
-// ---------------------------------------------------------------------------
 
 // `avatarUrl` is `URI!` on Actor, so github.com cannot omit it, but it is
 // decorative, and optional keeps a hypothetical omission (GHES, schema drift)
@@ -220,10 +211,7 @@ const threadsPageResponseSchema = z.object({
     .nullable(),
 });
 
-// ---------------------------------------------------------------------------
 // Queries, variables only; nothing caller-supplied is ever interpolated.
-// ---------------------------------------------------------------------------
-
 const THREAD_PAGE_FIELDS = `
   pageInfo { hasNextPage endCursor }
   nodes {
@@ -299,18 +287,6 @@ query PullRequestConversationThreads($owner: String!, $repo: String!, $prNumber:
 const MAX_THREAD_PAGES = 20;
 
 const FETCH_CONTEXT = "fetch pull request conversation";
-
-/** Sanitized not-found for a null repository/pullRequest field (expected failure). */
-function resourceNotFoundError(): GitHubApiError {
-  return {
-    code: GitHubApiErrorCodes.NOT_FOUND,
-    message: `failed to ${FETCH_CONTEXT}: pull request not found`,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Wire → domain mapping.
-// ---------------------------------------------------------------------------
 
 /**
  * Parse a wire `fullDatabaseId` (BigInt-as-string) into the domain's number id.
@@ -437,7 +413,6 @@ function mapReviews(
     }
     const reviewId = parseDatabaseId(review.fullDatabaseId);
     if (reviewId === undefined) {
-      // Node-level defect: drop the node, never the fetch.
       continue;
     }
     const conversationReview: Mutable<ConversationReview> = {
@@ -464,7 +439,7 @@ function mapReviews(
  */
 export async function fetchPullRequestConversation(
   octokit: Octokit,
-  input: FetchPullRequestConversationInput,
+  input: PullRequestRef,
 ): Promise<Result<PrConversation, GitHubApiError>> {
   const variables = {
     owner: input.owner,
@@ -485,7 +460,7 @@ export async function fetchPullRequestConversation(
   }
   const pullRequest = parsed.data.repository?.pullRequest;
   if (pullRequest === null || pullRequest === undefined) {
-    return { ok: false, error: resourceNotFoundError() };
+    return { ok: false, error: pullRequestNotFoundError(FETCH_CONTEXT) };
   }
 
   const wireThreads = [...(pullRequest.reviewThreads.nodes ?? [])];
@@ -512,7 +487,7 @@ export async function fetchPullRequestConversation(
     const pagePullRequest = parsedPage.data.repository?.pullRequest;
     if (pagePullRequest === null || pagePullRequest === undefined) {
       // The PR vanished mid-pagination (deleted / access revoked).
-      return { ok: false, error: resourceNotFoundError() };
+      return { ok: false, error: pullRequestNotFoundError(FETCH_CONTEXT) };
     }
     const connection = pagePullRequest.reviewThreads;
     wireThreads.push(...(connection.nodes ?? []));

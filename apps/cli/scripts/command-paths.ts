@@ -6,9 +6,9 @@ import type { Command } from "commander";
 import { buildProgram } from "../src/program";
 import type { CliDeps } from "../src/types";
 
-const INERT_DEPS: CliDeps = {
+export const INERT_DEPS: CliDeps = {
   fetch: async () => {
-    throw new Error("enumerating commands must not fetch");
+    throw new Error("listing commands and their help must not fetch");
   },
   env: {},
   configDir: "/nonexistent",
@@ -16,7 +16,7 @@ const INERT_DEPS: CliDeps = {
   stdout: () => undefined,
   stderr: () => undefined,
   readStdin: async () => {
-    throw new Error("enumerating commands must not read stdin");
+    throw new Error("listing commands and their help must not read stdin");
   },
   gitOriginUrl: () => undefined,
 };
@@ -37,4 +37,12 @@ export function collectCommandPaths(command: Command): ReadonlySet<string> {
 
 export function cliCommandPaths(): ReadonlySet<string> {
   return collectCommandPaths(buildProgram(INERT_DEPS));
+}
+
+/** The paths that run something: `pr` and `auth login`, never the bare `auth`. */
+export function listRunnableCommandPaths(): readonly string[] {
+  const paths = [...cliCommandPaths()];
+  return paths.filter(
+    (path) => !paths.some((other) => other.startsWith(`${path} `)),
+  );
 }

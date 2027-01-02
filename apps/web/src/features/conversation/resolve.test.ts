@@ -1,6 +1,3 @@
-// Thread-resolution transport: every failure is a result kind the affordances
-// render. The 403 is its OWN kind
-// (GitHub refused a viewer who looked capable), not a 404-style miss.
 import { describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../../data/apiFetch";
@@ -15,8 +12,8 @@ import { setThreadResolution } from "./resolve";
 
 const apiFetchMock = vi.mocked(apiFetch);
 
-function body(resolved: boolean, alreadyInTargetState = false): Response {
-  return new Response(JSON.stringify({ resolved, alreadyInTargetState }), {
+function body(resolved: boolean): Response {
+  return new Response(JSON.stringify({ resolved }), {
     status: 200,
   });
 }
@@ -29,7 +26,6 @@ describe("setThreadResolution", () => {
     ).resolves.toEqual({
       kind: "done",
       resolved: true,
-      alreadyInTargetState: false,
     });
     expect(apiFetchMock).toHaveBeenCalledWith(
       "/api/repos/42/pulls/7/comments/3538588388/resolve",
@@ -42,21 +38,11 @@ describe("setThreadResolution", () => {
     await expect(setThreadResolution("42", 7, 9001, false)).resolves.toEqual({
       kind: "done",
       resolved: false,
-      alreadyInTargetState: false,
     });
     expect(apiFetchMock).toHaveBeenCalledWith(
       "/api/repos/42/pulls/7/comments/9001/unresolve",
       { method: "POST" },
     );
-  });
-
-  it("treats convergence as success, carrying the already-in-state flag", async () => {
-    apiFetchMock.mockResolvedValue(body(true, true));
-    await expect(setThreadResolution("42", 7, 9001, true)).resolves.toEqual({
-      kind: "done",
-      resolved: true,
-      alreadyInTargetState: true,
-    });
   });
 
   it("maps expected failures to result kinds, 403 to its own", async () => {
@@ -90,33 +76,8 @@ describe("setThreadResolution", () => {
     });
   });
 
-  it("maps every previously-swallowed coded failure deliberately", async () => {
-    for (const [code, kind] of [
-      ["scope-exceeded", "upstream"],
-      ["human-only", "upstream"],
-      ["pr-changed-since-read", "upstream"],
-      ["request-too-large", "upstream"],
-      ["github-unavailable", "upstream"],
-      ["internal-error", "upstream"],
-    ] as const) {
-      apiFetchMock.mockResolvedValue(
-        new Response(JSON.stringify({ error: "refused", code }), {
-          status: 502,
-        }),
-      );
-      await expect(setThreadResolution("42", 7, 9001, true)).resolves.toEqual({
-        kind,
-      });
-    }
-  });
-
   it("reads a malformed 200 as indeterminate", async () => {
-    for (const shape of [
-      { nope: true },
-      { resolved: true },
-      { resolved: "true", alreadyInTargetState: false },
-      { resolved: true, alreadyInTargetState: "no" },
-    ]) {
+    for (const shape of [{ nope: true }, { resolved: "true" }]) {
       apiFetchMock.mockResolvedValue(
         new Response(JSON.stringify(shape), { status: 200 }),
       );

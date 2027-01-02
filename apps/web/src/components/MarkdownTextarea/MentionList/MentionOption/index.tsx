@@ -31,7 +31,6 @@ export function MentionOption({
     <div
       aria-selected={active}
       className={styles["mentionOption"]}
-      data-kind={candidate.kind}
       data-state={active ? "active" : undefined}
       data-variant={layoutVariant}
       id={id}

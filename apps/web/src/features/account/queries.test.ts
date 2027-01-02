@@ -2,6 +2,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { answerWith } from "@web/test/requests";
 import { buildViewerQueryOptions } from "./queries";
 import { ViewerStates } from "./types";
 
@@ -19,15 +20,6 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
-function answerWith(status: number, body: unknown): void {
-  fetchMock.mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "content-type": "application/json" },
-    }),
-  );
-}
-
 function readViewer() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -37,7 +29,7 @@ function readViewer() {
 
 describe("buildViewerQueryOptions", () => {
   it("reads the viewer off the session route", async () => {
-    answerWith(200, {
+    answerWith(fetchMock, 200, {
       viewer: { login: "octocat", avatarUrl: "https://a/1" },
       operator: true,
     });
@@ -52,7 +44,7 @@ describe("buildViewerQueryOptions", () => {
   });
 
   it("a 401 is the signed-out state", async () => {
-    answerWith(401, { code: "unauthorized" });
+    answerWith(fetchMock, 401, { code: "unauthorized" });
 
     await expect(readViewer()).resolves.toEqual({
       kind: ViewerStates.SIGNED_OUT,
@@ -61,7 +53,7 @@ describe("buildViewerQueryOptions", () => {
   });
 
   it("any other failure throws so the read is retried later", async () => {
-    answerWith(503, { code: "github-unavailable" });
+    answerWith(fetchMock, 503, { code: "github-unavailable" });
 
     await expect(readViewer()).rejects.toMatchObject({ status: 503 });
   });

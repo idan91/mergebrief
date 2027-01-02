@@ -278,7 +278,6 @@ describe("FocusPanel", () => {
     const { panel } = renderPanel("chunk-a", "g1");
 
     const facts = getFileFacts(panel);
-    expect(facts.textContent).not.toContain("Lines");
     expect(
       [...facts.querySelectorAll("dt")].map((term) => term.textContent),
     ).toEqual(["Concern", "Role"]);
@@ -329,6 +328,23 @@ describe("FocusPanel", () => {
     expect(document.activeElement).toBe(
       within(sheet).getByRole("heading", { name: "Fix the cross-param leak" }),
     );
+  });
+
+  it("leaves the page scrolling when no group fills the open sheet", () => {
+    render(
+      <PanelProviders position={createReadingPositionStore()}>
+        <FocusPanel
+          jumpToChunk={() => undefined}
+          model={model}
+          open
+          setOpen={() => undefined}
+          sheet
+        />
+      </PanelProviders>,
+    );
+
+    expect(screen.queryByTestId("focus-panel")).toBeNull();
+    expect(document.body.style.overflow).toBe("");
   });
 
   it("wraps Tab from the strip's tab stop to the sheet's first control", () => {

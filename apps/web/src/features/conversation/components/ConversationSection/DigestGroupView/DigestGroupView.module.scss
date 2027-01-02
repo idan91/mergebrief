@@ -16,8 +16,6 @@
     line-height: var(--line-height-body);
   }
 
-  /* Heading-jump deltas on LinkButton's grammar: dim run with a real
-     target floor. */
   .groupJump {
     display: inline-flex;
     max-inline-size: 100%;
@@ -41,7 +39,6 @@
     }
   }
 
-  /* Touch targets: 24px floor everywhere, 44px where fingers do the aiming. */
   @media (pointer: coarse) {
     .groupJump {
       min-height: functions.to-rem(44px);

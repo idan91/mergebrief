@@ -27,7 +27,6 @@ const sourceSchema = z.object({
 interface SourceRow extends SavedItemRevision {
   readonly body: string;
   readonly carriedChunkIds: readonly string[] | null;
-  readonly anchorState: string | null;
 }
 
 export interface QuestionSource {
@@ -98,7 +97,6 @@ export async function readQuestionPlacement(
       headSha: brief.headSha,
       headIndex: brief.headIndex,
       body: brief.body,
-      anchorState: brief.anchorState,
       carriedChunkIds: brief.carriedChunkIds,
     })
     .from(brief)

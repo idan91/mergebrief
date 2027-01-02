@@ -18,11 +18,9 @@ function constantJson(ok: boolean, status: HttpStatus): Response {
 }
 
 export interface HealthDeps {
-  /** One `SELECT 1` through this process's handle. */
   checkReadiness(): Promise<boolean>;
 }
 
-/** Answer a health path, or `undefined` for anything else. */
 export async function handleHealthRequest(
   pathname: string,
   deps: HealthDeps,

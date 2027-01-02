@@ -5,6 +5,7 @@ import {
   ATTACHMENT_MAX_BYTES,
   AttachmentMediaTypes,
   buildOperationPath,
+  parseRetryAfterSeconds,
   ProductActionIds,
   type AttachmentMediaType,
 } from "contract";
@@ -25,7 +26,6 @@ import {
   buildUploadPlaceholders,
   findUploadPlaceholders,
   insertPlaceholder,
-  parseRetryAfterSeconds,
   replacePlaceholder,
   type TextEdit,
 } from "./utils";
@@ -49,7 +49,7 @@ export interface AttachmentUploadArgs {
 export interface AttachmentUpload {
   readonly disabledReason: AttachDisabledReason | undefined;
   readonly inFlight: number;
-  /** Uploads every image among the files; other files are ignored. */
+  /** Uploads every image among the files; the rest are refused with their reason. */
   readonly attach: (files: Iterable<File>) => void;
 }
 
@@ -331,7 +331,6 @@ export function useAttachmentUpload({
     recordOrphanSettle(placeholder, replacement);
   };
 
-  /** The files the route would accept; the rest fail here with their copy. */
   const admit = (files: Iterable<File>): File[] => {
     const admitted: File[] = [];
     for (const file of files) {

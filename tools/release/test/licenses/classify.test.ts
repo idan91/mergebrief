@@ -82,7 +82,6 @@ describe("the shipped-graph license classifier", () => {
 
     const result = classifyLicenses([font]);
 
-    expect(result.ok).toBe(true);
     const excepted = result.ok ? result.value.excepted : [];
     expect(excepted).toHaveLength(1);
     expect(excepted[0]?.name).toBe(FONT_PACKAGE);

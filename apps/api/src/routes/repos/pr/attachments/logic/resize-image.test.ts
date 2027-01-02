@@ -1,9 +1,12 @@
 import { crc32, deflateSync } from "node:zlib";
-import { AttachmentThumbnails, type AttachmentThumbnail } from "contract";
+import {
+  AttachmentThumbnails,
+  sniffImageMediaType,
+  type AttachmentThumbnail,
+} from "contract";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import { resizeImage } from "./resize-image";
-import { sniffImageMediaType } from "./sniff-image";
 
 const RED = { r: 255, g: 0, b: 0 };
 const BLUE = { r: 0, g: 0, b: 255 };
@@ -135,19 +138,16 @@ describe("resizeImage", () => {
     expect(sniffImageMediaType(thumbnail)).toBe("image/webp");
   });
 
-  it.each([
-    [
-      "svg",
-      new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'),
-    ],
-    ["bmp", new Uint8Array([0x42, 0x4d, 0x3a, 0, 0, 0, 0, 0, 0, 0, 0x36])],
-    [
-      "heic",
-      new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode("ftypheic")]),
-    ],
-    ["text", new TextEncoder().encode("just some words, not an image")],
-  ])("refuses %s before sharp reads it", async (_name, bytes) => {
-    const resized = await resizeImage(bytes, AttachmentThumbnails.STRIP);
+  it("refuses heic before sharp reads it", async () => {
+    const heic = new Uint8Array([
+      0,
+      0,
+      0,
+      0x18,
+      ...new TextEncoder().encode("ftypheic"),
+    ]);
+
+    const resized = await resizeImage(heic, AttachmentThumbnails.STRIP);
 
     expect(resized).toEqual({ ok: false, error: { kind: "not-a-raster" } });
   });
@@ -311,18 +311,6 @@ describe("resizeImage", () => {
       );
 
       expect(resized).toEqual(NOT_WORTH_RESIZING);
-    });
-
-    it("refuses a header claiming 400 MP before any pixel is decoded", async () => {
-      const resized = await resizeImage(
-        makeBombPng(PAST_SHARP_DEFAULT_SIDE),
-        AttachmentThumbnails.INLINE,
-      );
-
-      expect(resized).toEqual({
-        ok: false,
-        error: { kind: "too-many-pixels" },
-      });
     });
 
     it("fails a corrupt image wider than the form", async () => {

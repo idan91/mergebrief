@@ -9,7 +9,6 @@ import type {
 import type { ExplanationResult } from "contract";
 import { useId, useMemo, useLayoutEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { InlineCodeText } from "@web/components/InlineCodeText";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import { TermHighlightContext } from "../TermText/highlights";
 import { locateHighlights, type ExplanationHighlights } from "./highlights";
@@ -79,8 +78,7 @@ export function Explanation({
     () => summary && splitBriefSummary(summary).lede,
     [summary],
   );
-  const opening = [answer.headline, answer.summary].filter(Boolean).join(" ");
-  const repeats = lede === answer.headline || lede === opening;
+  const repeats = lede === answer.headline;
   useLayoutEffect(() => {
     onDisplay?.(result);
     return () => onDisplay?.(undefined);
@@ -115,11 +113,6 @@ export function Explanation({
       <h2>
         <TermText source={answer} field="headline" uses={terms} />
       </h2>
-      {answer.summary ? (
-        <p className={styles["summary"]}>
-          <InlineCodeText text={answer.summary} />
-        </p>
-      ) : null}
       <OpeningFacts
         answer={answer}
         terms={terms}

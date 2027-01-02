@@ -1,6 +1,3 @@
-// ChunkLayoutStore tests (PGlite): one sidecar per brief, replaced with the
-// brief, backfilled only where missing, counts only, and both scope worlds
-// keep their sidecars to themselves.
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
@@ -151,21 +148,6 @@ describe("createArtifactStore.chunkLayouts", () => {
     const read = await store.chunkLayouts.get(pr.id, BASE, HEAD);
 
     expect(readBody(read)).toEqual(layout);
-  });
-
-  it("refuses row runs carrying code text and writes neither row", async () => {
-    const pr = await openPullRequest(CTX_A);
-    const store = createArtifactStore(shared.handle, CTX_A);
-    const leaky = { ...WITH_ROW_RUNS, rowRuns: "h1 const a = 1;" };
-
-    await expect(
-      writeBrief(store, pr.id, {
-        headSha: HEAD,
-        headIndex: 1,
-        chunkLayout: { chunks: { c1: leaky }, files: {} },
-      }),
-    ).rejects.toBeInstanceOf(InvalidArtifactBodyError);
-    expect(await store.briefs.get(pr.id, BASE, HEAD)).toBe(undefined);
   });
 
   it("replaces the sidecar when the brief is rewritten", async () => {

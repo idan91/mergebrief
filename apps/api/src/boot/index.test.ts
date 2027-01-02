@@ -64,20 +64,11 @@ describe("boot createBootLogger on a bad LOG_LEVEL", () => {
 });
 
 describe("boot loadBootConfig on an empty env", () => {
-  it("exits 0 by default, the service's stay-down code", async () => {
-    stubExit();
-    const { logger } = testLogging();
-    const code = await exitCodeOf(() => loadBootConfig({}, logger));
-    expect(code).toBe(ExitCodes.SUCCESS);
-  });
-
-  it("exits with the code the entry asks for", async () => {
+  it("exits 0, the service's stay-down code, and logs the error", async () => {
     stubExit();
     const { logger, lines } = testLogging();
-    const code = await exitCodeOf(() =>
-      loadBootConfig({}, logger, ExitCodes.FAILURE),
-    );
-    expect(code).toBe(ExitCodes.FAILURE);
+    const code = await exitCodeOf(() => loadBootConfig({}, logger));
+    expect(code).toBe(ExitCodes.SUCCESS);
     expect(lines().some((line) => line["level"] === "error")).toBe(true);
   });
 });

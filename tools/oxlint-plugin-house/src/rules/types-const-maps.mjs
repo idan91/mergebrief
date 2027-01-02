@@ -1,16 +1,7 @@
 /** @param {import("../types").RuleNode | undefined} typeAnnotation */
 function isConstKeyword(typeAnnotation) {
-  if (typeAnnotation === undefined) {
-    return false;
-  }
-  if (typeAnnotation.type === "TSConstKeyword") {
-    return true;
-  }
-  if (typeAnnotation.name === "const") {
-    return true;
-  }
   return (
-    typeAnnotation.type === "TSTypeReference" &&
+    typeAnnotation?.type === "TSTypeReference" &&
     typeAnnotation.typeName?.name === "const"
   );
 }
@@ -32,15 +23,6 @@ function isAsConstMap(node) {
   return node.expression?.type === "ObjectExpression";
 }
 
-/** @param {string} filename */
-function isTypesSurface(filename) {
-  const normalized = filename.replaceAll("\\", "/");
-  return (
-    normalized.includes("/packages/types/") ||
-    normalized.includes("/types-const-maps/")
-  );
-}
-
 /** @type {import("../types").RuleDefinition} */
 export const typesConstMaps = {
   meta: {
@@ -57,9 +39,6 @@ export const typesConstMaps = {
     },
   },
   create(context) {
-    if (!isTypesSurface(context.filename)) {
-      return {};
-    }
     return {
       FunctionDeclaration(node) {
         context.report({ node, messageId: "helper" });

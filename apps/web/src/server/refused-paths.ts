@@ -28,30 +28,21 @@ function decodePath(pathname: string): string | undefined {
 }
 
 /**
- * Start decodes a path and strips its control characters before it matches
- * the base, so `/_serverFn%00/x` reaches the transport. A path that will not
- * decode, or carries a control character, is refused wherever it points:
- * nothing legitimate sends either.
+ * The paths the server entry answers 404 before Start sees them, decoded the
+ * way Start decodes them, so `/%5FserverFn/x` matches too.
+ *
+ * Start strips a path's control characters before it matches the base, so
+ * `/_serverFn%00/x` reaches the transport. A path that will not decode, or
+ * carries a control character, is refused wherever it points: nothing
+ * legitimate sends either.
  */
-function isMalformedPath(pathname: string): boolean {
+export function isRefusedPath(pathname: string): boolean {
   const decoded = decodePath(pathname);
-  if (decoded === undefined) {
+  const malformed = decoded === undefined || containsControlCharacter(decoded);
+  if (malformed) {
     return true;
   }
-  return containsControlCharacter(decoded);
-}
-
-/** Decoded the way Start decodes it, so `/%5FserverFn/x` matches too. */
-function isServerFunctionPath(pathname: string): boolean {
-  const decoded = decodePath(pathname) ?? "";
   const isBase = decoded === SERVER_FUNCTION_BASE;
   const isUnderBase = decoded.startsWith(`${SERVER_FUNCTION_BASE}/`);
-  const isServerFunction = isBase || isUnderBase;
-  return isServerFunction;
-}
-
-/** The paths the server entry answers 404 before Start sees them. */
-export function isRefusedPath(pathname: string): boolean {
-  const refused = isMalformedPath(pathname) || isServerFunctionPath(pathname);
-  return refused;
+  return isBase || isUnderBase;
 }

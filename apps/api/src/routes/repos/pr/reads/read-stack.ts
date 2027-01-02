@@ -13,16 +13,15 @@ import {
 } from "../../../../access/types";
 import { FailureKinds } from "../../../../shared-errors/failures";
 import { buildOpenPullsCacheKey } from "../../../open-pulls-cache";
-import { parseOwnerAndName } from "../../utils";
+import { requireOwnerAndName } from "../../utils";
 import { PR_STACK_OPEN_PULLS_CACHE_TTL_MS } from "./consts";
 import {
   recordResolvedStack,
-  shapeFetchedSelf,
   shapeRecordedStack,
   shapeStoredStack,
 } from "./logic/last-stack";
 import { shapeLiveStack } from "./logic/live-stack";
-import type { ReadStackDeps, StackFailure } from "./types";
+import type { GitHubReadFailure, ReadStackDeps } from "./types";
 
 interface StackSelfRead {
   readonly self: PrStackSelf;
@@ -44,7 +43,7 @@ async function listOpenPulls(
   access: PullRequestAccess,
   reader: ReviewerRepoClient,
   now: number,
-): Promise<Result<readonly OpenPullRequest[], StackFailure>> {
+): Promise<Result<readonly OpenPullRequest[], GitHubReadFailure>> {
   const cacheKey = buildOpenPullsCacheKey({
     sessionTokenHash: access.session.sessionTokenHash,
     repoId: access.repoId,
@@ -72,7 +71,7 @@ async function resolveStackSelf(
   reader: ReviewerRepoClient,
   prNumber: number,
   open: readonly OpenPullRequest[],
-): Promise<Result<StackSelfRead, StackFailure>> {
+): Promise<Result<StackSelfRead, GitHubReadFailure>> {
   const listed = open.find((item) => item.number === prNumber);
   if (listed !== undefined) {
     return {
@@ -88,7 +87,7 @@ async function resolveStackSelf(
   return {
     ok: true,
     value: {
-      self: shapeFetchedSelf(prNumber, fetched.value),
+      self: { ...fetched.value, number: prNumber },
       open: fetched.value.state === "open",
       draft: fetched.value.draft,
     },
@@ -105,11 +104,8 @@ async function resolveStackSelf(
 export async function readStack(
   deps: ReadStackDeps,
   access: PullRequestAccess,
-): Promise<Result<PullStackView, StackFailure>> {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return { ok: false, error: { kind: "not-found" } };
-  }
+): Promise<Result<PullStackView, GitHubReadFailure>> {
+  const repo = requireOwnerAndName(access.repoFullName);
   if (access.footing === AccessFootings.OPERATOR) {
     return { ok: true, value: { stack: null } };
   }

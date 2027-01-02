@@ -3,7 +3,7 @@
 import { ProductQueryIds } from "contract";
 import { z } from "zod/v4";
 import type { ApiClient } from "../../client";
-import { buildSkewError } from "../../utils";
+import { parseResponseBody } from "../../utils";
 import { buildRequestPath } from "../request-path";
 import type { StoredRevision } from "./pr-meta";
 
@@ -22,20 +22,6 @@ export interface WorkRevisionLookup {
   readonly latest: StoredRevision;
 }
 
-function parseSessionPlace(bodyText: string) {
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(bodyText);
-  } catch {
-    throw buildSkewError("session");
-  }
-  const place = sessionPlaceSliceSchema.safeParse(parsedJson);
-  if (!place.success) {
-    throw buildSkewError("session");
-  }
-  return place.data;
-}
-
 /** The revision holding this reviewer's work; undefined when they have none anywhere. */
 export async function findWorkRevision(
   lookup: WorkRevisionLookup,
@@ -49,7 +35,11 @@ export async function findWorkRevision(
     ),
   });
 
-  const { materialized, carriedFrom } = parseSessionPlace(bodyText);
+  const { materialized, carriedFrom } = parseResponseBody(
+    bodyText,
+    sessionPlaceSliceSchema,
+    "session",
+  );
   if (materialized) {
     return latest;
   }

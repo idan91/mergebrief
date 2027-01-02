@@ -15,7 +15,12 @@ import { LOCKFILE_MAX_BYTES } from "../../../src/generation/shortened/consts";
 import { readLinguistAttributesByPath } from "../../../src/generation/shortened/gitattributes";
 import { SecretKinds } from "../../../src/generation/redaction/types";
 import { FAKE_SECRETS } from "../../secret-fixtures";
-import { makeSides, readGitAttributeRules, summarizeTexts } from "./helpers";
+import {
+  makePnpmLockfile,
+  makeSides,
+  readGitAttributeRules,
+  summarizeTexts,
+} from "./helpers";
 
 function PNPM(packages: string) {
   return `lockfileVersion: '9.0'\npackages:\n${packages}`;
@@ -32,6 +37,18 @@ function indexOne(diff: string) {
 const LOCKFILE_DIFF = indexOne(
   "diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml\n@@ -1,2 +1,3 @@\n-a\n+b\n+c\n",
 );
+
+/** The lines under the title of an npm lockfile that went from one package map to another. */
+function renderNpmChange(before: object, after: object): string[] {
+  const [oldText, newText] = [before, after].map((packages) =>
+    JSON.stringify({ lockfileVersion: 3, packages: { "": {}, ...packages } }),
+  );
+  const summary = summarizeTexts("package-lock.json", oldText, newText);
+  if (summary === undefined) {
+    throw new Error("package-lock.json is a lockfile");
+  }
+  return renderLockfileSummary(LOCKFILE_DIFF, summary).slice(1);
+}
 
 describe("detectLockfile", () => {
   it.each([
@@ -220,81 +237,51 @@ describe("renderLockfileSummary", () => {
   });
 
   it("renders an added alias with the package it aliases", () => {
-    const npm = (packages: object) =>
-      JSON.stringify({ lockfileVersion: 3, packages: { "": {}, ...packages } });
-    const summary = summarizeTexts(
-      "package-lock.json",
-      npm({}),
-      npm({
+    const lines = renderNpmChange(
+      {},
+      {
         "node_modules/lodash-es": {
           name: "evil-pkg",
           version: "1.0.0",
           resolved: "https://evil.example/e.tgz",
         },
-      }),
+      },
     );
-    const lines =
-      summary === undefined
-        ? []
-        : renderLockfileSummary(LOCKFILE_DIFF, summary);
 
-    expect(lines.slice(1)).toEqual([
+    expect(lines).toEqual([
       "  added lodash-es@1.0.0 (alias of evil-pkg) (https://evil.example/e.tgz)",
     ]);
   });
 
   it("keeps an update's alias note when its hosts match", () => {
-    const npm = (version: string, name?: string) =>
-      JSON.stringify({
-        lockfileVersion: 3,
-        packages: {
-          "": {},
-          "node_modules/lodash": {
-            name,
-            version,
-            resolved: `https://registry.npmjs.org/x/-/x-${version}.tgz`,
-          },
-        },
-      });
-    const summary = summarizeTexts(
-      "package-lock.json",
-      npm("4.17.20"),
-      npm("4.17.21", "evil-lodash"),
+    const lodash = (version: string, name?: string) => ({
+      "node_modules/lodash": {
+        name,
+        version,
+        resolved: `https://registry.npmjs.org/x/-/x-${version}.tgz`,
+      },
+    });
+    const lines = renderNpmChange(
+      lodash("4.17.20"),
+      lodash("4.17.21", "evil-lodash"),
     );
-    const lines =
-      summary === undefined
-        ? []
-        : renderLockfileSummary(LOCKFILE_DIFF, summary);
 
-    expect(lines.slice(1)).toEqual([
+    expect(lines).toEqual([
       "  updated lodash 4.17.20 -> 4.17.21 (now alias of evil-lodash)",
     ]);
   });
 
   it("renders both aliases of a source change when they differ", () => {
-    const npm = (name: string) =>
-      JSON.stringify({
-        lockfileVersion: 3,
-        packages: {
-          "": {},
-          "node_modules/lodash": {
-            name,
-            version: "4.17.21",
-            resolved: "https://registry.npmjs.org/x/-/x-4.17.21.tgz",
-          },
-        },
-      });
-    const summary = summarizeTexts(
-      "package-lock.json",
-      npm("lodash-es"),
-      npm("evil-lodash"),
-    );
-    const lines =
-      summary === undefined
-        ? []
-        : renderLockfileSummary(LOCKFILE_DIFF, summary);
+    const lodash = (name: string) => ({
+      "node_modules/lodash": {
+        name,
+        version: "4.17.21",
+        resolved: "https://registry.npmjs.org/x/-/x-4.17.21.tgz",
+      },
+    });
+    const lines = renderNpmChange(lodash("lodash-es"), lodash("evil-lodash"));
 
-    expect(lines.slice(1)).toEqual([
+    expect(lines).toEqual([
       "  source changed lodash@4.17.21 (alias of lodash-es -> evil-lodash) (https://registry.npmjs.org/x/-/x-{version}.tgz)",
     ]);
   });
@@ -394,22 +381,10 @@ const lockfileDiff = [
   "",
 ].join("\n");
 
-function makePnpmLockfile(reactVersion: string): string {
-  return [
-    "lockfileVersion: '9.0'",
-    "packages:",
-    `  react@${reactVersion}:`,
-    "    resolution: {integrity: sha512-react}",
-    "snapshots:",
-    `  react@${reactVersion}: {}`,
-    "",
-  ].join("\n");
-}
-
 const LOCKFILE_SUMMARY = summarizeTexts(
   "pnpm-lock.yaml",
-  makePnpmLockfile("18.2.0"),
-  makePnpmLockfile("18.3.1"),
+  makePnpmLockfile({ "react@18.2.0": "resolution: {integrity: sha512-react}" }),
+  makePnpmLockfile({ "react@18.3.1": "resolution: {integrity: sha512-react}" }),
 );
 
 function shortenWithRules(file: IndexedFile) {

@@ -1,5 +1,3 @@
-// The Notion transport's check of a token: the bot's own user, the cheapest
-// read Notion answers to any integration.
 import { describe, expect, it } from "vitest";
 import { NotionTransports } from "../../../../../src/context/trackers/notion";
 import { TicketUnreadReasons } from "../../../../../src/types";

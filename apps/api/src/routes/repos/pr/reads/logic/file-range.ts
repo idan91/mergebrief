@@ -1,5 +1,3 @@
-// Pure line slicing for the file-range read. The SPLIT blob stays in the
-// per-session cache; only the window built here reaches the wire.
 import type { FileRangeView } from "contract";
 import {
   GitHubApiErrorCodes,
@@ -7,6 +5,7 @@ import {
   type GitHubCallFailure,
   type RepoFileResult,
 } from "github";
+import type { Result } from "types/utils";
 import { FailureKinds } from "../../../../../shared-errors/failures";
 import type { FileRangeFailure } from "../types";
 
@@ -61,22 +60,22 @@ export function sliceFileRange(
 }
 
 /**
- * The failure a fetched blob is, or `undefined` when it is servable text. A
- * NUL byte is valid UTF-8, so `getRepoFile`'s strict decode hands it through.
+ * A fetched blob's text, or why it is not servable. A NUL byte is valid
+ * UTF-8, so `getRepoFile`'s strict decode hands it through.
  */
-export function classifyRepoFile(
+export function readServableText(
   file: RepoFileResult,
-): FileRangeFailure | undefined {
+): Result<string, FileRangeFailure> {
   if (file.kind === RepoFileKinds.ABSENT) {
-    return { kind: "file-absent" };
+    return { ok: false, error: { kind: "file-absent" } };
   }
   if (file.kind === RepoFileKinds.TOO_LARGE) {
-    return { kind: "file-too-large" };
+    return { ok: false, error: { kind: "file-too-large" } };
   }
   if (file.content.includes(NUL_BYTE)) {
-    return { kind: "file-not-text" };
+    return { ok: false, error: { kind: "file-not-text" } };
   }
-  return undefined;
+  return { ok: true, value: file.content };
 }
 
 /**

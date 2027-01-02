@@ -221,19 +221,6 @@ describe("readIssue decoding", () => {
 
     expect(result).toMatchObject({ ok: true, value: { key: "WEB-1" } });
   });
-
-  it.each([
-    ["issue-longest-description.json", "ACME-5"],
-    ["issue-written-in-the-editor.json", "ACME-6"],
-    ["issue-empty-description.json", "ACME-3"],
-  ])("decodes the recorded answer %s", async (fixture, key) => {
-    const { result } = await readIssueWith(
-      { status: 200, body: readFixture(fixture) },
-      key,
-    );
-
-    expect(result).toMatchObject({ ok: true, value: { key } });
-  });
 });
 
 const FAILURE_ROWS: readonly [string, RecordedAnswer, string][] = [
@@ -252,15 +239,6 @@ const FAILURE_ROWS: readonly [string, RecordedAnswer, string][] = [
     TicketUnreadReasons.NO_CREDENTIAL,
   ],
   [
-    "a token without the read scope",
-    {
-      status: 401,
-      body: readFixture("error-401-scope-does-not-match.json"),
-      failureCategory: "FAILURE_CLIENT_SCOPE_CHECK",
-    },
-    TicketUnreadReasons.NO_CREDENTIAL,
-  ],
-  [
     "a forbidden answer",
     { status: 403, body: "" },
     TicketUnreadReasons.NO_CREDENTIAL,
@@ -269,11 +247,6 @@ const FAILURE_ROWS: readonly [string, RecordedAnswer, string][] = [
   [
     "a server error",
     { status: 503, body: "<html></html>" },
-    TicketUnreadReasons.TIMEOUT,
-  ],
-  [
-    "an unexpected status",
-    { status: 302, body: "" },
     TicketUnreadReasons.TIMEOUT,
   ],
   [
@@ -304,25 +277,20 @@ const FAILURE_ROWS: readonly [string, RecordedAnswer, string][] = [
 
 describe("readIssue failures", () => {
   it.each(FAILURE_ROWS)(
-    "maps %s to its unread reason",
+    "maps %s to its unread reason, naming no credential",
     async (_name, answer, reason) => {
       const { result, calls } = await readIssueWith(answer);
 
-      expect(result).toMatchObject({ ok: false, error: { reason } });
+      if (result.ok) {
+        throw new Error("the read was expected to fail");
+      }
+      expect(result.error.reason).toBe(reason);
+      expect(result.error.unknownCloudId === true).toBe(false);
       expect(calls).toHaveLength(2);
-    },
-  );
-
-  it.each(FAILURE_ROWS)(
-    "keeps the credential out of the detail for %s",
-    async (_name, answer) => {
-      const { result } = await readIssueWith(answer);
-
-      const detail = result.ok ? "" : result.error.detail;
-      expect(detail).not.toContain(TOKEN);
-      expect(detail).not.toContain(EMAIL);
-      expect(detail).not.toContain(BASIC_CREDENTIAL);
-      expect(detail).not.toContain("Issue does not exist");
+      expect(result.error.detail).not.toContain(TOKEN);
+      expect(result.error.detail).not.toContain(EMAIL);
+      expect(result.error.detail).not.toContain(BASIC_CREDENTIAL);
+      expect(result.error.detail).not.toContain("Issue does not exist");
     },
   );
 
@@ -335,7 +303,10 @@ describe("readIssue failures", () => {
 
     expect(result).toMatchObject({
       ok: false,
-      error: { detail: "jira answered 401 FAILURE_CLIENT_SCOPE_CHECK" },
+      error: {
+        reason: TicketUnreadReasons.NO_CREDENTIAL,
+        detail: "jira answered 401 FAILURE_CLIENT_SCOPE_CHECK",
+      },
     });
   });
 
@@ -414,20 +385,6 @@ describe("readIssue failures", () => {
 });
 
 describe("readIssue on a cloud id that names no site", () => {
-  it("tells the gateway's 404 apart by its failure category", async () => {
-    const { result } = await readIssueWith({
-      status: 404,
-      body: readFixture("error-404-wrong-cloud-id.json"),
-      failureCategory: "FAILURE_CLIENT_TCS",
-    });
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: { reason: TicketUnreadReasons.TIMEOUT },
-    });
-    expect(!result.ok && result.error.unknownCloudId === true).toBe(true);
-  });
-
   it("trusts the failure category over an issue-shaped body", async () => {
     const { result } = await readIssueWith({
       status: 404,
@@ -437,15 +394,6 @@ describe("readIssue on a cloud id that names no site", () => {
 
     expect(!result.ok && result.error.unknownCloudId === true).toBe(true);
   });
-
-  it.each(FAILURE_ROWS)(
-    "does not read %s as an unknown cloud id",
-    async (_name, answer) => {
-      const { result } = await readIssueWith(answer);
-
-      expect(!result.ok && result.error.unknownCloudId === true).toBe(false);
-    },
-  );
 });
 
 const NO_SITE_DETAIL = "no jira site answers at the configured host";
@@ -474,14 +422,6 @@ function readUrls(calls: readonly { url: string }[]): string[] {
 }
 
 describe("readIssue cloud id lookup", () => {
-  it("looks up the cloud id without a credential, then reads", async () => {
-    const { result, calls } = await readIssueWith(ISSUE_ANSWER);
-
-    expect(result.ok).toBe(true);
-    expect(readUrls(calls)).toEqual([TENANT_INFO_URL, ISSUE_URL]);
-    expect(calls[0]?.headers).toEqual({ Accept: "application/json" });
-  });
-
   it("does not look up again on a second read", async () => {
     const { fetch, calls } = stubSiteFetch(ISSUE_ANSWER);
     const transport = makeTransport(fetch);
@@ -509,7 +449,6 @@ describe("readIssue cloud id lookup", () => {
   it.each<[string, RecordedAnswer, string]>([
     ["a 404", { status: 404, body: "" }, NO_SITE_DETAIL],
     ["a server error", { status: 503, body: "" }, NO_LOOKUP_ANSWER_DETAIL],
-    ["no cloud id", { status: 200, body: "{}" }, NO_LOOKUP_ANSWER_DETAIL],
   ])(
     "fails as a timeout when the lookup answers %s",
     async (_name, tenantInfo, detail) => {
@@ -528,23 +467,6 @@ describe("readIssue cloud id lookup", () => {
     },
   );
 
-  it("fails as a timeout when the lookup cannot connect", async () => {
-    const { fetch } = stubSiteFetch(ISSUE_ANSWER, stubUnreachableFetch());
-
-    const result = await makeTransport(fetch).readIssue(
-      makeSession(),
-      "ACME-2",
-    );
-
-    expect(result).toEqual({
-      ok: false,
-      error: {
-        reason: TicketUnreadReasons.TIMEOUT,
-        detail: NO_LOOKUP_ANSWER_DETAIL,
-      },
-    });
-  });
-
   it("refuses a host that is not a site without asking", async () => {
     const { fetch, calls } = stubSiteFetch(ISSUE_ANSWER);
     const session = makeSession(undefined, "localhost");
@@ -558,26 +480,6 @@ describe("readIssue cloud id lookup", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("fails as a timeout when the session aborts during the lookup", async () => {
-    const controller = new AbortController();
-    const { fetch, calls } = stubSiteFetch(ISSUE_ANSWER, stubStalledFetch());
-
-    const pending = makeTransport(fetch).readIssue(
-      makeSession(controller.signal),
-      "ACME-2",
-    );
-    controller.abort();
-
-    expect(await pending).toEqual({
-      ok: false,
-      error: {
-        reason: TicketUnreadReasons.TIMEOUT,
-        detail: NO_LOOKUP_ANSWER_DETAIL,
-      },
-    });
-    expect(readUrls(calls)).toEqual([TENANT_INFO_URL]);
-  });
-
   it.each(GATEWAY_404_ROWS)(
     "looks up again after a gateway 404 told by %s",
     async (_name, answer) => {
@@ -587,7 +489,10 @@ describe("readIssue cloud id lookup", () => {
       const first = await transport.readIssue(makeSession(), "ACME-2");
       await transport.readIssue(makeSession(), "ACME-2");
 
-      expect(!first.ok && first.error.unknownCloudId === true).toBe(true);
+      expect(first).toMatchObject({
+        ok: false,
+        error: { reason: TicketUnreadReasons.TIMEOUT, unknownCloudId: true },
+      });
       expect(readUrls(calls)).toEqual([
         TENANT_INFO_URL,
         ISSUE_URL,

@@ -1,5 +1,4 @@
 import { Children, type ReactNode } from "react";
-import clsx from "clsx";
 
 import type { ValueOf } from "types/utils";
 import styles from "./Kbd.module.scss";
@@ -17,7 +16,6 @@ export interface KbdProps {
   size?: KbdSize;
   /** The key does nothing right now: the cap lies flat and its legend steps down an ink. */
   inactive?: boolean;
-  className?: string | undefined;
 }
 
 /**
@@ -28,11 +26,10 @@ export function Kbd({
   children,
   size = KbdSizes.MD,
   inactive = false,
-  className,
 }: KbdProps) {
   return (
     <kbd
-      className={clsx(styles["kbd"], className)}
+      className={styles["kbd"]}
       data-size={size}
       data-state={inactive ? "off" : undefined}
     >
@@ -43,18 +40,13 @@ export function Kbd({
 
 export interface KbdGroupProps {
   children: ReactNode;
-  className?: string | undefined;
 }
 
-/**
- * @description Lays chord members out as separate caps with a plus between
- * them, matching how a physical shortcut is written.
- */
-export function KbdGroup({ children, className }: KbdGroupProps) {
+export function KbdGroup({ children }: KbdGroupProps) {
   const caps = Children.toArray(children);
 
   return (
-    <span className={clsx(styles["group"], className)}>
+    <span className={styles["group"]}>
       {Children.map(caps, (cap, index) => (
         <>
           {index > 0 ? <span className={styles["join"]}>+</span> : null}

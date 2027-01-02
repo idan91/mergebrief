@@ -1,5 +1,3 @@
-// The lint-gate bin over `checkOperationsMap`: takes the operation ids from
-// the contract's table and reads the CLI map, judges by exit code.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -121,7 +121,6 @@ describe("submitReview", () => {
       new Response(
         JSON.stringify({
           reviewId: 987001,
-          commentsDegraded: false,
           commentsFolded: 0,
           commentsTotal: 2,
         }),
@@ -154,7 +153,6 @@ describe("submitReview", () => {
       new Response(
         JSON.stringify({
           reviewId: 5,
-          commentsDegraded: true,
           commentsFolded: 1,
           commentsTotal: 3,
         }),
@@ -169,7 +167,7 @@ describe("submitReview", () => {
 
   it("reads a 201 that carries no counts as indeterminate", async () => {
     apiFetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ reviewId: 5, commentsDegraded: false }), {
+      new Response(JSON.stringify({ reviewId: 5 }), {
         status: 201,
       }),
     );
@@ -259,9 +257,6 @@ describe("submitReview", () => {
       ["pr-changed-since-read", "rewritten"],
       ["forbidden", "upstream"],
       ["github-permission", "github-permission"],
-      ["scope-exceeded", "upstream"],
-      ["human-only", "upstream"],
-      ["draft-already-published", "upstream"],
       ["github-unavailable", "upstream"],
       ["internal-error", "indeterminate"],
     ] as const) {

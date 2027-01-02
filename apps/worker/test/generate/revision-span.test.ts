@@ -49,6 +49,9 @@ import {
   type TriggerOptions,
   type StubGenerator,
   type TaskOverrides,
+  readBriefRow,
+  stubGeneratorFailingOn,
+  submitCheckpoint,
 } from "./helpers";
 
 setUpHarness();
@@ -124,18 +127,6 @@ function arrangePrDiffs(
   );
 }
 
-async function checkpointReviewerAt(
-  pr: PullRequestRow,
-  sha: string,
-): Promise<void> {
-  await createTenantRepository(harness.handle, ctx).checkpoints.upsertOnSubmit({
-    pullRequestId: pr.id,
-    reviewerId: makeReviewerId(100n),
-    lastSubmittedSha: sha,
-    submittedAt: new Date(),
-  });
-}
-
 /** Briefs HEAD_1 with a reviewer's checkpoint there, then triggers HEAD_2. */
 async function pushSecondHead(
   github: FakeGitHub,
@@ -143,7 +134,7 @@ async function pushSecondHead(
 ): Promise<SecondHead> {
   const first = await trigger(HEAD_1);
   await makeTask({ ...overrides, github })(first.payload);
-  await checkpointReviewerAt(first.pr, HEAD_1);
+  await submitCheckpoint(first.pr.id, HEAD_1);
   github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
   return trigger(HEAD_2);
 }
@@ -189,21 +180,6 @@ function stubHookedGenerator(
         afterCall();
       }
       return output;
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
-}
-
-/** The stub's answers, with every delta call failing on a dropped connection. */
-function stubFailingDeltaGenerator(inner: StubGenerator): Generator {
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === "delta") {
-        throw makeConnectionError();
-      }
-      return inner.generate(req);
     },
     origin: (effort: Effort) => inner.origin(effort),
   };
@@ -585,10 +561,9 @@ describe("generate task, a revision span GitHub fails to serve", () => {
       job: LAST_ATTEMPT,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(second.pr, HEAD_2),
+    expect(await readRowStatus(second.pr, HEAD_2)).toBe(
+      GenerationStatuses.SUCCEEDED,
     );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(await readSpanBodies(second.pr)).toEqual({
       marks: undefined,
       narrative: undefined,
@@ -611,11 +586,7 @@ describe("generate task, a revision span GitHub fails to serve", () => {
       job: LAST_ATTEMPT,
     });
 
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      second.pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(second.pr, HEAD_2);
     expect(JSON.parse(row?.body ?? "{}")).toMatchObject({
       anchorWarnings: [AnchorWarnings.SPAN_UNAVAILABLE],
     });
@@ -692,7 +663,11 @@ describe("generate task, the refs a span's marks row certifies", () => {
     await makeTask({ github })(second.payload);
     const retargeted = await retargetSecondHead(github, OTHER_BASE);
     const inner = stubGenerator();
-    const generator = stubFailingDeltaGenerator(inner);
+    const generator = stubGeneratorFailingOn(
+      "delta",
+      makeConnectionError(),
+      inner,
+    );
 
     const failed = makeTask({ github, generator })(retargeted.payload, {
       job: FIRST_ATTEMPT,
@@ -766,7 +741,7 @@ describe("generate task, the refs a span's marks row certifies", () => {
     const away = await retargetSecondHead(github, OTHER_BASE);
     await makeTask({ github })(away.payload);
     expect((await readSpanBodies(second.pr)).delta).toBeDefined();
-    await checkpointReviewerAt(second.pr, HEAD_2);
+    await submitCheckpoint(second.pr.id, HEAD_2);
     const back = await retargetSecondHead(github, BASE);
     await makeTask({ github })(back.payload);
     const restored = await readSpanBodies(second.pr);
@@ -943,7 +918,7 @@ describe("generate task, the revision marks beside a delta that stops", () => {
     const github = makeGitHub(HEAD_1);
     arrangePrDiffs(github, A_PR_DIFF, `${A_PR_DIFF}${C_PR_DIFF}`);
     const second = await pushSecondHead(github);
-    const generator = stubFailingDeltaGenerator(stubGenerator());
+    const generator = stubGeneratorFailingOn("delta", makeConnectionError());
 
     const failed = makeTask({ github, generator })(second.payload, {
       job: FIRST_ATTEMPT,

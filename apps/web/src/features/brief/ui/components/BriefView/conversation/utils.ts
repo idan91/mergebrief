@@ -1,8 +1,6 @@
 import {
   applyConversationFilter,
   buildInlineThreads,
-  buildLineThreadsByFile,
-  buildThreadsOutsideChunks,
   countHiddenInlineThreads,
   DEFAULT_CONVERSATION_FILTER,
   reconcileOwnComments,
@@ -11,7 +9,6 @@ import {
   verdictFacets,
   type BuildConversationDigestInput,
   type DigestRow,
-  type DigestThreadRow,
 } from "@web/features/conversation/utils";
 import type { ConversationFilterFacets } from "../types";
 import type { UseConversationRowsInput } from "./types";
@@ -99,22 +96,6 @@ export function deriveUnfilteredDigestInput({
     briefGeneratedAt,
     ownReviewIds,
   };
-}
-
-export function deriveHiddenThreadsByFile(
-  unfilteredInput: BuildConversationDigestInput | undefined,
-): Map<string, DigestThreadRow[]> | undefined {
-  return unfilteredInput === undefined
-    ? undefined
-    : buildThreadsOutsideChunks(unfilteredInput);
-}
-
-export function deriveLineThreadsByFile(
-  unfilteredInput: BuildConversationDigestInput | undefined,
-): Map<string, DigestThreadRow[]> | undefined {
-  return unfilteredInput === undefined
-    ? undefined
-    : buildLineThreadsByFile(unfilteredInput);
 }
 
 /**

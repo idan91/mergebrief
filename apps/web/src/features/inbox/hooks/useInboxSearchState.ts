@@ -29,7 +29,6 @@ function stepOverride(
   return { count: previous.count + 1, text };
 }
 
-/** A change, or one derived from the choices the URL holds at the moment it is written. */
 export type InboxSearchWrite =
   | InboxSearchChange
   | ((live: InboxChoices) => InboxSearchChange);

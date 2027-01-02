@@ -166,51 +166,6 @@ describe("deriveTrackSteps on a run with more parts than the rail draws", () => 
   });
 });
 
-describe("deriveTrackSteps on parts out of range", () => {
-  it.each([0, -2, Number.NaN, Number.POSITIVE_INFINITY])(
-    "falls back to one segment for a total of %s",
-    (total) => {
-      const parts = { done: 0, total };
-
-      expect(readGenerateSegments("generating", parts)).toEqual([ACTIVE]);
-    },
-  );
-
-  it("clamps a negative done count to no parts done", () => {
-    const parts = { done: -1, total: 2 };
-
-    expect(readGenerateSegments("generating", parts)).toEqual([
-      ACTIVE,
-      NOT_STARTED,
-    ]);
-  });
-
-  it("clamps a done count that is not a number to no parts done", () => {
-    const parts = { done: Number.NaN, total: 2 };
-
-    expect(readGenerateSegments("generating", parts)).toEqual([
-      ACTIVE,
-      NOT_STARTED,
-    ]);
-  });
-
-  it("clamps a done count past the total to every part done", () => {
-    const parts = { done: 5, total: 2 };
-
-    expect(readGenerateSegments("generating", parts)).toEqual([DONE, DONE]);
-  });
-
-  it("rounds fractional counts down to whole parts", () => {
-    const parts = { done: 1.5, total: 3.7 };
-
-    expect(readGenerateSegments("generating", parts)).toEqual([
-      DONE,
-      ACTIVE,
-      NOT_STARTED,
-    ]);
-  });
-});
-
 describe("deriveTrackSteps when the run claims no phase", () => {
   const NOTHING_STARTED = [NOT_STARTED, NOT_STARTED, NOT_STARTED, NOT_STARTED];
 

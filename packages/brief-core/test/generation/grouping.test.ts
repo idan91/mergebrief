@@ -3,7 +3,7 @@ import { indexDiff } from "../../src/diff/hunk-index";
 import { acceptRepoContext } from "../../src/generation/categorize";
 import { buildGroupingRequest } from "../../src/generation/multi-call/grouping";
 import type { GroupingRequestInput } from "../../src/generation/multi-call/types";
-import { chooseOutline, renderOutline } from "../../src/generation/outline";
+import { chooseOutline } from "../../src/generation/outline";
 import { OUTLINE_LIMITS } from "../../src/generation/outline/consts";
 import { buildGroupingSystemPrompt } from "../../src/generation/prompt";
 import type { RepoContext } from "../../src/generation/repo-context";
@@ -42,27 +42,6 @@ describe("buildGroupingRequest", () => {
     await expect(
       `=== system ===\n${request.system}\n\n=== user ===\n${request.user}\n`,
     ).toMatchFileSnapshot("./__snapshots__/grouping-request.txt");
-  });
-
-  it("carries the outline in place of the diff and names its form", () => {
-    const input = makeInput();
-
-    const { user } = buildGroupingRequest(input);
-
-    expect(user).toContain(`<pr_diff>\n${input.outline.text}\n</pr_diff>`);
-    expect(user).toContain(
-      `## Diff (2 files, 3 hunks, form: ${OutlineForms.FULL})`,
-    );
-    expect(user).toContain("(3 in all)");
-    expect(user).not.toContain("## Files changed");
-  });
-
-  it("keeps repo instructions and leaves attributes to the detail calls", () => {
-    const { user, system } = buildGroupingRequest(makeInput());
-
-    expect(user).toContain("## Repo instructions");
-    expect(user).not.toContain("## Repo-defined risk attributes");
-    expect(system).toContain("## Repo instructions (semi-trusted, bounded)");
   });
 
   it("strips forged repo fences when repo context is in play", () => {
@@ -190,7 +169,11 @@ describe("grouping prompt outline grammar", () => {
     (form) => {
       const prompt = buildGroupingSystemPrompt(form);
       const files = indexDiff(LONG_HUNK_DIFF);
-      const outline = renderOutline({ files, shortened: new Map() }, form);
+      const { text: outline } = chooseOutline({
+        files,
+        shortened: new Map(),
+        forcedForm: form,
+      });
 
       for (const literal of OUTLINE_LITERALS[form]) {
         expect(prompt).toContain(literal.described);

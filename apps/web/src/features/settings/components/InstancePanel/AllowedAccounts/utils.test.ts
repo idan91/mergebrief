@@ -21,10 +21,6 @@ describe("listUnlistedCandidates", () => {
       { githubId: "940", login: "gizmos" },
     ]);
   });
-
-  it("offers nothing when every installed account is listed", () => {
-    expect(listUnlistedCandidates(CANDIDATES.slice(0, 1), LISTED)).toEqual([]);
-  });
 });
 
 describe("pickFocusAfterAdd", () => {

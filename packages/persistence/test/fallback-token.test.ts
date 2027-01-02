@@ -1,6 +1,3 @@
-// The URL fallback token's Connection: the one secret the api opens. The
-// opener refuses every other type's row, and the token opens only for the
-// GitHub account its check found.
 import { randomUUID } from "node:crypto";
 import {
   ConnectionStates,
@@ -99,15 +96,6 @@ describe("opening the URL fallback token's row", () => {
       error: { code: FallbackTokenRefusals.NOT_THE_FALLBACK_TOKEN },
     });
     expect(JSON.stringify(opened)).not.toContain(TOKEN);
-  });
-
-  it("opens the github row back to its token", async () => {
-    const opened = await openGitHubFallbackToken(
-      TEST_KEY_PROVIDER,
-      await sealRow(ConnectionTypes.GITHUB),
-    );
-
-    expect(opened).toEqual({ ok: true, value: TOKEN });
   });
 });
 

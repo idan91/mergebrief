@@ -1,5 +1,3 @@
-// Revision-pair case, an AUTHORED fixture: own-repo file shapes,
-// difflib-generated diffs, and a placeholder PR locator.
 // Additive increment: b gains lines, meaning unchanged. Stability side of spec pairs 1-4.
 import type { PairEvalProperty } from "../../pairs";
 import {

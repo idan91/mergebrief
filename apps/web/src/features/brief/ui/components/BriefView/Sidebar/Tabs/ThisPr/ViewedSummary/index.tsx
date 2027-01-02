@@ -9,7 +9,6 @@ export interface ViewedSummaryProps {
   groups: readonly GroupView[];
 }
 
-/** The Sidebar sheet's one line of progress: viewed chunks over all of them. */
 export function ViewedSummary({ groups }: ViewedSummaryProps) {
   const { t } = useTranslation();
   const reviewedChunks = useReviewSession((state) => state.reviewedChunks);

@@ -16,7 +16,7 @@ import {
   type InstallationId,
 } from "persistence";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KEY_REF, createKeyProvider } from "../../test/fixtures";
+import { KEY_REF, createKeyProvider, brand } from "../../test/fixtures";
 import { buildFakeAuthDeps } from "../../test/reviewer-github";
 import {
   bindRequestGitHub,
@@ -40,23 +40,13 @@ const log: Logger = {
   child: () => log,
 };
 
-function brand<T extends bigint>(
-  value: bigint,
-  guard: (v: bigint) => v is T,
-): T {
-  if (!guard(value)) {
-    throw new Error("unbrandable fixture value");
-  }
-  return value;
-}
-
-const ACME_ID = brand(10n, isInstallationId);
-const OCTO_ID = brand(20n, isInstallationId);
-const HOOLI_ID = brand(30n, isInstallationId);
-const INITECH_ID = brand(40n, isInstallationId);
-const ACME_REPO = brand(101n, isRepoId);
-const OCTO_REPO = brand(201n, isRepoId);
-const OUTSIDE_REPO = brand(301n, isRepoId);
+const ACME_ID = brand(isInstallationId, 10n);
+const OCTO_ID = brand(isInstallationId, 20n);
+const HOOLI_ID = brand(isInstallationId, 30n);
+const INITECH_ID = brand(isInstallationId, 40n);
+const ACME_REPO = brand(isRepoId, 101n);
+const OCTO_REPO = brand(isRepoId, 201n);
+const OUTSIDE_REPO = brand(isRepoId, 301n);
 
 const ACME_ONE: InstallationRepository = {
   fullName: "acme/one",
@@ -79,7 +69,7 @@ const harness = registerSharedPglite();
 let fake: FakeGitHub;
 
 async function stubPrincipal(): Promise<ViewerPrincipal> {
-  const grantId = brand(7n, isGrantRowId);
+  const grantId = brand(isGrantRowId, 7n);
   const sealed = await encryptToken(keyProvider, KEY_REF, "ghu_TOKEN", {
     grantId,
     column: GrantSealedColumns.ACCESS_TOKEN,
@@ -90,7 +80,7 @@ async function stubPrincipal(): Promise<ViewerPrincipal> {
   return {
     id: 1n,
     sessionTokenHash: `hash-resolver-${randomBytes(4).toString("hex")}`,
-    reviewerId: brand(42n, isReviewerId),
+    reviewerId: brand(isReviewerId, 42n),
     reviewerLogin: "octocat",
     grantId,
     expiresAt: new Date(Date.now() + 60_000),

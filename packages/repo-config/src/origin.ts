@@ -101,7 +101,5 @@ export const repoConfigArtifactSchema = repoConfigOriginSchema
   })
   .strict();
 
-export type RepoConfigOrigin = z.infer<typeof repoConfigOriginSchema>;
 export type RepoConfigArtifact = z.infer<typeof repoConfigArtifactSchema>;
-export type RepoConfigArtifactFile = RepoConfigArtifact["files"][number];
 export type FiredCustomAttribute = z.infer<typeof firedCustomAttributeSchema>;

@@ -27,6 +27,12 @@ interface Bracket {
 }
 
 const JSX_GRAMMARS = new Set<GrammarName>([GrammarNames.TSX, GrammarNames.JSX]);
+const REGEX_GRAMMARS = new Set<GrammarName>([
+  GrammarNames.TYPESCRIPT,
+  GrammarNames.TSX,
+  GrammarNames.JAVASCRIPT,
+  GrammarNames.JSX,
+]);
 const BLOCK_COMMENT_GRAMMARS = new Set<GrammarName>([
   GrammarNames.TYPESCRIPT,
   GrammarNames.TSX,
@@ -82,6 +88,11 @@ const KEYFRAME_SELECTOR =
   /^\s*(?:from|to|[\d.]+%)(?:\s*,\s*(?:from|to|[\d.]+%))*\s*$/;
 const BLOCK_COMMENT_CLOSER = "*/";
 const CLOSER_AT_LINE_END = /\*\/(?=\s|$)/;
+// A regex whose body ends in a star also puts a closer at a line's end.
+const REGEX_CLOSER =
+  /(?:[=(,:[!&|?{}]|=>|\breturn)\s*\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])*\*\/$/;
+// Bounds the regex check: its cost grows with the square of what it reads.
+const REGEX_CHECK_LENGTH = 1_000;
 const ATTRIBUTE_LINE = /^\s*[A-Za-z][\w-]*=(\{|"|')/;
 const TAG_CLOSE_LINE = /^\s*\/?>\s*$/;
 const STYLE_CLOSER_LINE = /^[ \t]*<\/style\s*>/im;
@@ -128,9 +139,23 @@ function startsInsideBlockComment(text: string, grammar: GrammarName): boolean {
     return false;
   }
 
+  if (REGEX_GRAMMARS.has(grammar) && closesRegex(text)) {
+    return false;
+  }
+
   const open = text.indexOf("/*");
 
   return open === NOT_FOUND || close < open;
+}
+
+function closesRegex(text: string): boolean {
+  const beforeLineEnd = text.slice(0, findCommentEnd(text));
+  const line = beforeLineEnd.slice(beforeLineEnd.lastIndexOf("\n") + 1);
+  if (COMMENT_CONTINUATION_LINE.test(line)) {
+    return false;
+  }
+
+  return REGEX_CLOSER.test(line.slice(-REGEX_CHECK_LENGTH));
 }
 
 function deriveCommentPrelude(

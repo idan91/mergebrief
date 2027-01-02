@@ -7,9 +7,10 @@ import {
   buildContextQuery,
   categorizeRevisionNarrative,
   countChangedLines,
+  createBuiltInContextProviders,
   DEFAULT_HUGE_SPAN_RATIO,
   DEFAULT_REVISION_NARRATIVE_ENABLED,
-  exceedsNarrativeCallLimits,
+  readNarrativeLimit,
   fetchContextSnippets,
   generateBrief,
   isHugeSpan,
@@ -45,25 +46,17 @@ import {
 } from "brief-core/types";
 import { ghPrSource, isCommitish, type PrSource } from "../github";
 import {
-  createGenerator,
   DEFAULT_CONTEXT_SOURCES,
   DEFAULT_LINK_FETCH,
-  defaultGeneratorConfig,
   listMovedVariables,
-  loadGeneratorConfigFile,
   MOVED_GENERATOR_VARIABLES,
   type ContextSourcesConfig,
   type Generator,
 } from "generators";
-import {
-  extractConfigFlag,
-  extractContextFlag,
-  extractOutFlag,
-} from "./config";
+import { extractPathFlag } from "./config";
 import type { Mutable, Result } from "types/utils";
 import { describeUnreadPrimary, readContextFile } from "./context-file";
 import {
-  createCliContextProviders,
   createCliRootDeps,
   describeTrackerRefusal,
   resolveCliTrackerReads,
@@ -74,6 +67,7 @@ import {
 } from "generators/trackers";
 import type { Effort } from "types/generator-config";
 import { readLocalTracker } from "./settings";
+import { loadEnv, startGenerator } from "./start-up";
 import { assignBriefIndex, lookupBriefShaByIndex } from "../artifacts/manifest";
 import {
   briefId,
@@ -81,9 +75,9 @@ import {
   diffsName,
   outName,
   prStem,
-  printSummary,
   revChangesName,
   revisionNarrativeName,
+  summaryLines,
 } from "../artifacts/output";
 
 /** Where artifacts land when `--out` is absent: `out` under the invoking cwd. */
@@ -95,22 +89,12 @@ export interface Range {
   head: string;
 }
 
-/** Short, stable label for log lines: `owner/repo#number`, or the URL if unparseable. */
 function prTag(url: string): string {
   try {
     const { owner, repo, number } = parsePrUrl(url);
     return `${owner}/${repo}#${number}`;
   } catch {
     return url;
-  }
-}
-
-/** Load tools/categorizer/.env if present; otherwise rely on the ambient env. */
-function loadEnv(): void {
-  try {
-    process.loadEnvFile(".env");
-  } catch {
-    // no .env file, ANTHROPIC_API_KEY may still be set in the environment
   }
 }
 
@@ -162,7 +146,8 @@ async function buildInputs(
         }),
   ]);
   const contextProviders =
-    options.contextProviders ?? createCliContextProviders(DEFAULT_LINK_FETCH);
+    options.contextProviders ??
+    createBuiltInContextProviders(DEFAULT_LINK_FETCH);
   const query = buildContextQuery({
     title: meta.title,
     body: meta.body,
@@ -221,8 +206,8 @@ interface PriorBriefLookup {
   index: number;
   locator: PrLocator;
   head: string;
-  /** The PR's base now; the previous head's base comes from its brief. */
-  currentBase: string;
+  /** The base the new brief covers from; the previous head's comes from its brief. */
+  base: string;
   source: PrSource;
   log: (msg: string) => void;
 }
@@ -270,8 +255,7 @@ async function readBriefFile(
 async function readPriorBrief(
   lookup: PriorBriefLookup,
 ): Promise<PriorBrief | undefined> {
-  const { outDir, stem, index, locator, head, currentBase, source, log } =
-    lookup;
+  const { outDir, stem, index, locator, head, base, source, log } = lookup;
   const prevIndex = index - 1;
   if (prevIndex < 1) {
     return undefined;
@@ -284,9 +268,9 @@ async function readPriorBrief(
   const path = join(outDir, `${briefId(stem, prevIndex, headSha)}.brief.json`);
   const brief = await readBriefFile(path, log);
   const refs = {
-    prevBase: brief?.commitRange.base ?? currentBase,
+    prevBase: brief?.commitRange.base ?? base,
     prevHead: headSha,
-    newBase: currentBase,
+    newBase: base,
     newHead: head,
   };
   const revisionSpan = await readPrSpan(
@@ -356,7 +340,7 @@ export async function generateAndWrite(
     index,
     locator: pr.locator,
     head: commitRange.head,
-    currentBase: pr.meta.baseSha,
+    base: commitRange.base,
     source,
     log,
   });
@@ -397,7 +381,6 @@ export async function generateAndWrite(
   const fileDiffs = splitDiffByFile(pr.diff);
   await writeFile(diffsFile, `${JSON.stringify(fileDiffs, null, 2)}\n`);
 
-  // Review comments sidecar (display data, +outdated).
   const commentsFile = join(outDir, commentsName(brief));
   await writeFile(commentsFile, `${JSON.stringify(comments, null, 2)}\n`);
 
@@ -620,7 +603,7 @@ async function generateAndWriteRevisionNarrative(args: {
   };
 
   try {
-    if (exceedsNarrativeCallLimits(narrativeInput)) {
+    if (readNarrativeLimit(narrativeInput)) {
       await writeSkipStub(
         RevisionNarrativeSkipReasons.SPAN_TOO_LARGE,
         "revision span past the single-call limits (hunks or input tokens)",
@@ -645,7 +628,6 @@ async function generateAndWriteRevisionNarrative(args: {
   }
 }
 
-/** CLI wrapper: generate one brief into `outDir`, tagged log lines. */
 async function runOne(
   outDir: string,
   url: string,
@@ -694,11 +676,13 @@ function parseArgs(
 }
 
 async function main(): Promise<void> {
-  const flagged = extractConfigFlag(process.argv.slice(2));
-  const outFlag = flagged ? extractOutFlag(flagged.rest) : null;
-  const contextFlag = outFlag ? extractContextFlag(outFlag.rest) : null;
+  const flagged = extractPathFlag(process.argv.slice(2), "--config");
+  const outFlag = flagged ? extractPathFlag(flagged.rest, "--out") : null;
+  const contextFlag = outFlag
+    ? extractPathFlag(outFlag.rest, "--context")
+    : null;
   const parsed = contextFlag ? parseArgs(contextFlag.rest) : null;
-  const outDir = outFlag?.outDir ?? DEFAULT_OUT_DIR;
+  const outDir = outFlag?.path ?? DEFAULT_OUT_DIR;
   if (!flagged || !outFlag || !contextFlag || !parsed) {
     console.error(
       "usage: pnpm categorize [--config <mergebrief.config.yaml>] [--out <dir>] [--context <ticket.json>] <pr-url> [<pr-url> …]\n" +
@@ -710,9 +694,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const supplied =
-    contextFlag.contextPath === null
-      ? null
-      : readContextFile(contextFlag.contextPath);
+    contextFlag.path === null ? null : readContextFile(contextFlag.path);
   if (supplied !== null && !supplied.ok) {
     console.error(supplied.error);
     process.exit(1);
@@ -732,34 +714,12 @@ async function main(): Promise<void> {
     console.error(movedVariables.join("; "));
     process.exit(1);
   }
-  // Explicit --config only (no ambient MERGEBRIEF_CONFIG); absent → the
-  // zero-config default. Doubles as the config validator: a bad file refuses.
-  const loaded =
-    flagged.configPath !== null
-      ? loadGeneratorConfigFile(flagged.configPath)
-      : {
-          ok: true as const,
-          value: {
-            generator: defaultGeneratorConfig,
-            trackers: [],
-            contextSources: DEFAULT_CONTEXT_SOURCES,
-            linkFetch: DEFAULT_LINK_FETCH,
-          },
-        };
-  if (!loaded.ok) {
-    console.error(loaded.error.issues.join("; "));
+  const started = await startGenerator(flagged.path, process.env, outDir);
+  if (!started.ok) {
+    console.error(started.error);
     process.exit(1);
   }
-  const constructed = await createGenerator(loaded.value.generator, {
-    env: process.env,
-    failureDir: outDir,
-  });
-  if (!constructed.ok) {
-    console.error(
-      `${constructed.error.issues.join("; ")} — add it to tools/categorizer/.env (see .env.example).`,
-    );
-    process.exit(1);
-  }
+  const { config, generator } = started.value;
   await mkdir(outDir, { recursive: true });
 
   // Local-only mode: the working tree's settings.yaml names the tracker.
@@ -767,13 +727,13 @@ async function main(): Promise<void> {
   if (local.warning !== undefined) {
     console.error(`warning: ${local.warning}`);
   }
-  const trackers = resolveEffectiveTrackers(local, loaded.value.trackers);
+  const trackers = resolveEffectiveTrackers(local, config.trackers);
   // Same spot, same rule: tracker tokens resolve by env-var NAME here only.
   const suppliedPrimary = supplied?.ok ? supplied.value : undefined;
   const reads = resolveCliTrackerReads(
     suppliedPrimary,
     trackers,
-    createCliRootDeps(process.env, loaded.value.contextSources),
+    createCliRootDeps(process.env, config.contextSources),
   );
   if (!reads.ok) {
     console.error(describeTrackerRefusal(reads.error));
@@ -782,22 +742,20 @@ async function main(): Promise<void> {
   const options: GenerateOptions = {
     trackers,
     suppliedPrimary,
-    contextProviders: createCliContextProviders(loaded.value.linkFetch),
+    contextProviders: createBuiltInContextProviders(config.linkFetch),
     reads: reads.value,
-    contextSources: loaded.value.contextSources,
+    contextSources: config.contextSources,
     revisionNarrative: {
       enabled:
-        loaded.value.generator.revisionNarrative ??
+        config.generator.revisionNarrative ??
         DEFAULT_REVISION_NARRATIVE_ENABLED,
     },
-    hugeSpanRatio:
-      loaded.value.generator.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
+    hugeSpanRatio: config.generator.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
   };
 
   // PRs are independent, run them in parallel, sharing one generator so the
   // SDK's connection pool is reused. A single bad URL must not kill the batch.
-  const generator = constructed.value;
-  const effort = loaded.value.generator.effort;
+  const effort = config.generator.effort;
   const results = await Promise.all(
     parsed.urls.map(
       async (
@@ -835,7 +793,7 @@ async function main(): Promise<void> {
       continue;
     }
     console.log("");
-    printSummary(result.brief);
+    console.log(summaryLines(result.brief).join("\n"));
   }
 
   if (failures > 0) {
@@ -843,9 +801,7 @@ async function main(): Promise<void> {
   }
 }
 
-// Only run the CLI when this file is the process entry point, `generateAndWrite`
-// (and the entry re-exports in ../index.ts) must be importable by other front doors
-// (e.g. the web app's server fn) without triggering argv parsing / process.exit.
+// Tests import this module, so main runs only when this file is the entry point.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((err: unknown) => {
     console.error(err instanceof Error ? err.message : String(err));

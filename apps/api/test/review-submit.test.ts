@@ -1,11 +1,12 @@
-// POST /api/repos/:repoId/pulls/:prNumber/review over the PGlite harness. The
-// route's own GitHub calls reach the `github/testing` fake through the
+// The preview and confirm routes of a review over the PGlite harness. Their
+// own GitHub calls reach the `github/testing` fake through the
 // reviewer binding; the repo gate and the OAuth refresh still answer over
 // `fetch`. Pins that the route never writes the checkpoint, the webhook is
 // its only writer. The github suite owns the wire-to-domain mapping.
 import { EXPECTED_VIEWER_HEADER, type PreviewReviewResponse } from "contract";
 import {
   GitHubApiErrorCodes,
+  PullRequestReviewStates,
   RenewalFailureCodes,
   type AddReviewThreadInput,
   type GitHubApiError,
@@ -30,6 +31,8 @@ import {
   type KeyProvider,
   type ScopeContext,
   PUBLISH_CLAIM_LEASE_MS,
+  type PullRequestRowId,
+  type BriefWriteInput,
 } from "persistence";
 import {
   type AnchorStatus,
@@ -39,14 +42,13 @@ import {
   DispositionDecisions,
   DispositionEvidenceKinds,
   AccessLevels,
-  PrStates,
   ReviewOutcomes,
 } from "types";
 import { stampDraftAnchorStatus } from "persistence/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
 import { testLogger, testLogging } from "./logging";
-import { BRIEF_BODY } from "./session/fixtures";
+import { BRIEF_BODY, seedPullRequest } from "./session/fixtures";
 import {
   INSTALLATION_ID,
   PR_NUMBER,
@@ -81,8 +83,10 @@ import {
   openPerTestPglite,
   registerSharedPglite,
   type SharedPglite,
+  countRows,
 } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { readWireCode } from "./wire-code";
 
 // Headroom for the PGlite harness; fake clocks stay out, they poison octokit.
 vi.setConfig({ testTimeout: 30_000 });
@@ -118,10 +122,6 @@ const SWAPPED_COMMENTS = [
   { path: "src/a.ts", body: "anchored note" },
   { path: "src/a.ts", body: "added on GitHub" },
 ];
-
-// ---------------------------------------------------------------------------
-// GitHub as the fake holds it.
-// ---------------------------------------------------------------------------
 
 interface GitHubArrangement {
   readonly fullName?: string;
@@ -222,37 +222,60 @@ function bindProbeClient(fake: FakeGitHub): ReviewerRepoClient {
     .forRepo({ owner, repo });
 }
 
-async function findPendingReview(fake: FakeGitHub): Promise<unknown> {
-  const pending =
-    await bindProbeClient(fake).findPendingPullRequestReview(PR_NUMBER);
-  return pending.ok ? pending.value : pending.error;
+function readFakeReviews(fake: FakeGitHub): readonly FakeReview[] {
+  const [owner = "", repo = ""] = REPO_SLUG.split("/");
+  return fake.readReviews({ owner, repo, prNumber: PR_NUMBER });
 }
 
-async function readReviewPublished(
-  fake: FakeGitHub,
-  reviewId: number,
-): Promise<boolean> {
-  const published = await bindProbeClient(fake).hasPullRequestReviewPublished({
-    prNumber: PR_NUMBER,
-    reviewId: BigInt(reviewId),
-  });
-  return published.ok && published.value;
+function findPendingReview(fake: FakeGitHub): FakeReview | undefined {
+  return readFakeReviews(fake).find(
+    (review) => review.state === PullRequestReviewStates.PENDING,
+  );
 }
 
-// ---------------------------------------------------------------------------
-// Seeding.
-// ---------------------------------------------------------------------------
+function isReviewPublished(fake: FakeGitHub, reviewId: number): boolean {
+  return readFakeReviews(fake).some(
+    (review) =>
+      review.reviewId === BigInt(reviewId) &&
+      review.state !== PullRequestReviewStates.PENDING,
+  );
+}
 
-async function seedPullRequest(
+async function findPullRequestId(
   handle: AppDatabase,
   scope: ScopeContext = CTX,
-): Promise<void> {
-  await createTenantRepository(handle, scope).pullRequests.upsert({
-    repoId: brandRepoId(BigInt(REPO_ID)),
-    prNumber: PR_NUMBER,
-    repoSlug: REPO_SLUG,
-    state: PrStates.OPEN,
+): Promise<PullRequestRowId> {
+  const pr = await createTenantRepository(
+    handle,
+    scope,
+  ).pullRequests.getByNumber(brandRepoId(BigInt(REPO_ID)), PR_NUMBER);
+  if (pr === undefined) {
+    throw new Error("seed: pr missing");
+  }
+  return pr.id;
+}
+
+type BriefSeed = Pick<BriefWriteInput, "headSha" | "headIndex"> &
+  Partial<Pick<BriefWriteInput, "body" | "anchorState">>;
+
+async function writeBrief(
+  handle: AppDatabase,
+  seed: BriefSeed,
+  scope: ScopeContext = CTX,
+): Promise<BriefRowId> {
+  const written = await createArtifactStore(handle, scope).briefs.write({
+    pullRequestId: await findPullRequestId(handle, scope),
+    baseSha: BASE_SHA,
+    commitCount: seed.headIndex,
+    provider: "anthropic",
+    model: "claude",
+    effort: "high",
+    bodyVersion: STORED_BODY_VERSION,
+    body: BRIEF_BODY,
+    usedGroupIds: [],
+    ...seed,
   });
+  return written.id;
 }
 
 /**
@@ -265,27 +288,11 @@ async function seedSessionDrafts(
   bodies: readonly string[] = ["anchored note", "multi-line note"],
   scope: ScopeContext = CTX,
 ): Promise<BriefRowId> {
-  const repo = createTenantRepository(handle, scope);
-  const pr = await repo.pullRequests.getByNumber(
-    brandRepoId(BigInt(REPO_ID)),
-    PR_NUMBER,
+  const briefId = await writeBrief(
+    handle,
+    { headSha: COMMIT_ID, headIndex: 1 },
+    scope,
   );
-  if (pr === undefined) {
-    throw new Error("seed: pr missing");
-  }
-  const brief = await createArtifactStore(handle, scope).briefs.write({
-    pullRequestId: pr.id,
-    baseSha: BASE_SHA,
-    headSha: COMMIT_ID,
-    headIndex: 1,
-    commitCount: 1,
-    provider: "anthropic",
-    model: "claude",
-    effort: "high",
-    bodyVersion: STORED_BODY_VERSION,
-    body: BRIEF_BODY,
-    usedGroupIds: [],
-  });
   const anchors: DraftAnchor[] = [
     {
       kind: CommentAnchorKinds.LINE,
@@ -307,9 +314,9 @@ async function seedSessionDrafts(
     if (anchor === undefined) {
       throw new Error("seed: no anchor");
     }
-    await writeDraft(handle, brief.id, anchor, body, scope);
+    await writeDraft(handle, briefId, anchor, body, scope);
   }
-  return brief.id;
+  return briefId;
 }
 
 /** The Brief for a push that left every reviewed line where it was. */
@@ -317,16 +324,8 @@ async function seedNextBrief(
   handle: AppDatabase,
   headSha: string,
 ): Promise<void> {
-  const pr = await createTenantRepository(handle, CTX).pullRequests.getByNumber(
-    brandRepoId(BigInt(REPO_ID)),
-    PR_NUMBER,
-  );
-  if (pr === undefined) {
-    throw new Error("seed: pr missing");
-  }
-  const artifacts = createArtifactStore(handle, CTX);
-  await artifacts.hunkSpans.write({
-    pullRequestId: pr.id,
+  await createArtifactStore(handle, CTX).hunkSpans.write({
+    pullRequestId: await findPullRequestId(handle),
     baselineSha: COMMIT_ID,
     headSha,
     spans: [
@@ -336,19 +335,7 @@ async function seedNextBrief(
       },
     ],
   });
-  await artifacts.briefs.write({
-    pullRequestId: pr.id,
-    baseSha: BASE_SHA,
-    headSha,
-    headIndex: 2,
-    commitCount: 2,
-    provider: "anthropic",
-    model: "claude",
-    effort: "high",
-    bodyVersion: STORED_BODY_VERSION,
-    body: BRIEF_BODY,
-    usedGroupIds: [],
-  });
+  await writeBrief(handle, { headSha, headIndex: 2 });
 }
 
 /** One draft through the reviewer's own draft action; answers its row id. */
@@ -372,26 +359,14 @@ async function writeDraft(
   return written.value.id;
 }
 
-// ---------------------------------------------------------------------------
-// Request helpers.
-// ---------------------------------------------------------------------------
-
-const SUBMIT_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review?base=${BASE_SHA}&head=${COMMIT_ID}`;
+function buildPullPath(route: string): string {
+  return `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/${route}?base=${BASE_SHA}&head=${COMMIT_ID}`;
+}
 
 function makeValidBody(): Record<string, unknown> {
   return { outcome: "request-changes", body: "overall verdict" };
 }
 
-/** The wire code an error response carries. */
-async function readWireCode(res: Response): Promise<string> {
-  const body: unknown = await res.json();
-  if (typeof body !== "object" || body === null || !("code" in body)) {
-    throw new Error("no wire code on the response");
-  }
-  return String(body.code);
-}
-
-/** The review id a 201 answered with. */
 async function readReviewId(res: Response): Promise<number> {
   const body: unknown = await res.json();
   const hasId = typeof body === "object" && body !== null && "reviewId" in body;
@@ -408,9 +383,9 @@ async function readDraftStatuses(harness: SharedPglite): Promise<string[]> {
   return rows.map((row) => String(row["status"]));
 }
 
-const PREVIEW_PATH = SUBMIT_PATH.replace("/review?", "/review/preview?");
-const CONFIRM_PATH = SUBMIT_PATH.replace("/review?", "/review/confirm?");
-const HISTORY_PATH = SUBMIT_PATH.replace("/review?", "/reviews/shared?");
+const PREVIEW_PATH = buildPullPath("review/preview");
+const CONFIRM_PATH = buildPullPath("review/confirm");
+const HISTORY_PATH = buildPullPath("reviews/shared");
 
 async function postSubmit(
   app: ApiApp,
@@ -429,7 +404,7 @@ async function postReview(
   app: ApiApp,
   cookie: string | undefined,
   body: unknown,
-  path = SUBMIT_PATH,
+  path: string,
   expectedViewer = String(REVIEWER_ID),
 ): Promise<Response> {
   const headers: Record<string, string> = {
@@ -513,7 +488,6 @@ function makeSessionPath(suffix: string): string {
   return `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/session${suffix}?base=${BASE_SHA}&head=${COMMIT_ID}`;
 }
 
-/** The two operations the attention list names, over HTTP. */
 async function reanchorDraft(
   app: ApiApp,
   cookie: string,
@@ -562,11 +536,7 @@ async function readSubmitAuditCount(harness: SharedPglite): Promise<number> {
   return n;
 }
 
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
-
-describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
+describe("POST /api/repos/:repoId/pulls/:prNumber/review/confirm", () => {
   const harness = registerSharedPglite();
   let app: ApiApp;
   let kp: KeyProvider;
@@ -615,6 +585,17 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(refused.status).toBe(400);
   }
 
+  /** The reviewer signed in on a stored pull request GitHub still has open. */
+  async function signInOnPull(
+    arrangement: GitHubArrangement = {},
+  ): Promise<string> {
+    arrangeFakeGate(fake, { repoId: REPO_ID });
+    arrangeGitHub(fake, arrangement);
+    await seedPullRequest(harness.handle);
+    const { cookie } = await seedSignIn(harness.handle, kp);
+    return cookie;
+  }
+
   async function readClaims(): Promise<unknown[]> {
     const rows = await harness.raw(
       "select publish_claim from review_draft_comment order by id",
@@ -642,10 +623,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   }
 
   it("checks shared history access once per request even after revocation", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle, []);
     const read = () =>
       app.request(HISTORY_PATH, {
@@ -659,10 +637,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("rejects a preview from another signed-in tab before reading drafts", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle, []);
     const result = await postReview(
       app,
@@ -676,10 +651,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("previews words, destinations and counts without publishing", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle, []);
     await seedTwoSideDraft(harness.handle, briefId);
     const result = await postReview(
@@ -709,17 +681,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       fallbackBody: expect.stringContaining("src/c.ts:LEFT 10-RIGHT 12"),
     });
     expect(countCalls(fake, "createPullRequestReview")).toBe(0);
-    const legacy = await postReview(app, cookie, makeValidBody());
-    expect(legacy.status).toBe(409);
-    expect(legacy.headers.get("link")).toContain("review/preview");
-    expect(countCalls(fake, "createPullRequestReview")).toBe(0);
   });
 
   it("replays an empty review after restart and shares it once", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle, []);
     const preview = await postReview(
       app,
@@ -763,10 +728,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("fences a crashed sender before accepting a fresh preview", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle, ["preserve this"]);
     const key = { briefId, reviewerId: REVIEWER, account: "octocat" };
     const preview = await postReview(
@@ -836,12 +798,10 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   /** The reviewer submits on GitHub the review a dead submit left there. */
   async function submitLeftOpen(body = ""): Promise<void> {
     const github = bindProbeClient(fake);
-    const left = await github.findPendingPullRequestReview(PR_NUMBER);
-    if (!left.ok || left.value === undefined) {
-      throw new Error("no review left on GitHub");
-    }
+    const left = findPendingReview(fake);
+    expect.assert(left);
     await github.submitPullRequestReview({
-      reviewNodeId: left.value.reviewNodeId,
+      reviewNodeId: left.reviewNodeId,
       event: ReviewEvents.COMMENT,
       body,
     });
@@ -850,12 +810,11 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   /** The reviewer discards on GitHub the review a submit left there. */
   async function discardLeftOpen(): Promise<void> {
     const github = bindProbeClient(fake);
-    const left = await github.findPendingPullRequestReview(PR_NUMBER);
-    expect.assert(left.ok && left.value);
-    const { reviewId } = left.value;
+    const left = findPendingReview(fake);
+    expect.assert(left);
     await github.deletePendingPullRequestReview({
       prNumber: PR_NUMBER,
-      reviewId,
+      reviewId: left.reviewId,
     });
   }
 
@@ -866,10 +825,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   }
 
   it("leaves the review of a dead submit for the reviewer to finish", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const previewId = await abandonHalfAttached(cookie);
 
@@ -893,10 +849,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("frees the drafts of a dead submit once its review is discarded", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const previewId = await abandonHalfAttached(cookie);
     await expireLeases();
@@ -909,10 +862,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("keeps unposted drafts when the reviewer finished a dead submit", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     await abandonHalfAttached(cookie);
     await expireLeases();
@@ -932,10 +882,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   describe("right after a submit left its review on GitHub", () => {
     /** The first of two comments attached, and the review not deletable. */
     async function leaveReviewOpen() {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedSessionDrafts(harness.handle);
       let attached = 0;
       const failing = buildOverriddenApp((client) => ({
@@ -1013,10 +960,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("keeps the unposted one of two drafts with the same words", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     await harness.raw(
       "update review_draft_comment set body = 'Rename this.', file_path = (select min(file_path) from review_draft_comment)",
@@ -1031,10 +975,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("refuses a new preview of a review whose answer never arrived", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle, []);
     const preview = await postReview(
       app,
@@ -1057,10 +998,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("previews again when the unconfirmed review was never sent", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle, []);
     const preview = await postReview(
       app,
@@ -1084,10 +1022,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("keeps lost delivery private until only its owner confirms it", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle, []);
     const uncertain = buildOverriddenApp((client) => ({
       async submitPullRequestReview(input) {
@@ -1113,10 +1048,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     );
     expect(lost.status).toBe(502);
     expect(await readWireCode(lost)).toBe("review-delivery-unconfirmed");
-    const statusPath = SUBMIT_PATH.replace(
-      "/review?",
-      `/review/attempts/${previewId}?`,
-    );
+    const statusPath = buildPullPath(`review/attempts/${previewId}`);
     const headers = {
       [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
       cookie: `__Host-mergebrief_session=${cookie}`,
@@ -1156,10 +1088,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("counts overlapping decisions and omits private evidence", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle, []);
     const sessions = createTenantRepository(harness.handle, CTX).reviewSessions;
     const key = { reviewerId: REVIEWER, briefId };
@@ -1201,10 +1130,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("requires a fresh preview after an edit, a new draft or a mark", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle);
     const sessions = createTenantRepository(harness.handle, CTX).reviewSessions;
     const key = { briefId, reviewerId: REVIEWER };
@@ -1222,10 +1148,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await editDraft(cookie, await readFirstDraftId());
     const edited = await postReview(app, cookie, original, CONFIRM_PATH);
     expect(await readWireCode(edited)).toBe("review-preview-expired");
-    const statusPath = SUBMIT_PATH.replace(
-      "/review?",
-      `/review/attempts/${original.previewId}?`,
-    );
+    const statusPath = buildPullPath(`review/attempts/${original.previewId}`);
     const headers = {
       [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
       cookie: `__Host-mergebrief_session=${cookie}`,
@@ -1244,10 +1167,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("says a preview expired, not that the pull request changed", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const previewIds: string[] = [];
     for (const body of [makeValidBody(), makeValidBody()]) {
@@ -1344,10 +1264,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("400s invalid or absent outcomes and non-JSON bodies", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
 
     for (const bad of [{ outcome: "ship-it" }, { body: "no outcome" }, {}]) {
@@ -1361,10 +1278,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   it.each([undefined, "", "  "])(
     "requests changes with a %j comment",
     async (words) => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedSessionDrafts(harness.handle);
 
       const res = await postSubmit(app, cookie, {
@@ -1377,28 +1291,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     },
   );
 
-  it("400s drafts exceeding the fold budget without calling GitHub", async () => {
-    // Every accepted submit must be representable by the degradation fold:
-    // individually-valid drafts whose FOLDED body would exceed GitHub's cap
-    // are rejected deterministically before any upstream side effect.
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    await seedSessionDrafts(harness.handle, [
-      "x".repeat(40_000),
-      "y".repeat(40_000),
-    ]);
-    const res = await postSubmit(app, cookie, { outcome: "comment" });
-    expect(res.status).toBe(400);
-    expect(listCallsPastGate(fake)).toEqual([]);
-  });
-
   it("409s orphaned drafts without calling GitHub", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle);
     await seedCarriedDraft(harness.handle, briefId, AnchorStatuses.ORPHANED);
 
@@ -1406,10 +1300,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(res.status).toBe(409);
     expect(await readWireCode(res)).toBe("draft-anchor-orphaned");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    // Refused before the mutating write's fresh re-resolve, and long before
-    // the pending review: the gate's own pass is the only upstream call.
     expect(listCallsPastGate(fake)).toEqual([]);
-    // Nothing is deleted for the reviewer: every draft is still held.
     expect(await readDraftStatuses(harness)).toEqual([
       "draft",
       "draft",
@@ -1418,10 +1309,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("posts moved anchors at their carried coordinates", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle);
     await seedCarriedDraft(
       harness.handle,
@@ -1446,10 +1334,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("re-anchoring the orphaned draft clears the refusal", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle);
     const draftId = await seedCarriedDraft(
       harness.handle,
@@ -1463,7 +1348,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const res = await postSubmit(app, cookie, makeValidBody());
     expect(res.status).toBe(201);
     expect(countCalls(fake, "createPullRequestReview")).toBe(1);
-    // Re-placed, then published, the draft the reviewer wrote still lands.
     expect(await readDraftStatuses(harness)).toEqual([
       "submitted",
       "submitted",
@@ -1472,10 +1356,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("deleting the orphaned draft clears the refusal", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle);
     const draftId = await seedCarriedDraft(
       harness.handle,
@@ -1505,10 +1386,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("opens a pending review, threads every draft, then submits", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const lookups = spyPullRequestLookups(harness);
 
@@ -1518,7 +1396,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const reviewId = await readReviewId(res.clone());
     expect(await res.json()).toEqual({
       reviewId,
-      commentsDegraded: false,
       commentsFolded: 0,
       commentsTotal: 2,
     });
@@ -1571,7 +1448,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
     // Every call, the pending-review writes included, rode the viewer alone.
     expect(new Set(listFakeCallTokens(fake))).toEqual(new Set([ACCESS_TOKEN]));
-    expect(await readReviewPublished(fake, reviewId)).toBe(true);
+    expect(isReviewPublished(fake, reviewId)).toBe(true);
 
     // Audit: one `submit` row. Checkpoint: NONE, the webhook is the only
     // checkpoint writer; the route must never write it.
@@ -1583,10 +1460,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("folds a rejected File thread while the line threads land", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake, { rejectedAnchorPaths: ["src/app.ts"] });
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull({ rejectedAnchorPaths: ["src/app.ts"] });
     const briefId = await seedSessionDrafts(harness.handle);
     await seedFileDraft(harness.handle, briefId);
 
@@ -1594,7 +1468,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       reviewId: expect.any(Number),
-      commentsDegraded: true,
       commentsFolded: 1,
       commentsTotal: 3,
     });
@@ -1658,10 +1531,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("folds a rejected two-side range with both sides spelled out", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake, { rejectedAnchorPaths: ["src/c.ts"] });
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull({ rejectedAnchorPaths: ["src/c.ts"] });
     const briefId = await seedSessionDrafts(harness.handle, []);
     await seedTwoSideDraft(harness.handle, briefId);
 
@@ -1674,10 +1544,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("sends only the signature on an approval without words", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
 
     const res = await postSubmit(app, cookie, { outcome: "approve" });
@@ -1692,10 +1559,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("publishes exactly the held drafts and records the review id", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle);
     // One draft is already on GitHub: it is not the submit's to post again.
     const sessions = createTenantRepository(harness.handle, CTX).reviewSessions;
@@ -1715,6 +1579,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       "submitted",
       "submitted",
     ]);
+    expect(await readClaims()).toEqual([null, null]);
     const recorded = await harness.raw(
       "select github_review_id from review_submitted_review",
     );
@@ -1754,6 +1619,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(line?.["level"]).toBe("error");
     expect(line?.["evt"]).toBeUndefined();
     expect(line?.["reviewId"]).toBe(String(reviewId));
+    expect(line?.["err"]).toMatchObject({
+      message: expect.stringContaining("review_submitted_review"),
+    });
     expect(capture.lines().some((l) => l["evt"] === "audit.fail")).toBe(false);
 
     await own.raw(
@@ -1796,45 +1664,25 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
           entry["operation"] === "confirm-review",
       );
     expect(line?.["level"]).toBe("error");
-    expect(line?.["operation"]).toBe("confirm-review");
   });
 
   it("409s a frozen session before spending a GitHub write", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     // A session on a NEWER Brief of the same PR freezes the one being read.
-    const pr = await createTenantRepository(
-      harness.handle,
-      CTX,
-    ).pullRequests.getByNumber(brandRepoId(BigInt(REPO_ID)), PR_NUMBER);
-    if (pr === undefined) {
-      throw new Error("pr missing");
-    }
-    const newer = await createArtifactStore(harness.handle, CTX).briefs.write({
-      pullRequestId: pr.id,
-      baseSha: BASE_SHA,
+    const newer = await writeBrief(harness.handle, {
       headSha: "e".repeat(40),
       headIndex: 2,
-      commitCount: 2,
-      provider: "anthropic",
-      model: "claude",
-      effort: "high",
-      bodyVersion: STORED_BODY_VERSION,
       body: JSON.stringify({ changeGroups: [], chunks: [] }),
-      usedGroupIds: [],
     });
     await createTenantRepository(harness.handle, CTX).reviewSessions.setOutcome(
-      { briefId: newer.id, reviewerId: REVIEWER },
+      { briefId: newer, reviewerId: REVIEWER },
       ReviewOutcomes.COMMENT,
     );
 
     const res = await postSubmit(app, cookie, makeValidBody());
     expect(res.status).toBe(409);
     expect(await readWireCode(res)).toBe("pr-changed-since-read");
-    // Only the gate's own pass ran, the route never re-resolved.
     expect(listCallsPastGate(fake)).toEqual([]);
     expect(await readDraftStatuses(harness)).not.toContain("submitted");
   });
@@ -1863,10 +1711,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     // The gate passes (positive cache semantics), but access was revoked
     // before the route's fresh resolve, the denial must collapse to the
     // same 404 a cold gate denial produces, never a distinguishable 502.
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     await cacheGatePass(cookie);
     fake.failOn("fetchRepositoryById", FakeFailures.FORBIDDEN);
@@ -1929,10 +1774,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("keeps the preview and drafts when the operator turns delivery off", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const paused = createApp({
       reviewDispatchEnabled: false,
@@ -1952,10 +1794,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("settles a review sent before the operator turned delivery off", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const uncertain = buildOverriddenApp((client) => ({
       async submitPullRequestReview(input) {
@@ -2044,11 +1883,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("deletes the pending review when a thread mutation fails", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
+    const cookie = await signInOnPull();
     fake.failOn("addPullRequestReviewThread", FakeFailures.SERVER_ERROR);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     await seedSessionDrafts(harness.handle);
 
     const res = await postSubmit(app, cookie, makeValidBody());
@@ -2057,7 +1893,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(countCalls(fake, "addPullRequestReviewThread")).toBe(1);
     expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
     expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(1);
-    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(findPendingReview(fake)).toBeUndefined();
     expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
     expect(await readClaims()).toEqual([null, null]);
     expect(await readSubmitAuditCount(harness)).toBe(0);
@@ -2066,10 +1902,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("frees the drafts after a timed-out submit that never landed", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const timedOut = buildOverriddenApp(() => ({
       async submitPullRequestReview() {
@@ -2080,17 +1913,14 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const response = await postSubmit(timedOut, cookie, makeValidBody());
     expect(response.status).toBe(502);
     expect(await readWireCode(response)).toBe("github-unavailable");
-    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(findPendingReview(fake)).toBeUndefined();
     expect(await readClaims()).toEqual([null, null]);
     const again = await postSubmit(app, cookie, makeValidBody());
     expect(again.status).toBe(201);
   });
 
   it("frees the drafts when GitHub refuses a submit without an HTTP status", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const refusing = buildOverriddenApp(() => ({
       async submitPullRequestReview() {
@@ -2113,10 +1943,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("releases the reservation after a throw before dispatch", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const interrupted = buildOverriddenApp(() => ({
       async addPullRequestReviewThread() {
@@ -2130,10 +1957,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("holds a failed submit only until GitHub can say whether it landed", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const unreachable = buildOverriddenApp(() => ({
       async submitPullRequestReview() {
@@ -2167,6 +1991,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
 
     expect(await readWireCode(await confirm(app))).toBe("pending-review-held");
     expect(await readClaims()).not.toContain(null);
+    const edited = await editDraft(cookie, await readFirstDraftId());
+    expect(edited.status).toBe(409);
+    expect(await readWireCode(edited)).toBe("draft-publish-pending");
     await discardLeftOpen();
 
     const checked = await confirm(app);
@@ -2202,16 +2029,13 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   }
 
   it("keeps comments the reviewer added on GitHub to an unsent review", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const previewId = await loseDelivery(cookie);
     const github = bindProbeClient(fake);
-    const pending = await github.findPendingPullRequestReview(PR_NUMBER);
-    expect.assert(pending.ok && pending.value);
-    const { reviewId, reviewNodeId } = pending.value;
+    const pending = findPendingReview(fake);
+    expect.assert(pending);
+    const { reviewId, reviewNodeId } = pending;
     await github.addPullRequestReviewThread({
       reviewNodeId,
       path: "src/a.ts",
@@ -2247,10 +2071,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   ] as const)(
     "keeps an unsent review whose comments %s",
     async (_case, held) => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedSessionDrafts(harness.handle);
       const failing = buildOverriddenApp(() => ({
         async submitPullRequestReview() {
@@ -2272,10 +2093,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   );
 
   it("holds the drafts of a refused submit it cannot take back", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     fake.failOn("deletePendingPullRequestReview", FakeFailures.SERVER_ERROR);
     const refusing = buildOverriddenApp(() => ({
@@ -2299,10 +2117,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("frees what a review finished on GitHub does not hold", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const previewId = await loseDelivery(cookie);
     await submitLeftOpen();
@@ -2335,13 +2150,23 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(shared).not.toContain("anchored note");
     const statuses = await readDraftStatuses(harness);
     expect(statuses).toEqual(["draft", "submitted"]);
+
+    // The first answer got lost, so the client asks about the same preview.
+    const askedAgain = await postReview(
+      trimmed,
+      cookie,
+      { previewId },
+      CONFIRM_PATH,
+    );
+    expect(await askedAgain.json()).toMatchObject({
+      commentsFolded: 0,
+      commentsTotal: 1,
+      finishedOnGitHub: true,
+    });
   });
 
   it("never sends a review when only asked where it stands", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const preview = await postReview(
       app,
@@ -2358,16 +2183,13 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("records the verdict and words a review was finished with on GitHub", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const previewId = await loseDelivery(cookie);
     const github = bindProbeClient(fake);
-    const pending = await github.findPendingPullRequestReview(PR_NUMBER);
-    expect.assert(pending.ok && pending.value);
-    const { reviewNodeId } = pending.value;
+    const pending = findPendingReview(fake);
+    expect.assert(pending);
+    const { reviewNodeId } = pending;
     await github.submitPullRequestReview({
       reviewNodeId,
       event: ReviewEvents.APPROVE,
@@ -2387,10 +2209,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("stays unconfirmed while GitHub cannot name the repository", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const previewId = await loseDelivery(cookie);
     await cacheGatePass(cookie);
@@ -2402,10 +2221,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("frees the drafts of a confirmation that stopped before it was sent", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     const briefId = await seedSessionDrafts(harness.handle);
     const body = makeValidBody();
     const preview = await postReview(app, cookie, body, PREVIEW_PATH);
@@ -2427,10 +2243,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("frees a review stuck on an earlier brief when the newer one previews", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const unreachable = buildOverriddenApp(() => ({
       async submitPullRequestReview() {
@@ -2457,17 +2270,14 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       comments: [{ body: "anchored note" }, { body: "multi-line note" }],
     });
     expect(await readClaims()).toEqual([null, null]);
-    expect(await findPendingReview(fake)).toBeUndefined();
+    expect(findPendingReview(fake)).toBeUndefined();
   });
 
   it("logs at warn when the pending review cannot be deleted", async () => {
     const capture = testLogging();
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
+    const cookie = await signInOnPull();
     fake.failOn("addPullRequestReviewThread", FakeFailures.SERVER_ERROR);
     fake.failOn("deletePendingPullRequestReview", FakeFailures.SERVER_ERROR);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     await seedSessionDrafts(harness.handle);
 
     const res = await postSubmit(
@@ -2485,10 +2295,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("answers 201 on a lost submit ack once the review lists as published", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
     const lostAnswer = buildOverriddenApp((client) => ({
       async submitPullRequestReview(input) {
@@ -2504,7 +2311,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       reviewId: expect.any(Number),
-      commentsDegraded: false,
       commentsFolded: 0,
       commentsTotal: 2,
     });
@@ -2518,10 +2324,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("preserves an unrelated pending review even when it is empty", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake, { reviews: [makeStalePendingReview([])] });
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull({
+      reviews: [makeStalePendingReview([])],
+    });
     await seedSessionDrafts(harness.handle);
 
     const res = await postSubmit(app, cookie, makeValidBody());
@@ -2532,10 +2337,9 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("409s pending-review-held instead of deleting a review with comments", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake, { reviews: [makeStalePendingReview(["one", "two"])] });
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull({
+      reviews: [makeStalePendingReview(["one", "two"])],
+    });
     await seedSessionDrafts(harness.handle);
 
     const res = await postSubmit(app, cookie, makeValidBody());
@@ -2544,7 +2348,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(countCalls(fake, "createPullRequestReview")).toBe(1);
     expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
     expect(countCalls(fake, "addPullRequestReviewThread")).toBe(0);
-    expect(await findPendingReview(fake)).toEqual(
+    expect(findPendingReview(fake)).toEqual(
       expect.objectContaining({ reviewId: STALE_REVIEW_ID }),
     );
     expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
@@ -2558,10 +2362,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
 
     /** A signed-in reviewer holding `bodies` as drafts; answers the cookie. */
     async function seedReviewer(bodies: readonly string[]): Promise<string> {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedSessionDrafts(harness.handle, bodies);
       return cookie;
     }
@@ -2713,8 +2514,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
         expect(listPublishedThreads()).toEqual(expectThreads(bodies));
         expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
         const reviewId = await readReviewId(res);
-        expect(await readReviewPublished(fake, reviewId)).toBe(true);
-        expect(await findPendingReview(fake)).toBeUndefined();
+        expect(isReviewPublished(fake, reviewId)).toBe(true);
+        expect(findPendingReview(fake)).toBeUndefined();
       },
     );
 
@@ -2791,7 +2592,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
         expect(await readWireCode(res)).toBe("review-delivery-unconfirmed");
         expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
         expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
-        expect(await findPendingReview(fake)).toBeDefined();
+        expect(findPendingReview(fake)).toBeDefined();
       },
     );
 
@@ -2932,7 +2733,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(res.status).toBe(502);
       expect(await readWireCode(res)).toBe("github-unavailable");
       expect(countCalls(fake, "createPullRequestReview")).toBe(1);
-      expect(await findPendingReview(fake)).toBeUndefined();
+      expect(findPendingReview(fake)).toBeUndefined();
       expect(await readClaims()).toEqual([null, null, null]);
     });
 
@@ -2960,7 +2761,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(res.status).toBe(403);
       expect(countCalls(fake, "createPullRequestReview")).toBe(1);
       expect(countCalls(fake, "addPullRequestReviewThread")).toBe(0);
-      expect(await findPendingReview(fake)).toBeUndefined();
+      expect(findPendingReview(fake)).toBeUndefined();
     });
 
     it("refuses a second submit and an edit while the threads are on their way", async () => {
@@ -2989,37 +2790,11 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(countCalls(fake, "submitPullRequestReview")).toBe(1);
       expect(listThreadBodies(fake)).toEqual(bodies);
     });
-
-    it("publishes nothing and holds the drafts when the api dies part way", async () => {
-      const cookie = await seedReviewer(makeBodies(12));
-      const reached = Promise.withResolvers<void>();
-      const dying = buildOverriddenApp((client) => ({
-        async addPullRequestReviewThreads(inputs) {
-          await client.addPullRequestReviewThreads(inputs);
-          reached.resolve();
-          return new Promise<never>(() => undefined);
-        },
-      }));
-
-      void postSubmit(dying, cookie, makeValidBody());
-      await reached.promise;
-      const retry = await postSubmit(app, cookie, makeValidBody());
-
-      expect(retry.status).toBe(409);
-      expect(await readWireCode(retry)).toBe("draft-publish-in-doubt");
-      expect(countCalls(fake, "submitPullRequestReview")).toBe(0);
-      const statuses = await readDraftStatuses(harness);
-      expect(new Set(statuses)).toEqual(new Set(["draft"]));
-      expect(statuses).toHaveLength(12);
-    });
   });
 
   it("unknown-commit 422 fails closed with 409 and no retry, no audit", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
+    const cookie = await signInOnPull();
     fake.failOn("createPullRequestReview", FakeFailures.UNKNOWN_COMMIT);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
     await seedSessionDrafts(harness.handle);
 
     const res = await postSubmit(app, cookie, makeValidBody());
@@ -3034,10 +2809,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   });
 
   it("allows a second review that carries only the verdict", async () => {
-    arrangeFakeGate(fake, { repoId: REPO_ID });
-    arrangeGitHub(fake);
-    await seedPullRequest(harness.handle);
-    const { cookie } = await seedSignIn(harness.handle, kp);
+    const cookie = await signInOnPull();
     await seedSessionDrafts(harness.handle);
 
     const first = await postSubmit(app, cookie, makeValidBody());
@@ -3053,42 +2825,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   describe("the claim a submit holds", () => {
     const PREVIOUS_HEAD = "e".repeat(40);
 
-    async function countRows(table: string): Promise<number> {
-      const rows = await harness.raw(`select count(*)::int as n from ${table}`);
-      return Number(rows[0]?.["n"]);
-    }
-
-    async function writeBrief(
-      headSha: string,
-      headIndex: number,
-    ): Promise<BriefRowId> {
-      const pr = await createTenantRepository(
-        harness.handle,
-        CTX,
-      ).pullRequests.getByNumber(brandRepoId(BigInt(REPO_ID)), PR_NUMBER);
-      if (pr === undefined) {
-        throw new Error("seed: pr missing");
-      }
-      const written = await createArtifactStore(
-        harness.handle,
-        CTX,
-      ).briefs.write({
-        pullRequestId: pr.id,
-        baseSha: BASE_SHA,
-        headSha,
-        headIndex,
-        commitCount: headIndex,
-        provider: "anthropic",
-        model: "claude",
-        effort: "high",
-        bodyVersion: STORED_BODY_VERSION,
-        body: BRIEF_BODY,
-        anchorState: "anchored",
-        usedGroupIds: [],
-      });
-      return written.id;
-    }
-
     /**
      * Drafts on a session one Brief back, so the Brief the submit names has
      * no session yet. `linked` writes the hop that lets them carry in place;
@@ -3098,8 +2834,16 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       bodies: readonly string[],
       linked: boolean,
     ): Promise<void> {
-      const previous = await writeBrief(PREVIOUS_HEAD, 1);
-      await writeBrief(COMMIT_ID, 2);
+      const previous = await writeBrief(harness.handle, {
+        headSha: PREVIOUS_HEAD,
+        headIndex: 1,
+        anchorState: "anchored",
+      });
+      await writeBrief(harness.handle, {
+        headSha: COMMIT_ID,
+        headIndex: 2,
+        anchorState: "anchored",
+      });
       for (const body of bodies) {
         await writeDraft(
           harness.handle,
@@ -3117,15 +2861,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       if (!linked) {
         return;
       }
-      const pr = await createTenantRepository(
-        harness.handle,
-        CTX,
-      ).pullRequests.getByNumber(brandRepoId(BigInt(REPO_ID)), PR_NUMBER);
-      if (pr === undefined) {
-        throw new Error("seed: pr missing");
-      }
       await createArtifactStore(harness.handle, CTX).hunkSpans.write({
-        pullRequestId: pr.id,
+        pullRequestId: await findPullRequestId(harness.handle),
         baselineSha: PREVIOUS_HEAD,
         headSha: COMMIT_ID,
         spans: [
@@ -3138,24 +2875,18 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     }
 
     it("creates no session for a submit with nothing to say", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedSessionDrafts(harness.handle, []);
 
       const res = await postSubmit(app, cookie, { outcome: "comment" });
 
       expect(res.status).toBe(400);
       expect(listCallsPastGate(fake)).toEqual([]);
-      expect(await countRows("review_session")).toBe(0);
+      expect(await countRows(harness, "review_session")).toBe(0);
     });
 
     it("creates no session for a submit refused on an orphaned draft", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedPreviousDrafts(["lost its place"], false);
 
       const res = await postSubmit(app, cookie, makeValidBody());
@@ -3163,43 +2894,34 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(res.status).toBe(409);
       expect(await readWireCode(res)).toBe("draft-anchor-orphaned");
       expect(listCallsPastGate(fake)).toEqual([]);
-      expect(await countRows("review_session")).toBe(1);
+      expect(await countRows(harness, "review_session")).toBe(1);
     });
 
     it("creates no session for a submit over the fold budget", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedPreviousDrafts(["x".repeat(40_000), "y".repeat(40_000)], true);
 
       const res = await postSubmit(app, cookie, { outcome: "comment" });
 
       expect(res.status).toBe(400);
       expect(listCallsPastGate(fake)).toEqual([]);
-      expect(await countRows("review_session")).toBe(1);
+      expect(await countRows(harness, "review_session")).toBe(1);
     });
 
     it("posts the carried drafts once the claim saves the session", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedPreviousDrafts(["carried across"], true);
 
       const res = await postSubmit(app, cookie, makeValidBody());
 
       expect(res.status).toBe(201);
       expect(listThreadBodies(fake)).toEqual(["carried across"]);
-      expect(await countRows("review_session")).toBe(2);
+      expect(await countRows(harness, "review_session")).toBe(2);
     });
 
     it("saves the claim before GitHub is called", async () => {
       let claimsAtCall: unknown[] = [];
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       await seedSessionDrafts(harness.handle);
       const watched = buildOverriddenApp((client) => ({
         async createPullRequestReview(input) {
@@ -3218,48 +2940,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       );
     });
 
-    it("settles the submitted drafts and clears their claim", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
-      await seedSessionDrafts(harness.handle);
-
-      expect((await postSubmit(app, cookie, makeValidBody())).status).toBe(201);
-
-      expect(await readDraftStatuses(harness)).toEqual([
-        "submitted",
-        "submitted",
-      ]);
-      expect(await readClaims()).toEqual([null, null]);
-    });
-
-    it("keeps the claim when the submit cannot be confirmed", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      fake.failOn("submitPullRequestReview", FakeFailures.SERVER_ERROR);
-      fake.failOn("listReviewsByAuthor", FakeFailures.FORBIDDEN);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
-      await seedSessionDrafts(harness.handle);
-
-      const res = await postSubmit(app, cookie, makeValidBody());
-
-      expect(res.status).toBe(502);
-      expect(countCalls(fake, "deletePendingPullRequestReview")).toBe(0);
-      expect(await readDraftStatuses(harness)).toEqual(["draft", "draft"]);
-      const claims = await readClaims();
-      expect(claims.every((claim) => typeof claim === "string")).toBe(true);
-      const edited = await editDraft(cookie, await readFirstDraftId());
-      expect(edited.status).toBe(409);
-      expect(await readWireCode(edited)).toBe("draft-publish-pending");
-    });
-
     it("409s draft-publish-in-doubt while a held draft is in doubt", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
+      const cookie = await signInOnPull();
       const briefId = await seedSessionDrafts(harness.handle);
       const claimed = await createTenantRepository(
         harness.handle,
@@ -3283,11 +2965,8 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     });
 
     it("answers an honest 403 when GitHub forbids the review", async () => {
-      arrangeFakeGate(fake, { repoId: REPO_ID });
-      arrangeGitHub(fake);
+      const cookie = await signInOnPull();
       fake.failOn("createPullRequestReview", FakeFailures.FORBIDDEN);
-      await seedPullRequest(harness.handle);
-      const { cookie } = await seedSignIn(harness.handle, kp);
       await seedSessionDrafts(harness.handle);
 
       const res = await postSubmit(app, cookie, makeValidBody());

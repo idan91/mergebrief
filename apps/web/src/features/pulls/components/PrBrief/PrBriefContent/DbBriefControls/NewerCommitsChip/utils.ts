@@ -3,11 +3,10 @@ import { GenerationFailureCodes, GenerationStatuses } from "types";
 import type { Mutable } from "types/utils";
 
 import type { GenerationSummary, PrSummary } from "../../../../../types";
-import { hasStoredHeadBrief } from "../../../../../utils/briefRouteState";
 import { draftPolicyNotice } from "../../../../../utils/ownDraft";
 import {
   isNoLongerOpen,
-  readSupersededStop,
+  isSupersededForGood,
 } from "../../../../../utils/pr-state";
 import { isPastDailyCap, readCapReset } from "../../../capped-head";
 import { isRerunHopeless } from "@web/utils/failure-class";
@@ -103,7 +102,7 @@ function describeGenerating(
         status: generation.status,
         phase: generation.phase,
         waitReason: generation.waitReason,
-        pendingNotice: pendingNotice?.text,
+        pendingNotice,
       }),
     );
   }
@@ -169,7 +168,7 @@ function describeStalled(t: TFunction, input: NewerCommitsInput): StateCopy {
 function describeAwaiting(t: TFunction, input: NewerCommitsInput): StateCopy {
   const { meta } = input;
   if (isNoLongerOpen(meta.state)) {
-    return describeNoBriefLine(t, t("pulls.awaitingTrigger.notOpenCopy"));
+    return describeNoBriefLine(t, t("pulls.notOpenCopy"));
   }
   const title = t("pulls.newerCommits.status.onDemand");
   const detail = t("pulls.awaitingTrigger.copy");
@@ -201,7 +200,7 @@ function describeHeld(
 ): StateCopy {
   const { meta } = input;
   if (isNoLongerOpen(meta.state)) {
-    return describeNoBriefLine(t, t("pulls.held.lead.notOpen"));
+    return describeNoBriefLine(t, t("pulls.notOpenCopy"));
   }
   const copy = describeLabelled(
     NewerCommitsStates.HELD,
@@ -364,7 +363,7 @@ function describeNoBriefLine(t: TFunction, line: string): Mutable<StateCopy> {
 /** Why no run covers the newer commits on an installation row. */
 function readInstalledNoBriefLine(t: TFunction, meta: PrSummary): string {
   if (isNoLongerOpen(meta.state)) {
-    return t("pulls.failed.notOpenNote");
+    return t("pulls.notOpenCopy");
   }
   return t("pulls.newerCommits.explain.noRun");
 }
@@ -393,7 +392,7 @@ function describeNoBrief(t: TFunction, input: NewerCommitsInput): StateCopy {
 /** A superseded head with nothing stopping it hands over to the newest push. */
 function isHandedToNewerPush(meta: PrSummary): boolean {
   const superseded = meta.generation?.status === GenerationStatuses.SUPERSEDED;
-  const handedOver = superseded && readSupersededStop(meta) === undefined;
+  const handedOver = superseded && !isSupersededForGood(meta);
   return handedOver;
 }
 
@@ -421,7 +420,7 @@ function describeLatestPush(
 
 /** The head's brief is stored, but only on a base the PR has since left. */
 function coversHeadOnEarlierBase(meta: PrSummary): boolean {
-  const earlierBaseOnly = hasStoredHeadBrief(meta) && !meta.briefAvailable;
+  const earlierBaseOnly = meta.headBriefStored && !meta.briefAvailable;
   const coversEarlierBase = earlierBaseOnly && !meta.behind;
   return coversEarlierBase;
 }
@@ -482,7 +481,7 @@ function describeHeadState(t: TFunction, input: NewerCommitsInput): StateCopy {
 /** The newest stored brief covers what GitHub has: the head's, with nothing ahead of it. */
 function isHeadBriefNewest(meta: PrSummary): boolean {
   const latestCovered = readLatestPushState(meta) === undefined;
-  const briefed = latestCovered && hasStoredHeadBrief(meta);
+  const briefed = latestCovered && meta.headBriefStored;
   const headBriefNewest = briefed && !meta.behind;
   return headBriefNewest;
 }

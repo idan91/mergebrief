@@ -20,6 +20,7 @@ import {
   createReadingPositionStore,
   ReadingPositionProvider,
 } from "../../../reading/reading-position";
+import type { FlagSurface } from "../../../../../hooks/useFlagSurface";
 import { RiskSurface } from ".";
 
 const DISMISSED: Disposition = {
@@ -43,36 +44,32 @@ function requireAttributed(brief: Brief): {
   };
 }
 
-function renderSurface(
-  brief: Brief,
-  options: {
-    dispositions?: Record<string, Disposition | undefined>;
-    flagsReadOnly?: boolean;
-    selectedFlagSet?: Set<string>;
-    toggleRiskGroup?: (flagIds: readonly string[]) => void;
-    jumpToChunk?: (chunkId: string) => void;
-    reopenFlag?: (flag: RiskFlag) => void;
-  } = {},
-) {
+function makeFlagSurface(overrides: Partial<FlagSurface> = {}): FlagSurface {
+  return {
+    dispositions: {},
+    flagsReadOnly: false,
+    flagsReadOnlyReason: undefined,
+    selectedFlagSet: new Set(),
+    reopenFlag: vi.fn(),
+    setDismissTarget: vi.fn(),
+    setEvidenceTarget: vi.fn(),
+    toggleRiskGroup: vi.fn(),
+    ...overrides,
+  };
+}
+
+function renderSurface(brief: Brief, overrides: Partial<FlagSurface> = {}) {
   const { group, flags } = requireAttributed(brief);
-  const toggleRiskGroup = options.toggleRiskGroup ?? vi.fn();
-  const jumpToChunk = options.jumpToChunk ?? vi.fn();
-  const reopenFlag = options.reopenFlag ?? vi.fn();
+  const surface = makeFlagSurface(overrides);
   render(
     <RiskSurface
-      dispositions={options.dispositions ?? {}}
-      flagsReadOnly={options.flagsReadOnly ?? false}
       group={group}
       groupFlags={flags}
-      jumpToChunk={jumpToChunk}
-      reopenFlag={reopenFlag}
-      selectedFlagSet={options.selectedFlagSet ?? new Set()}
-      setDismissTarget={vi.fn()}
-      setEvidenceTarget={vi.fn()}
-      toggleRiskGroup={toggleRiskGroup}
+      jumpToChunk={vi.fn()}
+      surface={surface}
     />,
   );
-  return { flags, toggleRiskGroup, jumpToChunk, reopenFlag };
+  return { flags, toggleRiskGroup: surface.toggleRiskGroup };
 }
 
 function twoChunkSamePathBrief(): Brief {
@@ -133,7 +130,6 @@ describe("RiskSurface chooser", () => {
       ).toBe("true");
     }
     expect(screen.queryByRole("button", { name: "Addressed" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Dismiss…" })).toBeNull();
   });
 
   it("selects every open flag on the file", () => {
@@ -150,16 +146,13 @@ describe("RiskSurface chooser", () => {
       const [selected, setSelected] = useState<Set<string>>(new Set());
       return (
         <RiskSurface
-          dispositions={{}}
-          flagsReadOnly={false}
           group={group}
           groupFlags={flags}
           jumpToChunk={vi.fn()}
-          reopenFlag={vi.fn()}
-          selectedFlagSet={selected}
-          setDismissTarget={vi.fn()}
-          setEvidenceTarget={vi.fn()}
-          toggleRiskGroup={(flagIds) => setSelected(new Set(flagIds))}
+          surface={makeFlagSurface({
+            selectedFlagSet: selected,
+            toggleRiskGroup: (flagIds) => setSelected(new Set(flagIds)),
+          })}
         />
       );
     }
@@ -258,22 +251,18 @@ describe("RiskSurface chooser", () => {
       });
       return (
         <RiskSurface
-          dispositions={dispositions}
-          flagsReadOnly={false}
           group={group}
           groupFlags={flags}
           jumpToChunk={vi.fn()}
-          reopenFlag={(flag) => {
-            setDispositions((current) => {
-              const next = { ...current };
-              delete next[flag.id];
-              return next;
-            });
-          }}
-          selectedFlagSet={new Set()}
-          setDismissTarget={vi.fn()}
-          setEvidenceTarget={vi.fn()}
-          toggleRiskGroup={vi.fn()}
+          surface={makeFlagSurface({
+            dispositions,
+            reopenFlag: (flag) =>
+              setDispositions((current) => {
+                const next = { ...current };
+                delete next[flag.id];
+                return next;
+              }),
+          })}
         />
       );
     }
@@ -384,17 +373,11 @@ describe("RiskSurface reader's file", () => {
     render(
       <ReadingPositionProvider store={position}>
         <RiskSurface
-          dispositions={{}}
-          flagsReadOnly={false}
           followsReader={followsReader}
           group={group}
           groupFlags={flags}
           jumpToChunk={vi.fn()}
-          reopenFlag={vi.fn()}
-          selectedFlagSet={new Set()}
-          setDismissTarget={vi.fn()}
-          setEvidenceTarget={vi.fn()}
-          toggleRiskGroup={vi.fn()}
+          surface={makeFlagSurface()}
         />
       </ReadingPositionProvider>,
     );

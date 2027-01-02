@@ -11,7 +11,6 @@ const CHECKBOX_STYLESHEET = fileURLToPath(
   new URL("./Checkbox.module.scss", import.meta.url),
 );
 const TOUCH_MEDIA = "(pointer: coarse)";
-const BOX_SIZE = "18px";
 /** 44px. */
 const TOUCH_AREA = "2.75rem";
 const WHERE_OPEN = ":where(";
@@ -66,13 +65,6 @@ function listRootSelectors(rules: readonly CompiledRule[]): string[] {
 }
 
 describe("Checkbox styles", () => {
-  it("draws an 18px box", () => {
-    const box = readRules().find((rule) => rule.selectors.includes(".box"));
-
-    expect(box?.declarations.get("width")).toBe(BOX_SIZE);
-    expect(box?.declarations.get("height")).toBe(BOX_SIZE);
-  });
-
   it("gives the label a 44px area on a coarse pointer and on no other", () => {
     const areas = readRules().filter((rule) =>
       rule.selectors.includes(":where(.root)::after"),

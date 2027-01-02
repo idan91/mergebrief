@@ -233,7 +233,6 @@ function arrangeTwoInstallations(
     fake.addRepository({
       repoId: brandedRepoId,
       fullName,
-      private: false,
       viewerCanPush: true,
       viewerIsAdmin: false,
     });

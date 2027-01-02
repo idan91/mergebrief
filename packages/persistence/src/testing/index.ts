@@ -35,13 +35,8 @@ import {
 } from "types/generations";
 import { createMigratedPglite } from "./pglite-snapshot";
 
-// For consumers' vitest `globalSetup`: builds the migrated snapshot once,
-// before workers start, so a cold cache is paid sequentially instead of by
-// every worker at once under coverage instrumentation.
 export { warmPgliteSnapshot } from "./pglite-snapshot";
-// One instance per test file: reset between tests instead of booting anew.
 export { resetPgliteHarness } from "./pglite-reset";
-// The suites PGlite cannot exercise, in this package, the api and the worker.
 export { readTestPostgresUrl, type TestPostgresUrl } from "./postgres-url";
 export {
   createFreshPostgresDatabase,

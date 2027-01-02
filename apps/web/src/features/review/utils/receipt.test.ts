@@ -34,13 +34,10 @@ const secondFlag = model.flags[1]!;
 
 function snapshot(overrides: Partial<SessionSnapshot> = {}): SessionSnapshot {
   return {
-    briefId: "fixture-brief-1",
     dispositions: { [flagId]: { kind: "open" } },
-    dominants: { g1: "bugfix" },
     reclassifiedGroupIds: [],
     reviewedChunkIds: [],
     reviewComments: [],
-    reviewOutcome: "comment",
     ...overrides,
   };
 }
@@ -90,9 +87,8 @@ describe("buildReceipt", () => {
     expect(receipt.progress.chunkTotal).toBe(3);
   });
 
-  it("counts dispositions and lists an open flag by default", () => {
+  it("lists a flag nobody decided on as open", () => {
     const receipt = buildReceipt(t, snapshot(), briefFixture, model);
-    expect(receipt.counts).toEqual({ addressed: 0, dismissed: 0, open: 2 });
     expect(receipt.open).toEqual([
       { id: flagId, attr: "no-tests", file: "src/leak.ts" },
       {
@@ -117,7 +113,6 @@ describe("buildReceipt", () => {
       briefFixture,
       model,
     );
-    expect(receipt.counts.dismissed).toBe(1);
     expect(receipt.dismissed).toEqual([
       {
         id: flagId,
@@ -147,7 +142,6 @@ describe("buildReceipt", () => {
         id: flagId,
         attr: "no-tests",
         file: "src/leak.ts",
-        evidence: { kind: "chunk-reviewed", chunkId: "chunk-a" },
         evidenceLabel: "Reviewed related chunk src/leak.ts",
         evidenceLabelInline: "reviewed related chunk src/leak.ts",
       },
@@ -282,6 +276,20 @@ describe("buildReceipt", () => {
         status: DraftCommentStatuses.SUBMITTED,
       },
     ]);
+  });
+
+  it.each([
+    [["g1"], "  1 group reclassified by reviewer"],
+    [["g1", "g2"], "  2 groups reclassified by reviewer"],
+  ])("writes the reclassified count of %j in words", (groupIds, line) => {
+    const receipt = buildReceipt(
+      t,
+      snapshot({ reclassifiedGroupIds: groupIds }),
+      briefFixture,
+      model,
+    );
+
+    expect(listReceiptLines(receipt)).toContain(line);
   });
 
   it("leaves a comment of an unknown status off the receipt", () => {

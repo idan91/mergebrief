@@ -16,14 +16,6 @@ export interface NewerCommitsChipProps {
   status: NewerCommitsStatus;
 }
 
-/**
- * One chip for every way the brief on screen trails the pull request:
- * [label | status] plus an attached action, either of the last two absent
- * when the other says it all, then the info button, which wraps with the
- * action. The group is named by
- * the chip's words, so the action reads in context. The chip hands focus
- * to the main landmark if it leaves while holding it.
- */
 export function NewerCommitsChip({ status }: NewerCommitsChipProps) {
   const labelId = useId();
   const statusId = useId();

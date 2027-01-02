@@ -5,9 +5,6 @@
   "type": "module",
   "description": "The long-lived background worker: drains graphile-worker's `generate` jobs and runs brief/delta generation off the human path.",
   "license": "FSL-1.1-ALv2",
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
     "start": "tsx --import ./src/instrument.ts src/main.ts",
     "typecheck": "node ../../node_modules/typescript-7/bin/tsc --noEmit",

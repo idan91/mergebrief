@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { listRunnableCommandPaths } from "../scripts/command-paths";
 import { ExitCodes } from "../src/exit";
 import { BASE_SHA, HEAD_SHA, SPAN_FLAGS } from "./harness/consts";
 import {
@@ -14,7 +16,6 @@ const SUBMIT_ROUTE = {
   status: 201,
   body: JSON.stringify({
     reviewId: 1,
-    commentsDegraded: false,
     commentsFolded: 0,
     commentsTotal: 0,
   }),
@@ -64,6 +65,41 @@ describe("--help", () => {
     expect(run.out).toContain("--json");
     expect(run.out).toContain("--profile");
     expect(run.out).toContain("-R");
+  });
+});
+
+describe("a command line that names no command", () => {
+  it.each([[[]], [["draft"]]])("%j is a usage error", async (argv) => {
+    const run = await runCliOffline(argv);
+
+    expect(run.code).toBe(ExitCodes.USAGE);
+    expect(run.out).toBe("");
+    expect(run.err.join("")).toContain("Usage: mergebrief");
+  });
+
+  it.each([[["help"]], [["draft", "help"]], [["--version"]]])(
+    "%j still succeeds",
+    async (argv) => {
+      const run = await runCliOffline(argv);
+
+      expect(run.code).toBe(ExitCodes.OK);
+      expect(run.out).not.toBe("");
+    },
+  );
+});
+
+describe("the README flag appendix", () => {
+  it("has a section for every command that runs", () => {
+    const readme = readFileSync(
+      new URL("../README.md", import.meta.url),
+      "utf8",
+    );
+
+    const missing = listRunnableCommandPaths().filter(
+      (path) => !readme.includes(`### \`mergebrief ${path}\`\n`),
+    );
+
+    expect(missing).toEqual([]);
   });
 });
 

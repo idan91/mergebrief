@@ -213,20 +213,6 @@ describe("resolveGuestRow", () => {
       resolveGuestRow(line, stubInput(), { chunkId: "elsewhere", index: 0 }),
     ).toMatchObject({ commentable: true, chunkId: "c2" });
   });
-
-  it("names the chunk a draft on the line reads back into", () => {
-    const line: DiffLine = { kind: "add", content: "h", newLine: 40 };
-    const overlapping = stubChunk({
-      id: "c9",
-      addedRanges: [{ start: 39, end: 45 }],
-    });
-    const chunks = [overlapping, SIBLING, REMAINDER];
-    const input = stubInput({ owners: { chunks, owners: new Map() } });
-
-    expect(resolveGuestRow(line, input)).toMatchObject({
-      chunkId: resolveChunkForLine(chunks, "src/a.ts", "new", 40)?.id,
-    });
-  });
 });
 
 describe("resolveGuestRows", () => {

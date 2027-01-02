@@ -59,9 +59,8 @@ export function makeRead(fetch: JiraFetch, timeoutMs?: number): PrimaryRead {
 export async function readThrough(
   api: AnswerSource,
   reference: TicketReference = makeReference("ACME-2"),
-  tenantInfo?: AnswerSource,
 ): Promise<ReadOutcome> {
-  const { fetch, calls } = stubSiteFetch(api, tenantInfo);
+  const { fetch, calls } = stubSiteFetch(api);
   const logs: string[] = [];
   const result = await makeRead(fetch).readPrimary(reference, {
     log: (message) => logs.push(message),
@@ -70,7 +69,6 @@ export async function readThrough(
   return { result, logs, calls };
 }
 
-/** One read answered by a recorded issue. */
 export function readRecorded(
   fixtureName: string,
   reference?: TicketReference,
@@ -95,7 +93,6 @@ export function makeIssueBody(
   return JSON.stringify({ ...issue, key: key ?? issue.key });
 }
 
-/** The snippet of a read that must have succeeded. */
 export function requireSnippet(outcome: ReadOutcome): PrimarySnippet {
   if (!outcome.result.ok) {
     throw new Error(`expected a read, got ${outcome.result.error.detail}`);

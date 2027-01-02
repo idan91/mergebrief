@@ -87,7 +87,6 @@ export type CachedRepoAccess =
 
 export interface AuthzVariables extends RequestLogVariables {
   readonly session: ViewerPrincipal;
-  /** The repo gate's resolved value. */
   readonly viewerRepoVerified?: boolean;
   readonly repoAccess: RepoAccess;
 }

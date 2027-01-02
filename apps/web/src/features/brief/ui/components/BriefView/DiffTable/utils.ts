@@ -272,7 +272,6 @@ export function spansFullWidthRow(pairs: SplitRow[], span: number[]): boolean {
   return span.some((index) => full.has(index));
 }
 
-/** The unified indexes one side shows between two of its cells, in order. */
 export function compareAscending(left: number, right: number): number {
   return left - right;
 }
@@ -611,7 +610,6 @@ export function groupEdgesByRow(
 export function focusExpandedLine(
   table: HTMLTableElement | null,
   line: number,
-  options: FocusOptions,
 ): HTMLElement | undefined {
   if (table === null) {
     return undefined;
@@ -626,7 +624,7 @@ export function focusExpandedLine(
     if (!(row instanceof HTMLElement)) {
       return undefined;
     }
-    row.focus(options);
+    row.focus({ preventScroll: true });
     return row;
   }
   const cells = table.querySelectorAll(EXPANDED_RIGHT_NUMBER_SELECTOR);
@@ -638,7 +636,7 @@ export function focusExpandedLine(
     if (!(target instanceof HTMLElement) || !target.matches("[tabindex]")) {
       return undefined;
     }
-    target.focus(options);
+    target.focus({ preventScroll: true });
     return target;
   }
   return undefined;

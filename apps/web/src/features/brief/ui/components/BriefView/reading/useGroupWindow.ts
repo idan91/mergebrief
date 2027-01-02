@@ -52,7 +52,6 @@ export interface GroupWindowOptions {
    * holding focus or an open composer. Undefined = none.
    */
   pinnedKeys?: ReadonlySet<string> | undefined;
-  overscan?: number | undefined;
   initiallyNear?: boolean;
 }
 
@@ -74,8 +73,6 @@ export interface GroupWindow {
   viewportBottom: number;
   /** False while a `[hidden]` ancestor keeps this list unmeasurable. */
   active: boolean;
-  /** Index of a chunk key in this group, -1 when absent. */
-  indexOfKey: (key: string) => number;
   /**
    * Scroll the window toward a key and keep its card mounted until the group
    * has been reached and left, or the next jump into this group; false =
@@ -130,7 +127,7 @@ function readWindowScrollOffset(): number {
  * items/totalSize keep being served so the kept-warm DOM never changes.
  */
 export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
-  const { chunkKeys, estimateChunk, pinnedKeys, overscan } = options;
+  const { chunkKeys, estimateChunk, pinnedKeys } = options;
   const [listEl, setListEl] = useState<HTMLElement | null>(null);
   const [active, setActive] = useState(true);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -271,7 +268,7 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
   const virtualizer = useWindowVirtualizer({
     count: chunkKeys.length,
     estimateSize: estimateChunk,
-    overscan: overscan ?? DEFAULT_OVERSCAN,
+    overscan: DEFAULT_OVERSCAN,
     scrollMargin,
     enabled: active,
     initialRect: SSR_VIEWPORT_RECT,
@@ -314,11 +311,6 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
       virtualizer.measureElement(node);
     },
     [virtualizer],
-  );
-
-  const indexOfKey = useCallback(
-    (key: string) => keyIndex.get(key) ?? -1,
-    [keyIndex],
   );
 
   const scrollToKey = useCallback(
@@ -370,7 +362,6 @@ export function useGroupWindow(options: GroupWindowOptions): GroupWindow {
     scrollMargin,
     viewportBottom,
     active,
-    indexOfKey,
     scrollToKey,
     holdScrollCompensation,
   };

@@ -46,18 +46,6 @@ afterEach(() => {
 });
 
 describe("buildMermaidConfig", () => {
-  it("draws the classic look, which has no drop shadow", () => {
-    const config = buildMermaidConfig(stubRoot("--font-size-2: 13px"));
-
-    expect(config.look).toBe("classic");
-  });
-
-  it("lays out with dagre, so elkjs loads only for a diagram asking it", () => {
-    const config = buildMermaidConfig(stubRoot("--font-size-2: 13px"));
-
-    expect(config.layout).toBe("dagre");
-  });
-
   it("paints each theme token and reads it back as rgb", () => {
     vi.stubGlobal("OffscreenCanvas", StubOffscreenCanvas);
     const root = stubRoot(

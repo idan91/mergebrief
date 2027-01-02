@@ -166,27 +166,7 @@ describe("ProductDiffBar", () => {
     expect(
       screen.getByText(/changes what a user, a caller or an operator gets/),
     ).toBeTruthy();
-  });
-
-  it("keeps the AI-read caution when none was found", () => {
-    mountBar(makeProductDiff({ changes: [] }));
-
-    openBar();
-
     expect(screen.getByText(/AI-inferred/)).toBeTruthy();
-  });
-
-  it("drops the caution when the section is not available", () => {
-    mountBar(
-      makeProductDiff({
-        availability: ProductDiffAvailabilities.UNAVAILABLE,
-        changes: [],
-      }),
-    );
-
-    openBar();
-
-    expect(screen.queryByText(/AI-inferred/)).toBeNull();
   });
 
   it("says the section is not available for a PR read in parts", () => {
@@ -204,6 +184,7 @@ describe("ProductDiffBar", () => {
       "Not available: this PR was read in parts",
     );
     expect(screen.getByText(/did not read this PR's whole diff/)).toBeTruthy();
+    expect(screen.queryByText(/AI-inferred/)).toBeNull();
   });
 
   it("carries the AI-read caution under the changes", () => {

@@ -12,7 +12,6 @@ import { parseAllowedIds } from "./logic/allowed-lists";
 export type AllowedAccess = NonNullable<LoadedInstancePolicy["allowedAccess"]>;
 
 export interface AllowedAccessSource {
-  /** The two lists in effect now. */
   read(): Promise<AllowedAccess>;
 }
 

@@ -7,6 +7,7 @@ const KEBAB_CASE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 const POLICY_FIELDS = [
   "browserSessionOnly",
+  "requiresOperator",
   "requiresPushAccess",
   "requiresInstallation",
   "requiresStoredPullRequest",

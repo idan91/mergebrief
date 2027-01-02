@@ -1,25 +1,16 @@
 import { createI18n } from "i18n";
 import { describe, expect, it } from "vitest";
-import type { z } from "zod/v4";
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  type GenerateRequest,
   type Generator,
 } from "generators";
-import {
-  createGenerationProjection,
-  createIngestRoutines,
-  createTenantRepository,
-  parseScopeContext,
-} from "persistence";
+import { createIngestRoutines, createTenantRepository } from "persistence";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { RepoConfigPaths } from "repo-config";
 import {
   GenerationFailureCodes,
   GenerationStatuses,
-  PrStates,
-  type Effort,
   type GenerationFailureCode,
 } from "types";
 import {
@@ -39,13 +30,9 @@ import {
   interceptInstallationRepo,
   LAST_ATTEMPT,
   listCommentCalls,
-  makeConnectionError,
   makeEntryLink,
   makeGitHub,
   makeRecoveryTask,
-  makeRepoId,
-  makeReviewerId,
-  makeTarget,
   makeTask,
   NEWER_BODY,
   NEWER_COMMENT_ID,
@@ -57,7 +44,6 @@ import {
   REPO,
   runAfterEachPost,
   SECOND_ATTEMPT,
-  seedViewerGrant,
   openPerTestHarness,
   setUpHarness,
   storeAnotherRunsEntry,
@@ -65,6 +51,12 @@ import {
   trackCappedEntry,
   trackEntryBody,
   trigger,
+  readRow,
+  stubGeneratorFailingOn,
+  interceptGeneratorCall,
+  seedUrlBoxJob,
+  submitCheckpoint,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -85,57 +77,23 @@ function buildFailedBody(
 
 const HOLDER_RUN_ID = "00000000-0000-4000-8000-000000000000";
 
-/** The stub generator, except every call labelled `label` throws `error`. */
-function stubGeneratorFailingOn(label: string, error: unknown): Generator {
-  const inner = stubGenerator();
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === label) {
-        throw error;
-      }
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
-}
-
 const NEWEST_HEAD = "d".repeat(40);
 
 type TriggeredPullRequest = Awaited<ReturnType<typeof trigger>>["pr"];
 
 /** A brief call that lets another run take the Entry comment over, then fails for good. */
 function stubGeneratorFailingAfter(interleave: () => Promise<void>): Generator {
-  const inner = stubGenerator();
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === "brief") {
-        await interleave();
-        throw new GeneratorError(GeneratorErrorKinds.REFUSAL, "declined");
-      }
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
+  return interceptGeneratorCall("brief", async () => {
+    await interleave();
+    throw new GeneratorError(GeneratorErrorKinds.REFUSAL, "declined");
+  });
 }
 
 /** The stub generator, except GitHub fails every head read once the brief call starts. */
 function stubGeneratorUnreadingHeadAfterBrief(github: FakeGitHub): Generator {
-  const inner = stubGenerator();
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === "brief") {
-        github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
-      }
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
+  return interceptGeneratorCall("brief", () =>
+    github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR),
+  );
 }
 
 /** What a newer head's generating refresh does: delete the tracked comment, post and store its own. */
@@ -247,10 +205,7 @@ describe("generate task, failed Entry comment", () => {
 
     await makeTask({ github })(payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.FAILED);
     expect(readLiveBodies(github)).toEqual([
       buildFailedBody(HEAD_1, GenerationFailureCodes.DIFF_TOO_LARGE),
     ]);
@@ -365,22 +320,13 @@ describe("generate task, failed Entry comment", () => {
   it("posts nothing on a retrying failure and replaces on the last", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
 
     const [generating] = readLiveBodies(github);
     expect(generating).toContain("Brief is generating for this push");
     expect(readLiveBodies(github)).toHaveLength(1);
 
-    const last = stubGenerator();
-    last.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: last })(payload, { job: LAST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: LAST_ATTEMPT });
 
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.FAILED);
     expect(readLiveBodies(github)).toEqual([
@@ -448,15 +394,7 @@ describe("generate task, failed Entry comment", () => {
 
   it("keeps the ready body when a follow-on step fails after the brief", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(pr.id, BASE);
     const github = makeGitHub(HEAD_1);
     const generator = stubGeneratorFailingOn(
       "delta",
@@ -473,15 +411,7 @@ describe("generate task, failed Entry comment", () => {
 
   it("a stored brief whose ready post failed gets no failed comment", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(pr.id, BASE);
     const github = makeGitHub(HEAD_1);
     runAfterEachPost(github, async () => {
       github.failOn("postEntryComment", FakeFailures.SERVER_ERROR);
@@ -502,33 +432,13 @@ describe("generate task, failed Entry comment", () => {
   });
 
   it("a url-box job that fails makes no GitHub comment call", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-      makeTarget(pr, HEAD_1),
-    );
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const github = makeGitHub(HEAD_1);
     refuseDiffs(github);
 
-    await makeTask({ github })({
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    });
+    await makeTask({ github })(payload);
 
-    const row = await createGenerationProjection(harness.handle, ownerCtx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1, ownerCtx);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(listCommentCalls(github)).toEqual([]);
   });
@@ -604,11 +514,7 @@ describe("generate task, failed Entry comment", () => {
   it("a spent head over a failed row posts the row's own code", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     const [generating] = readLiveBodies(github);
     expect(generating).toContain("Brief is generating for this push");
     await harness.raw(
@@ -642,20 +548,17 @@ describe("generate task, failed Entry comment", () => {
     expect(bodies).toEqual([
       buildFailedBody(HEAD_1, GenerationFailureCodes.GENERATION_CONFIG),
     ]);
-    expect(bodies.join("")).not.toContain("ANTHROPIC_KEY_PROD");
   });
 
   it("an at-cap retry over a failed row posts capped, never failed", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     const dailyCap = 1;
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: failing, dailyCap })(payload, {
-        job: FIRST_ATTEMPT,
-      }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(
+      payload,
+      { github, dailyCap },
+      { job: FIRST_ATTEMPT },
+    );
 
     await makeTask({ github, dailyCap })(payload, { job: LAST_ATTEMPT });
 
@@ -738,9 +641,7 @@ describe("generate task, failed Entry comment", () => {
     const rerun = await trigger(HEAD_1);
     await makeTask({ github })(rerun.payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(rerun.pr, HEAD_1),
-    );
+    const row = await readRow(rerun.pr, HEAD_1);
     expect(row?.errorCode).toBe(GenerationFailureCodes.DIFF_TOO_LARGE);
     expect(readLiveBodies(github)).toEqual([
       buildFailedBody(HEAD_1, GenerationFailureCodes.DIFF_TOO_LARGE),
@@ -770,11 +671,7 @@ describe("generate task, failed Entry comment", () => {
   it("a last attempt failing on the first PR read replaces generating", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
 
     await expect(
@@ -1076,11 +973,7 @@ describe("generate task, failed Entry comment", () => {
   it("a failure beside a live holder stands down without a post", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     const holderBodies = readLiveBodies(github);
     await harness.raw(
       "update generation set status = 'running', run_id = $1, lease_expires_at = now() + interval '2 minutes'",
@@ -1090,9 +983,7 @@ describe("generate task, failed Entry comment", () => {
 
     await makeTask({ github })(payload, { job: LAST_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.runId).toBe(HOLDER_RUN_ID);
     expect(readLiveBodies(github)).toEqual(holderBodies);

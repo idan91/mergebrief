@@ -1,5 +1,5 @@
 import type { DismissVersionNoticeBody } from "contract";
-import { parseSemver } from "persistence";
+import { parseSemver } from "brief-core/semver";
 import { z } from "zod/v4";
 
 const MAX_VERSION_LENGTH = 64;

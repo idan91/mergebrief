@@ -2,7 +2,7 @@ import type { Result, TicketTracker, ValueOf } from "types";
 import type { Log } from "../github/types";
 import type { ReferenceLocation, TicketUnreadReason } from "../types";
 import type { JiraSite, TicketReference } from "./trackers/types";
-import type { RepoName, TrackerConfig } from "generators/trackers";
+import type { TrackerConfig } from "generators/trackers";
 
 /** Provider vocabulary. Each token is a registry entry, never a flag. */
 export const ContextProviderTypes = {
@@ -37,13 +37,8 @@ export interface ContextReadFailure {
  * every provider sees the same one.
  */
 export interface ContextQuery {
-  /** The title without hidden characters. */
-  readonly title: string;
   /** The description as the reviewer sees it: hidden markup and hidden characters removed. */
   readonly body: string;
-  /** Head branch name; "" when unknown. */
-  readonly headRef: string;
-  readonly repo: RepoName;
   readonly trackers: readonly TrackerConfig[];
   /** The deployment's Jira site, which decides whether a link is the primary's; absent when the instance names none. */
   readonly jiraSite?: JiraSite | undefined;

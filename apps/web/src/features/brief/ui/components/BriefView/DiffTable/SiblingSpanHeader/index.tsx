@@ -10,6 +10,7 @@ import {
   ButtonVariants,
 } from "@web/components/Button";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
+import { isModifiedClick } from "@web/utils/modified-click";
 import type {
   LineTarget,
   SpanOwner,
@@ -110,14 +111,4 @@ function resolveJumpName(t: TFunction, owner: SpanOwner): string {
   }
 
   return t("brief.diff.siblingSpanJumpGroup", { group: owner.groupName });
-}
-
-function isModifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return (
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  );
 }

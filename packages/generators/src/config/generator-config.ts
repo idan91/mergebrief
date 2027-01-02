@@ -34,18 +34,14 @@ export const DEFAULT_ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY";
  * the origin stamp (`effort: null`), never a config rejection.
  */
 export const effortSchema = z.enum(Efforts);
-const effortOption = effortSchema.optional();
 
 export const fullRegenerationSchema = z.enum(FullRegenerations);
-const fullRegenerationOption = fullRegenerationSchema.optional();
 
 /** Runs every brief through the multi-call path whatever the diff's size; off by default. */
 export const forceMultiCallSchema = z.boolean();
-const forceMultiCallOption = forceMultiCallSchema.optional();
 
 /** `false` skips the revision narrative against the previous brief; on by default. */
 export const revisionNarrativeSchema = z.boolean();
-const revisionNarrativeOption = revisionNarrativeSchema.optional();
 
 const HUGE_SPAN_RATIO_OUT_OF_RANGE = "must be a number above 0 and at most 1";
 
@@ -58,7 +54,6 @@ export const hugeSpanRatioSchema = z
   .number(HUGE_SPAN_RATIO_OUT_OF_RANGE)
   .gt(GeneratorKnobLimits.HUGE_SPAN_RATIO_ABOVE, HUGE_SPAN_RATIO_OUT_OF_RANGE)
   .lte(GeneratorKnobLimits.MAX_HUGE_SPAN_RATIO, HUGE_SPAN_RATIO_OUT_OF_RANGE);
-const hugeSpanRatioOption = hugeSpanRatioSchema.optional();
 
 /**
  * Detail calls a multi-call run keeps in flight at once; the DEFAULT (8) is
@@ -68,7 +63,16 @@ export const detailConcurrencySchema = z
   .number()
   .int()
   .min(GeneratorKnobLimits.MIN_DETAIL_CONCURRENCY);
-const detailConcurrencyOption = detailConcurrencySchema.optional();
+
+/** The knobs every provider's block takes. */
+const generationKnobs = {
+  effort: effortSchema.optional(),
+  fullRegeneration: fullRegenerationSchema.optional(),
+  forceMultiCall: forceMultiCallSchema.optional(),
+  revisionNarrative: revisionNarrativeSchema.optional(),
+  hugeSpanRatio: hugeSpanRatioSchema.optional(),
+  detailConcurrency: detailConcurrencySchema.optional(),
+};
 
 /** A model id as every provider's block takes it; a provider may narrow it. */
 export const modelIdSchema = z.string().min(1);
@@ -104,12 +108,7 @@ export const anthropicOptions = z
         message: ANTHROPIC_BASE_URL_VERSION_ISSUE,
       })
       .optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
+    ...generationKnobs,
   })
   .strict();
 
@@ -120,7 +119,6 @@ export const harnessTimeoutSchema = z
   .gt(GeneratorKnobLimits.TIMEOUT_ABOVE_MS)
   .lte(GeneratorKnobLimits.MAX_TIMEOUT_MS);
 
-/** Harness timer tunables. */
 const harnessTimeouts = z
   .object({
     hardMs: harnessTimeoutSchema.optional(),
@@ -137,12 +135,7 @@ export const claudeCodeOptions = z
     /** Binary path or name; default "claude" (PATH-resolved). */
     command: z.string().min(1).optional(),
     timeouts: harnessTimeouts.optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
+    ...generationKnobs,
   })
   .strict();
 
@@ -157,12 +150,7 @@ export const codexOptions = z
     /** Binary path or name; default "codex" (PATH-resolved). */
     command: z.string().min(1).optional(),
     timeouts: harnessTimeouts.optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
+    ...generationKnobs,
   })
   .strict();
 
@@ -187,12 +175,7 @@ export const cursorOptions = z
      * 3-minute watchdog.
      */
     timeouts: harnessTimeouts.optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
+    ...generationKnobs,
   })
   .strict();
 
@@ -213,12 +196,7 @@ export const openaiOptions = z
      * implement it).
      */
     baseUrl: z.string().url().optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
+    ...generationKnobs,
   })
   .strict();
 
@@ -261,12 +239,7 @@ export const openrouterOptions = z
     /** Attribution headers. */
     referer: z.string().min(1).optional(),
     title: z.string().min(1).optional(),
-    effort: effortOption,
-    fullRegeneration: fullRegenerationOption,
-    forceMultiCall: forceMultiCallOption,
-    revisionNarrative: revisionNarrativeOption,
-    hugeSpanRatio: hugeSpanRatioOption,
-    detailConcurrency: detailConcurrencyOption,
+    ...generationKnobs,
   })
   .strict();
 
@@ -285,12 +258,10 @@ export const GeneratorConfigSchema = z.discriminatedUnion("provider", [
 ]);
 export type GeneratorConfig = z.infer<typeof GeneratorConfigSchema>;
 
-/** Zero-config default. */
 export const defaultGeneratorConfig: GeneratorConfig = {
   provider: Providers.ANTHROPIC,
 };
 
-/** Provider tokens the schema knows. */
 function registeredProviders(): string[] {
   return Object.values(Providers);
 }

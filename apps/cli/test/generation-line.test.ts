@@ -1,4 +1,3 @@
-// The `generation` command's TTY line, one case per segment it can print.
 import { describe, expect, it } from "vitest";
 import { formatClaimsLine } from "../src/commands/read/generation";
 

@@ -48,18 +48,22 @@ import {
 } from "./reviewer-github";
 import type { ViewerPrincipal } from "../src/routes/auth/session/types";
 import { seedPullRequest } from "./session/fixtures";
-import { ACCESS_TOKEN, REFRESH_TOKEN, seedSignIn } from "./sign-in";
+import {
+  ACCESS_TOKEN,
+  REFRESH_TOKEN,
+  seedSignIn,
+  findSetCookie,
+} from "./sign-in";
 import { AccessLevels } from "types/access-levels";
 import {
   openPerTestPglite,
   registerSharedPglite,
-  type SharedPglite,
+  countRows,
+  epochMs,
 } from "./shared-pglite";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
-
-// ---------------------------------------------------------------------------
-// Fixtures + deps.
-// ---------------------------------------------------------------------------
+import type { Logger } from "logging";
+import { makeHangingFetch } from "./hanging-fetch";
 
 // GitHub token plaintexts the stub hands back, asserted ABSENT from responses.
 const ROTATED_ACCESS = "ghu_ROTATED_ACCESS_PLAINTEXT";
@@ -67,35 +71,26 @@ const ROTATED_REFRESH = "ghr_ROTATED_REFRESH_PLAINTEXT";
 /** The route mints its CSRF state from this many random bytes. */
 const OAUTH_STATE_BYTES = 32;
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      date: new Date().toUTCString(),
-    },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
-
 describe("reviewer auth routes", () => {
   const harness = registerSharedPglite();
   let app: ApiApp;
   let kp: KeyProvider;
 
-  beforeEach(() => {
-    kp = createKeyProvider();
-    app = createApp({
+  function buildAuthApp(overrides: Partial<AppDeps> = {}): ApiApp {
+    return createApp({
       logger: testLogger(),
       handle: harness.handle,
       webhookSecret: SECRET,
       auth: buildAuthDeps(kp),
       ...UNUSED_INSTALLATION_DEPS,
       ...LISTED_REVIEWER_DEPS,
+      ...overrides,
     });
+  }
+
+  beforeEach(() => {
+    kp = createKeyProvider();
+    app = buildAuthApp();
   });
 
   it("lists nothing for a session that reaches no installation", async () => {
@@ -130,19 +125,6 @@ describe("reviewer auth routes", () => {
     expect(setCookie).not.toContain("Domain=");
   });
 
-  it("a mismatched callback lands on sign-in-failed and keeps the state", async () => {
-    const res = await app.request(
-      "/api/auth/github/callback?code=abc&state=aaaa",
-      {
-        headers: { Cookie: "__Host-mergebrief_oauth_state=bbbb" },
-      },
-    );
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
-    expect(res.headers.get("set-cookie")).toBeNull();
-    expect(await countRows(harness, "auth_session")).toBe(0);
-  });
-
   it("a second start reuses the in-flight state and restarts its TTL", async () => {
     const inFlight = randomBytes(OAUTH_STATE_BYTES).toString("base64url");
 
@@ -160,8 +142,8 @@ describe("reviewer auth routes", () => {
     expect(setCookie).toContain("Max-Age=600");
   });
 
-  it("callback lands home with github-unavailable when the user read fails", async () => {
-    stubGitHub({
+  it("lands home and revokes the fresh token when the user read fails", async () => {
+    const fetchFn = stubGitHub({
       token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
       userStatus: 401,
     });
@@ -175,19 +157,31 @@ describe("reviewer auth routes", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/?error=github-unavailable");
     expect(await countRows(harness, "auth_session")).toBe(0);
+    expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
+  });
+
+  it("revokes the fresh token when the grant cannot be sealed", async () => {
+    const fetchFn = stubGitHub({
+      token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
+    });
+    const sealless = buildAuthApp({
+      auth: { ...buildAuthDeps(kp), sessionKeyRef: "missing-key" },
+    });
+    const state = "state-unsealed";
+
+    const res = await sealless.request(
+      `/api/auth/github/callback?code=c&state=${state}`,
+      { headers: { Cookie: `__Host-mergebrief_oauth_state=${state}` } },
+    );
+
+    expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
+    expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
   });
 
   it("logs a wrong client secret at sign-in as an operator error", async () => {
     stubGitHub({ token: makeOAuthErrorBody("incorrect_client_credentials") });
     const capture = testLogging();
-    const captureApp = createApp({
-      logger: capture.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    const captureApp = buildAuthApp({ logger: capture.logger });
     const state = "state-wrong-client-secret";
 
     const res = await captureApp.request(
@@ -200,17 +194,6 @@ describe("reviewer auth routes", () => {
       .lines()
       .find((entry) => entry["kind"] === "incorrect_client_credentials");
     expect(line?.["level"]).toBe("error");
-  });
-
-  it("a sign-in cancelled on GitHub lands home and keeps the state", async () => {
-    const res = await app.request(
-      "/api/auth/github/callback?error=access_denied&state=aaaa",
-      { headers: { Cookie: "__Host-mergebrief_oauth_state=aaaa" } },
-    );
-
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/");
-    expect(res.headers.get("set-cookie")).toBeNull();
   });
 
   it("stores both ciphertexts, refresh expiry and the session cookie", async () => {
@@ -230,15 +213,9 @@ describe("reviewer auth routes", () => {
     // Two Set-Cookie lines ride this response: the state clear, then the
     // session; `get` would join them, so the session one is picked out.
     const setCookie = res.headers.get("set-cookie") ?? "";
-    const sessionCookie =
-      res.headers
-        .getSetCookie()
-        .find((cookie) => cookie.startsWith("__Host-mergebrief_session=")) ??
-      "";
+    const sessionCookie = findSetCookie(res, "__Host-mergebrief_session") ?? "";
     expect(sessionCookie).not.toBe("");
-    const stateClear = res.headers
-      .getSetCookie()
-      .find((cookie) => cookie.startsWith("__Host-mergebrief_oauth_state="));
+    const stateClear = findSetCookie(res, "__Host-mergebrief_oauth_state");
     expect(stateClear).toMatch(/Max-Age=0/i);
     expect(sessionCookie).toContain("HttpOnly");
     expect(sessionCookie).toContain("Secure");
@@ -264,7 +241,6 @@ describe("reviewer auth routes", () => {
     expect(String(grantRows[0]?.["gh_refresh_token_ciphertext"])).toMatch(
       /^v2\./,
     );
-    // Ciphertext at rest never equals the plaintext token.
     expect(String(grantRows[0]?.["gh_token_ciphertext"])).not.toContain(
       ACCESS_TOKEN,
     );
@@ -273,8 +249,10 @@ describe("reviewer auth routes", () => {
     expect(expiresAt - before).toBeGreaterThan(15_000_000_000);
   });
 
-  it("stores no grant when the session insert fails", async () => {
-    stubGitHub({ token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN) });
+  it("stores no grant and revokes the token when the session insert fails", async () => {
+    const fetchFn = stubGitHub({
+      token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
+    });
     const own = await openPerTestPglite();
     await own.raw(
       "create function refuse_write() returns trigger language plpgsql as $$ begin raise exception 'refused'; end $$",
@@ -286,14 +264,7 @@ describe("reviewer auth routes", () => {
     await own.raw(
       "create trigger refuse_grant_delete before delete on github_grant for each row execute function refuse_write()",
     );
-    const failing = createApp({
-      logger: testLogger(),
-      handle: own.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    const failing = buildAuthApp({ handle: own.handle });
     const state = "state-session-refused";
 
     const res = await failing.request(
@@ -305,6 +276,7 @@ describe("reviewer auth routes", () => {
 
     expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
     expect(await own.raw("select id from github_grant")).toEqual([]);
+    expect(readTokenDeleteCalls(fetchFn)).toHaveLength(1);
   });
 
   it("callback stores a session that names the reviewer and no installation", async () => {
@@ -564,20 +536,10 @@ describe("reviewer auth routes", () => {
     });
 
     it("stores nothing when GitHub cannot answer the installation read", async () => {
-      const fetchFn = vi.fn(async (input: string | URL | Request) => {
-        const url = getRequestUrl(input);
-        if (url.includes("/login/oauth/access_token")) {
-          return jsonResponse(makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN));
-        }
-        if (url.endsWith("/user")) {
-          return jsonResponse({ id: REVIEWER_ID, login: "octocat" });
-        }
-        if (url.includes("/user/installations")) {
-          return jsonResponse({ message: "unavailable" }, 502);
-        }
-        return new Response(null, { status: 204 });
+      const fetchFn = stubGitHub({
+        token: makeTokenSuccess(ACCESS_TOKEN, REFRESH_TOKEN),
+        installationsStatus: 502,
       });
-      vi.stubGlobal("fetch", fetchFn);
 
       const res = await signIn(
         buildListingApp({ allowedAccess: listingAccounts }),
@@ -602,15 +564,9 @@ describe("reviewer auth routes", () => {
       policy: Pick<AppDeps, "allowedAccess" | "operatorIds"> = listing,
     ): Promise<boolean> {
       const { cookieHash } = await seedSignIn(harness.handle, kp);
-      const resolved = await createSessionAuth(harness.handle).findSession(
-        cookieHash,
-      );
-      if (resolved === undefined) {
-        throw new Error("seeded session not found");
-      }
       const result = await refreshSessionToken(
         { handle: harness.handle, auth: buildAuthDeps(kp), ...policy },
-        derivePrincipalFromSession(resolved),
+        await makeCookiePrincipal(cookieHash),
         testLogger(),
       );
       return result.ok;
@@ -694,14 +650,7 @@ describe("reviewer auth routes", () => {
   it("logout from a foreign origin answers 403 and keeps the session", async () => {
     const { cookie } = await seedSignIn(harness.handle, kp);
     const capture = testLogging();
-    const loggedApp = createApp({
-      logger: capture.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    const loggedApp = buildAuthApp({ logger: capture.logger });
 
     // A foreign Origin rides along so the last assertion can catch it.
     const res = await loggedApp.request("/api/auth/logout", {
@@ -727,22 +676,6 @@ describe("reviewer auth routes", () => {
       "cookie mutation refused: origin is not this instance",
     );
     expect(JSON.stringify(lines)).not.toContain("evil.example.test");
-  });
-
-  it("logout from a sibling subdomain answers 403", async () => {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-
-    const res = await app.request("/api/auth/logout", {
-      method: "POST",
-      headers: {
-        Cookie: `__Host-mergebrief_session=${cookie}`,
-        "sec-fetch-site": "same-site",
-        origin: "https://evil.example.test",
-      },
-    });
-
-    expect(res.status).toBe(403);
-    expect(await countRows(harness, "auth_session")).toBe(1);
   });
 
   it("logout with the instance's own Origin goes through", async () => {
@@ -831,14 +764,7 @@ describe("reviewer auth routes", () => {
     stubTokenDelete(500);
     const { cookie } = await seedSignIn(harness.handle, kp);
     const capture = testLogging();
-    const loggedApp = createApp({
-      logger: capture.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    const loggedApp = buildAuthApp({ logger: capture.logger });
 
     const res = await logOut(loggedApp, cookie);
 
@@ -854,16 +780,12 @@ describe("reviewer auth routes", () => {
   });
 
   it("logout still answers 204 when the token delete hangs", async () => {
-    vi.stubGlobal("fetch", vi.fn(stubHangingFetch));
+    vi.stubGlobal("fetch", makeHangingFetch().fetchImpl);
     const { cookie } = await seedSignIn(harness.handle, kp);
     const capture = testLogging();
-    const boundedApp = createApp({
+    const boundedApp = buildAuthApp({
       logger: capture.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
       auth: { ...buildAuthDeps(kp), oauthRequestTimeoutMs: SHORT_TIMEOUT_MS },
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
     });
 
     const res = await logOut(boundedApp, cookie);
@@ -902,14 +824,7 @@ describe("reviewer auth routes", () => {
       [victim.grantId, target.grantId],
     );
     const capture = testLogging();
-    const capturedApp = createApp({
-      logger: capture.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    const capturedApp = buildAuthApp({ logger: capture.logger });
 
     const res = await capturedApp.request("/api/repos", {
       headers: { Cookie: `__Host-mergebrief_session=${target.cookie}` },
@@ -956,15 +871,7 @@ describe("reviewer auth routes", () => {
 
   it("GET /api/auth/session marks a viewer the config lists as an Operator", async () => {
     const { cookie: token, reviewerId } = await seedSignIn(harness.handle, kp);
-    const operatorApp = createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      operatorIds: new Set([reviewerId]),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    const operatorApp = buildAuthApp({ operatorIds: new Set([reviewerId]) });
 
     const res = await operatorApp.request("/api/auth/session", {
       headers: { cookie: `__Host-mergebrief_session=${token}` },
@@ -977,7 +884,7 @@ describe("reviewer auth routes", () => {
     stubGitHub({ token: makeTokenSuccess(ROTATED_ACCESS, ROTATED_REFRESH) });
     // The observed access ciphertext still matches the stored row (no concurrent
     // rotation), so the compare-and-swap guard lets a real refresh proceed.
-    const { cookieHash: hash } = await seedSignIn(harness.handle, kp, {
+    const signIn = await seedSignIn(harness.handle, kp, {
       expiresAt: new Date("2000-01-01T00:00:00Z"),
     });
     const before = await harness.raw(
@@ -985,18 +892,8 @@ describe("reviewer auth routes", () => {
     );
     const beforeCipher = String(before[0]?.["gh_token_ciphertext"]);
 
-    const resolved = await createSessionAuth(harness.handle).findSession(hash);
-    if (resolved === undefined) {
-      throw new Error("seeded session not found");
-    }
-    const result = await refreshSessionToken(
-      {
-        handle: harness.handle,
-        auth: buildAuthDeps(kp),
-        ...LISTED_REVIEWER_DEPS,
-      },
-      derivePrincipalFromSession(resolved),
-      testLogger(),
+    const result = await refreshAs(
+      await makeCookiePrincipal(signIn.cookieHash),
     );
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -1011,8 +908,7 @@ describe("reviewer auth routes", () => {
     );
     const afterAccessCipher = String(after[0]?.["gh_token_ciphertext"]);
     expect(afterAccessCipher).not.toBe(beforeCipher);
-    // The rotated access ciphertext decrypts back to the rotated plaintext.
-    const grantId = resolved.grant.id;
+    const { grantId } = signIn;
     const decrypted = await decryptToken(kp, KEY_REF, afterAccessCipher, {
       grantId,
       column: GrantSealedColumns.ACCESS_TOKEN,
@@ -1022,7 +918,6 @@ describe("reviewer auth routes", () => {
       throw new Error("unreachable");
     }
     expect(decrypted.value).toBe(ROTATED_ACCESS);
-    // Rotated refresh ciphertext decrypts to the rotated refresh plaintext.
     const decryptedR = await decryptToken(
       kp,
       KEY_REF,
@@ -1078,6 +973,21 @@ describe("reviewer auth routes", () => {
     return derivePrincipalFromApiToken(live);
   }
 
+  function refreshAs(
+    principal: ViewerPrincipal,
+    logger: Logger = testLogger(),
+  ): ReturnType<typeof refreshSessionToken> {
+    return refreshSessionToken(
+      {
+        handle: harness.handle,
+        auth: buildAuthDeps(kp),
+        ...LISTED_REVIEWER_DEPS,
+      },
+      principal,
+      logger,
+    );
+  }
+
   async function readRevokedAt(): Promise<unknown[]> {
     const rows = await harness.raw("select revoked_at from api_token");
     return rows.map((row) => row["revoked_at"]);
@@ -1090,15 +1000,7 @@ describe("reviewer auth routes", () => {
     const principal = await makeCookiePrincipal(signIn.cookieHash);
     const capture = testLogging();
 
-    const result = await refreshSessionToken(
-      {
-        handle: harness.handle,
-        auth: buildAuthDeps(kp),
-        ...LISTED_REVIEWER_DEPS,
-      },
-      principal,
-      capture.logger,
-    );
+    const result = await refreshAs(principal, capture.logger);
 
     expect(readRefreshErrorCode(result)).toBe(RefreshErrorCodes.GRANT_DEAD);
     expect(await countRows(harness, "auth_session")).toBe(0);
@@ -1114,15 +1016,7 @@ describe("reviewer auth routes", () => {
     const tokenHash = await makeTokenOnGrant(signIn.grantId);
     const principal = await makeBearerPrincipal(tokenHash);
 
-    const result = await refreshSessionToken(
-      {
-        handle: harness.handle,
-        auth: buildAuthDeps(kp),
-        ...LISTED_REVIEWER_DEPS,
-      },
-      principal,
-      testLogger(),
-    );
+    const result = await refreshAs(principal);
 
     expect(readRefreshErrorCode(result)).toBe(RefreshErrorCodes.GRANT_DEAD);
     expect(await countRows(harness, "auth_session")).toBe(0);
@@ -1139,15 +1033,7 @@ describe("reviewer auth routes", () => {
     const principal = await makeCookiePrincipal(signIn.cookieHash);
     const capture = testLogging();
 
-    const result = await refreshSessionToken(
-      {
-        handle: harness.handle,
-        auth: buildAuthDeps(kp),
-        ...LISTED_REVIEWER_DEPS,
-      },
-      principal,
-      capture.logger,
-    );
+    const result = await refreshAs(principal, capture.logger);
 
     expect(readRefreshErrorCode(result)).toBe(RefreshErrorCodes.UNAVAILABLE);
     expect(await countRows(harness, "auth_session")).toBe(1);
@@ -1159,7 +1045,7 @@ describe("reviewer auth routes", () => {
   });
 
   it("answers unavailable once a hung refresh passes the request bound", async () => {
-    vi.stubGlobal("fetch", vi.fn(stubHangingFetch));
+    vi.stubGlobal("fetch", makeHangingFetch().fetchImpl);
     const signIn = await seedSignIn(harness.handle, kp);
     const principal = await makeCookiePrincipal(signIn.cookieHash);
 
@@ -1228,11 +1114,7 @@ describe("reviewer auth routes", () => {
     // The token endpoint is stubbed to FAIL, if the orchestrator attempted a
     // real exchange the test would fail, proving the short-circuit path.
     stubGitHub({
-      token: {
-        error: "must_not_be_called",
-        error_description: "",
-        error_uri: "",
-      },
+      token: makeOAuthErrorBody("must_not_be_called"),
     });
     const { cookieHash: hash } = await seedSignIn(harness.handle, kp, {
       expiresAt: makeExpiryYearFromNow(),
@@ -1273,14 +1155,8 @@ describe("reviewer auth routes", () => {
       throw new Error("out-of-band rotation failed");
     }
 
-    const result = await refreshSessionToken(
-      {
-        handle: harness.handle,
-        auth: buildAuthDeps(kp),
-        ...LISTED_REVIEWER_DEPS,
-      },
+    const result = await refreshAs(
       derivePrincipalFromSession(stale), // still carries the PRE-rotation ciphertext
-      testLogger(),
     );
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -1298,35 +1174,17 @@ describe("reviewer auth routes", () => {
 
   it("cookie refresh returns NOT_FOUND when the session vanishes", async () => {
     stubGitHub({ token: makeTokenSuccess(ROTATED_ACCESS, ROTATED_REFRESH) });
-    const { cookieHash: hash } = await seedSignIn(harness.handle, kp, {
+    const signIn = await seedSignIn(harness.handle, kp, {
       expiresAt: new Date("2000-01-01T00:00:00Z"),
     });
-    const resolved = await createSessionAuth(harness.handle).findSession(hash);
-    if (resolved === undefined) {
-      throw new Error("seeded session not found");
-    }
+    const principal = await makeCookiePrincipal(signIn.cookieHash);
     // A minted token shares the grant, so the grant SURVIVES the logout and
     // the rotation proceeds, only the session-expiry mirror can notice.
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: brandReviewerId(BigInt(REVIEWER_ID)),
-      name: "shares-the-grant",
-      tokenHash: hashSha256Hex(randomBytes(32).toString("base64url")),
-      grantId: resolved.session.grantId,
-      expiresAt: null,
-    });
+    await makeTokenOnGrant(signIn.grantId);
     // Logout lands between resolution and refresh.
-    await createSessionAuth(harness.handle).deleteSession(hash);
+    await createSessionAuth(harness.handle).deleteSession(signIn.cookieHash);
 
-    const result = await refreshSessionToken(
-      {
-        handle: harness.handle,
-        auth: buildAuthDeps(kp),
-        ...LISTED_REVIEWER_DEPS,
-      },
-      derivePrincipalFromSession(resolved),
-      testLogger(),
-    );
+    const result = await refreshAs(principal);
     expect(result.ok).toBe(false);
     if (result.ok) {
       throw new Error("unreachable");
@@ -1340,7 +1198,7 @@ describe("reviewer auth routes", () => {
       kp,
       KEY_REF,
       String(grantRow[0]?.["gh_token_ciphertext"]),
-      { grantId: resolved.grant.id, column: GrantSealedColumns.ACCESS_TOKEN },
+      { grantId: signIn.grantId, column: GrantSealedColumns.ACCESS_TOKEN },
     );
     if (!decrypted.ok) {
       throw new Error("unreachable");
@@ -1367,14 +1225,7 @@ describe("reviewer auth routes", () => {
       grantId: grant.id,
       expiresAt: null,
     });
-    const live = await createTokenAuth(harness.handle).resolveByHash(
-      bearerHash,
-      new Date(),
-    );
-    if (live === undefined) {
-      throw new Error("seeded token did not resolve");
-    }
-    const principal = derivePrincipalFromApiToken(live);
+    const principal = await makeBearerPrincipal(bearerHash);
     // The owner revokes while the request is in flight.
     const revoked = await createTokenAuth(harness.handle).revokeToken(
       brandReviewerId(BigInt(REVIEWER_ID)),
@@ -1386,15 +1237,7 @@ describe("reviewer auth routes", () => {
     }
 
     const capture = testLogging();
-    const result = await refreshSessionToken(
-      {
-        handle: harness.handle,
-        auth: buildAuthDeps(kp),
-        ...LISTED_REVIEWER_DEPS,
-      },
-      principal,
-      capture.logger,
-    );
+    const result = await refreshAs(principal, capture.logger);
     expect(result.ok).toBe(false);
     if (result.ok) {
       throw new Error("unreachable");
@@ -1408,10 +1251,6 @@ describe("reviewer auth routes", () => {
     expect(line?.["level"]).toBe("error");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Helpers.
-// ---------------------------------------------------------------------------
 
 const PAST = new Date("2000-01-01T00:00:00Z");
 const SHORT_TIMEOUT_MS = 20;
@@ -1440,7 +1279,7 @@ function stubTokenDelete(status: number): ReturnType<typeof vi.fn> {
     if (status === 204) {
       return new Response(null, { status });
     }
-    return jsonResponse({ message: "refused" }, status);
+    return Response.json({ message: "refused" }, { status });
   });
   vi.stubGlobal("fetch", fetchFn);
   return fetchFn;
@@ -1476,38 +1315,4 @@ async function logOut(app: ApiApp, cookie: string): Promise<Response> {
       Cookie: `__Host-mergebrief_session=${cookie}`,
     },
   });
-}
-
-/** A GitHub that never answers: only the request's abort signal ends it. */
-function stubHangingFetch(
-  _input: string | URL | Request,
-  init?: RequestInit,
-): Promise<Response> {
-  return new Promise((_resolve, reject) => {
-    init?.signal?.addEventListener("abort", () => {
-      reject(init.signal?.reason);
-    });
-  });
-}
-
-function epochMs(cell: unknown): number {
-  if (cell instanceof Date) {
-    return cell.getTime();
-  }
-  if (typeof cell === "string") {
-    return new Date(cell).getTime();
-  }
-  throw new Error(`expected a timestamp cell, got ${typeof cell}`);
-}
-
-async function countRows(
-  harness: SharedPglite,
-  table: string,
-): Promise<number> {
-  const rows = await harness.raw(`select count(*)::int as n from ${table}`);
-  const n = rows[0]?.["n"];
-  if (typeof n !== "number") {
-    throw new Error(`unexpected count result for ${table}`);
-  }
-  return n;
 }

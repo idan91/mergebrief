@@ -5,14 +5,15 @@
 import { parse as parseYaml } from "yaml";
 import { FLOOR_ATTRIBUTES, RiskSurfaceAttributes } from "brief-core/types";
 import { ANY_KEY, CONFIG_KEYS } from "generators/trigger-conditions";
+import {
+  CustomAttributeNameRules,
+  RepoInstructionsLimits,
+} from "types/repo-config";
 import type { Mutable, Result } from "types/utils";
 import type { z } from "zod/v4";
 import {
   BUDGET_WARN_FRACTION,
-  INSTRUCTIONS_BUDGET_BYTES,
-  PARKED_ATTRIBUTE_CANDIDATES,
   POLICY_MAX_BYTES,
-  RESERVED_ATTRIBUTE_WORDS,
   RepoConfigOutcomes,
   RepoConfigPaths,
   SETTINGS_MAX_BYTES,
@@ -30,16 +31,13 @@ import {
 
 /**
  * One repo-local file as handed to validation. `undefined` at the input = absent
- * (404). `path` is advisory (caller bookkeeping), origin outcomes always
- * report the canonical fixed slot path, never this field.
+ * (404).
  */
 export interface RepoConfigFileInput {
-  readonly path: string;
   readonly content: string;
   readonly blobSha: string;
 }
 
-/** The three fixed files; any omitted field is treated as absent. */
 export interface RepoConfigInput {
   readonly instructions?: RepoConfigFileInput;
   readonly settings?: RepoConfigFileInput;
@@ -57,11 +55,9 @@ export interface RepoConfigFileOutcome {
   readonly warning?: string;
 }
 
-/** Instructions text carried whole once within budget. */
 export interface ValidatedInstructions {
   readonly content: string;
   readonly blobSha: string;
-  readonly bytes: number;
 }
 
 /** Policy after collision resolution + de-emphasis warn-and-drop. */
@@ -70,7 +66,6 @@ export interface ValidatedRepoPolicy {
   readonly deEmphasize: readonly DeEmphasisRule[];
 }
 
-/** The validated config the generator consumes, plus the full outcome table. */
 export interface ValidatedRepoConfig {
   readonly settings?: RepoSettingsV1;
   readonly policy?: ValidatedRepoPolicy;
@@ -88,8 +83,8 @@ const FLOOR_SET: ReadonlySet<string> = new Set(FLOOR_ATTRIBUTES);
 /** Custom names that collide (built-in wins + chip): real built-ins ∪ parked ∪ reserved. */
 const COLLISION_VOCABULARY: ReadonlySet<string> = new Set<string>([
   ...Object.values(RiskSurfaceAttributes),
-  ...PARKED_ATTRIBUTE_CANDIDATES,
-  ...RESERVED_ATTRIBUTE_WORDS,
+  ...CustomAttributeNameRules.PARKED,
+  ...CustomAttributeNameRules.RESERVED,
 ]);
 
 /** Valid de-emphasis targets among built-ins: every real built-in except the floor. */
@@ -128,6 +123,13 @@ const SAFE_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "triggerConditions",
   ...Object.keys(CONFIG_KEYS),
   ANY_KEY,
+  "tracker",
+  "trackers",
+  "kind",
+  "issuesRepo",
+  "keyPrefix",
+  "databaseId",
+  "projectKeys",
 ]);
 
 /**
@@ -180,35 +182,13 @@ function shapeAppliedFields(
   return fields;
 }
 
-/** Build an outcome, omitting optional keys entirely (exactOptionalPropertyTypes). */
 function makeOutcome(
   path: string,
   blobSha: string | null,
   outcome: RepoConfigOutcome,
   fields: OutcomeFields = {},
 ): RepoConfigFileOutcome {
-  const result: {
-    path: string;
-    blobSha: string | null;
-    outcome: RepoConfigOutcome;
-    detail?: string;
-    bytesUsed?: number;
-    bytesBudget?: number;
-    warning?: string;
-  } = { path, blobSha, outcome };
-  if (fields.detail !== undefined) {
-    result.detail = fields.detail;
-  }
-  if (fields.bytesUsed !== undefined) {
-    result.bytesUsed = fields.bytesUsed;
-  }
-  if (fields.bytesBudget !== undefined) {
-    result.bytesBudget = fields.bytesBudget;
-  }
-  if (fields.warning !== undefined) {
-    result.warning = fields.warning;
-  }
-  return result;
+  return { path, blobSha, outcome, ...fields };
 }
 
 /** Sanitized error token for an unparseable YAML file, carries no source. */
@@ -240,14 +220,12 @@ interface InstructionsResult {
 function validateInstructions(
   file: RepoConfigFileInput | undefined,
 ): InstructionsResult {
-  // Origin path is the canonical fixed slot, never the caller-supplied
-  // `file.path`, the three paths are structural, not data.
   const path = RepoConfigPaths.INSTRUCTIONS;
   if (file === undefined) {
     return { outcome: makeOutcome(path, null, RepoConfigOutcomes.ABSENT) };
   }
   const bytes = utf8Bytes(file.content);
-  const budget = INSTRUCTIONS_BUDGET_BYTES;
+  const budget = RepoInstructionsLimits.MAX_BYTES;
   if (bytes > budget) {
     return {
       outcome: makeOutcome(path, file.blobSha, RepoConfigOutcomes.OVER_BUDGET, {
@@ -259,7 +237,7 @@ function validateInstructions(
   }
   const warning = nearingCapWarning(bytes, budget);
   return {
-    value: { content: file.content, blobSha: file.blobSha, bytes },
+    value: { content: file.content, blobSha: file.blobSha },
     outcome: makeOutcome(
       path,
       file.blobSha,

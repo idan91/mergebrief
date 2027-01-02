@@ -4,7 +4,6 @@ import type { InboxReviewState } from "types/inbox";
 import { ReviewMarkLabelKeys } from "@web/components/ReviewMark/consts";
 import { UnknownValues, type UnknownValue } from "@web/utils/open-enum/types";
 
-/** The callout for a row's review state; an unknown state has none. */
 export function readReviewStateTip(
   t: TFunction,
   reviewState: InboxReviewState | UnknownValue | undefined,

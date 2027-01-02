@@ -101,7 +101,6 @@ export function readSaveTarget(
   };
 }
 
-/** The host of a type whose save names none: the provider's from the file, GitHub's and Notion's fixed. */
 function resolveFixedHost(
   type: ConnectionType,
   fileGenerator: GeneratorConfig,

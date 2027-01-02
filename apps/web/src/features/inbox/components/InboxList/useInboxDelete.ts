@@ -16,13 +16,12 @@ import {
 import { runWithConcurrency } from "../../utils";
 import type { ArchiveScope, PendingDelete } from "./types";
 
-/** The copy a refused delete announces, by the transport's failure kind. */
 const DeleteFailureCopy = {
   [RowWriteResultKinds.FORBIDDEN]: "home.inbox.actions.deleteForbidden",
   [RowWriteResultKinds.NOT_FOUND]: "home.inbox.actions.deleteFailed",
   [RowWriteResultKinds.FAILED]: "home.inbox.actions.deleteFailed",
   [RowWriteResultKinds.UNAUTHORIZED]: "home.inbox.actions.deleteFailed",
-  [RowWriteResultKinds.INDETERMINATE]: "home.inbox.actions.deleteFailed",
+  [RowWriteResultKinds.INDETERMINATE]: "home.inbox.actions.deleteIndeterminate",
 } as const satisfies Record<RowWriteFailureKind, string>;
 
 export interface InboxDeleteInput {
@@ -41,12 +40,8 @@ interface RowOutcome {
 async function deleteRow(item: InboxItem): Promise<RowOutcome> {
   const remove =
     item.source === PullRequestSources.URL ? deleteOwnPull : deletePull;
-  try {
-    const outcome = await remove(item.repoId, item.prNumber);
-    return { item, kind: outcome.kind };
-  } catch {
-    return { item, kind: RowWriteResultKinds.FAILED };
-  }
+  const { kind } = await remove(item.repoId, item.prNumber);
+  return { item, kind };
 }
 
 /** One line for the live region: the single row's fate, or the tally. */
@@ -54,6 +49,7 @@ function describeOutcome(
   t: TFunction,
   outcomes: readonly RowOutcome[],
   failedCount: number,
+  indeterminate: boolean,
 ): string {
   const single = outcomes[0];
   if (outcomes.length === 1 && single !== undefined) {
@@ -64,6 +60,12 @@ function describeOutcome(
   const deleted = outcomes.length - failedCount;
   if (failedCount === 0) {
     return t("home.inbox.actions.deletedMany", { count: deleted });
+  }
+  if (indeterminate) {
+    return t("home.inbox.actions.deletedIndeterminate", {
+      done: deleted,
+      total: outcomes.length,
+    });
   }
   return t("home.inbox.actions.deletedSome", {
     done: deleted,
@@ -80,14 +82,14 @@ export interface InboxDelete {
     scope: ArchiveScope,
   ) => void;
   readonly cancel: () => void;
-  readonly confirm: () => Promise<readonly InboxItem[]>;
+  readonly confirm: () => Promise<void>;
 }
 
 /**
  * The delete flow above the rows: a row (or a selection) asks, the modal
  * confirms, the transport runs four at a time, and the outcome is announced
  * once. The modal closes as soon as every answer is in; the inbox query is
- * re-read after that, and only when a row actually went.
+ * re-read after that, when a row went or may have gone.
  */
 export function useInboxDelete({
   announce,
@@ -116,31 +118,36 @@ export function useInboxDelete({
     setPending(undefined);
   }, []);
 
-  /** Runs the delete over every pending row; answers the rows that went. */
-  const confirm = useCallback(async (): Promise<readonly InboxItem[]> => {
+  /** Runs the delete over every pending row. */
+  const confirm = useCallback(async (): Promise<void> => {
     const confirmUnavailable = pending === undefined || busy;
     if (confirmUnavailable) {
-      return [];
+      return;
     }
     setBusy(true);
     const outcomes = await runWithConcurrency(
       pending.items,
       BULK_CONCURRENCY,
       deleteRow,
-    ).finally(() => {
-      setBusy(false);
-    });
+    );
+    setBusy(false);
     setPending(undefined);
 
     const gone = outcomes
       .filter((outcome) => outcome.kind === RowWriteResultKinds.DELETED)
       .map((outcome) => outcome.item);
-    announce(describeOutcome(t, outcomes, outcomes.length - gone.length));
+    const failedCount = outcomes.length - gone.length;
+    const indeterminate = outcomes.some(
+      (outcome) => outcome.kind === RowWriteResultKinds.INDETERMINATE,
+    );
+    announce(describeOutcome(t, outcomes, failedCount, indeterminate));
     if (gone.length > 0) {
       onDeleted(gone, pending.scope);
+    }
+    const listMayHaveMoved = gone.length > 0 || indeterminate;
+    if (listMayHaveMoved) {
       await queryClient.invalidateQueries({ queryKey: [INBOX_QUERY_ROOT] });
     }
-    return gone;
   }, [announce, busy, onDeleted, pending, queryClient, t]);
 
   return { pending, busy, requestDelete, cancel, confirm };

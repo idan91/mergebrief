@@ -2,7 +2,6 @@
 @use "skeleton";
 
 @layer components {
-  // The list's width decides whether its rows can draw two sides.
   .skeleton {
     container: skeleton.$diff-list-container / inline-size;
   }

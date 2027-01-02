@@ -1,23 +1,23 @@
 // @vitest-environment jsdom
 // Keep route tests in the owning feature to avoid file-based route generation.
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { act, render, screen } from "@testing-library/react";
+import type { QueryClient } from "@tanstack/react-query";
+import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { briefFixture } from "@web/features/brief/test-utils";
-import { routeTree } from "../../routeTree.gen";
 import { emptySessionPayload } from "../review/session";
 import { buildVersionQueryOptions } from "../version/queries";
 import { VersionStates } from "../version/types";
 import { buildPrDiffQueryOptions, buildPrMetaQueryOptions } from "./queries";
 import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates, type ViewerState } from "../account/types";
-import { holdRead, stubQueryClient, type HeldRead } from "./test-utils";
+import {
+  holdRead,
+  makePrSummary,
+  stubQueryClient,
+  type HeldRead,
+} from "./test-utils";
 import type { PrSummary } from "./types";
 
 const REPO_ID = "424242";
@@ -27,34 +27,23 @@ const PULL_PATH = `/api/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`;
 const WAIT_HEADING = /generating the brief/i;
 
 function stubMeta(overrides: Partial<PrSummary>): PrSummary {
-  return {
-    repoId: REPO_ID,
-    repoSlug: "octo/hello",
-    prNumber: PR_NUMBER,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,
       updatedAt: "2026-07-06T12:00:00.000Z",
     },
-    updatedAt: "2026-07-06T12:00:00.000Z",
     ...overrides,
-  };
+  });
 }
 
 const GENERATING_META = stubMeta({
   briefAvailable: false,
+  headBriefStored: false,
   generation: {
     status: "running",
     phase: "generating",
@@ -127,19 +116,7 @@ async function renderWaitPage(): Promise<{
   queryClient.setQueryData(buildVersionQueryOptions().queryKey, {
     kind: VersionStates.UNKNOWN,
   });
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({
-      initialEntries: [`/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`],
-    }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  await mountRoute(queryClient, `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`);
   await screen.findByRole("heading", { name: WAIT_HEADING });
   return { queryClient, reads };
 }

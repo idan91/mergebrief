@@ -1,8 +1,3 @@
-// The `GenerationPartStore`: a multi-call run's grouping output and finished
-// detail calls, kept between calls under the brief's span so a retry resumes
-// from them. Bound to
-// one scope `ctx` like `createArtifactStore`; a write verifies the parent
-// `pull_request` in its own transaction and a read filters through the scope.
 import type { PartKey } from "brief-core";
 import {
   and,

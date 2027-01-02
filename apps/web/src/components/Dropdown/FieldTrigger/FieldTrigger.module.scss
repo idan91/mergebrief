@@ -31,8 +31,6 @@
       background: var(--color-card-sunken);
     }
 
-    @include mixins.focus-visible;
-
     @media (pointer: coarse) {
       block-size: functions.to-rem(44px);
     }

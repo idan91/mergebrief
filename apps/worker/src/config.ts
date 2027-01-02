@@ -1,5 +1,4 @@
 import {
-  COMPOSE_WORKER_RUNTIME,
   loadGeneratorConfig,
   RUNTIME_MARKER_VAR,
   type ContextSourcesConfig,
@@ -18,11 +17,8 @@ import {
   type StoredRetention,
 } from "persistence";
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
-import type { Result, ValueOf } from "types/utils";
-
-// ---------------------------------------------------------------------------
-// Public config shape.
-// ---------------------------------------------------------------------------
+import { Runtimes } from "types/runtime";
+import type { Result } from "types/utils";
 
 export interface WorkerConfig {
   /** Postgres connection URL; one DB is both store and queue. */
@@ -76,18 +72,7 @@ export interface WorkerConfig {
   readonly settingsKeyRef: string;
 }
 
-// ---------------------------------------------------------------------------
-// Errors; expected failure (bad/missing env). Never throws.
-// ---------------------------------------------------------------------------
-
-export const ConfigErrorCodes = {
-  INVALID: "invalid",
-} as const;
-export type ConfigErrorCode = ValueOf<typeof ConfigErrorCodes>;
-
 export interface ConfigError {
-  readonly code: ConfigErrorCode;
-  readonly message: string;
   /**
    * Per-field problems as `field: reason`. Deliberately excludes the offending
    * VALUES; the connection string and the provider key are credentials.
@@ -116,7 +101,7 @@ interface WorkerKnobs {
 function readDefaultConcurrency(
   env: Readonly<Record<string, string | undefined>>,
 ): number {
-  return env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME
+  return env[RUNTIME_MARKER_VAR] === Runtimes.COMPOSE_WORKER
     ? IMAGE_DEFAULT_CONCURRENCY
     : DEFAULT_CONCURRENCY;
 }
@@ -205,10 +190,6 @@ function parseWorkerKnobs(
   return { ok: false, error: issues };
 }
 
-// ---------------------------------------------------------------------------
-// Loader.
-// ---------------------------------------------------------------------------
-
 /**
  * Parse worker config from an injected env map, or a `ConfigError` listing the
  * invalid fields (values omitted; keys and connection strings are secrets).
@@ -264,11 +245,7 @@ export function loadConfig(
   if (refused) {
     return {
       ok: false,
-      error: {
-        code: ConfigErrorCodes.INVALID,
-        message: "invalid worker configuration",
-        issues,
-      },
+      error: { issues },
     };
   }
 

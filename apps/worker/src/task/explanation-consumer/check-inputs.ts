@@ -19,6 +19,8 @@ interface CountLimits {
   /** Shared by every count under one provider limit; waiting for it uses up `maxMs`. */
   readonly gate: RateLimitGate;
   readonly canCount: () => Promise<boolean>;
+  /** Hears why `canCount` threw, which counts as a no. */
+  readonly reportError: (error: unknown) => void;
   /** The most requests counted at once. */
   readonly atOnce: number;
   /** The time all of them have together. */
@@ -30,7 +32,7 @@ export async function checkInputs(
   packets: readonly string[],
   count: Omit<CountRequest, "packet">,
   transport: Parameters<typeof checkExplanationInput>[1],
-  { label, gate, atOnce, maxMs, canCount }: CountLimits,
+  { label, gate, atOnce, maxMs, canCount, reportError }: CountLimits,
 ): Promise<ExplanationInputCheck> {
   const expired = AbortSignal.timeout(maxMs);
   const lost = new AbortController();
@@ -40,7 +42,10 @@ export async function checkInputs(
   }
   const signal = AbortSignal.any(signals);
   async function authorize() {
-    const allowed = await canCount().catch(() => false);
+    const allowed = await canCount().catch((error: unknown) => {
+      reportError(error);
+      return false;
+    });
     if (!allowed) {
       lost.abort();
     }

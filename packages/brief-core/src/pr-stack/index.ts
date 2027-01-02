@@ -133,9 +133,6 @@ function sameGitRef(
   if (leftRepo === undefined || rightRepo === undefined) {
     return false;
   }
-  if (leftRef === "" || rightRef === "") {
-    return false;
-  }
   return (
     leftRef === rightRef &&
     leftRepo.owner === rightRepo.owner &&
@@ -156,14 +153,7 @@ function findParent(
       item.number !== node.number &&
       sameGitRef(item.headRef, item.headRepo, baseRef, node.baseRepo),
   );
-  if (matches.length !== 1) {
-    return undefined;
-  }
-  const parent = matches[0];
-  if (parent === undefined) {
-    return undefined;
-  }
-  return parent;
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 function findChildren(
@@ -237,10 +227,6 @@ export function resolvePrStack(
     toMember(self),
     ...descendants.map(toMember),
   ];
-  if (members.length < 2) {
-    return undefined;
-  }
-
   return { members, index: ancestors.length + 1 };
 }
 
@@ -256,20 +242,7 @@ export function attachPrStack(
   selfNumber: number,
   open: readonly OpenPullRequest[],
 ): void {
-  const self: Mutable<PrStackSelf> = {
-    number: selfNumber,
-    title: meta.title,
-    headRef: meta.headRef ?? "",
-  };
-  if (meta.baseRef !== undefined) {
-    self.baseRef = meta.baseRef;
-  }
-  if (meta.headRepo !== undefined) {
-    self.headRepo = meta.headRepo;
-  }
-  if (meta.baseRepo !== undefined) {
-    self.baseRepo = meta.baseRepo;
-  }
+  const self = { ...meta, number: selfNumber, headRef: meta.headRef ?? "" };
   const stack = resolvePrStack(self, open);
   if (stack !== undefined) {
     meta.stack = stack;

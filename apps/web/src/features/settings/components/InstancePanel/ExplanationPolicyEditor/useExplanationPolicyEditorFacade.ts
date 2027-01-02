@@ -26,6 +26,7 @@ import {
   type RowState,
   type ValueReading,
 } from "../value-save/types";
+import { useSendMark } from "../value-save/useSendMark";
 import {
   clearOutcome,
   editDraft,
@@ -45,7 +46,6 @@ import type { PolicyDraft, RouteDraft } from "./types";
 import {
   describePolicy,
   describeRepositoryChange,
-  describeStale,
   findDraftProblem,
   findNote,
   isModelInvalid,
@@ -92,7 +92,7 @@ export function useExplanationPolicyEditorFacade({
   const keyed = useKeyedProviders(shown);
   const search = useRepositorySearch(shown);
   const [state, setState] = useState<PolicyRow>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
+  const { sending, sendMarked } = useSendMark();
   const focusesMode = useRef(false);
   // A refused save settles after a read, and the draft may have moved meanwhile.
   const committedState = useCommittedRef(state);
@@ -200,17 +200,6 @@ export function useExplanationPolicyEditorFacade({
     setState(clearOutcome);
   }
 
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
-  }
-
   async function settleStaleRefusal(): Promise<void> {
     const [refreshed, policy] = await sendMarked(() =>
       Promise.all([refreshConfig(), query.refetch()]),
@@ -286,12 +275,16 @@ export function useExplanationPolicyEditorFacade({
 
   const stale =
     outcome?.kind === RowOutcomeKinds.STALE && parsed.ok
-      ? describeStale(t, {
-          theirs: outcome.theirs,
-          mine: parsed.value,
-          generator,
-          nameRepository: search.nameRepository,
-        })
+      ? {
+          theirs: describePolicy(t, outcome.theirs, generator),
+          mine: describePolicy(t, parsed.value, generator),
+          detail: describeRepositoryChange(
+            t,
+            outcome.theirs,
+            parsed.value,
+            search.nameRepository,
+          ),
+        }
       : undefined;
   const saved = outcome?.kind === RowOutcomeKinds.SAVED && !dirty;
   // A refresh that fails leaves the form and its edits in place.

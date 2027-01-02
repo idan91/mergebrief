@@ -5,17 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NavigateSearch } from "@web/features/brief";
 import { buildPrSearch } from "../../search";
 import type { PrBriefSearch } from "../../search/types";
-import type {
-  DbTimelinePoint,
-  DbTimelineSelection,
-} from "../../utils/dbTimeline";
+import type { RevisionSummary } from "../../types";
+import type { DbTimelineSelection } from "../../utils/dbTimeline";
 import type { RevisionWrites } from "./types";
 import {
   buildRevisionSpansKey,
   findJumpRevision,
   parseRevisionSpansKey,
   readPinnedRev,
-  shouldPinRev,
 } from "./utils";
 
 interface ThreadReturn {
@@ -61,47 +58,39 @@ function useThreadReturn() {
 }
 
 /**
- * The revision moves. A jump target (`thread`, `l`) is spent once a
- * revision is chosen, and a legacy span never survives a write. A revision
- * is a lateral move, so no scroll reset.
+ * The revision moves. A jump target (`thread`, `l`) is spent once a revision
+ * is chosen. A revision is a lateral move, so no scroll reset.
  */
 export function useRevisionWrites(
   search: PrBriefSearch,
   navigate: NavigateSearch<PrBriefSearch>,
   timeline: DbTimelineSelection | undefined,
 ): RevisionWrites {
-  const goToNewest = useCallback(() => {
+  const goToNewest = () => {
     void navigate({
       search: (previous) =>
         buildPrSearch(previous, {
           rev: undefined,
-          head: undefined,
-          base: undefined,
           thread: undefined,
           l: undefined,
         }),
       replace: false,
       resetScroll: false,
     });
-  }, [navigate]);
+  };
 
-  const selectRevision = useCallback(
-    (point: DbTimelinePoint) => {
-      void navigate({
-        search: (previous) =>
-          buildPrSearch(previous, {
-            rev: point.headIndex,
-            head: undefined,
-            base: undefined,
-            thread: undefined,
-            l: undefined,
-          }),
-        replace: false,
-        resetScroll: false,
-      });
-    },
-    [navigate],
-  );
+  const selectRevision = (point: RevisionSummary) => {
+    void navigate({
+      search: (previous) =>
+        buildPrSearch(previous, {
+          rev: point.headIndex,
+          thread: undefined,
+          l: undefined,
+        }),
+      replace: false,
+      resetScroll: false,
+    });
+  };
 
   const spansKey = buildRevisionSpansKey(timeline);
   const currentHeadSha = timeline?.selected.headSha;
@@ -126,8 +115,6 @@ export function useRevisionWrites(
           search: (previous) =>
             buildPrSearch(previous, {
               rev,
-              head: undefined,
-              base: undefined,
               l: undefined,
               view: undefined,
               focus: undefined,
@@ -146,29 +133,27 @@ export function useRevisionWrites(
 }
 
 /**
- * Pins the selected revision into the URL: a bare or legacy-span link is
- * rewritten to its `rev`, replacing the entry. A degraded request stays as
- * the reviewer followed it; the page shows latest with a note.
+ * Pins the selected revision into the URL: a bare link is rewritten to its
+ * `rev`, replacing the entry. A degraded request stays as the reviewer
+ * followed it; the page shows latest with a note.
  */
 function usePinnedRev(
   search: PrBriefSearch,
   navigate: NavigateSearch<PrBriefSearch>,
   pinnedRev: number | undefined,
 ): void {
-  const { rev, head, base } = search;
+  const { rev } = search;
 
   useEffect(() => {
-    if (!shouldPinRev({ rev, head, base }, pinnedRev)) {
+    if (pinnedRev === undefined || rev === pinnedRev) {
       return;
     }
     void navigate({
       search: (previous) =>
         buildPrSearch(previous, {
           rev: pinnedRev,
-          head: undefined,
-          base: undefined,
         }),
       replace: true,
     });
-  }, [base, head, navigate, pinnedRev, rev]);
+  }, [navigate, pinnedRev, rev]);
 }

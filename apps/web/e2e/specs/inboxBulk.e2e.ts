@@ -1,6 +1,3 @@
-// The list's header row carries the selection: Archive takes every ticked
-// row, Delete counts only the rows the viewer may delete and confirms once,
-// and Clear hands focus to the list heading. The rows it touches are its own.
 import { expect, test, type Page } from "@playwright/test";
 
 import {

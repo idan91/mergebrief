@@ -205,7 +205,6 @@ function toRows(rows: readonly DigestThreadRow[]): DigestRow[] {
   return rowsOut;
 }
 
-/** Build the digest groups: chunks in reading order, then outdated, then general. */
 type DigestGroupLabel = (
   kind: typeof DigestGroupKinds.OUTDATED | typeof DigestGroupKinds.GENERAL,
 ) => string;
@@ -329,11 +328,6 @@ function collectDigestGroups(
   return groups;
 }
 
-/**
- * Fresh human threads remain inline even when resolved. Bot disclosures inline only
- * unresolved threads; resolved/outdated bots stay in the digest. Unanchored threads
- * never float mid-code. Reuse the digest's sorted rows.
- */
 export function buildConversationDigest(
   t: TFunction,
   input: BuildConversationDigestInput,
@@ -435,19 +429,19 @@ export function buildInlineThreads(
   return byChunk;
 }
 
-/** The digest rows that render inline at a chunk, in digest order. */
+/**
+ * The digest rows that render inline at a chunk, in digest order. A resolved
+ * human thread stays inline; a resolved bot thread stays in the digest.
+ */
 function selectInlineRows(rows: readonly DigestRow[]): DigestRow[] {
   const inline: DigestRow[] = [];
   for (const row of rows) {
     if (row.kind === DigestRowKinds.THREAD) {
-      if (!row.thread.isOutdated) {
-        inline.push(row);
-      }
+      inline.push(row);
       continue;
     }
     const openThreads = row.threads.filter(
-      (botThread) =>
-        !botThread.thread.isResolved && !botThread.thread.isOutdated,
+      (botThread) => !botThread.thread.isResolved,
     );
     if (openThreads.length > 0) {
       inline.push({

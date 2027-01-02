@@ -32,7 +32,7 @@ describe("readRawBodyWithinLimit", () => {
 
     const result = await readRawBodyWithinLimit(request, 10);
 
-    expect(result).toEqual({ ok: true, value: new Uint8Array([1, 2, 3]) });
+    expect(result).toEqual({ ok: true, value: Buffer.from([1, 2, 3]) });
   });
 
   it("answers an empty body for a request without one", async () => {

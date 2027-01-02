@@ -43,7 +43,6 @@ export interface FakePullRequestInfoOptions {
   readonly draft?: boolean;
 }
 
-/** An open pull request's facts as GitHub reports them. */
 export function makeFakePullRequestInfo(
   options: FakePullRequestInfoOptions,
 ): PullRequestInfo {
@@ -125,7 +124,6 @@ export function arrangeFakeRepository(
   fake.addRepository({
     repoId: brandRepoId(BigInt(repoId)),
     fullName,
-    private: true,
     viewerCanPush: true,
     viewerIsAdmin: false,
   });
@@ -209,7 +207,6 @@ export function listCallsPastGate(
   return fake.calls.slice(gateCalls.length);
 }
 
-/** The auth bundle with the reviewer and operator bindings served by `fake`. */
 export function buildFakeAuthDeps(kp: KeyProvider, fake: FakeGitHub): AuthDeps {
   return {
     ...buildAuthDeps(kp),
@@ -257,7 +254,6 @@ export const LISTED_REVIEWER_DEPS = {
   }),
 };
 
-/** The installation binding and the App's own reads served by `fake`. */
 export function buildFakeInstallationDeps(fake: FakeGitHub): InstallationDeps {
   return {
     bindInstallationGitHub: (installationId) =>
@@ -523,7 +519,6 @@ export function arrangeFakeGate(
   fake.addRepository({
     repoId,
     fullName,
-    private: true,
     viewerCanPush: options.push ?? true,
     viewerIsAdmin: admin,
   });

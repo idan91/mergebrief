@@ -4,10 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeChunk } from "@web/features/brief/test-utils";
 import { makeConversation } from "@web/features/conversation/test-utils";
 import type { PrConversation } from "@web/features/conversation/types";
+import { buildThreadsOutsideChunks } from "@web/features/conversation/utils";
 import {
   deriveConversationByChunk,
-  deriveHiddenThreadsByFile,
-  deriveLineThreadsByFile,
   deriveUnfilteredDigestInput,
   focusConversationHeading,
 } from "./utils";
@@ -88,17 +87,13 @@ describe("deriveUnfilteredDigestInput", () => {
   });
 });
 
-describe("deriveHiddenThreadsByFile", () => {
-  it("is absent without a digest input", () => {
-    expect(deriveHiddenThreadsByFile(undefined)).toBeUndefined();
-  });
-
+describe("buildThreadsOutsideChunks over the digest input", () => {
   it("lists a thread on a line no chunk renders under its file", () => {
     const input = deriveUnfilteredDigestInput(
       stubRowsInput(makeOffChunkConversation()),
     );
 
-    expect(deriveHiddenThreadsByFile(input)?.get("src/a.ts")).toHaveLength(1);
+    expect(buildThreadsOutsideChunks(input!).get("src/a.ts")).toHaveLength(1);
   });
 
   it("leaves out a thread a chunk already renders", () => {
@@ -106,12 +101,6 @@ describe("deriveHiddenThreadsByFile", () => {
       stubRowsInput(makeConversation(["alice"])),
     );
 
-    expect(deriveHiddenThreadsByFile(input)?.get("src/a.ts")).toBeUndefined();
-  });
-});
-
-describe("deriveLineThreadsByFile", () => {
-  it("is absent without a digest input", () => {
-    expect(deriveLineThreadsByFile(undefined)).toBeUndefined();
+    expect(buildThreadsOutsideChunks(input!).get("src/a.ts")).toBeUndefined();
   });
 });

@@ -171,20 +171,15 @@ async function readLocalBriefDiffs(briefId: string): Promise<FileDiffPatch[]> {
   return patches.value;
 }
 
-/**
- * An optional sidecar: absent is `undefined`, and so is one that fails to
- * parse, so a generation glitch degrades the overlay rather than the review.
- * Only an SSR read warns about the parse failure: the browser has no sink.
- * Any other refusal rejects.
- */
-async function readOptionalSidecar<Sidecar>(
+/** Only an SSR read warns about a parse failure: the browser has no sink. */
+async function readSidecar<Sidecar>(
   operation: LocalSidecarOperationId,
   briefId: string,
   parse: (text: string) => Result<Sidecar>,
-): Promise<Sidecar | undefined> {
+): Promise<Sidecar> {
   const text = await requestSidecarText(operation, briefId);
   if (text === undefined) {
-    return undefined;
+    throw new Error("local brief sidecar missing");
   }
 
   const parsed = parse(text);
@@ -192,7 +187,7 @@ async function readOptionalSidecar<Sidecar>(
     (await getSsrWarnSink())?.warn("local brief sidecar ignored: invalid", {
       reason: parsed.error,
     });
-    return undefined;
+    throw new Error("local brief sidecar missing or invalid");
   }
   return parsed.value;
 }
@@ -203,33 +198,23 @@ function parseComparisonMarksText(text: string): Result<ComparisonMarks> {
   return marks;
 }
 
-async function readLocalComparisonMarks(
-  marksId: string,
-): Promise<ComparisonMarks> {
-  const marks = await readOptionalSidecar(
+function readLocalComparisonMarks(marksId: string): Promise<ComparisonMarks> {
+  return readSidecar(
     ProductQueryIds.READ_LOCAL_COMPARISON_MARKS,
     marksId,
     parseComparisonMarksText,
   );
-  if (marks === undefined) {
-    throw new Error("comparison marks sidecar missing");
-  }
-  return marks;
 }
 
 async function readLocalRevisionNarrative(
   narrativeId: string,
 ): Promise<StoredRevisionNarrative> {
   const sink = await getSsrWarnSink();
-  const narrative = await readOptionalSidecar(
+  return readSidecar(
     ProductQueryIds.READ_LOCAL_REVISION_NARRATIVE,
     narrativeId,
     (text) => parseRevisionNarrativeArtifact(text, sink),
   );
-  if (narrative === undefined) {
-    throw new Error("revision narrative sidecar missing");
-  }
-  return narrative;
 }
 
 export function buildLocalBriefQueryOptions(briefId: string) {

@@ -44,26 +44,13 @@ describe("inline context", () => {
 });
 
 describe("pseudo locale end-to-end", () => {
-  it("renders accented, padded, bracketed copy", () => {
+  it("renders interpolated copy accented, padded and bracketed", () => {
     const rendered = createI18n({ locale: PSEUDO_LOCALE }).t(
-      "errors.not-found",
-    );
-    expect(rendered.startsWith("[")).toBe(true);
-    expect(rendered.endsWith("]")).toBe(true);
-    expect(rendered).not.toContain("not found");
-    expect(rendered.length).toBeGreaterThan("not found".length);
-  });
-
-  it("pads AFTER interpolation so growth tracks rendered length", () => {
-    const short = createI18n({ locale: PSEUDO_LOCALE }).t(
       "generationError.unknown",
       { detail: "x" },
     );
-    const long = createI18n({ locale: PSEUDO_LOCALE }).t(
-      "generationError.unknown",
-      { detail: "a much longer detail line" },
-    );
-    expect(long.length).toBeGreaterThan(short.length);
+
+    expect(rendered).toBe("[Géñéřáŧíóñ fáíłéð: x·······]");
   });
 });
 
@@ -96,9 +83,9 @@ describe("typed keys", () => {
 
   it("rejects mistyped interpolation replacements at compile time", () => {
     const i18n = createI18n();
-    expect(i18n.t("tokens.nameTooLong", { max: 100 })).toContain("100");
-    // @ts-expect-error, the template requires max, not a mistyped replacement
-    const wrongName = i18n.t("tokens.nameTooLong", { wrong: 100 });
+    expect(i18n.t("tokens.ariaLabelRevoke", { name: "ci" })).toContain("ci");
+    // @ts-expect-error, the template requires name, not a mistyped replacement
+    const wrongName = i18n.t("tokens.ariaLabelRevoke", { wrong: "ci" });
     expect(wrongName).toBeTruthy();
     const numberFormattedKey = "review.comment.tooLongToPost";
     // @ts-expect-error, the number formatter requires a numeric max

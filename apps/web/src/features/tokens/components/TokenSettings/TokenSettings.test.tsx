@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Token settings behavior: the mint flow, the SHOWN-ONCE minted token (never re-renderable from any client state after
-// dismissal), the deterministic-400 mirror, and revoke.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import {
@@ -13,8 +11,8 @@ import {
 } from "@testing-library/react";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compile } from "sass";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { compileStylesheet, parseCompiledRules } from "@web/test/compiled-css";
 import { appI18n } from "../../../../i18n/I18nProvider";
 
 import type * as QueriesModule from "../../queries";
@@ -35,7 +33,6 @@ const LIVE_TOKEN: ApiTokenView = {
   id: "3",
   name: "ci-token",
   scope: "external-write",
-  userLogin: "octocat",
   expiresAt: "2026-10-07T00:00:00.000Z",
   createdAt: "2026-07-09T12:00:00.000Z",
 };
@@ -48,7 +45,7 @@ function renderSettings(tokens: TokensView = { tokens: [] }) {
   render(
     <I18nextProvider i18n={appI18n}>
       <QueryClientProvider client={queryClient}>
-        <TokenSettings enabled />
+        <TokenSettings />
       </QueryClientProvider>
     </I18nextProvider>,
   );
@@ -65,7 +62,6 @@ function readScopeDescription(): string {
     .join(" ");
 }
 
-/** Opens the create form the way a person does and hands back its first field. */
 function openCreateForm(): HTMLElement {
   fireEvent.click(screen.getByRole("button", { name: "New token" }));
   return screen.getByRole("textbox", { name: /token name/i });
@@ -79,60 +75,33 @@ afterEach(() => {
 const SECRET = "mergebrief_SHOWN_ONCE_SECRET";
 
 describe("TokenSettings", () => {
-  it("mirrors the deterministic 400: an empty name cannot submit", () => {
-    renderSettings();
-    openCreateForm();
-    const button = screen.getByRole("button", { name: /create token/i });
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(button);
-    expect(mintMock).not.toHaveBeenCalled();
-  });
-
-  it("will not mint until a scope is chosen, there is no default reach", () => {
-    renderSettings();
-    openCreateForm();
-    fireEvent.change(screen.getByLabelText(/token name/i), {
-      target: { value: "ci-token" },
-    });
-
-    const button = screen.getByRole("button", { name: /create token/i });
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText(/pick what the token is allowed to do/i)).not.toBe(
-      null,
-    );
-    fireEvent.click(button);
-    expect(mintMock).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText(/scope/i), {
-      target: { value: "read" },
-    });
-    expect(
-      screen
-        .getByRole("button", { name: /create token/i })
-        .getAttribute("aria-disabled"),
-    ).not.toBe("true");
-  });
-
-  it("keeps the scope hint while the scope is chosen after the name", () => {
+  it("keeps the scope hint while the scope is chosen after the name", async () => {
     renderSettings();
     openCreateForm();
     const scopeHint = appI18n.t("tokens.scopeHint");
     const scopeRequired = appI18n.t("tokens.scopeRequired");
+    const getCreate = () =>
+      screen.getByRole("button", { name: /create token/i });
     const isCreateHeld = () =>
-      screen
-        .getByRole("button", { name: /create token/i })
-        .getAttribute("aria-disabled") === "true";
+      getCreate().getAttribute("aria-disabled") === "true";
+    const pressHeldCreate = async () => {
+      expect(isCreateHeld()).toBe(true);
+      await act(async () => {
+        fireEvent.click(getCreate());
+      });
+      expect(mintMock).not.toHaveBeenCalled();
+    };
 
     expect(readScopeDescription()).toBe(scopeHint);
     expect(screen.queryByText(scopeRequired)).toBe(null);
-    expect(isCreateHeld()).toBe(true);
+    await pressHeldCreate();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
     });
     expect(readScopeDescription()).toBe(`${scopeHint} ${scopeRequired}`);
     expect(screen.getByText(scopeHint)).toBeTruthy();
-    expect(isCreateHeld()).toBe(true);
+    await pressHeldCreate();
 
     fireEvent.change(screen.getByLabelText(/scope/i), {
       target: { value: "read" },
@@ -179,15 +148,6 @@ describe("TokenSettings", () => {
     expect(row?.textContent).toMatch(/read, review, and post to github/i);
   });
 
-  it("shows no scope label for a scope this bundle predates", () => {
-    renderSettings({ tokens: [{ ...LIVE_TOKEN, scope: "unknown" }] });
-    const row = screen.getByText("ci-token").parentElement;
-    expect(row?.textContent).not.toMatch(/read only|in mergebrief|to github/i);
-    expect(
-      screen.getByRole("button", { name: /^revoke ci-token$/i }),
-    ).toBeTruthy();
-  });
-
   it("mints with the picked expiry and shows the token once", async () => {
     mintMock.mockResolvedValue({ token: SECRET, apiToken: LIVE_TOKEN });
     renderSettings();
@@ -215,7 +175,6 @@ describe("TokenSettings", () => {
         expect.anything(),
       ),
     );
-    // Token material + the treat-as-password / CLI-plaintext disclaimer.
     const created = await screen.findByRole("group", { name: /shown once/i });
     expect(created.textContent).toContain(SECRET);
     expect(created.textContent).toMatch(/like a password/i);
@@ -522,9 +481,10 @@ describe("TokenSettings", () => {
     const queryClient = renderSettings({ tokens: [LIVE_TOKEN] });
     fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
-    await screen.findByText(
+    const alert = await screen.findByText(
       "Revoking failed and the token is still active. Try again.",
     );
+    expect(alert.getAttribute("role")).toBe("alert");
     (document.activeElement as HTMLElement | null)?.blur();
 
     act(() => {
@@ -600,40 +560,22 @@ describe("TokenSettings", () => {
     expect(revokeMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Keep token" })).toBeTruthy();
   });
-
-  it("renders a catalog-backed revoke failure", async () => {
-    revokeMock.mockRejectedValue(new Error("provider detail"));
-    renderSettings({ tokens: [LIVE_TOKEN] });
-
-    fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
-
-    const alert = await screen.findByText(
-      "Revoking failed and the token is still active. Try again.",
-    );
-    expect(alert.getAttribute("role")).toBe("alert");
-  });
 });
 
-const TEST_DIRECTORY = dirname(fileURLToPath(import.meta.url));
-const STYLES_DIRECTORY = join(TEST_DIRECTORY, "../../../../styles");
-const NARROW_CONTAINER =
-  /@container \(width < [^)]+\) \{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/;
-const RULE = /([^{}]+)\{([^{}]*)\}/g;
+const FORM_STYLESHEET = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "TokenSettings.module.scss",
+);
 
 /** Selectors that take the whole form row once the settings column is narrow. */
 function readNarrowFullRowSelectors(): string[] {
-  const { css } = compile(join(TEST_DIRECTORY, "TokenSettings.module.scss"), {
-    loadPaths: [STYLES_DIRECTORY],
-  });
-  const narrowRules = NARROW_CONTAINER.exec(css)?.[1] ?? "";
-  const selectors: string[] = [];
-  for (const [, selector = "", body = ""] of narrowRules.matchAll(RULE)) {
-    if (body.includes("grid-column: 1/-1")) {
-      selectors.push(selector.trim());
-    }
-  }
-  return selectors;
+  return parseCompiledRules(compileStylesheet(FORM_STYLESHEET))
+    .filter(
+      (rule) =>
+        rule.container?.startsWith("(width <") &&
+        rule.declarations.get("grid-column") === "1/-1",
+    )
+    .flatMap((rule) => rule.selectors);
 }
 
 describe("TokenSettings create form", () => {

@@ -8,7 +8,7 @@
 // context, never a `RowScope`; only `ScopeViolationError` leaves the package.
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import type { Tx } from "../db/handle";
+import type { AppDrizzle, Tx } from "../db/handle";
 import { pullRequest } from "../schema/pull-request";
 import { isOwnerContext, type ScopeContext } from "./scope-context";
 import type { InstallationId, PullRequestRowId, ReviewerId } from "../types";
@@ -136,6 +136,23 @@ export function resolveScope(ctx: ScopeContext): RowScope {
     : resolveTenantScope(ctx.installationId);
 }
 
+export async function isPullRequestInScope(
+  executor: Pick<AppDrizzle, "select">,
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+): Promise<boolean> {
+  const scopedParent = and(
+    scope.matchesPullRequest(),
+    eq(pullRequest.id, pullRequestId),
+  );
+  const rows = await executor
+    .select({ id: pullRequest.id })
+    .from(pullRequest)
+    .where(scopedParent)
+    .limit(1);
+  return rows[0] !== undefined;
+}
+
 /**
  * A child row's write checks its parent `pull_request` in the same
  * transaction: a parent outside the scope throws `ScopeViolationError`
@@ -146,16 +163,7 @@ export async function assertPullRequestInScope(
   scope: RowScope,
   pullRequestId: PullRequestRowId,
 ): Promise<void> {
-  const scopedParent = and(
-    scope.matchesPullRequest(),
-    eq(pullRequest.id, pullRequestId),
-  );
-  const rows = await tx
-    .select({ id: pullRequest.id })
-    .from(pullRequest)
-    .where(scopedParent)
-    .limit(1);
-  if (rows[0] === undefined) {
+  if (!(await isPullRequestInScope(tx, scope, pullRequestId))) {
     throw new ScopeViolationError("pull_request", pullRequestId, scope.label);
   }
 }

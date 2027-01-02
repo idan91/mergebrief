@@ -17,7 +17,6 @@ import type { ReviewSessionPayload, SessionDraftComment } from "./serverState";
 /** An otherwise-empty session carrying one read mark. */
 function sessionWithReadMark(chunkId: string): ReviewSessionPayload {
   return {
-    materialized: false,
     attention: [],
     reviewOutcome: "comment",
     draftComments: [],

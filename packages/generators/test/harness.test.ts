@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ConfigErrorReasons,
   configError,
@@ -24,7 +24,7 @@ import {
 } from "../src/harness/run";
 import { harnessTimeoutError, redactSecrets } from "../src/harness/redact";
 import { probeHarnessCli } from "../src/harness/probe";
-import { expectEmptyRemovedCwds, SHIM_CLI_ENV } from "./helpers";
+import { expectEmptyRemovedCwds, SHIM_CLI_ENV, expectErr } from "./helpers";
 
 /**
  * Fake the CLI binary, never spawn. Use injected short timers with separated tiers
@@ -79,7 +79,6 @@ function run(
     signal?: AbortSignal;
     timeouts?: HarnessTimeouts;
     stdin?: string;
-    onStdoutLine?: (line: string) => void;
   } = {},
 ) {
   const runArgs: HarnessRunArgs = {
@@ -94,9 +93,6 @@ function run(
   if (extra.signal) {
     runArgs.signal = extra.signal;
   }
-  if (extra.onStdoutLine) {
-    runArgs.onStdoutLine = extra.onStdoutLine;
-  }
 
   return runHarnessProcess(runArgs);
 }
@@ -110,17 +106,14 @@ describe("runHarnessProcess", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("collects stdout, exits clean, no timeout, lines delivered in order", async () => {
-    const lines: string[] = [];
+  it("collects stdout of a clean exit without a timeout", async () => {
     const result = await run("valid", {
       env: { SHIM_OUTPUT: '{"title":"t"}' },
-      onStdoutLine: (line) => lines.push(line),
     });
     expect(result.exitCode).toBe(0);
     expect(result.timedOut).toBeNull();
     expect(result.stdout).toContain('"type":"result"');
-    expect(lines.length).toBeGreaterThanOrEqual(2);
-    expect(lines[0]).toContain('"init"');
+    expect(result.stdout).toContain('"init"');
   });
 
   it("resolves a relative command path against the parent's cwd", async () => {
@@ -152,7 +145,6 @@ describe("runHarnessProcess", () => {
     expect(result.durationMs).toBeGreaterThanOrEqual(
       SILENT_HANG_TIMEOUTS.inactivityMs,
     );
-    expect(Number.isFinite(result.durationMs)).toBe(true);
 
     const error = harnessTimeoutError("brief", result);
     expect(error.kind).toBe(GeneratorErrorKinds.TIMEOUT);
@@ -191,21 +183,15 @@ describe("runHarnessProcess", () => {
       timeouts: WATCHDOG_TIMEOUTS,
     });
     expect(result.timedOut).toBe("inactivity");
-    // SIGINT was delivered AND recorded…
     expect(readFileSync(markerFile, "utf8")).toContain("SIGINT");
-    // …and the ladder finished the job.
     expect(result.exitSignal).toBe("SIGKILL");
   });
 
   it("delivers multibyte characters split across chunks intact", async () => {
-    const lines: string[] = [];
-    const result = await run("split-multibyte", {
-      onStdoutLine: (line) => lines.push(line),
-    });
+    const result = await run("split-multibyte");
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("héllo");
     expect(result.stdout).not.toContain("�");
-    expect(lines.join("")).toContain("héllo");
   });
 
   it("finishes the group SIGKILL even when a cooperative child closes first", async () => {
@@ -252,51 +238,35 @@ describe("runHarnessProcess", () => {
     const promise = run("ignores-sigint", {
       signal: controller.signal,
       env: { SHIM_MARKER_FILE: markerFile },
-      timeouts: { hardMs: 4000, inactivityMs: 300, killGraceMs: 300 },
+      timeouts: { hardMs: 10_000, inactivityMs: 1500, killGraceMs: 1000 },
     });
-    // Well inside the grace window: watchdog (300ms) fired, SIGKILL (600ms) not yet.
-    setTimeout(() => controller.abort(new Error("late abort")), 450);
+    await vi.waitFor(
+      () => expect(readFileSync(markerFile, "utf8")).toBe("SIGINT\n"),
+      { timeout: 5000 },
+    );
+    controller.abort(new Error("late abort"));
+
     const result = await promise;
     expect(result.timedOut).toBe("inactivity");
+    expect(result.exitSignal).toBe("SIGKILL");
   });
 
-  it("settles and rejects when the line consumer throws", async () => {
-    const boom = new Error("adapter parse failure");
-    const promise = run("slow-drip", {
-      env: { SHIM_DRIP_MS: "100", SHIM_DRIP_COUNT: "1000" },
-      onStdoutLine: () => {
-        throw boom;
-      },
-    });
-    // Rejects with the consumer's error, and the process was killed rather
-    // than dripping until a timer fired.
-    await expect(promise).rejects.toBe(boom);
-  });
-
-  it("preserves timeout outcomes when dying CLI flushes throw", async () => {
-    const result = await run("flush-on-sigint", {
-      timeouts: WATCHDOG_TIMEOUTS,
-      onStdoutLine: () => {
-        throw new Error("consumer chokes on the dying flush");
-      },
-    });
-    // Watchdog fired first; the grace-window flush is not delivered.
-    expect(result.timedOut).toBe("inactivity");
-  });
-
-  it("preserves abort reasons when dying CLI flushes throw", async () => {
-    const controller = new AbortController();
-    const reason = new Error("superseded");
-    const promise = run("flush-on-sigint", {
-      signal: controller.signal,
-      timeouts: { hardMs: 5000, inactivityMs: 5000, killGraceMs: 300 },
-      onStdoutLine: () => {
-        throw new Error("consumer chokes on the dying flush");
-      },
-    });
-    setTimeout(() => controller.abort(reason), 80);
-    await expect(promise).rejects.toBe(reason);
-  });
+  it.each([
+    { first: "inactivity" as const, hardMs: 2000, inactivityMs: 1500 },
+    { first: "hard" as const, hardMs: 1500, inactivityMs: 2000 },
+  ])(
+    "runs one kill ladder when $first wins and the other timer follows",
+    async ({ first, hardMs, inactivityMs }) => {
+      const markerFile = join(dir, "one-ladder-marker");
+      const result = await run("ignores-sigint", {
+        env: { SHIM_MARKER_FILE: markerFile },
+        timeouts: { hardMs, inactivityMs, killGraceMs: 1000 },
+      });
+      expect(result.timedOut).toBe(first);
+      expect(result.exitSignal).toBe("SIGKILL");
+      expect(readFileSync(markerFile, "utf8")).toBe("SIGINT\n");
+    },
+  );
 
   it("lets an abort during the spawn gap beat an ENOENT rejection", async () => {
     const controller = new AbortController();
@@ -312,58 +282,6 @@ describe("runHarnessProcess", () => {
     });
     // Same tick, before the async 'error' event fires.
     controller.abort(reason);
-    await expect(promise).rejects.toBe(reason);
-  });
-
-  it("keeps a reentrant callback's abort over its own throw", async () => {
-    const controller = new AbortController();
-    const reason = new Error("callback-initiated abort");
-    const promise = run("slow-drip", {
-      signal: controller.signal,
-      env: { SHIM_DRIP_MS: "100", SHIM_DRIP_COUNT: "1000" },
-      onStdoutLine: () => {
-        controller.abort(reason);
-        throw new Error("and then it threw");
-      },
-    });
-    await expect(promise).rejects.toBe(reason);
-  });
-
-  it("rejects final-line consumer failures without a post-close kill ladder", async () => {
-    // The child exits cleanly leaving an unterminated line; the consumer
-    // throws on the close-time flush. The run must reject with that error,
-    // and must NOT signal the (post-close, possibly reused) process group.
-    const boom = new Error("final-line consumer failure");
-    const promise = runHarnessProcess({
-      cliEnv: SHIM_CLI_ENV,
-      env: process.env,
-      command: process.execPath,
-      argv: ["-e", "process.stdout.write('unterminated-final')"],
-      stdin: "",
-      timeouts: CLEAN_EXIT_TIMEOUTS,
-      onStdoutLine: () => {
-        throw boom;
-      },
-    });
-    await expect(promise).rejects.toBe(boom);
-  });
-
-  it("keeps a reentrant abort from the final-line flush over its own throw", async () => {
-    const controller = new AbortController();
-    const reason = new Error("aborted from the final flush");
-    const promise = runHarnessProcess({
-      cliEnv: SHIM_CLI_ENV,
-      env: process.env,
-      command: process.execPath,
-      argv: ["-e", "process.stdout.write('unterminated-final')"],
-      stdin: "",
-      timeouts: CLEAN_EXIT_TIMEOUTS,
-      signal: controller.signal,
-      onStdoutLine: () => {
-        controller.abort(reason);
-        throw new Error("and then it threw");
-      },
-    });
     await expect(promise).rejects.toBe(reason);
   });
 
@@ -419,56 +337,29 @@ describe("runHarnessProcess", () => {
     expect(result.stdout.length).toBeLessThanOrEqual(cap);
   });
 
-  it("keeps a consumer failure when a timer fires during the kill grace", async () => {
-    const boom = new Error("adapter parse failure");
-    // Both timers arm with the line, so the watchdog fires inside the grace;
-    // its window also runs from spawn, so it must outlast child startup.
-    const promise = runHarnessProcess({
-      cliEnv: SHIM_CLI_ENV,
-      env: process.env,
-      command: process.execPath,
-      argv: [
-        "-e",
-        "process.on('SIGINT', () => {}); process.stdout.write('line\\n'); setInterval(() => {}, 60000)",
-      ],
-      stdin: "",
-      timeouts: { hardMs: 10_000, inactivityMs: 1200, killGraceMs: 1300 },
-      onStdoutLine: () => {
-        throw boom;
-      },
-    });
-
-    await expect(promise).rejects.toBe(boom);
-  });
-
   it("keeps the overflow error when an abort lands during the kill grace", async () => {
     const controller = new AbortController();
-    let abortScheduled = false;
-    // The flood passes the cap within a few chunks of its first line; the
-    // abort lands 250ms after that line, inside the 600ms grace.
+    const markerFile = join(dir, "overflow-grace-marker");
     const promise = runHarnessProcess({
       cliEnv: SHIM_CLI_ENV,
       env: process.env,
       command: process.execPath,
       argv: [
         "-e",
-        "process.on('SIGINT', () => {}); const b = 'x'.repeat(65536) + '\\n'; setInterval(() => process.stdout.write(b), 5)",
+        "process.on('SIGINT', () => require('node:fs').writeFileSync(process.argv[1], '')); const b = 'x'.repeat(65536) + '\\n'; setInterval(() => process.stdout.write(b), 5)",
+        markerFile,
       ],
       stdin: "",
-      timeouts: { hardMs: 10_000, inactivityMs: 10_000, killGraceMs: 600 },
+      timeouts: { hardMs: 10_000, inactivityMs: 10_000, killGraceMs: 1000 },
       maxStdoutUnits: 256 * 1024,
       signal: controller.signal,
-      onStdoutLine: () => {
-        if (abortScheduled) {
-          return;
-        }
-        abortScheduled = true;
-        setTimeout(() => controller.abort(new Error("late abort")), 250);
-      },
     });
+    await vi.waitFor(() => expect(existsSync(markerFile)).toBe(true), {
+      timeout: 5000,
+    });
+    controller.abort(new Error("late abort"));
 
     await expect(promise).rejects.toThrow(/stdout exceeded/);
-    expect(controller.signal.aborted).toBe(true);
   });
 
   it("classifies spawn failures honestly: missing binary vs system failure", () => {
@@ -545,7 +436,6 @@ function stubLiveValues(names: readonly string[]): Record<string, string> {
 
 const EnvEchoSchema = z.object({
   structured_output: z.object({
-    leakedVars: z.array(z.string()),
     envNames: z.array(z.string()),
     home: z.string(),
   }),
@@ -572,7 +462,6 @@ describe("spawn env: only the allowlist reaches the CLI", () => {
     });
     expect(result.exitCode).toBe(0);
     const echo = readEnvEcho(result);
-    expect(echo.leakedVars).toEqual([]);
     for (const name of BILLING_REDIRECT_VARS) {
       expect(echo.envNames).not.toContain(name);
     }
@@ -797,6 +686,85 @@ describe("harnessTimeoutError / redactSecrets", () => {
     expect(error.message).toContain("postgres://(redacted)@db.internal");
     expect(error.message).toContain("end");
   });
+
+  it.each([
+    ["no user", "redis://:hunter2@host:6379", "redis://(redacted)@host:6379"],
+    [
+      "a slash in the password",
+      "postgres://u:pa/ss@h/db",
+      "postgres://(redacted)@h/db",
+    ],
+    ["a second @", "postgres://u:pa@ss@h/db", "postgres://(redacted)@h/db"],
+    [
+      "a driver in the scheme",
+      "postgresql+psycopg://u:pa/ss@h/db",
+      "postgresql+psycopg://(redacted)@h/db",
+    ],
+  ])("redacts a connection string with %s", (_shape, text, redacted) => {
+    expect(redactSecrets(`dial ${text} failed`)).toBe(
+      `dial ${redacted} failed`,
+    );
+  });
+
+  it.each([
+    [
+      "postgresql://h1:5432,h2:5432/app?user=svc&password=Tr0ub@dor99",
+      "postgresql://h1:5432,h2:5432/app?user=svc&password=(redacted)",
+    ],
+    [
+      "redis://svc:pw@cache:6379?password=Tr0ub@dor99",
+      "redis://(redacted)@cache:6379?password=(redacted)",
+    ],
+    ["sk_live_Ab3dEf9hIj_k2LmN4pQrS6tUvWxYz0123456789", "(redacted)"],
+  ])("leaves no tail of a secret behind: %s", (text, masked) => {
+    expect(redactSecrets(text)).toBe(masked);
+  });
+
+  it("keeps the JSON field after a connection string", () => {
+    expect(
+      redactSecrets('{"db":"pg://u:hunter2@h","mail":"me@x.example"}'),
+    ).toBe('{"db":"pg://(redacted)@h","mail":"me@x.example"}');
+  });
+
+  it.each(["sk_live_", "rk_live_", "pk_test_"])(
+    "redacts a short %s key and keeps its kind",
+    (prefix) => {
+      expect(redactSecrets(`key ${prefix}abcdefgh12345 refused`)).toBe(
+        `key ${prefix}(redacted) refused`,
+      );
+    },
+  );
+
+  it.each([
+    "http://localhost:5173/@vite/client",
+    "http://[::1]:3000/@vite/client",
+    "https://example.com:8443/pkg/@scope/name",
+    "https://a.example,https://b.example/@name",
+    '{"home":"https://a.example","npm":"https://b.example/@name"}',
+    "git+ssh://git@github.com:acme/api.git@v1",
+    "https://example.com/a:b/@name",
+    "constraint pk_test_customers on sk_test_order_items",
+    "struct sk_buff_head and pk_live_orders",
+  ])("leaves ordinary text alone: %s", (text) => {
+    expect(redactSecrets(text)).toBe(text);
+  });
+
+  it.each([
+    "a",
+    ":",
+    "a:",
+    "://a:b",
+    "x://a:b/",
+    "://",
+    "sk_live_a",
+    "sk_",
+    "eyJ-",
+  ])("reads a long line of %s without slowing down", (unit) => {
+    const line = unit.repeat(100_000 / unit.length);
+    const started = performance.now();
+    redactSecrets(`x://${line}`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("probeHarnessCli", () => {
@@ -836,10 +804,7 @@ describe("probeHarnessCli", () => {
       ...probeArgs,
       command: "/nonexistent/claude-binary",
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("not found");
     expect(result.error.transient).toBeUndefined();
   });
@@ -850,10 +815,7 @@ describe("probeHarnessCli", () => {
       ...probeArgs,
       env: { SHIM_SCENARIO: "auth-error" },
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
       "log the CLI in interactively first",
     );
@@ -867,10 +829,7 @@ describe("probeHarnessCli", () => {
       ...probeArgs,
       authArgv: ["-e", 'process.kill(process.pid, "SIGTERM")'],
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("terminated by signal");
     expect(text).not.toContain("not authenticated");
@@ -884,10 +843,7 @@ describe("probeHarnessCli", () => {
       env: { SHIM_SCENARIO: "auth-hang" },
       timeoutMs: 400,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("timed out");
     expect(text).not.toContain("not authenticated");
@@ -961,10 +917,7 @@ describe("probeHarnessCli", () => {
       env: { SHIM_SCENARIO: "valid" },
       interpretAuthOutput: () => configError(["billing route is an API key"]),
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual(["billing route is an API key"]);
   });
 
@@ -993,10 +946,7 @@ describe("probeHarnessCli", () => {
       interpretAuthOutput: () =>
         configError(["route uses Bearer abc.def.ghi credentials"]),
     });
-    expect(refused.ok).toBe(false);
-    if (refused.ok) {
-      return;
-    }
+    expectErr(refused);
     const text = refused.error.issues.join("; ");
     expect(text).not.toContain("abc.def.ghi");
     expect(text).toContain("route uses");

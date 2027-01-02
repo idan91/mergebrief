@@ -18,7 +18,6 @@ export interface SweepWebhookDeliveriesTaskDeps {
   readonly log: Logger;
 }
 
-/** Graphile's `Task` shape; the cron payload is unused. */
 export function createSweepWebhookDeliveriesTask(
   deps: SweepWebhookDeliveriesTaskDeps,
 ): () => Promise<void> {

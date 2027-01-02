@@ -13,7 +13,6 @@ const TOKEN: ApiTokenView = {
   id: "3",
   name: "ci-token",
   scope: "read",
-  userLogin: "octocat",
   expiresAt: "2026-10-07T12:00:00.000Z",
   createdAt: "2026-07-09T12:00:00.000Z",
 };

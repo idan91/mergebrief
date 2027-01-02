@@ -14,16 +14,13 @@ export function readKnob<Draft, Value>(
     : spec.codec.readValue([present.entry]);
 }
 
-/** Each present key as the row it draws: its editor where one reads the value, its read-only row otherwise. */
 export function listAdvancedRows(
   rows: readonly PresentKey[],
   editors: readonly KnobEditor[],
 ): readonly AdvancedRow[] {
   return rows.map(({ configKey, entry }) => {
     const editor = editors.find((one) => one.configKey === configKey);
-    return editor === undefined
-      ? { kind: AdvancedRowKinds.READ_ONLY, configKey, entry }
-      : { ...editor, entry };
+    return editor ?? { kind: AdvancedRowKinds.READ_ONLY, configKey, entry };
   });
 }
 

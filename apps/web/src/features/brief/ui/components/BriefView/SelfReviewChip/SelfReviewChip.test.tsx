@@ -88,7 +88,6 @@ describe("SelfReviewChip", () => {
     const info = screen.getByRole("button", { name: "About self-review" });
     const wrap = info.parentElement;
 
-    // Both channels active, then Escape.
     if (wrap) {
       fireEvent.mouseEnter(wrap);
     }

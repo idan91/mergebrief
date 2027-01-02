@@ -45,7 +45,6 @@ export function toConnectionView(summary: ConnectionSummary): ConnectionView {
   return view;
 }
 
-/** Every saved secret's row as the store lists it, which holds nothing of the secret past its last four characters. */
 export async function readConnections(
   store: Pick<ConnectionStore, "list">,
 ): Promise<ConnectionsView> {

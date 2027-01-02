@@ -1,6 +1,5 @@
 import { vi, type Mock } from "vitest";
 
-/** A fetch held open by the test: answered when it says, rejected on abort. */
 export interface HangingFetch {
   readonly fetchImpl: Mock<
     (input: string | URL | Request, init?: RequestInit) => Promise<Response>

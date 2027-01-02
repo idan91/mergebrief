@@ -7,7 +7,7 @@ vi.mock("brief-core/gh-exec", () => ({
   MAX_BUFFER: 1024,
 }));
 
-const { fetchPrMetadata, OPEN_PR_LIST_LIMIT } =
+const { fetchPrMetadata, GH_VIEW_LIST_LIMIT, OPEN_PR_LIST_LIMIT } =
   await import("../../src/github/fetch");
 
 const LOC = { owner: "o", repo: "r", number: 13 };
@@ -90,6 +90,35 @@ describe("fetchPrMetadata open-list stamp", () => {
         "number,title,headRefName,baseRefName,isDraft,headRepository,headRepositoryOwner",
       ]),
     );
+  });
+
+  it("reads every file and commit of a pull request past gh's cut", async () => {
+    const file = { path: "src/a.ts", additions: 1, deletions: 0 };
+    const lastFile = { path: "src/z.ts", additions: 7, deletions: 2 };
+    const answers = new Map([
+      [
+        "view",
+        JSON.stringify({
+          ...VIEW,
+          commits: Array.from({ length: GH_VIEW_LIST_LIMIT }, () => ({})),
+          files: Array.from({ length: GH_VIEW_LIST_LIMIT }, () => file),
+        }),
+      ],
+      ["list", "[]"],
+      ["repos/o/r/pulls/13", "140\n"],
+      [
+        "repos/o/r/pulls/13/files?per_page=100",
+        `${JSON.stringify(file)}\n${JSON.stringify(lastFile)}\n`,
+      ],
+    ]);
+    execFileAsync.mockImplementation((_command: string, args: string[]) =>
+      Promise.resolve({ stdout: answers.get(args[1] ?? ""), stderr: "" }),
+    );
+
+    const meta = await fetchPrMetadata(LOC);
+
+    expect(meta.commitCount).toBe(140);
+    expect(meta.files).toEqual([file, lastFile]);
   });
 
   it("omits stack when gh pr list fails and still returns metadata", async () => {

@@ -40,7 +40,6 @@ export function findSaveRuleFailure(
   return undefined;
 }
 
-/** Every rule in order, the passphrase last and only where the save needs it. */
 export async function findSaveRefusal(
   deps: Pick<SaveSettingDeps, "now" | "passphrase">,
   saver: SettingSaver,
@@ -116,7 +115,6 @@ export async function saveInstanceSetting(
   });
 }
 
-/** Several changes saved as one, after the same rules a single change follows. */
 export async function saveInstanceSettings(
   deps: SaveSettingDeps,
   saver: SettingSaver,

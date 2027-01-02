@@ -1,5 +1,3 @@
-// The Attention List's ladder: what earns an item and what carries silently.
-// The integration suite covers the payload; this pins the three kinds.
 import {
   DispositionCarryStatuses,
   DispositionDecisions,
@@ -63,8 +61,6 @@ describe("deriveAttentionItems", () => {
       "reanchor-draft-comment",
       "delete-draft-comment",
     ]);
-    // Addressable whichever side of materialization it came from: a carried
-    // verdict names the previous session's row.
     expect(item?.subject).toEqual({
       type: "draft-comment",
       id: "41",
@@ -112,8 +108,6 @@ describe("deriveAttentionItems", () => {
             carryStatus: DispositionCarryStatuses.NEW,
           },
           { ...DISPOSITION, ...missing, carryStatus: null },
-          // Dropped: the flag stopped firing, so neither clearing operation
-          // has anything to act on and the item could never be cleared.
           {
             ...DISPOSITION,
             ...missing,
@@ -133,8 +127,6 @@ describe("deriveAttentionItems", () => {
       ],
     });
 
-    // Same location, same kind: the attribute is the whole difference, and
-    // the operations that clear them need it in the payload.
     expect(items.map((row) => row.subject)).toEqual([
       { type: "disposition", id: null, attribute: "no-tests" },
       { type: "disposition", id: null, attribute: "no-error-path" },

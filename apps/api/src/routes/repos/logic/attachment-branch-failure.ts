@@ -1,7 +1,4 @@
-// The one mapper for a write to the attachments branch the App could not
-// make, shared by the upload and the purge. The write rides the App's
-// installation credential: a rule refusing it is its own honest 403, and
-// every other refusal answers under the app-write posture.
+// The write rides the App's installation credential, not the viewer's.
 import { ApiErrorCodes } from "contract";
 import { GitHubApiErrorCodes, type GitHubCallFailure } from "github";
 import { Forbidden } from "../../../shared-errors/api-error";

@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
 
-import type { PrSearchChange } from "../../search/types";
 import type { PrSummary } from "../../types";
 import type { BriefRouteState } from "../../utils/briefRouteState";
 import type { DbTimelineSelection } from "../../utils/dbTimeline";
@@ -88,20 +87,6 @@ export function readPinnedRev(
   }
 
   return timeline.selected.headIndex;
-}
-
-/** A bare or legacy-span link is rewritten to its rev. */
-export function shouldPinRev(
-  search: Pick<PrSearchChange, "rev" | "head" | "base">,
-  pinnedRev: number | undefined,
-): boolean {
-  if (pinnedRev === undefined) {
-    return false;
-  }
-  const legacySpan = search.head !== undefined || search.base !== undefined;
-  const rewrites = search.rev !== pinnedRev || legacySpan;
-
-  return rewrites;
 }
 
 /** A string, so an equal timeline from a later poll keeps the jump's identity. */

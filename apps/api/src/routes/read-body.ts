@@ -46,7 +46,7 @@ export async function readStreamWithinLimit(
       // oxlint-disable-next-line no-await-in-loop
       const { done, value } = await reader.read();
       if (done) {
-        return { ok: true, value: concatChunks(chunks, bytesRead) };
+        return { ok: true, value: Buffer.concat(chunks, bytesRead) };
       }
       bytesRead += value.byteLength;
       if (bytesRead > maxBytes) {
@@ -59,17 +59,4 @@ export async function readStreamWithinLimit(
   } finally {
     reader.releaseLock();
   }
-}
-
-function concatChunks(
-  chunks: readonly Uint8Array[],
-  total: number,
-): Uint8Array {
-  const joined = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return joined;
 }

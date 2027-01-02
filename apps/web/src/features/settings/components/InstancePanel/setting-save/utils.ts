@@ -14,7 +14,6 @@ import {
   OUTCOME_SETBACKS,
 } from "./consts";
 import {
-  PassphraseProblems,
   SaveFlowKinds,
   SignInVerdicts,
   type AskingFlow,
@@ -22,7 +21,6 @@ import {
   type HeldChange,
   type HoldingFlow,
   type PassphraseFlow,
-  type PassphraseProblem,
   type SaveFlow,
   type SettingChange,
   type SignInFlow,
@@ -92,14 +90,15 @@ export function resolveOutcomeSetback(
   return OUTCOME_SETBACKS[outcome];
 }
 
-/** `42 minutes ago`, in the largest whole unit, in the viewer's locale. */
+/** `42 minutes ago`, in the largest whole unit, in the viewer's locale. The server wrote the time and the browser reads the clock, so a time ahead of now reads as now. */
 export function formatSignInAge(
   signedInAtMs: number,
   nowMs: number,
   locale: string,
 ): string {
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
-  const minutes = Math.floor((nowMs - signedInAtMs) / MS_PER_MINUTE);
+  const ageMs = Math.max(0, nowMs - signedInAtMs);
+  const minutes = Math.floor(ageMs / MS_PER_MINUTE);
   if (minutes < MINUTES_PER_HOUR) {
     return relative.format(-minutes, "minute");
   }
@@ -191,21 +190,21 @@ export function reportBlockedWindow(flow: SignInFlow): BlockedFlow {
 export interface PassphraseAsk {
   readonly change: HeldChange;
   readonly madeBy: ViewerSignIn | undefined;
-  readonly problem?: PassphraseProblem | undefined;
+  readonly wrong?: true;
 }
 
 export function askForPassphrase({
   change,
   madeBy,
-  problem,
+  wrong,
 }: PassphraseAsk): PassphraseFlow {
   const asking: Mutable<PassphraseFlow> = {
     kind: SaveFlowKinds.PASSPHRASE,
     change,
     madeBy,
   };
-  if (problem !== undefined) {
-    asking.problem = problem;
+  if (wrong !== undefined) {
+    asking.wrong = wrong;
   }
   return asking;
 }
@@ -239,8 +238,7 @@ export function resumeRefusedSave({
     return askForPassphrase({ change: needing, madeBy });
   }
   if (error.code === ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG) {
-    const problem = PassphraseProblems.WRONG;
-    return askForPassphrase({ change: needing, madeBy, problem });
+    return askForPassphrase({ change: needing, madeBy, wrong: true });
   }
   return undefined;
 }

@@ -125,22 +125,6 @@ describe("attachSlicedDiffs", () => {
     expect(parses).toBe(1);
   });
 
-  it("lets a caller replace a sliced chunk's rows", () => {
-    const cache = createFileRowsCache(splitUnifiedDiffByFile(MULTI_FILE_DIFF));
-    const brief = attachSlicedDiffs(
-      stubBrief([stubChunk({ addedRanges: [{ start: 1, end: 1 }] })]),
-      cache,
-    );
-    const chunk = brief.chunks[0];
-    if (chunk === undefined) {
-      throw new Error("expected a chunk");
-    }
-
-    chunk.diff = [];
-
-    expect(chunk.diff).toEqual([]);
-  });
-
   it("returns the brief itself when the cache holds no file", () => {
     const brief = stubBrief([stubChunk({})]);
 

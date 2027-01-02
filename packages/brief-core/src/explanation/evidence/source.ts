@@ -7,12 +7,20 @@ import type {
 
 const LINE_BREAK = /\r?\n/u;
 const DOCUMENT_PATH = /\.(?:mdx?|rst|txt)$/u;
-const LINE_COMMENT = /^(?:#(?:[\s!]|$)|\/\/|\*(?:[\s/]|$)|--(?:\s|$)|<!--)/u;
+const LINE_COMMENT = /^(?:#(?:[\s!]|$)|\/\/|--(?:\s|$)|<!--)/u;
+/** A block comment's inner line, in a file type whose blocks are not followed. */
+const UNFOLLOWED_BLOCK_LINE = /^\*(?:[\s/]|$)/u;
 /** Elsewhere a line that opens with a slash and a star is a path pattern. */
 const BLOCK_COMMENT_PATH =
   /\.(?:[cm]?[jt]sx?|json[c5]?|vue|svelte|astro|html?|css|s[ac]ss|less|[ch]|cc|cpp|cxx|hpp|hh|cs|mm?|java|kts?|scala|groovy|gradle|swift|dart|go|rs|php|sql|proto|prisma|tf|hcl|sol)$/iu;
 const BLOCK_START = "/*";
-const BLOCK_END = "*/";
+/**
+ * A block comment, up to its end or the line's, or the string or line comment
+ * that hides one. A slash and a star inside a word or a regular expression
+ * opens nothing.
+ */
+const BLOCK_OR_LITERAL =
+  /(?<literal>"(?:[^"\\]|\\.?)*(?:"|$)|'(?:[^'\\]|\\.?)*(?:'|$)|`(?:[^`\\]|\\.?)*(?:`|$)|\/\/.*|(?<=\s)(?:#|--)\s.*)|(?<=^|[\s;,(){}])\/\*.*?(?<end>\*\/|$)/gsu;
 const TEST_PATH = /\.(?:test|spec|e2e)\.|(?:^|\/)(?:tests?|e2e)\//u;
 
 /**
@@ -25,14 +33,16 @@ function listCodeLines(path: string, lines: readonly string[]): Set<number> {
   let inBlock = false;
   lines.forEach((line, index) => {
     let text = line.trim();
-    const opens = hasBlocks && text.startsWith(BLOCK_START);
-    if (inBlock || opens) {
-      const from = inBlock ? 0 : BLOCK_START.length;
-      const end = text.indexOf(BLOCK_END, from);
-      inBlock = end === -1;
-      text = inBlock ? "" : text.slice(end + BLOCK_END.length).trim();
+    if (inBlock || (hasBlocks && !LINE_COMMENT.test(text))) {
+      const opened = inBlock ? `${BLOCK_START}${text}` : text;
+      const last = [...opened.matchAll(BLOCK_OR_LITERAL)].at(-1);
+      inBlock = last?.groups?.["end"] === "";
+      text = opened.replace(BLOCK_OR_LITERAL, "$<literal>").trim();
     }
-    if (text && !LINE_COMMENT.test(text)) {
+    const isComment =
+      LINE_COMMENT.test(text) ||
+      (!hasBlocks && UNFOLLOWED_BLOCK_LINE.test(text));
+    if (text && !isComment) {
       syntax.add(index + 1);
     }
   });

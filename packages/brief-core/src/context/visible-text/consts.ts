@@ -89,8 +89,6 @@ export const LEADING_BOM = /^\uFEFF/;
 export const EMPTY_LABEL_LINK =
   /\[(?:\s|\\(?=\n)|[*_~>]|&[#A-Za-z0-9]{1,32};)*\]\(\s*<?[^\s<>()[\]"']*/g;
 
-export const NOT_FOUND = -1;
-
 /** cmark's space characters, a superset of the HTML tokenizer's. */
 export const SPACE_CHARS: ReadonlySet<string> = new Set([
   " ",

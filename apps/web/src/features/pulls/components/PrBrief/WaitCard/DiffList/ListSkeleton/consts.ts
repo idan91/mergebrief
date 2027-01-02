@@ -33,7 +33,6 @@ function buildLines(count: number): readonly SkeletonLine[] {
   });
 }
 
-/** Digits the line number columns are drawn for. */
 export const LINE_DIGITS = 3;
 
 /** The rail's width ahead of a row: the wait page's diff table draws none. */
@@ -46,7 +45,6 @@ export const HUNK_LANE: SkeletonDiffLane = {
   header: 22,
 };
 
-/** The files a loading list draws, each open on a few lines. */
 export const LIST_SKELETON_FILES = [
   { id: "file-1", width: "48%", lines: buildLines(6) },
   { id: "file-2", width: "34%", lines: buildLines(10) },

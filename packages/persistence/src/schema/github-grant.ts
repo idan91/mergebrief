@@ -1,10 +1,5 @@
-// `github_grant`: one row per GitHub user-to-server authorization, the only
-// holder of its sealed credential pair. Sessions and API tokens reference it,
-// because GitHub refresh tokens are single-use and two copies would race each
-// other's rotation. It belongs to a GitHub user, not an installation, and dies
-// with its last referent in the same transaction (`auth/grant.ts`), or on the
-// hourly sweep once only dead tokens hold it or, a day old, no row ever
-// referenced it (`auth/credential-sweep.ts`).
+// GitHub refresh tokens are single-use, so one row holds the credential pair and
+// sessions and API tokens reference it. Lifecycle: `auth/grant.ts`.
 import { bigint, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type { GrantRowId, ReviewerId } from "../types";
 import { stampColumns } from "./columns";

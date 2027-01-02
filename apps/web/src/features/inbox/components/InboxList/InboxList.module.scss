@@ -20,7 +20,6 @@
       display: grid;
       grid-template-columns: repeat(3, auto);
       reading-flow: grid-rows;
-      align-items: center;
       gap: var(--space-3);
       justify-content: space-between;
     }
@@ -29,7 +28,6 @@
   @container (width < 17rem) {
     .head {
       display: flex;
-      align-items: center;
       justify-content: flex-start;
     }
 
@@ -68,8 +66,6 @@
   }
 
   .list {
-    margin: 0;
-    padding: 0;
     list-style: none;
   }
 
@@ -89,8 +85,6 @@
     border-block-end: 1px solid var(--color-line);
     background: var(--color-chrome);
     color: var(--color-text-soft);
-    font-size: var(--font-size-2);
-    font-weight: 500;
     line-height: var(--line-height-compact);
   }
 

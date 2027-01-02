@@ -7,6 +7,7 @@ import type { InstanceConfigReadout } from "../../../types";
 import type { ListNotice } from "../allowed-lists/types";
 import { DAILY_CAP_CODEC, DAILY_CAP_COPY } from "../DailyCapEditor/consts";
 import { DRAFT_WAIT_CODEC, DRAFT_WAIT_COPY } from "../DraftWaitEditor/consts";
+import { isSameHosts } from "../HostList/utils";
 import { CLEAN_ROW } from "./consts";
 import { RowOutcomeKinds, type RowState, type ValueEdit } from "./types";
 import {
@@ -16,7 +17,6 @@ import {
   isDirtyEdit,
   isStaleRefusal,
   markProblem,
-  markSaved,
   markStale,
   pickLatestReading,
   pickLiveEdit,
@@ -108,13 +108,6 @@ describe("the outcome of a save", () => {
     outcome: undefined,
   };
 
-  it("leaves a saved row following the read", () => {
-    expect(markSaved()).toEqual({
-      edit: undefined,
-      outcome: { kind: RowOutcomeKinds.SAVED },
-    });
-  });
-
   it("keeps the draft under a problem, and drops the problem for a new try", () => {
     const notice = { key: "instance.valueSave.problem.unconfirmed" } as const;
 
@@ -148,10 +141,29 @@ describe("the outcome of a save", () => {
 
     expect(markStale(CLEAN_ROW, fresh, parseWait)).toBe(CLEAN_ROW);
   });
+
+  it("calls the row clean by the setting's own comparison", () => {
+    const fresh = { value: ["b.example", "a.example"], revision: "13" };
+    const typed: RowState<string, readonly string[]> = {
+      edit: {
+        draft: "a.example b.example",
+        base: { value: [], revision: "12" },
+      },
+      outcome: undefined,
+    };
+    const parseHosts = (draft: string) =>
+      ({ ok: true, value: draft.split(" ") }) as const;
+
+    expect(markStale(typed, fresh, parseHosts, isSameHosts)).toBe(CLEAN_ROW);
+  });
+
   it("calls the row saved when the field still holds what was sent", () => {
     const answer = { value: 120, revision: "13" };
 
-    expect(settleSaved(editing, "120", answer)).toEqual(markSaved());
+    expect(settleSaved(editing, "120", answer)).toEqual({
+      edit: undefined,
+      outcome: { kind: RowOutcomeKinds.SAVED },
+    });
   });
 
   it("keeps a draft typed while the save was out, on the answer's reading", () => {

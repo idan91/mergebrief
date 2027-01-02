@@ -2,6 +2,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { answerWith } from "@web/test/requests";
 import { ApiError } from "../../data/apiFetch";
 import { buildVersionQueryOptions } from "./queries";
 import { VersionStates } from "./types";
@@ -20,15 +21,6 @@ afterEach(() => {
   assign.mockReset();
   window.sessionStorage.clear();
 });
-
-function answerWith(status: number, body: unknown): void {
-  fetchMock.mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "content-type": "application/json" },
-    }),
-  );
-}
 
 function readVersion() {
   const client = new QueryClient({
@@ -51,7 +43,7 @@ describe("buildVersionQueryOptions", () => {
   });
 
   it("reads the version snapshot off the version route", async () => {
-    answerWith(200, {
+    answerWith(fetchMock, 200, {
       version: "1.4.0",
       latest: "1.6.0",
       releaseNotesUrl: "https://example.test/notes",
@@ -74,17 +66,8 @@ describe("buildVersionQueryOptions", () => {
     });
   });
 
-  it("keeps a bare version when no check has succeeded", async () => {
-    answerWith(200, { version: "dev" });
-
-    await expect(readVersion()).resolves.toEqual({
-      kind: VersionStates.KNOWN,
-      snapshot: { version: "dev" },
-    });
-  });
-
   it("treats a 401 as signed out", async () => {
-    answerWith(401, { error: "unauthorized", code: "unauthorized" });
+    answerWith(fetchMock, 401, { error: "unauthorized", code: "unauthorized" });
 
     await expect(readVersion()).resolves.toEqual({
       kind: VersionStates.SIGNED_OUT,
@@ -93,7 +76,7 @@ describe("buildVersionQueryOptions", () => {
   });
 
   it("drops a body with no version string", async () => {
-    answerWith(200, { latest: "1.6.0" });
+    answerWith(fetchMock, 200, { latest: "1.6.0" });
 
     await expect(readVersion()).resolves.toEqual({
       kind: VersionStates.UNKNOWN,
@@ -101,7 +84,7 @@ describe("buildVersionQueryOptions", () => {
   });
 
   it("throws on a server failure so the query retries", async () => {
-    answerWith(500, { error: "internal", code: "internal-error" });
+    answerWith(fetchMock, 500, { error: "internal", code: "internal-error" });
 
     await expect(readVersion()).rejects.toBeInstanceOf(ApiError);
   });

@@ -194,8 +194,7 @@ function replace(
   if (result.outcome === RemapOutcomes.DEMOTED) {
     return undefined;
   }
-  const range = result.ranges[0];
-  return range === undefined ? undefined : range;
+  return result.ranges[0];
 }
 
 interface PlacedLineDraftComment extends PreviousDraftComment {
@@ -352,12 +351,9 @@ function carryDisposition(
     regionStart: placed.start,
     regionEnd: placed.end,
   };
-  if (occurrences === undefined) {
-    return { ...located, carryStatus: DispositionCarryStatuses.DROPPED };
-  }
   // Overlap, not equality: the region is remapped and chunk bounds are
   // re-derived per Brief, so an exact-region rule would drop live decisions.
-  const stillFiring = occurrences.some(
+  const stillFiring = occurrences?.some(
     (flag) => flag.regionStart <= placed.end && flag.regionEnd >= placed.start,
   );
   if (!stillFiring) {
@@ -369,7 +365,6 @@ function carryDisposition(
   };
 }
 
-/** What a carried decision's evidence may still point at on the new Brief. */
 /** A live comment: the id it answers to now, and whether GitHub holds it. */
 interface SurvivingComment {
   readonly id: string;

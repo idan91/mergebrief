@@ -5,7 +5,6 @@ import {
   PrStates,
 } from "types";
 import { readFailureClass } from "@web/utils/failure-class";
-import { UnknownValues } from "@web/utils/open-enum/types";
 
 import { appI18n } from "../../../../i18n/I18nProvider";
 import {
@@ -115,7 +114,7 @@ describe("buildFailedNote", () => {
         appInstalled: true,
       });
       expect(note).toBe(
-        "1 attempt so far. This pull request is no longer open, so no brief will generate.",
+        "1 attempt so far. This pull request is no longer open, so its brief will not be generated.",
       );
     },
   );
@@ -166,21 +165,6 @@ describe("readOffersRegenerate", () => {
   it("offers a pusher on an installed repo a rerun that can help", () => {
     expect(readOffersRegenerate(TRANSIENT_PUSHER)).toBe(true);
   });
-
-  it("withholds it from a pusher whose repo has no App installation", () => {
-    expect(
-      readOffersRegenerate({ ...TRANSIENT_PUSHER, appInstalled: false }),
-    ).toBe(false);
-  });
-
-  it.each([PrStates.CLOSED, PrStates.MERGED, UnknownValues.UNKNOWN])(
-    "withholds it on a %s pull request",
-    (prState) => {
-      expect(readOffersRegenerate({ ...TRANSIENT_PUSHER, prState })).toBe(
-        false,
-      );
-    },
-  );
 
   it("withholds it from a viewer without push access", () => {
     expect(

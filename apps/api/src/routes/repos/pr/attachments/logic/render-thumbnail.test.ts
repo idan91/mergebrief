@@ -1,7 +1,7 @@
 import { setTimeout as wait } from "node:timers/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { AttachmentThumbnails } from "contract";
+import { AttachmentThumbnails, sniffImageMediaType } from "contract";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeNeverAbortingSignal } from "../../../../../../test/signals";
@@ -13,7 +13,6 @@ import {
 } from "../consts";
 import { createResizeTurns } from "./resize-turns";
 import { createResizedImages } from "./resized-images";
-import { sniffImageMediaType } from "./sniff-image";
 import { createStreamPermits } from "./stream-permits";
 import { renderThumbnail, type ThumbnailRender } from "./render-thumbnail";
 import type { AttachmentBytes, MediaStreamBudget } from "../types";

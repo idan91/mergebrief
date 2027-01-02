@@ -18,10 +18,6 @@ export interface FocusPanelProps {
   setOpen: (open: boolean) => void;
 }
 
-/**
- * On desktop a non-modal complementary panel beside a readable, usable diff;
- * below the tablet breakpoint a modal sheet over a scrim.
- */
 export function FocusPanel(props: FocusPanelProps) {
   const { model, open, sheet } = props;
   const panelId = useId();

@@ -155,13 +155,6 @@ export async function readHeadReports(
   return { ok: true, value: reports };
 }
 
-function listPreviousPath(file: PullRequestFile): string[] {
-  if (file.previousPath === undefined) {
-    return [];
-  }
-  return [file.previousPath];
-}
-
 /** The facts a check judges, from the pull request as GitHub answered it now. */
 export function buildConditionFacts(
   prInfo: PullRequestInfo,
@@ -185,7 +178,7 @@ export function buildConditionFacts(
       [SizeMeasures.DELETIONS]: prInfo.deletions,
     },
     changedPaths: files?.map((file) => file.path),
-    previousPaths: files?.flatMap(listPreviousPath),
+    previousPaths: files?.flatMap((file) => file.previousPath ?? []),
     reports,
   };
   if (prInfo.baseRef !== undefined) {

@@ -63,16 +63,6 @@ function mountWaitCard(span: Span | undefined, waitReason?: WaitReason): void {
 afterEach(cleanup);
 
 describe("WaitCard", () => {
-  it("shows the diff under the status with a span, and no line about it", () => {
-    mountWaitCard(SPAN);
-
-    const main = screen.getByRole("main");
-    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
-    expect(screen.getByTestId("wait-loader")).toBeTruthy();
-    expect(main.textContent).toContain(FILE);
-    expect(main.textContent).not.toContain("once the span is known");
-  });
-
   it("says the diff is pending and shows no preview without a span", () => {
     mountWaitCard(undefined);
 

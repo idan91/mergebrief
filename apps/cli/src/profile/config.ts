@@ -11,15 +11,11 @@ import { join } from "node:path";
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import { CliError, ExitCodes } from "../exit";
+import { readErrorCode } from "../utils";
 
 const profileSchema = z.object({
   baseUrl: z.url(),
-  /** Plaintext by design (0600 file); MERGEBRIEF_TOKEN overrides it. */
   token: z.string().optional(),
-  /**
-   * GitHub owners (org/user slugs) this profile serves; the `owners:`
-   * arm of profile resolution.
-   */
   owners: z.array(z.string().min(1)).optional(),
   /**
    * Extra static headers on every request; the IdP escape hatch for
@@ -45,9 +41,15 @@ export function loadConfig(configDir: string): Result<CliConfig, string> {
   let raw: string;
   try {
     raw = readFileSync(path, "utf8");
-  } catch {
-    return { ok: true, value: { profiles: {} } };
+  } catch (error) {
+    const code = readErrorCode(error);
+    if (code === "ENOENT") {
+      return { ok: true, value: { profiles: {} } };
+    }
+    const reason = code ?? "unknown error";
+    return { ok: false, error: `config at ${path} cannot be read (${reason})` };
   }
+
   let parsedJson: unknown;
   try {
     parsedJson = JSON.parse(raw);
@@ -103,7 +105,6 @@ export interface StoredProfile {
 export interface ResolveProfileInput {
   readonly config: CliConfig;
   readonly env: ConfigEnv;
-  /** `--profile` value, if given. */
   readonly flagProfile?: string | undefined;
   /** Owner slug inferred from `git remote get-url origin`, if any. */
   readonly gitRemoteOwner?: string | undefined;
@@ -214,15 +215,13 @@ export function resolveProfile(input: ResolveProfileInput): ResolvedProfile {
   return { ...stored, token: envToken ?? stored.profile.token };
 }
 
-/** Parse the owner (org/user) out of a git origin remote URL, if possible. */
 export function ownerFromOriginUrl(url: string): string | undefined {
-  // git@github.com:owner/name.git | https://github.com/owner/name(.git)
-  const match = /[:/]([^/:]+)\/[^/]+?(?:\.git)?$/.exec(url.trim());
+  // git@github.com:owner/name.git | https://github.com/owner/name(.git)(/)
+  const match = /[:/]([^/:]+)\/[^/]+?(?:\.git)?\/?$/.exec(url.trim());
   return match?.[1];
 }
 
-/** Parse `owner/name` from a git origin remote URL, if possible. */
 export function fullNameFromOriginUrl(url: string): string | undefined {
-  const match = /[:/]([^/:]+\/[^/]+?)(?:\.git)?$/.exec(url.trim());
+  const match = /[:/]([^/:]+\/[^/]+?)(?:\.git)?\/?$/.exec(url.trim());
   return match?.[1];
 }

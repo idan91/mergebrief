@@ -18,12 +18,6 @@ export interface SearchMissProps {
   onClearSearch: () => void;
 }
 
-/**
- * Where the rows would be when a search shows none: how many matches the
- * other filters hide, with one way to see them; else how many the other
- * view holds, with the way there; else that nothing matches, with the way
- * out of the search.
- */
 export function SearchMiss({
   reason,
   searchText,

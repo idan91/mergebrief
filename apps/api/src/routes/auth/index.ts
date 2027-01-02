@@ -1,5 +1,3 @@
-// The `/auth` subtree: composition only. OAuth login + logout, the session
-// probe, the revoke-all and the browser-only token-management surface.
 import type { InstanceAccessCheck } from "../../access/instance-access";
 import type { AuthzEnv } from "../../access/types";
 import {

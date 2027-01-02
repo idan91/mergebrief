@@ -167,14 +167,13 @@ describe("IntentBar", () => {
     expect(openTwist?.hasAttribute("data-rotation")).toBe(false);
   });
 
-  it("expands on click with no framing line, the scope note leads the panel", () => {
+  it("expands on click with the scope note leading the panel", () => {
     const withScope: IntentCheck = {
       ...PRECISE,
       scopeNote: "later URL-box work is outside this diff",
     };
     render(<IntentBar intentCheck={withScope} jumpToGroup={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    expect(screen.queryByText(/fallible read/i)).toBeNull();
     expect(screen.getByText("add the widget endpoint")).toBeTruthy();
     const body = bodyText();
     expect(
@@ -188,15 +187,9 @@ describe("IntentBar", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "Ticket alignment" }),
     ).toBeTruthy();
-    const link = screen.getByRole("link", {
-      name: /^T-1 ?\(opens in a new tab\)$/,
-    });
-    expect(link.getAttribute("href")).toBe("https://tracker.example/T-1");
-    expect(screen.getByText("Widget endpoint returns the list")).toBeTruthy();
     expect(screen.getByTestId("ticket-alignment-read").textContent).toBe(
       "Partially addressed",
     );
-    // The subsection precedes the split's headings and the buckets.
     const body = bodyText();
     expect(body.indexOf("Ticket alignment")).toBeLessThan(
       body.indexOf("Checks out"),
@@ -224,13 +217,12 @@ describe("IntentBar", () => {
     expect(screen.getByText("add the widget endpoint")).toBeTruthy();
   });
 
-  it("omits the subsection without a primary ticket, no linked list remains", () => {
+  it("omits the subsection without a primary ticket", () => {
     render(
       <IntentBar intentCheck={PRECISE_NO_TICKET} jumpToGroup={() => {}} />,
     );
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     expect(screen.queryByTestId("ticket-alignment")).toBeNull();
-    expect(screen.queryByText(/linked ticket/)).toBeNull();
     expect(screen.queryByText("Ticket alignment")).toBeNull();
     // `ticketUrls` is still on the wire but renders nothing on its own.
     expect(screen.queryByRole("link", { name: /T-1/ })).toBeNull();
@@ -349,63 +341,6 @@ describe("IntentBar", () => {
     expect(marked).toHaveLength(0);
   });
 
-  it("labels go-to buttons with ids only on multi-group claims", () => {
-    const multi: IntentCheck = {
-      ...PRECISE,
-      accomplished: [
-        {
-          intent: "spans two groups",
-          quote: "",
-          sourceUrl: "",
-          groupIds: ["g5", "g6"],
-          acknowledged: false,
-        },
-      ],
-    };
-    render(<IntentBar intentCheck={multi} jumpToGroup={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    // Single-group buttons stay a bare ↳ with no visible id text.
-    const bare = screen.getByRole("button", { name: "Go to change-group g2" });
-    expect(bare.textContent).toBe("↳");
-    // Multi-group claims disambiguate with a visible id per button.
-    const labeled = screen.getByRole("button", {
-      name: "Go to change-group g5",
-    });
-    expect(labeled.textContent).toBe("↳g5");
-    expect(
-      screen.getByRole("button", { name: "Go to change-group g6" }).textContent,
-    ).toBe("↳g6");
-  });
-
-  it("labels the source: ticket, source, or the PR description", () => {
-    const withLinkedPage: IntentCheck = {
-      ...PRECISE,
-      statedButMissing: [
-        ...PRECISE.statedButMissing,
-        {
-          intent: "docs example",
-          quote: "add a usage example",
-          sourceUrl: "https://docs.example/spec",
-          groupIds: [],
-          acknowledged: false,
-        },
-      ],
-    };
-    render(<IntentBar intentCheck={withLinkedPage} jumpToGroup={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    const link = screen.getAllByRole("link", {
-      name: /^Ticket ?\(opens in a new tab\)$/,
-    })[0];
-    expect(link?.getAttribute("href")).toBe("https://tracker.example/T-1");
-    const page = screen.getByRole("link", {
-      name: /^Source ?\(opens in a new tab\)$/,
-    });
-    expect(page.getAttribute("href")).toBe("https://docs.example/spec");
-    expect(link?.getAttribute("rel")).toContain("noreferrer");
-    // doneButUnstated item sources from the diff: no ticket link, no attribution row.
-    expect(screen.getByText("drive-by lint fix")).toBeTruthy();
-  });
-
   it("keeps a valid source link on a warn-only item with an empty quote", () => {
     const uncited: IntentCheck = {
       ...PRECISE,
@@ -452,7 +387,7 @@ describe("IntentBar", () => {
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     // The quote renders as text; no link is produced for the bad scheme.
     expect(screen.getByText("click me")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /source/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /source/i })).toBeNull();
   });
 
   it("renders quotes as text only, no markdown or HTML", () => {
@@ -476,7 +411,6 @@ describe("IntentBar", () => {
       <IntentBar intentCheck={htmlish} jumpToGroup={() => {}} />,
     );
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    // The literal string appears verbatim; no <img>, no <strong>.
     expect(
       screen.getByText("<img src=x onerror=alert(1)> **bold**"),
     ).toBeTruthy();
@@ -650,7 +584,6 @@ describe("IntentBar clamp", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
-    // Expanding one bucket leaves the other clamped.
     expect(screen.getByText("unstated ask number 9")).toBeTruthy();
     expect(screen.queryByText(/^ask number 6$/)).toBeNull();
     expect(screen.getByRole("button", { name: "Show all 7" })).toBeTruthy();
@@ -781,12 +714,7 @@ describe("IntentBar alarm buckets", () => {
     expect(screen.queryByText("Nothing needs a look")).toBeNull();
   });
 
-  it("keeps the empty lines out of two-populated-side and broad renders", () => {
-    render(<IntentBar intentCheck={WITH_ALARMS} jumpToGroup={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    expect(screen.queryByText(/^nothing /)).toBeNull();
-
-    cleanup();
+  it("renders no split body when the sources are too broad", () => {
     render(<IntentBar intentCheck={BROAD} jumpToGroup={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     // Unavailable sources render no split body at all: no heads, no lines.
@@ -794,24 +722,15 @@ describe("IntentBar alarm buckets", () => {
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(1);
     expect(screen.queryByText("Checks out")).toBeNull();
     expect(screen.queryByText("Needs a look")).toBeNull();
-    expect(screen.queryByText(/^nothing /)).toBeNull();
   });
 
-  it("carries one muted caution line per non-empty alarm bucket only", () => {
+  it("carries one muted caution line per non-empty alarm bucket", () => {
     render(<IntentBar intentCheck={WITH_ALARMS} jumpToGroup={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    // Exactly two alarm buckets are non-empty here → exactly two cautions.
     expect(screen.getAllByText(/AI-inferred tension/i)).toHaveLength(2);
-
-    cleanup();
-    render(<IntentBar intentCheck={PRECISE} jumpToGroup={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    // Neutral buckets never carry a caution; a caution with nothing under it
-    // is exactly the anchoring noise the design forbids.
-    expect(screen.queryByText(/AI-inferred tension/i)).toBeNull();
   });
 
-  it("puts acknowledged deviations under Checks out, no chip, no caution", () => {
+  it("puts acknowledged deviations under Checks out with no caution", () => {
     const mixed: IntentCheck = {
       ...PRECISE,
       deviations: [
@@ -832,15 +751,12 @@ describe("IntentBar alarm buckets", () => {
     expect(body.indexOf("Needs a look")).toBeLessThan(
       body.indexOf("silent reversal"),
     );
-    // The chip is gone; the bucket label already says acknowledged.
-    expect(screen.queryByText("acknowledged")).toBeNull();
     expect(
       screen.getByRole("heading", {
         level: 4,
         name: "Deviations acknowledged in the description",
       }),
     ).toBeTruthy();
-    // Only the unacknowledged half is alarm-class.
     expect(screen.getAllByText(/AI-inferred tension/i)).toHaveLength(1);
   });
 

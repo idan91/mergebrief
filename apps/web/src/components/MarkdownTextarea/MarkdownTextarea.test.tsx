@@ -33,7 +33,6 @@ function Harness({
   label = "Comment",
   readOnly = false,
   suggestionSeed,
-  mentionCandidates,
   mentionSuggestions,
   onMentionQueryChange,
   onEscape,
@@ -43,7 +42,6 @@ function Harness({
   label?: string;
   readOnly?: boolean;
   suggestionSeed?: string | undefined;
-  mentionCandidates?: readonly MentionCandidate[] | undefined;
   mentionSuggestions?: MentionSuggestions | undefined;
   onMentionQueryChange?: ((query: string | undefined) => void) | undefined;
   onEscape?: (() => void) | undefined;
@@ -53,7 +51,6 @@ function Harness({
   return (
     <MarkdownTextarea
       label={label}
-      mentionCandidates={mentionCandidates}
       mentionSuggestions={mentionSuggestions}
       readOnly={readOnly}
       suggestionSeed={suggestionSeed}
@@ -251,25 +248,33 @@ describe("MarkdownTextarea", () => {
   });
 
   describe("mention autocomplete", () => {
-    const CANDIDATES: readonly MentionCandidate[] = [
-      {
-        kind: MentionCandidateKinds.USER,
-        login: "alice",
-        name: "Alice Example",
-        avatarUrl: "https://avatars.example/alice.png",
-      },
-      { kind: MentionCandidateKinds.USER, login: "albert" },
-      {
-        kind: MentionCandidateKinds.USER,
-        login: "bob",
-        avatarUrl: "https://avatars.example/bob.png",
-      },
-      {
-        kind: MentionCandidateKinds.TEAM,
-        combinedSlug: "acme/core",
-        name: "Core maintainers",
-      },
-    ];
+    const ALICE: MentionCandidate = {
+      kind: MentionCandidateKinds.USER,
+      login: "alice",
+      name: "Alice Example",
+      avatarUrl: "https://avatars.example/alice.png",
+    };
+    const ALBERT: MentionCandidate = {
+      kind: MentionCandidateKinds.USER,
+      login: "albert",
+    };
+    const BOB: MentionCandidate = {
+      kind: MentionCandidateKinds.USER,
+      login: "bob",
+      avatarUrl: "https://avatars.example/bob.png",
+    };
+    const CORE: MentionCandidate = {
+      kind: MentionCandidateKinds.TEAM,
+      combinedSlug: "acme/core",
+      name: "Core maintainers",
+    };
+
+    function makeAnswer(
+      query: string,
+      ...candidates: readonly MentionCandidate[]
+    ): MentionSuggestions {
+      return { query, candidates, pending: false };
+    }
 
     function typeMention(text: string) {
       const input = textarea();
@@ -277,25 +282,13 @@ describe("MarkdownTextarea", () => {
       return input;
     }
 
-    it("opens a filtered listbox while typing a mention", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
-      typeMention("hi @al");
-      const options = screen.getAllByRole("option");
-      expect(options.map((option) => option.textContent?.trim())).toEqual([
-        "@alice Alice Example",
-        "@albert",
-      ]);
-      expect(options[0]?.getAttribute("aria-selected")).toBe("true");
-    });
-
     it("renders avatar and display name when the candidate carries them", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       typeMention("hi @al");
       const [alice, albert] = screen.getAllByRole("option");
       if (alice === undefined || albert === undefined) {
         throw new Error("expected two options");
       }
-      // Rich candidate: avatar image + login + muted display name.
       const avatar = alice.querySelector("img");
       expect(avatar?.getAttribute("src")).toBe(
         "https://avatars.example/alice.png",
@@ -303,27 +296,26 @@ describe("MarkdownTextarea", () => {
       // Decorative; the option text already carries the identity.
       expect(avatar?.getAttribute("alt")).toBe("");
       expect(alice.textContent?.trim()).toBe("@alice Alice Example");
-      // Login-only candidate: no img, no name, still a valid option.
       expect(albert.querySelector("img")).toBeNull();
       expect(albert.textContent?.trim()).toBe("@albert");
     });
 
     it("keeps the mention list in the editor's flow by default", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       typeMention("hi @al");
       const popup = screen.getByRole("listbox").parentElement;
       expect(popup?.hasAttribute("data-variant")).toBe(false);
       expect(popup?.getAttribute("style")).toBeNull();
     });
 
-    it("stays closed with no candidate pool", () => {
+    it("stays closed when the caller gives no suggestions", () => {
       render(<Harness />);
       typeMention("hi @al");
       expect(screen.queryByRole("listbox")).toBeNull();
     });
 
     it("inserts the highlighted login on Enter and closes", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       const input = typeMention("hi @al");
       fireEvent.keyDown(input, { key: "ArrowDown" });
       fireEvent.keyDown(input, { key: "Enter" });
@@ -332,7 +324,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("inserts on mousedown selection", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("b", BOB)} />);
       const input = typeMention("@b");
       fireEvent.mouseDown(screen.getByRole("option", { name: "@bob" }));
       expect(input.value).toBe("@bob ");
@@ -340,19 +332,28 @@ describe("MarkdownTextarea", () => {
 
     it("Escape dismisses the popup without firing the consumer hook", () => {
       const onEscape = vi.fn();
-      render(<Harness mentionCandidates={CANDIDATES} onEscape={onEscape} />);
+      render(
+        <Harness
+          mentionSuggestions={makeAnswer("al", ALICE, ALBERT)}
+          onEscape={onEscape}
+        />,
+      );
       const input = typeMention("@al");
       fireEvent.keyDown(input, { key: "Escape" });
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(onEscape).not.toHaveBeenCalled();
-      // A second Escape (popup closed) reaches the consumer hook.
       fireEvent.keyDown(input, { key: "Escape" });
       expect(onEscape).toHaveBeenCalledTimes(1);
     });
 
     it("Cmd+Enter belongs to the editor and submits what the user sees", () => {
       const onSubmit = vi.fn();
-      render(<Harness mentionCandidates={CANDIDATES} onSubmit={onSubmit} />);
+      render(
+        <Harness
+          mentionSuggestions={makeAnswer("al", ALICE, ALBERT)}
+          onSubmit={onSubmit}
+        />,
+      );
       const input = typeMention("hi @al");
       fireEvent.keyDown(input, { key: "Enter", metaKey: true });
       // No insertion: the submit captures the body exactly as displayed.
@@ -361,14 +362,14 @@ describe("MarkdownTextarea", () => {
     });
 
     it("accepts with Tab too", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("b", BOB)} />);
       const input = typeMention("@b");
       fireEvent.keyDown(input, { key: "Tab" });
       expect(input.value).toBe("@bob ");
     });
 
     it("ignores keydowns from an IME composition", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       const input = typeMention("@al");
       fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
       expect(
@@ -379,7 +380,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("closes on blur and reopens on the next caret activity", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       const input = typeMention("@al");
       expect(screen.getByRole("listbox")).toBeTruthy();
       fireEvent.blur(input);
@@ -389,7 +390,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("an Escape dismissal dies with the mention: retyping reopens", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("a", ALICE, ALBERT)} />);
       const input = typeMention("@a");
       fireEvent.keyDown(input, { key: "Escape" });
       expect(screen.queryByRole("listbox")).toBeNull();
@@ -399,7 +400,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("a team row names itself a team with the slug first", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("ac", CORE)} />);
       typeMention("@ac");
       const team = screen.getByRole("option", {
         name: "Team @acme/core Core maintainers",
@@ -409,14 +410,14 @@ describe("MarkdownTextarea", () => {
     });
 
     it("selecting a team inserts its combined slug", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("acme/co", CORE)} />);
       const input = typeMention("cc @acme/co");
       fireEvent.keyDown(input, { key: "Enter" });
       expect(input.value).toBe("cc @acme/core ");
     });
 
     it("Enter falls through to list continuation when the popup is closed", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("", BOB)} />);
       const input = typeMention("- item");
       input.setSelectionRange(6, 6);
       fireEvent.keyDown(input, { key: "Enter" });
@@ -738,6 +739,26 @@ function AttachHarness({
   );
 }
 
+/** An owner that clears its inline error on every change, as the composers do. */
+function InlineErrorHarness() {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <AttachmentScopeProvider installed prNumber={7} repoId="555">
+      <MarkdownTextarea
+        label="Comment"
+        value={value}
+        onAttachError={setError}
+        onChange={(next) => {
+          setValue(next);
+          setError("");
+        }}
+      />
+      <p data-testid="inline-error">{error}</p>
+    </AttachmentScopeProvider>
+  );
+}
+
 const holdCommits = { current: false };
 let releaseHeldCommit: () => void = () => undefined;
 
@@ -832,18 +853,6 @@ describe("MarkdownTextarea image attachments", () => {
     expect(announceQuietly).toHaveBeenCalledTimes(1);
   });
 
-  it("drops an image onto the textarea", async () => {
-    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
-    render(<AttachHarness />);
-
-    fireEvent.drop(textarea(), {
-      dataTransfer: { files: [makeImageFile("shot.png")] },
-    });
-    await flush();
-
-    expect(textarea().value).toBe(`![Image](${BRANCH_URL})`);
-  });
-
   it("lands every image of a multi-file drop, one upload at a time", async () => {
     const first = deferUpload();
     render(<AttachHarness />);
@@ -929,6 +938,76 @@ describe("MarkdownTextarea image attachments", () => {
     expect(attach.getAttribute("aria-disabled")).toBe("true");
   });
 
+  it("keeps the inline error while the rest of a refused batch settles", async () => {
+    apiFetchMock.mockResolvedValueOnce(
+      refusedResponse("attachments-disabled", 403),
+    );
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: { files: [makeImageFile("a.png"), makeImageFile("b.png")] },
+    });
+    await flush();
+    await flush();
+
+    expect(textarea().value).toBe("");
+    expect(screen.getByTestId("inline-error").textContent).toContain(
+      "blocks attachment pushes",
+    );
+  });
+
+  it("keeps the inline error for one bad file while the good one uploads", async () => {
+    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: {
+        files: [makeImageFile("a.bmp", "image/bmp"), makeImageFile("b.png")],
+      },
+    });
+    const inlineError = screen.getByTestId("inline-error");
+    expect(inlineError.textContent).not.toBe("");
+
+    await flush();
+
+    expect(textarea().value).toBe(`![Image](${BRANCH_URL})`);
+    expect(inlineError.textContent).not.toBe("");
+  });
+
+  it("keeps a second drop's inline error while the first one uploads", async () => {
+    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: { files: [makeImageFile("a.png")] },
+    });
+    fireEvent.drop(textarea(), {
+      dataTransfer: { files: [makeImageFile("b.bmp", "image/bmp")] },
+    });
+    await flush();
+
+    expect(textarea().value).toBe(`![Image](${BRANCH_URL})`);
+    expect(screen.getByTestId("inline-error").textContent).not.toBe("");
+  });
+
+  it("does not bring back an inline error the writer typed past", async () => {
+    apiFetchMock.mockResolvedValueOnce(uploadedResponse());
+    render(<InlineErrorHarness />);
+
+    fireEvent.drop(textarea(), {
+      dataTransfer: {
+        files: [makeImageFile("a.bmp", "image/bmp"), makeImageFile("b.png")],
+      },
+    });
+    fireEvent.change(textarea(), {
+      target: { value: `${textarea().value} more` },
+    });
+    await flush();
+
+    expect(textarea().value).toBe(`![Image](${BRANCH_URL}) more`);
+    expect(screen.getByTestId("inline-error").textContent).toBe("");
+  });
+
   describe("inside the retry-after window", () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["Date"] });
@@ -940,9 +1019,16 @@ describe("MarkdownTextarea image attachments", () => {
     });
 
     it("a batch behind a 429 makes one request and leaves no placeholder", async () => {
+      const announce = vi.fn();
       const onAttachError = vi.fn();
       apiFetchMock.mockResolvedValueOnce(makeLimitedResponse());
-      render(<AttachHarness onAttachError={onAttachError} />);
+      render(
+        <AttachHarness
+          announce={announce}
+          announceQuietly={vi.fn()}
+          onAttachError={onAttachError}
+        />,
+      );
 
       fireEvent.drop(textarea(), {
         dataTransfer: {
@@ -958,7 +1044,7 @@ describe("MarkdownTextarea image attachments", () => {
       await flush();
 
       expect(apiFetchMock).toHaveBeenCalledTimes(1);
-      expect(onAttachError).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledTimes(1);
       expect(onAttachError).toHaveBeenLastCalledWith(LIMIT_COPY);
       expect(textarea().value).toBe("");
     });
@@ -1273,11 +1359,11 @@ describe("MarkdownTextarea image attachments", () => {
   });
 
   it("a batch behind a refused push asks nothing more of the server", async () => {
-    const onAttachError = vi.fn();
+    const announce = vi.fn();
     apiFetchMock.mockResolvedValueOnce(
       refusedResponse("attachments-disabled", 403),
     );
-    render(<AttachHarness onAttachError={onAttachError} />);
+    render(<AttachHarness announce={announce} announceQuietly={vi.fn()} />);
 
     fireEvent.drop(textarea(), {
       dataTransfer: {
@@ -1288,7 +1374,7 @@ describe("MarkdownTextarea image attachments", () => {
     await flush();
 
     expect(apiFetchMock).toHaveBeenCalledTimes(1);
-    expect(onAttachError).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledTimes(1);
     expect(textarea().value).toBe("");
   });
 
@@ -1307,6 +1393,32 @@ describe("MarkdownTextarea image attachments", () => {
     expect(apiFetchMock).not.toHaveBeenCalled();
     expect(onAttachError).toHaveBeenCalledTimes(2);
     expect(textarea().value).toBe("");
+  });
+
+  it("refuses a dropped file that is not an image", () => {
+    const onAttachError = vi.fn();
+    render(<AttachHarness onAttachError={onAttachError} />);
+    const pdf = new File(["%PDF"], "spec.pdf", { type: "application/pdf" });
+
+    const leftToBrowser = fireEvent.drop(textarea(), {
+      dataTransfer: { files: [pdf] },
+    });
+
+    expect(leftToBrowser).toBe(false);
+    expect(onAttachError).toHaveBeenCalledWith(
+      "Only PNG, JPEG, GIF and WebP images can be attached.",
+    );
+    expect(apiFetchMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves dropped text to the browser", () => {
+    render(<AttachHarness />);
+
+    const leftToBrowser = fireEvent.drop(textarea(), {
+      dataTransfer: { files: [] },
+    });
+
+    expect(leftToBrowser).toBe(true);
   });
 
   it("leaves a text paste to the browser", () => {
@@ -1337,7 +1449,7 @@ describe("MarkdownTextarea image attachments", () => {
     expect(screen.getByText("mergebrief/attachments").tagName).toBe("CODE");
   });
 
-  it("is off with a reason outside a pull request or without the app", () => {
+  it("is off with a reason outside a pull request or without the app", async () => {
     const { unmount } = render(<AttachHarness scoped={false} />);
     const unscoped = screen.getByRole("button", { name: "Attach image" });
     expect(unscoped.getAttribute("aria-disabled")).toBe("true");
@@ -1354,15 +1466,18 @@ describe("MarkdownTextarea image attachments", () => {
     fireEvent.paste(textarea(), {
       clipboardData: { files: [makeImageFile()], getData: () => "" },
     });
+    await flush();
+
     expect(apiFetchMock).not.toHaveBeenCalled();
   });
 
-  it("stays inert while read-only", () => {
+  it("stays inert while read-only", async () => {
     render(<AttachHarness readOnly />);
 
     fireEvent.drop(textarea(), {
       dataTransfer: { files: [makeImageFile()] },
     });
+    await flush();
 
     expect(apiFetchMock).not.toHaveBeenCalled();
   });

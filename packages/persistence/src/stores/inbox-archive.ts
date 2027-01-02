@@ -6,9 +6,8 @@ import { traceStore } from "./trace-store";
 import { type AppDatabase, internal } from "../db/handle";
 import { brief } from "../schema/brief";
 import { inboxArchive } from "../schema/inbox-archive";
-import { pullRequest } from "../schema/pull-request";
 import { isOpenToReaders } from "./open-brief";
-import { resolveScope, type RowScope } from "./scope";
+import { isPullRequestInScope, resolveScope } from "./scope";
 import type { ScopeContext } from "./scope-context";
 import type { PullRequestRowId, ReviewerId } from "../types";
 
@@ -36,19 +35,6 @@ export interface InboxArchiveStore {
 type Db = ReturnType<typeof internal>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-async function isInScope(
-  tx: Tx,
-  scope: RowScope,
-  pullRequestId: PullRequestRowId,
-): Promise<boolean> {
-  const parents = await tx
-    .select({ id: pullRequest.id })
-    .from(pullRequest)
-    .where(and(scope.matchesPullRequest(), eq(pullRequest.id, pullRequestId)))
-    .limit(1);
-  return parents[0] !== undefined;
-}
-
 async function readLatestHead(
   tx: Tx,
   pullRequestId: PullRequestRowId,
@@ -72,7 +58,7 @@ export function createInboxArchiveStore(
   return traceStore("inboxArchive", {
     async set(pullRequestId, reviewerId) {
       return db.transaction(async (tx) => {
-        if (!(await isInScope(tx, scope, pullRequestId))) {
+        if (!(await isPullRequestInScope(tx, scope, pullRequestId))) {
           return false;
         }
         const headSha = await readLatestHead(tx, pullRequestId);
@@ -98,7 +84,7 @@ export function createInboxArchiveStore(
 
     async clear(pullRequestId, reviewerId) {
       return db.transaction(async (tx) => {
-        if (!(await isInScope(tx, scope, pullRequestId))) {
+        if (!(await isPullRequestInScope(tx, scope, pullRequestId))) {
           return false;
         }
         await tx

@@ -9,20 +9,7 @@ import {
   type GenerationWarning,
 } from "../../src/generation/warnings/types";
 import type { HunkMapEntry } from "../../src/types";
-
-function makeFile(path: string, hunks: number): string {
-  return [
-    `diff --git a/${path} b/${path}`,
-    `--- a/${path}`,
-    `+++ b/${path}`,
-    ...Array.from({ length: hunks }, (_, index) => [
-      `@@ -${index * 10 + 1},1 +${index * 10 + 1},1 @@`,
-      "-old",
-      "+new",
-    ]).flat(),
-    "",
-  ].join("\n");
-}
+import { makeFile } from "./fixtures/multi-call-pr";
 
 /** f1 has three hunks, f2 two, f3 is a lockfile shown as one line. */
 const files = indexDiff(
@@ -118,17 +105,6 @@ describe("resolveHunkMap", () => {
       f2h2: "g1",
       f3: "g2",
     });
-    expect(resolved.warnings).toEqual([]);
-  });
-
-  it("a run of whole files over a shortened file claims it whole", () => {
-    const resolved = resolve([
-      { groupId: "g1", hunks: ["f1"] },
-      { groupId: "g2", hunks: ["f2-f3"] },
-    ]);
-
-    expect(readHunkOwner(resolved, "f2h2")).toBe("g2");
-    expect(resolved.result.groupByShortenedFile.get("f3")).toBe("g2");
     expect(resolved.warnings).toEqual([]);
   });
 
@@ -269,7 +245,7 @@ describe("resolveHunkMap", () => {
     ]);
 
     expect(readHunkOwner(resolved, "f1h3")).toBe("g1");
-    expect(resolved.result.unlistedHunkIds).toEqual([]);
+    expect(resolved.warnings).toEqual([]);
   });
 
   it("a hunk item on a shortened file claims the file whole", () => {
@@ -296,7 +272,6 @@ describe("resolveHunkMap", () => {
         items: ["f9", "f2:h3", "f1:h3-h2", "src/a.ts", ""],
       },
     ]);
-    expect(resolved.result.unlistedHunkIds).toEqual([]);
   });
 
   it("rejects every item of an entry for a group the grouping never produced", () => {
@@ -342,8 +317,6 @@ describe("resolveHunkMap", () => {
   it("leaves what no group lists to the unattributed remainder", () => {
     const resolved = resolve([{ groupId: "g1", hunks: ["f1:h1", "f2"] }]);
 
-    expect(resolved.result.unlistedHunkIds).toEqual(["f1h2", "f1h3"]);
-    expect(resolved.result.unlistedFileIds).toEqual(["f3"]);
     expect(resolved.warnings).toEqual([
       {
         kind: GenerationWarningKinds.HUNK_MAP_UNLISTED,

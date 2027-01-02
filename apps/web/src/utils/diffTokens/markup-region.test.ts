@@ -6,7 +6,7 @@ import {
   deriveCommentedRegionPrelude,
   deriveRegionPrelude,
 } from "./markup-region";
-import { SYNTAX_PALETTE } from "./palette";
+import { readClassIdFor, resolvePaletteClassId } from "./test-utils";
 import { MERGEBRIEF_DARK } from "./theme";
 import {
   tokenizeChunkRows,
@@ -20,7 +20,6 @@ import {
   SideStarts,
   type DerivedPrelude,
   type GrammarName,
-  type RowTokenLine,
   type SideStart,
   type TokenizableRow,
 } from "./types";
@@ -50,12 +49,6 @@ const MARKED_CASES: RegionCase[] = [
     "opens a script above an Astro closing script tag",
     GrammarNames.ASTRO,
     ["  count += 1;", "</script>", "<p>after</p>"],
-    Preludes.OPEN_SCRIPT,
-  ],
-  [
-    "opens a script above a Vue closing script tag",
-    GrammarNames.VUE,
-    ["const count = ref<number>(0);", "</script>", "<template>"],
     Preludes.OPEN_SCRIPT,
   ],
   [
@@ -194,18 +187,6 @@ const MARKED_CASES: RegionCase[] = [
     GrammarNames.HTML,
     ['  target.innerHTML = "<b>bold</b>";', "</script>"],
     undefined,
-  ],
-  [
-    "opens a style above a Svelte closing style tag",
-    GrammarNames.SVELTE,
-    ["  p { margin: 0; }", "</style>"],
-    Preludes.OPEN_STYLE,
-  ],
-  [
-    "opens the script tag above wrapped Svelte attributes",
-    GrammarNames.SVELTE,
-    ['  lang="ts"', '  generics="T"', ">", "  let count = 0;", "</script>"],
-    Preludes.OPEN_SCRIPT_TAG,
   ],
   [
     "leaves a side that opens its own script alone",
@@ -897,28 +878,6 @@ const COLOUR_CASES: ColourCase[] = [
 ];
 
 let highlighter: HighlighterCore;
-
-function resolvePaletteClassId(token: string): number {
-  const index = SYNTAX_PALETTE.findIndex(
-    (candidate) => candidate.token === token,
-  );
-  if (index < 0) {
-    throw new Error(`no palette entry named ${token}`);
-  }
-
-  return index;
-}
-
-function readClassIdFor(lines: RowTokenLine[], content: string): number {
-  const token = lines
-    .flat()
-    .find((candidate) => candidate.text.trim() === content);
-  if (token === undefined) {
-    throw new Error(`no token for ${content}`);
-  }
-
-  return token.classId;
-}
 
 beforeAll(async () => {
   highlighter = await createHighlighterCore({

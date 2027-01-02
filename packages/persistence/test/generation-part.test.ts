@@ -336,7 +336,10 @@ describe("createGenerationPartStore.write", () => {
 });
 
 describe("createGenerationPartStore.listForSpan", () => {
-  it("refuses a stored key the engine never names", async () => {
+  it.each([
+    ["key the engine never names", "part_key = 'detail:a'"],
+    ["body off the part shape", `body = '{"chunks":1}'`],
+  ])("refuses a stored %s", async (_drift, assignment) => {
     const pr = await openPullRequest(CTX_A);
     const store = openStore(CTX_A);
     const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
@@ -346,28 +349,7 @@ describe("createGenerationPartStore.listForSpan", () => {
       partKey: "detail:1",
       body: makeDetailBody([]),
     });
-    await shared.harness.raw(
-      "update generation_part set part_key = 'detail:a'",
-    );
-
-    await expect(store.listForSpan(span)).rejects.toBeInstanceOf(
-      InvalidArtifactBodyError,
-    );
-  });
-
-  it("refuses a stored body off the part shape", async () => {
-    const pr = await openPullRequest(CTX_A);
-    const store = openStore(CTX_A);
-    const span = { pullRequestId: pr.id, baseSha: BASE, headSha: HEAD };
-    await store.write({
-      runModel: RUN_MODEL,
-      ...span,
-      partKey: "detail:1",
-      body: makeDetailBody([]),
-    });
-    await shared.harness.raw(
-      `update generation_part set body = '{"chunks":1}'`,
-    );
+    await shared.harness.raw(`update generation_part set ${assignment}`);
 
     await expect(store.listForSpan(span)).rejects.toBeInstanceOf(
       InvalidArtifactBodyError,
@@ -410,20 +392,6 @@ describe("a part's run model", () => {
     });
 
     expect(await store.readRunModel(span)).toEqual(RUN_MODEL);
-  });
-
-  it("names no model for a run on its adapter's default", async () => {
-    const span = await openSpan();
-    const store = openStore(CTX_A);
-
-    await store.write({
-      ...span,
-      partKey: "grouping",
-      body: makeGroupingBody(),
-      runModel: { provider: "codex" },
-    });
-
-    expect(await store.readRunModel(span)).toEqual({ provider: "codex" });
   });
 
   it("follows the run that rewrote the part", async () => {

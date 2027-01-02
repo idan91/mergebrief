@@ -24,6 +24,7 @@ import {
   type ValueEdit,
   type ValueSaveCopy,
 } from "../value-save/types";
+import { useSendMark } from "../value-save/useSendMark";
 import {
   clearOutcome,
   editDraft,
@@ -88,11 +89,8 @@ type ConditionsState = RowState<TriggerConditionsDraft, SavedConditions>;
 type ConditionsEdit = ValueEdit<TriggerConditionsDraft, SavedConditions>;
 
 export interface TriggerConditionsOptions {
-  /** Its sub-tab is the one shown; the block is read only then. */
   readonly shown: boolean;
-  /** The view the address names; it wins over the one this browser last chose. */
   readonly view: TriggerView | undefined;
-  /** Puts a chosen view in the address. */
   readonly onViewChange: ((view: TriggerView) => void) | undefined;
   readonly saver: SettingSaver;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
@@ -106,16 +104,6 @@ function focusChosenMode(modeRef: RefObject<HTMLDivElement | null>): void {
   chosen?.focus();
 }
 
-/**
- * The instance's trigger conditions as one form: the mode, the eight rows
- * and their values, saved as one block. The form follows the read until
- * something changes; the draft then keeps the revision it began on, so a
- * save refused as stale reads the block again and puts both to the
- * Operator. Faults the save would refuse are marked as they appear and keep
- * Save off. A stored block that cannot be read shows empty rows, and any
- * block saved over it replaces it. A pull request tried against the draft
- * marks each row it judged.
- */
 export function useTriggerConditionsFacade({
   shown,
   view: addressView,
@@ -129,7 +117,7 @@ export function useTriggerConditionsFacade({
   const queryOptions = buildTriggerConditionsQueryOptions();
   const query = useQuery({ ...queryOptions, enabled: shown });
   const [state, setState] = useState<ConditionsState>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
+  const { sending, sendMarked } = useSendMark();
   const storedView = useSyncExternalStore(
     subscribeStoredTriggerView,
     readStoredTriggerView,
@@ -197,17 +185,6 @@ export function useTriggerConditionsFacade({
   function cancel(): void {
     pendingFocus.current = true;
     setState(CLEAN_ROW);
-  }
-
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
   }
 
   async function settleStaleRefusal(): Promise<void> {
@@ -292,14 +269,6 @@ export function useTriggerConditionsFacade({
     submitEdit(liveEdit, saveRef.current ?? undefined);
   }
 
-  function keepTheirs(): void {
-    if (outcome?.kind !== RowOutcomeKinds.STALE) {
-      return;
-    }
-    pendingFocus.current = true;
-    setState(CLEAN_ROW);
-  }
-
   function reviewOwn(): void {
     pendingFocus.current = true;
     setState(clearOutcome);
@@ -336,6 +305,7 @@ export function useTriggerConditionsFacade({
       : undefined;
 
   const unread = query.data === undefined;
+  // An unreadable stored block shows empty rows, and a save replaces it.
   const unreadable = read !== undefined && read.value === undefined;
 
   return {
@@ -375,7 +345,7 @@ export function useTriggerConditionsFacade({
     editValue,
     submit,
     cancel,
-    keepTheirs,
+    keepTheirs: cancel,
     reviewOwn,
   };
 }

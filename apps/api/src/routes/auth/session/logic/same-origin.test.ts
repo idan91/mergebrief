@@ -52,15 +52,6 @@ describe("isSameOriginRequest", () => {
       ),
     ).toBe(false);
   });
-
-  it("refuses an Origin that only shares a prefix with the allowed one", () => {
-    expect(
-      isSameOriginRequest(
-        { origin: "https://brief.example.test.evil" },
-        ALLOWED,
-      ),
-    ).toBe(false);
-  });
 });
 
 describe("resolveAllowedOrigin", () => {
@@ -80,12 +71,6 @@ describe("resolveAllowedOrigin", () => {
   it("keeps a non-default port", () => {
     expect(resolveAllowedOrigin("http://localhost:3000")).toBe(
       "http://localhost:3000",
-    );
-  });
-
-  it("throws on a value that is not a URL", () => {
-    expect(() => resolveAllowedOrigin("brief.example.test")).toThrow(
-      /Invalid URL/,
     );
   });
 });

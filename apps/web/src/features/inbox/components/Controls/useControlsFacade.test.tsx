@@ -70,16 +70,6 @@ describe("useControlsFacade", () => {
     });
   });
 
-  it("the sort offers Created after the two it had", () => {
-    const { facade } = renderFacade(makePage());
-
-    expect(facade.sort.options.map((option) => option.value)).toEqual([
-      InboxSorts.UPDATED,
-      InboxSorts.GENERATED,
-      InboxSorts.CREATED,
-    ]);
-  });
-
   it("the direction is changed only while it runs oldest first", () => {
     const atDefault = renderFacade(makePage());
     const oldest = renderFacade(makePage(), { direction: "asc" });

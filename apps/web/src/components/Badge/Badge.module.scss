@@ -28,10 +28,6 @@
         color: color-mix(in srgb, var(--badge-color) 80%, var(--color-text-1));
       }
     }
-
-    &:focus-visible {
-      @include mixins.focus-ring;
-    }
   }
 
   .badge[data-color="neutral"] {

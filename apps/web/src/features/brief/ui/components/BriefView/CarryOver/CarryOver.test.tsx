@@ -24,14 +24,13 @@ import { CarryOver } from ".";
 const FLAG_ATTRIBUTE = "no-tests";
 const FLAG_FILE = "src/leak.ts";
 const DRAFT_ID = "4001";
+const OTHER_DRAFT_ID = "4002";
 
 function buildPayload(
   over: Partial<ReviewSessionPayload>,
 ): ReviewSessionPayload {
   return {
-    materialized: true,
     carriedFrom: {
-      sessionId: "9",
       headSha: "a84c1de0000",
       revisions: 1,
       items: 4,
@@ -75,6 +74,21 @@ function buildOrphanedDraft(): ReviewSessionPayload {
       },
     ],
   });
+}
+
+function buildTwoOrphanedDrafts(): ReviewSessionPayload {
+  const payload = buildOrphanedDraft();
+  return {
+    ...payload,
+    draftComments: payload.draftComments.flatMap((draft) => [
+      draft,
+      { ...draft, id: OTHER_DRAFT_ID },
+    ]),
+    attention: payload.attention.flatMap((item) => [
+      item,
+      { ...item, subject: { type: "draft-comment", id: OTHER_DRAFT_ID } },
+    ]),
+  };
 }
 
 /** A carried disposition on the fixture's flagged region, plus its item. */
@@ -149,7 +163,6 @@ function mountCarryOver(
   );
 }
 
-/** The item's re-anchor control, re-read after every state change. */
 function getReanchorControl(): HTMLElement {
   return screen.getByTestId("attention-action-reanchor-draft-comment");
 }
@@ -185,7 +198,6 @@ describe("carry-over receipt", () => {
     mountCarryOver(
       buildPayload({
         carriedFrom: {
-          sessionId: "9",
           headSha: "a84c1de0000",
           revisions: 2,
           items: 0,
@@ -199,7 +211,6 @@ describe("carry-over receipt", () => {
     mountCarryOver(
       buildPayload({
         carriedFrom: {
-          sessionId: "9",
           headSha: "a84c1de0000",
           revisions: 3,
           items: 4,
@@ -285,13 +296,12 @@ describe("carry-over row", () => {
     expect(getReanchorControl().hasAttribute("aria-pressed")).toBe(false);
   });
 
-  it("highlights the armed item and drops the inline hint", async () => {
+  it("highlights the armed item", async () => {
     await mountBriefView({ session: buildOrphanedDraft() });
     const item = screen.getByTestId("attention-item");
     expect(item.hasAttribute("data-armed")).toBe(false);
     fireEvent.click(getReanchorControl());
     expect(item.hasAttribute("data-armed")).toBe(true);
-    expect(item.textContent).not.toContain("Pick the lines");
   });
 
   it("shows the mode banner while armed and hides it on cancel", async () => {
@@ -337,6 +347,25 @@ describe("carry-over row", () => {
     );
     expect(screen.queryByTestId("reanchor-banner")).toBeNull();
     expect(document.querySelector("[data-pick]")).toBeNull();
+  });
+
+  it("keeps a draft armed when another carried draft is deleted", async () => {
+    await mountBriefView({ session: buildTwoOrphanedDrafts() });
+    const [armed, other] = screen.getAllByTestId("attention-item");
+    fireEvent.click(
+      within(armed as HTMLElement).getByTestId(
+        "attention-action-reanchor-draft-comment",
+      ),
+    );
+
+    fireEvent.click(
+      within(other as HTMLElement).getByTestId(
+        "attention-action-delete-draft-comment",
+      ),
+    );
+
+    expect(screen.getAllByTestId("attention-item")).toHaveLength(1);
+    expect(screen.getByTestId("reanchor-banner")).toBeTruthy();
   });
 
   it("leaves an unrelated composer open when a carried draft is deleted", async () => {

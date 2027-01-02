@@ -1,5 +1,3 @@
-// What the Account menu shows after a dismissal: the row for the dismissed
-// release while it is still the latest, and the dot until the first open.
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 

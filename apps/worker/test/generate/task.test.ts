@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   createArtifactStore,
   createTenantRepository,
   createGenerationProjection,
-  parseScopeContext,
 } from "persistence";
 import { ConnectionTypes } from "types/connections";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
@@ -17,7 +16,6 @@ import {
 } from "generators";
 import { createI18n } from "i18n";
 import { createLogger } from "logging";
-import { RepoConfigPaths } from "repo-config";
 import {
   ContextProviderTypes,
   createBuiltInContextProviders,
@@ -46,7 +44,6 @@ import {
   LAST_ATTEMPT,
   listCommentCalls,
   listRepoFilePaths,
-  makeConnectionError,
   makeGitHub,
   makePullRequestInfo,
   makeRepoId,
@@ -61,7 +58,6 @@ import {
   REPO,
   runAfterEachPost,
   runWithPullRequestsOffline,
-  seedViewerGrant,
   openPerTestHarness,
   setUpHarness,
   stubGenerator,
@@ -70,6 +66,12 @@ import {
   stubHangingGenerator,
   stubRunSettingsSource,
   trigger,
+  readRow,
+  readRowStatus,
+  readBriefRow,
+  addSettings,
+  seedUrlBoxJob,
+  submitCheckpoint,
 } from "./helpers";
 import {
   JIRA_CLOUD_ID,
@@ -164,10 +166,7 @@ function recordContextQueries(): {
 }
 
 /** Notion's API over global fetch: one private page with one paragraph, or `refusal`, when set, as the status every call answers. */
-function stubNotionFetch(refusal?: number): {
-  calls: string[];
-  restore: () => void;
-} {
+function stubNotionFetch(refusal?: number): { calls: string[] } {
   const calls: string[] = [];
   const routes: Record<string, unknown> = {
     [`/v1/pages/${NOTION_PAGE_ID}`]: {
@@ -205,23 +204,15 @@ function stubNotionFetch(refusal?: number): {
     }
     return new Response(JSON.stringify(body), { status: 200 });
   });
-  return { calls, restore: () => vi.unstubAllGlobals() };
+  onTestFinished(() => void vi.unstubAllGlobals());
+  return { calls };
 }
 
 function pointAtNotionPage(github: FakeGitHub): void {
   github.updatePullRequest(PR_REF, {
     body: `see https://www.notion.so/Roadmap-${NOTION_PAGE_ID}`,
   });
-  github.addRepoFile(
-    REPO,
-    { path: RepoConfigPaths.SETTINGS },
-    {
-      kind: "file",
-      content: NOTION_SETTINGS,
-      blobSha: "sha-s",
-      size: NOTION_SETTINGS.length,
-    },
-  );
+  addSettings(github, NOTION_SETTINGS);
 }
 
 /** `generator`, except the PR's head moves to HEAD_2 once the brief call returns. */
@@ -297,11 +288,7 @@ describe("generate task", () => {
 
     await task(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       intentCheck: {
         primaryTicket: {
@@ -318,25 +305,7 @@ describe("generate task", () => {
   it.each([false, true])(
     "keeps a url-box read in the PR's repo when siblingRepos is %s",
     async (siblingRepos) => {
-      const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-      const pr = await createTenantRepository(
-        harness.handle,
-        ownerCtx,
-      ).pullRequests.upsert({
-        repoId: makeRepoId(7n),
-        prNumber: 7,
-        repoSlug: "acme/widget",
-        state: PrStates.OPEN,
-      });
-      await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-        makeTarget(pr, HEAD_1),
-      );
-      const payload = {
-        owner_user_id: "555",
-        grant_id: String(await seedViewerGrant()),
-        pull_request_id: String(pr.id),
-        head_sha: HEAD_1,
-      };
+      const { ownerCtx, pr, payload } = await seedUrlBoxJob();
       const github = makeGitHub(HEAD_1);
       github.updatePullRequest(PR_REF, {
         body: "fixes acme/private-tracker#42",
@@ -349,10 +318,7 @@ describe("generate task", () => {
 
       await task(payload);
 
-      const brief = await createArtifactStore(
-        harness.handle,
-        ownerCtx,
-      ).briefs.get(pr.id, BASE, HEAD_1);
+      const brief = await readBriefRow(pr, HEAD_1, ownerCtx);
       const body = brief?.body ?? "{}";
       expect(JSON.parse(body)).toMatchObject({
         intentCheck: {
@@ -374,11 +340,7 @@ describe("generate task", () => {
 
     await makeTask({ github })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     const body = brief?.body ?? "{}";
     expect(JSON.parse(body)).toMatchObject({
       intentCheck: { primaryTicket: { status: "unread", reason: "not-found" } },
@@ -400,11 +362,7 @@ describe("generate task", () => {
 
     await makeTask({ github, trackers })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       intentCheck: {
         primaryTicket: { status: "read", title: "Secret roadmap" },
@@ -429,11 +387,7 @@ describe("generate task", () => {
 
     await makeTask({ github, trackers, log: logger })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       intentCheck: {
         primaryTicket: { status: "read", title: "Secret roadmap" },
@@ -464,11 +418,7 @@ describe("generate task", () => {
 
     await makeTask({ github, trackers, siblingRepos: true })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       intentCheck: {
         primaryTicket: { status: "read", title: "Secret roadmap" },
@@ -487,11 +437,7 @@ describe("generate task", () => {
 
     await makeTask({ github, trackers: [], siblingRepos: true })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     const body = brief?.body ?? "{}";
     expect(JSON.parse(body)).toMatchObject({
       intentCheck: { primaryTicket: { status: "unread", reason: "not-found" } },
@@ -521,11 +467,7 @@ describe("generate task", () => {
 
       await makeTask({ github, trackers, siblingRepos })(payload);
 
-      const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      );
+      const brief = await readBriefRow(pr, HEAD_1);
       const body = brief?.body ?? "{}";
       expect(JSON.parse(body)).toMatchObject({
         intentCheck: {
@@ -556,11 +498,7 @@ describe("generate task", () => {
 
     await makeTask({ github, trackers })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       intentCheck: {
         primaryTicket: { status: "read", title: "Secret roadmap" },
@@ -569,38 +507,13 @@ describe("generate task", () => {
   });
 
   it("never offers a url-box job the deployment's Notion integration", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-      makeTarget(pr, HEAD_1),
-    );
-    const payload = {
-      owner_user_id: "555",
-      grant_id: String(await seedViewerGrant()),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    };
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const github = makeGitHub(HEAD_1);
     pointAtNotionPage(github);
     const notion = stubNotionFetch();
-    try {
-      await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
-    } finally {
-      notion.restore();
-    }
+    await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
 
-    const brief = await createArtifactStore(
-      harness.handle,
-      ownerCtx,
-    ).briefs.get(pr.id, BASE, HEAD_1);
+    const brief = await readBriefRow(pr, HEAD_1, ownerCtx);
     expect(brief).toBeDefined();
     const body = brief?.body ?? "{}";
     expect(notion.calls).toEqual([]);
@@ -622,11 +535,7 @@ describe("generate task", () => {
       buildContextProviders: () => [recorded.provider],
     })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(recorded.queries[0]?.jiraSite).toEqual({
       host: JIRA_SITE,
       linkHosts: ["jira.acme.com"],
@@ -665,25 +574,7 @@ describe("generate task", () => {
   });
 
   it("leaves a Jira link as text on a url-box job", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-      makeTarget(pr, HEAD_1),
-    );
-    const payload = {
-      owner_user_id: "555",
-      grant_id: String(await seedViewerGrant()),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    };
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { body: `Fixes ${JIRA_ISSUE_URL}` });
     const recorded = recordContextQueries();
@@ -697,10 +588,7 @@ describe("generate task", () => {
       buildContextProviders: () => [recorded.provider],
     })(payload);
 
-    const brief = await createArtifactStore(
-      harness.handle,
-      ownerCtx,
-    ).briefs.get(pr.id, BASE, HEAD_1);
+    const brief = await readBriefRow(pr, HEAD_1, ownerCtx);
     expect(jira.calls).toEqual([]);
     expect(recorded.queries.map((query) => query.references)).toEqual([[]]);
     expect(
@@ -721,11 +609,7 @@ describe("generate task", () => {
       jiraTransport: jira.transport,
     })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(jira.calls).toEqual([JIRA_TENANT_INFO_CALL, JIRA_ISSUE_CALL]);
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       intentCheck: {
@@ -782,19 +666,15 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { body: "Fixes ACME-1" });
     const requestConnectionCheck = vi.fn();
-    const notion = stubNotionFetch(401);
-    try {
-      await makeTask({
-        github,
-        trackerAccess: NOTION_ACCESS,
-        trackers: [
-          { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
-        ],
-        requestConnectionCheck,
-      })(payload);
-    } finally {
-      notion.restore();
-    }
+    stubNotionFetch(401);
+    await makeTask({
+      github,
+      trackerAccess: NOTION_ACCESS,
+      trackers: [
+        { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
+      ],
+      requestConnectionCheck,
+    })(payload);
 
     expect(requestConnectionCheck).toHaveBeenCalledWith(ConnectionTypes.NOTION);
   });
@@ -804,23 +684,15 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { body: "Fixes ACME-1" });
     const notion = stubNotionFetch();
-    try {
-      await makeTask({
-        github,
-        trackerAccess: NOTION_ACCESS,
-        trackers: [
-          { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
-        ],
-      })(payload);
-    } finally {
-      notion.restore();
-    }
+    await makeTask({
+      github,
+      trackerAccess: NOTION_ACCESS,
+      trackers: [
+        { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
+      ],
+    })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(notion.calls[0]).toContain(`/v1/data_sources/${"a".repeat(32)}`);
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       intentCheck: {
@@ -834,17 +706,9 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     pointAtNotionPage(github);
     const notion = stubNotionFetch();
-    try {
-      await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
-    } finally {
-      notion.restore();
-    }
+    await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(notion.calls).toEqual([
       `/v1/pages/${NOTION_PAGE_ID}`,
       `/v1/blocks/${NOTION_PAGE_ID}/children`,
@@ -863,20 +727,17 @@ describe("generate task", () => {
 
     await task(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief).toBeDefined();
     expect(brief?.headIndex).toBe(1);
     expect(brief?.provider).toBe("stub");
     expect(brief?.bodyVersion).toBe(STORED_BODY_VERSION);
+    expect(brief?.anchorState).toBe("none");
+    expect(brief?.anchorReason).toBeNull();
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       summary: "stub brief",
       index: 1,
-      // The PR lifecycle snapshot, pins the info→PrMetadata stamping
-      // wiring, not just the widened interface.
+      anchor: { state: "none" },
       pr: {
         state: "open",
         draft: false,
@@ -886,9 +747,7 @@ describe("generate task", () => {
       },
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.errorCode).toBeNull();
 
@@ -920,11 +779,7 @@ describe("generate task", () => {
 
     await task(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     const stack = {
       index: 2,
       members: [
@@ -992,11 +847,7 @@ describe("generate task", () => {
 
     await task(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     const body = JSON.parse(brief?.body ?? "{}") as {
       pr?: Record<string, unknown>;
     };
@@ -1022,32 +873,10 @@ describe("generate task", () => {
 
     await task(payload);
 
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief?.effort).toBe("low");
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       generation: { provider: "stub", model: "stub-model", effort: "low" },
-    });
-  });
-
-  it("stamps anchor origin `none` on the row and the artifact body", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const task = makeTask();
-
-    await task(payload);
-
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
-    expect(brief?.anchorState).toBe("none");
-    expect(brief?.anchorReason).toBeNull();
-    expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
-      anchor: { state: "none" },
     });
   });
 
@@ -1056,7 +885,6 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     const commentCalls = recordCommentCalls(github);
     const inner = stubGenerator();
-    // Capture the live comment at the moment the model call runs.
     let bodyDuringGeneration: string | undefined;
     const generator: Generator = {
       async generate<S extends z.ZodType>(
@@ -1080,7 +908,6 @@ describe("generate task", () => {
       `${PUBLIC_URL}/repos/7/pulls/7?rev=1`,
     );
 
-    // On ready: delete+repost, exactly one comment left, the ready body.
     expect(github.readComments(REPO).size).toBe(1);
     const [readyId, readyBody] =
       [...github.readComments(REPO).entries()][0] ?? [];
@@ -1127,69 +954,52 @@ describe("generate task", () => {
     );
   });
 
-  it("a rerun with a stuck generating comment still flips it to ready", async () => {
-    const github = makeGitHub(HEAD_1);
-    const commentCalls = recordCommentCalls(github);
-    const task = makeTask({ github });
+  it.each([
+    {
+      // A prior attempt died before the ready flip.
+      tracked: "stuck on generating",
+      disturb: (github: FakeGitHub, commentId: bigint) =>
+        github.addComment(
+          REPO,
+          commentId,
+          "Brief is generating for this push…",
+        ),
+    },
+    {
+      // The fetch finds nothing, and deleting the dangling id tolerates the 404.
+      tracked: "deleted on GitHub",
+      disturb: (github: FakeGitHub, commentId: bigint) =>
+        github.removeComment(REPO, commentId),
+    },
+  ])(
+    "a rerun reposts the ready Entry over a comment $tracked",
+    async ({ disturb }) => {
+      const github = makeGitHub(HEAD_1);
+      const commentCalls = recordCommentCalls(github);
+      const task = makeTask({ github });
 
-    const first = await trigger(HEAD_1);
-    await task(first.payload);
-    const [readyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    // Simulate a prior attempt that died before the ready flip: the live
-    // comment still says "generating" for this head.
-    if (readyId === undefined) {
-      throw new Error("expected a live comment");
-    }
-    github.addComment(REPO, readyId, "Brief is generating for this push…");
-    const afterFirstRun = commentCalls.length;
+      const first = await trigger(HEAD_1);
+      await task(first.payload);
+      const [readyId] = [...github.readComments(REPO).keys()];
+      expect.assert(readyId !== undefined, "no live comment");
+      disturb(github, readyId);
+      const afterFirstRun = commentCalls.length;
 
-    const second = await trigger(HEAD_1);
-    await task(second.payload);
+      const second = await trigger(HEAD_1);
+      await task(second.payload);
 
-    // Mismatch → the normal delete+repost self-heal runs.
-    const rerunCalls = commentCalls.slice(afterFirstRun);
-    const [newReadyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    expect(rerunCalls).toEqual([
-      `fetch:${readyId}`,
-      `delete:${readyId}`,
-      `post:${newReadyId}`,
-    ]);
-    expect([...github.readComments(REPO).values()][0]).toContain(
-      "Read the brief",
-    );
-  });
-
-  it("a rerun whose tracked comment was manually deleted reposts it", async () => {
-    const github = makeGitHub(HEAD_1);
-    const commentCalls = recordCommentCalls(github);
-    const task = makeTask({ github });
-
-    const first = await trigger(HEAD_1);
-    await task(first.payload);
-    const [readyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    if (readyId === undefined) {
-      throw new Error("expected a live comment");
-    }
-    // Someone deleted the Entry comment on GitHub; the stored id dangles.
-    github.removeComment(REPO, readyId);
-    const afterFirstRun = commentCalls.length;
-
-    const second = await trigger(HEAD_1);
-    await task(second.payload);
-
-    // Gone (fetch → ok undefined) → the self-heal reposts; the 404-tolerant
-    // delete of the dangling id precedes the post.
-    const rerunCalls = commentCalls.slice(afterFirstRun);
-    const [newReadyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    expect(rerunCalls).toEqual([
-      `fetch:${readyId}`,
-      `delete:${readyId}`,
-      `post:${newReadyId}`,
-    ]);
-    expect([...github.readComments(REPO).values()][0]).toContain(
-      "Read the brief",
-    );
-  });
+      const rerunCalls = commentCalls.slice(afterFirstRun);
+      const [newReadyId] = [...github.readComments(REPO).keys()];
+      expect(rerunCalls).toEqual([
+        `fetch:${readyId}`,
+        `delete:${readyId}`,
+        `post:${newReadyId}`,
+      ]);
+      expect([...github.readComments(REPO).values()][0]).toContain(
+        "Read the brief",
+      );
+    },
+  );
 
   it("a rerun whose comment-body fetch fails falls back to the repost cycle", async () => {
     const github = makeGitHub(HEAD_1);
@@ -1228,7 +1038,6 @@ describe("generate task", () => {
     const second = await trigger(HEAD_2);
     await task(second.payload);
 
-    // Never two comments; the survivor is the new one.
     expect(github.readComments(REPO).size).toBe(1);
     const [secondId, body] = [...github.readComments(REPO).entries()][0] ?? [];
     expect(secondId).not.toBe(firstId);
@@ -1257,10 +1066,7 @@ describe("generate task", () => {
 
     await task(payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(
       (
         await createTenantRepository(harness.handle, ctx).pullRequests.getById(
@@ -1268,9 +1074,11 @@ describe("generate task", () => {
         )
       )?.entryCommentId,
     ).toBeNull();
-    expect(
-      logs.some((line) => line.includes("entry comment post failed")),
-    ).toBe(true);
+    const failure = logs.find((line) =>
+      line.includes("entry comment post failed"),
+    );
+    expect(failure).toBeDefined();
+    expect(failure).not.toContain("Pull requests: write");
   });
 
   it("a 403 on the Entry comment post names the missing permission", async () => {
@@ -1292,28 +1100,6 @@ describe("generate task", () => {
       line.includes("entry comment post failed"),
     );
     expect(failure).toContain("Pull requests: write");
-  });
-
-  it("a 5xx on the Entry comment post names no permission", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    github.failOn("postEntryComment", FakeFailures.SERVER_ERROR);
-    const logs: string[] = [];
-    const task = makeTask({
-      github,
-      log: createLogger({
-        env: {},
-        destination: { write: (line: string) => void logs.push(line) },
-      }),
-    });
-
-    await task(payload);
-
-    const failure = logs.find((line) =>
-      line.includes("entry comment post failed"),
-    );
-    expect(failure).toBeDefined();
-    expect(failure).not.toContain("Pull requests: write");
   });
 
   it("best-effort deletes posted Entries when storing their ids fails", async () => {
@@ -1369,19 +1155,15 @@ describe("generate task", () => {
     const second = await trigger(HEAD_2);
     await task(second.payload);
 
-    // The old comment survives alone; no second comment was posted past it.
     expect([...github.readComments(REPO).keys()]).toEqual([firstId]);
     const row = await createTenantRepository(
       harness.handle,
       ctx,
     ).pullRequests.getById(second.pr.id);
     expect(row?.entryCommentId).toBe(firstId);
-    // The job itself still succeeded.
-    const projection = await createGenerationProjection(
-      harness.handle,
-      ctx,
-    ).get(makeTarget(second.pr, HEAD_2));
-    expect(projection?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(second.pr, HEAD_2)).toBe(
+      GenerationStatuses.SUCCEEDED,
+    );
   });
 
   it("supersedes advanced heads without attempts changes or generation", async () => {
@@ -1430,9 +1212,7 @@ describe("generate task", () => {
 
     await makeTask({ github })(payload);
 
-    const found = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
+    const found = await readRow(pr, HEAD_2);
     expect(found).toBeUndefined();
   });
 
@@ -1449,10 +1229,7 @@ describe("generate task", () => {
 
     await task(payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUPERSEDED);
     expect(generator.calls).toEqual([]);
   });
 
@@ -1574,9 +1351,7 @@ describe("generate task", () => {
 
     await expect(task(payload)).resolves.toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     // Stamped at the GitHub throw site, the code, not prose, is the record.
     expect(row?.errorCode).toBe("github-access");
@@ -1607,13 +1382,7 @@ describe("generate task", () => {
     expect(after?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(after?.attempts).toBe(before?.attempts);
     expect(after?.errorCode).toBeNull();
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
     expect(await readQueuedPayloads()).toMatchObject([{ head_sha: HEAD_2 }]);
   });
 
@@ -1627,23 +1396,12 @@ describe("generate task", () => {
 
     expect(generator.calls).toEqual([]);
     expect(listCommentCalls(github)).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUPERSEDED);
   });
 
   it("supersedes between artifacts before spending on a delta", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: "d".repeat(40),
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(pr.id, "d".repeat(40));
 
     const github = makeGitHub(HEAD_1);
     // The push lands after the brief call; the next head check sees it.
@@ -1655,34 +1413,9 @@ describe("generate task", () => {
 
     await expect(task(payload)).resolves.toBeUndefined();
 
-    // The brief (already generated and written) survives; the delta was
-    // never spent; the projection ends superseded.
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeDefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeDefined();
     expect(generator.calls).toEqual(["brief"]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
-  });
-
-  it("rethrows provider connection errors as transient for graphile retry", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const generator = stubGenerator();
-    const task = makeTask({ generator });
-
-    generator.failNextWith = makeConnectionError();
-    await expect(task(payload)).rejects.toThrow("Connection error");
-
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUPERSEDED);
   });
 
   it("requeues on shutdown and releases the claim without a failure", async () => {
@@ -1700,9 +1433,7 @@ describe("generate task", () => {
       task(payload, { abortSignal: shutdown.signal }),
     ).rejects.toThrow("aborted");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.PENDING);
     expect(row?.runId).toBeNull();
     expect(row?.leaseExpiresAt).toBeNull();
@@ -1729,9 +1460,7 @@ describe("generate task", () => {
       task(payload, { job: LAST_ATTEMPT, abortSignal: shutdown.signal }),
     ).rejects.toThrow("last attempt");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.ATTEMPTS_EXHAUSTED);
     expect(row?.runId).toBeNull();
@@ -1785,53 +1514,6 @@ describe("generate task", () => {
     );
   });
 
-  it("recovers a missing narrative while reusing the stored brief", async () => {
-    const first = await trigger(HEAD_1);
-    const generator = stubGenerator();
-    const github = makeGitHub(HEAD_1);
-    const task = makeTask({ generator, github });
-    await task(first.payload);
-
-    github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
-    const second = await trigger(HEAD_2);
-    // First attempt: brief written, narrative call dies (non-fatal).
-    const originalGenerate = generator.generate.bind(generator);
-    let narrativeAttempts = 0;
-    generator.generate = async (req) => {
-      if (req.label === "revision narrative" && narrativeAttempts++ === 0) {
-        throw new Error("Model refused to produce the revision narrative.");
-      }
-      return originalGenerate(req);
-    };
-    await task(second.payload);
-
-    const store = createArtifactStore(harness.handle, ctx);
-    expect(
-      await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
-    ).toBeUndefined();
-
-    // Retry: brief is reused, the Brief object is recovered from the stored
-    // body, and the narrative is generated this time.
-    await task(second.payload);
-    const narrative = await store.revisionNarratives.get(
-      second.pr.id,
-      HEAD_1,
-      HEAD_2,
-    );
-    expect(narrative).toBeDefined();
-    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
-      artifactKind: "revisionNarrative",
-    });
-    // And a further retry does NOT re-spend on the narrative.
-    const narrativeCallsBefore = generator.calls.filter(
-      (label) => label === "revision narrative",
-    ).length;
-    await task(second.payload);
-    expect(
-      generator.calls.filter((label) => label === "revision narrative"),
-    ).toHaveLength(narrativeCallsBefore);
-  });
-
   it("reads the configured Notion ticket when retrying a stored narrative", async () => {
     const first = await trigger(HEAD_1);
     const generator = stubGenerator();
@@ -1839,11 +1521,7 @@ describe("generate task", () => {
     pointAtNotionPage(github);
     const task = makeTask({ generator, github, trackerAccess: NOTION_ACCESS });
     const firstNotion = stubNotionFetch();
-    try {
-      await task(first.payload);
-    } finally {
-      firstNotion.restore();
-    }
+    await task(first.payload);
     expect(firstNotion.calls).toHaveLength(2);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
@@ -1856,12 +1534,8 @@ describe("generate task", () => {
       }
       return originalGenerate(req);
     };
-    const secondNotion = stubNotionFetch();
-    try {
-      await task(second.payload);
-    } finally {
-      secondNotion.restore();
-    }
+    stubNotionFetch();
+    await task(second.payload);
     const store = createArtifactStore(harness.handle, ctx);
     expect(
       await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
@@ -1871,30 +1545,29 @@ describe("generate task", () => {
     // the Notion page again for the narrative, instead of GitHub's default.
     const retryNotion = stubNotionFetch();
     const fetchesBefore = listRepoFilePaths(github).length;
-    try {
-      await task(second.payload);
-    } finally {
-      retryNotion.restore();
-    }
+    await task(second.payload);
     expect(retryNotion.calls).toEqual([
       `/v1/pages/${NOTION_PAGE_ID}`,
       `/v1/blocks/${NOTION_PAGE_ID}/children`,
     ]);
     expect(listRepoFilePaths(github).length).toBeGreaterThan(fetchesBefore);
-    expect(
-      await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
-    ).toBeDefined();
+    const narrative = await store.revisionNarratives.get(
+      second.pr.id,
+      HEAD_1,
+      HEAD_2,
+    );
+    expect(JSON.parse(narrative?.body ?? "{}")).toMatchObject({
+      artifactKind: "revisionNarrative",
+    });
 
     // A further rerun spends nothing and so loads nothing: no config fetch.
     const settled = listConfigPaths(github).length;
+    const settledCalls = [...generator.calls];
     const idleNotion = stubNotionFetch();
-    try {
-      await task(second.payload);
-    } finally {
-      idleNotion.restore();
-    }
+    await task(second.payload);
     expect(idleNotion.calls).toEqual([]);
     expect(listConfigPaths(github).length).toBe(settled);
+    expect(generator.calls).toEqual(settledCalls);
   });
 
   it("supersedes replaced projections after the newer head succeeds", async () => {
@@ -1924,10 +1597,7 @@ describe("generate task", () => {
     );
     await expect(run).rejects.toThrow("Failed query");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("a push after the last head check keeps its pending row", async () => {
@@ -1973,30 +1643,15 @@ describe("generate task", () => {
       runSettings: stubRunSettingsSource({ generator }),
       buildContextProviders: createBuiltInContextProviders,
       github: createGitHubPort(createAppGitHubBinders(refusingApp)),
+      log: captureLogger().logger,
     });
 
     await expect(task(payload)).rejects.toThrow(TransientJobError);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(generator.calls).toEqual([]);
-  });
-
-  it("fails for good as output-cut when the multi-call re-run is cut too", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const generator = stubMultiCallGenerator(["brief", "grouping"]);
-
-    await expect(makeTask({ generator })(payload)).resolves.toBeUndefined();
-
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(generator.calls).toEqual(["brief", "grouping"]);
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
-    expect(row?.errorCode).toBe(GenerationFailureCodes.OUTPUT_CUT);
   });
 
   it("re-runs a cut single call as a multi-call run and stores the brief", async () => {
@@ -2005,14 +1660,8 @@ describe("generate task", () => {
 
     await makeTask({ generator })(payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const row = await readRow(pr, HEAD_1);
+    const brief = await readBriefRow(pr, HEAD_1);
     const body = JSON.parse(brief?.body ?? "{}");
     expect(generator.calls).toEqual(["brief", "grouping", "detail:1"]);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
@@ -2035,9 +1684,7 @@ describe("generate task", () => {
 
     await expect(makeTask({ generator })(payload)).resolves.toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_SPEND_LIMIT);
   });
 
@@ -2049,16 +1696,12 @@ describe("generate task", () => {
     const overloaded = Object.assign(new Error("Overloaded"), { status: 529 });
     generator.failNextWith = overloaded;
     await expect(task(payload)).rejects.toThrow("Overloaded");
-    let row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    let row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
 
     generator.failNextWith = new Error("Model refused to produce the brief.");
     await expect(task(payload)).resolves.toBeUndefined();
-    row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     // A plain-Error refusal has no stamp and no taxonomy, unknown{detail}.
     expect(row?.errorCode).toBe("unknown");

@@ -10,6 +10,7 @@ import {
   listLeftovers,
   listPresentKeys,
   isPassphraseOn,
+  pickFocusAfterRemoval,
 } from "./utils";
 
 const DAY_START = "2026-10-19T00:00:00.000Z";
@@ -287,5 +288,16 @@ describe("hasReadFailedSince", () => {
     const read = { data: { connections: [] }, errorUpdatedAt: 1_500 };
 
     expect(hasReadFailedSince(read, MOUNTED_AT)).toBe(false);
+  });
+});
+
+describe("pickFocusAfterRemoval", () => {
+  it("lands on the next row, else the one before, else nowhere", () => {
+    const ids = ["1", "2", "3"];
+
+    expect(pickFocusAfterRemoval(ids, "1")).toBe("2");
+    expect(pickFocusAfterRemoval(ids, "3")).toBe("2");
+    expect(pickFocusAfterRemoval(["1"], "1")).toBeUndefined();
+    expect(pickFocusAfterRemoval(ids, "404")).toBeUndefined();
   });
 });

@@ -7,7 +7,7 @@
   :where(.rectangle) {
     display: block;
     inline-size: var(--rectangle-width, 100%);
-    block-size: var(--rectangle-height, #{skeleton.$bar-h});
+    block-size: skeleton.$bar-h;
     border-radius: skeleton.$bar-radius;
     background: skeleton.$bar-ink;
   }

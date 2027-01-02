@@ -14,7 +14,6 @@ export interface GroupLineTotalProps {
   className?: string | undefined;
 }
 
-/** A group's line total: core lines for an attributed group, every line for the remainder. */
 export function GroupLineTotal({ group, className }: GroupLineTotalProps) {
   const { t } = useTranslation();
 

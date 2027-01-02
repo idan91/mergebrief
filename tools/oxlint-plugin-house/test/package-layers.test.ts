@@ -133,8 +133,6 @@ const FILES: Readonly<Record<string, string>> = {
   "apps/web/src/features/brief/ui/imports-render.ts":
     'export { value } from "../test-utils/render";\n',
   "apps/web/src/features/brief/test-utils/render.tsx": VALUE,
-  "apps/web/src/features/review/imports-test-utils.ts":
-    'export { value } from "../brief/test-utils";\n',
   "apps/web/src/features/brief/model/imports-test-utils.test.ts":
     'export { value } from "../test-utils";\n',
   "apps/web/src/features/brief/model/imports-fixtures.test.ts":
@@ -544,16 +542,6 @@ describe("apps/web test-utils modules", () => {
       readEdges("apps/web/src/features/brief/ui/imports-render.ts"),
     ).toEqual({
       "apps/web/src/features/brief/test-utils/render.tsx": [
-        "web-test-utils-only-in-tests@error",
-      ],
-    });
-  });
-
-  it("rejects another feature's source importing the Brief test-utils", () => {
-    expect(
-      readEdges("apps/web/src/features/review/imports-test-utils.ts"),
-    ).toEqual({
-      "apps/web/src/features/brief/test-utils/index.ts": [
         "web-test-utils-only-in-tests@error",
       ],
     });

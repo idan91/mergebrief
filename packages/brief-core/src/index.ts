@@ -30,13 +30,12 @@ export {
   type PrimaryTicketOutcome,
   toPrimaryTicket,
 } from "./context";
+export { truncateToCodeUnits } from "./context/utils";
 export {
   categorizeDelta,
   categorizeRevisionNarrative,
-  exceedsDeltaCallLimits,
   readDeltaLimit,
   readNarrativeLimit,
-  exceedsNarrativeCallLimits,
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
   type DeltaInput,
@@ -62,12 +61,9 @@ export {
   readRatioProbe,
   type ComparisonLimit,
 } from "./generation/huge-span";
-export {
-  INSTRUCTIONS_INJECTION_BUDGET_BYTES,
-  PARKED_ATTRIBUTE_CANDIDATES,
-  RESERVED_ATTRIBUTE_WORDS,
-  type CustomRiskAttributeInput,
-  type RepoContext,
+export type {
+  CustomRiskAttributeInput,
+  RepoContext,
 } from "./generation/repo-context";
 export {
   DEFAULT_REVISION_NARRATIVE_ENABLED,
@@ -95,7 +91,6 @@ export { SINGLE_CALL_MAX_HUNKS } from "./generation/size/consts";
 export { DEFAULT_DETAIL_CONCURRENCY } from "./generation/multi-call/consts";
 export type { MultiCallHooks, PartKey } from "./generation/multi-call/types";
 export { CallPlanKinds } from "./generation/size/types";
-export { countPullRequestSecrets } from "./generation/pull-request-secrets";
 export { dropNoTestsOnExemptFiles } from "./generation/no-tests-exempt-files";
 export {
   listChangedLockfiles,
@@ -109,7 +104,6 @@ export type {
 export { planAnchoredGeneration } from "./anchoring";
 export type { AnchorPlan } from "./anchoring/types";
 export {
-  CUSTOM_ATTRIBUTE_NAME_PATTERN,
   DeltaSkipReasons,
   TextSurfaces,
   TicketUnreadReasons,

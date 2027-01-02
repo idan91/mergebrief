@@ -34,13 +34,6 @@ export function buildPath<Id extends ProductOperationId>(
   return url;
 }
 
-function hasHeader(
-  headers: Readonly<Record<string, string>>,
-  name: string,
-): boolean {
-  return Object.keys(headers).some((key) => key.toLowerCase() === name);
-}
-
 export function buildInit<Id extends ProductOperationId>(
   operation: Id,
   args: ApiRequest<Id>,
@@ -54,9 +47,7 @@ export function buildInit<Id extends ProductOperationId>(
     init.body = args.body;
   } else if (args.body !== undefined) {
     init.body = JSON.stringify(args.body);
-    if (!hasHeader(headers, CONTENT_TYPE_HEADER)) {
-      headers[CONTENT_TYPE_HEADER] = JSON_CONTENT_TYPE;
-    }
+    headers[CONTENT_TYPE_HEADER] = JSON_CONTENT_TYPE;
   }
 
   if (Object.keys(headers).length > 0) {

@@ -79,7 +79,7 @@ export function BottomSheet({
   }, []);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !event.nativeEvent.isComposing) {
       event.stopPropagation();
       close();
       return;

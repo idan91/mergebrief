@@ -66,7 +66,7 @@ describe("readLatestPushState", () => {
   });
 
   it("is absent once the latest push has its brief", () => {
-    const meta = makeMeta({ briefAvailable: true });
+    const meta = makeMeta({ briefAvailable: true, headBriefStored: true });
     expect(readLatestPushState(meta)).toBe(undefined);
   });
 
@@ -153,7 +153,7 @@ describe("buildCappedPushDetail", () => {
     (prState) => {
       const input = { ...OPEN_INSTALLED, prState };
       expect(buildCappedPushDetail(appI18n.t, input, BEFORE_RESET)).toBe(
-        "This pull request is no longer open, so no brief will generate.",
+        "This pull request is no longer open, so its brief will not be generated.",
       );
     },
   );
@@ -170,19 +170,6 @@ describe("buildFailedPushDetail", () => {
 
     expect(detail).toBe(
       "The model provider timed out before finishing. 2 attempts so far.",
-    );
-  });
-
-  it("points a url row at a paste instead of a push", () => {
-    const detail = buildFailedPushDetail(appI18n.t, {
-      generation: makeGeneration(),
-      offersRegenerate: false,
-      prState: "open",
-      appInstalled: false,
-    });
-
-    expect(detail).toBe(
-      "The model provider timed out before finishing. 1 attempt so far. Paste this pull request's URL on the home page to retry it.",
     );
   });
 

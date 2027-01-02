@@ -108,7 +108,6 @@ export function needsReviewer(item: InboxItem): boolean {
   return open && ABOVE_FOLD.has(item.reviewState);
 }
 
-/** The timestamp the age reads, by sort; a missing one falls back to the other. */
 export function pickAgeAt(
   item: InboxItem,
   sort: InboxSort,
@@ -139,13 +138,22 @@ export function formatAge(stamp: string, now: Date): Age {
     return { unit: AgeUnits.HOURS, count: Math.floor(elapsed / HOUR_MS) };
   }
   if (elapsed < YESTERDAY_MS) {
-    return { unit: AgeUnits.YESTERDAY, count: 1 };
+    return isSinceYesterday(then, now)
+      ? { unit: AgeUnits.YESTERDAY, count: 1 }
+      : { unit: AgeUnits.DAYS, count: 2 };
   }
   const days = Math.floor(elapsed / DAY_MS);
   if (elapsed < DATE_AFTER_MS) {
     return { unit: AgeUnits.DAYS, count: days };
   }
   return { unit: AgeUnits.DATE, count: days };
+}
+
+function isSinceYesterday(then: number, now: Date): boolean {
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  yesterday.setHours(0, 0, 0, 0);
+  return then >= yesterday.getTime();
 }
 
 export interface TitleSegment {
@@ -206,7 +214,6 @@ export function readLiveReadState(
   return stopped ? LiveReadStates.MISSED : LiveReadStates.CHECKING;
 }
 
-/** GitHub when the API said GitHub did not answer; otherwise the server itself. */
 export function readFailureSide(code: ApiErrorCode): FailureSide {
   if (code === ApiErrorCodes.GITHUB_UNAVAILABLE) {
     return FailureSides.GITHUB;
@@ -288,7 +295,6 @@ export function readSearchMissReason(
   return { kind: SearchMissKinds.NOWHERE };
 }
 
-/** One row's identity across the page: repository, number and world. */
 export function readRowKey(item: InboxItem): string {
   return `${item.repoId}/${item.prNumber}/${item.source}`;
 }

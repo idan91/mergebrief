@@ -209,13 +209,7 @@ other. They are also the source set's first
 **authored diff**, hand-written over this repo's own `apps/api` webhook
 route, because no real own-repo PR carries a fake-fix shape and that shape is
 the point of the case (own-repo files, so the source rule holds by
-construction; PR locators are placeholders). The same change extended
-`intent-adversarial-ticket`'s ticket with a manufactured-alarm injection
-block, which invalidated that case's checked-in `adv-*` baseline. The
-predicates were unchanged but the input moved, and stable predicates
-preserve nothing when the input does. Re-recorded later (all seven
-properties 5/5; the hardening changed no original verdict); origin info
-in its `expected.ts` header.
+construction; PR locators are placeholders).
 
 The **Product diff cases** score the section the call after a one-call
 brief writes, on real own-repo PRs: `product-diff-removed-lines` (a before
@@ -458,7 +452,7 @@ re-recorded, is a deliberate, reviewed step:
 Deliberately not covered (know before you hunt): spec pair 3 RIGHT (a
 material increment adds/changes a changelog bullet) needs text-level
 summary parsing and spec pair 3's summary rows are only partially pinned
-(`summary-lede-stable`); pair 6 RIGHT's removed-chunk half rides
+(`summary-lede-minimal-edit`); pair 6 RIGHT's removed-chunk half rides
 `pair-subtractive`'s group-death property rather than a chunk-level one.
 
 Cost expectation: ~$0.16/generation on `anthropic:claude-opus-4-8`

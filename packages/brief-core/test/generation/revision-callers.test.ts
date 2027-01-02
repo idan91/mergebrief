@@ -76,6 +76,7 @@ describe("unchanged direct consumers", () => {
     { filteredDiff: SPAN.replace("PERIOD = 30", "OTHER = 30") },
     { fullDiff: CALLER.replaceAll("page.js", "../page.js") },
     { fullDiff: CALLER.replaceAll("page.js", "page.test.js") },
+    { fullDiff: CALLER + "\n" + CALLER },
   ])("abstains when binding or visibility is uncertain %#", (overrides) => {
     expect(findRevisionCallers({ ...INPUT, ...overrides })).toEqual([]);
   });

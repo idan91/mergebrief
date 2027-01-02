@@ -59,32 +59,24 @@ describe("parseInboxResponse", () => {
     });
   });
 
-  it("reads a page from an API that predates the search counts", () => {
-    const { searchMatchTotal, archivedSearchMatchTotal, ...older } = WIRE_PAGE;
+  it.each([
+    "searchMatchTotal",
+    "archivedSearchMatchTotal",
+    "heldTotal",
+  ] as const)("refuses a page without %s", (count) => {
+    const { [count]: _absent, ...without } = WIRE_PAGE;
 
-    const parsed = parseInboxResponse(older);
-
-    expect(parsed).toEqual({
-      ok: true,
-      value: { ...older, searchMatchTotal, archivedSearchMatchTotal },
-    });
+    expect(parseInboxResponse(without).ok).toBe(false);
   });
 
-  it("reads a page from an API that predates held heads", () => {
-    const { heldTotal: _heldTotal, ...older } = WIRE_PAGE;
-    const olderItem: Record<string, unknown> = { ...ITEM };
-    delete olderItem["viewerCanPush"];
-    delete olderItem["generateEveryPush"];
+  it.each(["viewerCanPush", "generateEveryPush"])(
+    "refuses a row without %s",
+    (flag) => {
+      const items = [{ ...ITEM, [flag]: undefined }];
 
-    const parsed = parseInboxResponse({ ...older, items: [olderItem] });
-
-    if (!parsed.ok) {
-      throw new Error(parsed.error);
-    }
-    expect(parsed.value.heldTotal).toBe(0);
-    expect(parsed.value.items[0]?.viewerCanPush).toBe(false);
-    expect(parsed.value.items[0]?.generateEveryPush).toBe(false);
-  });
+      expect(parseInboxResponse({ ...WIRE_PAGE, items }).ok).toBe(false);
+    },
+  );
 
   it("reads a held head's unmet conditions and drops an unknown kind", () => {
     const held = {
@@ -138,6 +130,7 @@ describe("parseInboxResponse", () => {
       ...ITEM,
       repoSlug: null,
       title: null,
+      authorLogin: null,
       installationId: null,
       reviewState: null,
       generation: null,
@@ -160,6 +153,7 @@ describe("parseInboxResponse", () => {
     const {
       repoSlug: _repoSlug,
       title: _title,
+      authorLogin: _authorLogin,
       installationId: _installationId,
       reviewState: _reviewState,
       generation: _generation,
@@ -182,18 +176,6 @@ describe("parseInboxResponse", () => {
       throw new Error("unreachable");
     }
     expect(parsed.value).not.toHaveProperty("installUrl");
-  });
-
-  it("reads a null author login as absent", () => {
-    const parsed = parseInboxResponse({
-      ...WIRE_PAGE,
-      items: [{ ...ITEM, authorLogin: null }],
-    });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.items[0]?.authorLogin).toBeUndefined();
   });
 
   it.each([

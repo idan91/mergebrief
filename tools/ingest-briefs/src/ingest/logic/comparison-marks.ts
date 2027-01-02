@@ -10,39 +10,13 @@ import {
   type SpanBaseRefs,
 } from "persistence";
 import { COMPARISON_FILE, REVCHANGES_FILE } from "../consts";
-import { ComparisonFileSchema, RevchangesSchema } from "../schemas";
+import {
+  ComparisonFileSchema,
+  RevchangesSchema,
+  type MarkedFile,
+} from "../schemas";
 import type { IngestRun } from "../types";
-import { readJsonFile, resolveStemRow, throwFileError } from "../utils";
-
-interface MarkedRange {
-  readonly start: number;
-  readonly end: number;
-}
-
-interface MarkedFile {
-  readonly file: string;
-  readonly addedRanges: readonly MarkedRange[];
-  readonly removedRanges: readonly MarkedRange[];
-}
-
-/** Coordinates only: whatever else the read-time file carries is dropped. */
-function projectMarkedFiles(files: readonly MarkedFile[]): {
-  file: string;
-  addedRanges: MarkedRange[];
-  removedRanges: MarkedRange[];
-}[] {
-  return files.map((file) => ({
-    file: file.file,
-    addedRanges: file.addedRanges.map((range) => ({
-      start: range.start,
-      end: range.end,
-    })),
-    removedRanges: file.removedRanges.map((range) => ({
-      start: range.start,
-      end: range.end,
-    })),
-  }));
-}
+import { readArtifactFile, resolveStemRow, throwFileError } from "../utils";
 
 /** Each PR's Brief list, read once per ingest run however many marks files name the PR. */
 type BriefListCache = Map<PullRequestRow["id"], Promise<BriefSpanRow[]>>;
@@ -88,7 +62,7 @@ async function writeMarksRow(
   marks: {
     baselineSha: string;
     headSha: string;
-    files: readonly MarkedFile[];
+    files: MarkedFile[];
   },
 ): Promise<void> {
   const refs = await resolveSpanRefs(run, briefLists, prRow, marks);
@@ -98,7 +72,7 @@ async function writeMarksRow(
       marks: {
         baselineSha: marks.baselineSha,
         headSha: marks.headSha,
-        files: projectMarkedFiles(marks.files),
+        files: marks.files,
       },
       refs,
     })
@@ -121,9 +95,8 @@ export async function writeComparisonMarks(
   const briefLists: BriefListCache = new Map();
 
   for (const name of comparisonNames) {
-    const parsed = ComparisonFileSchema.safeParse(
-      await readJsonFile(run.dir, name),
-    );
+    const { json } = await readArtifactFile(run.dir, name);
+    const parsed = ComparisonFileSchema.safeParse(json);
     if (!parsed.success) {
       return throwFileError(name, "comparison body unreadable");
     }
@@ -147,9 +120,8 @@ export async function writeComparisonMarks(
   }
 
   for (const name of revchangesNames) {
-    const parsed = RevchangesSchema.safeParse(
-      await readJsonFile(run.dir, name),
-    );
+    const { json } = await readArtifactFile(run.dir, name);
+    const parsed = RevchangesSchema.safeParse(json);
     if (!parsed.success) {
       return throwFileError(name, "revchanges body unreadable");
     }

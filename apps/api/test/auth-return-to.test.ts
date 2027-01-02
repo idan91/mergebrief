@@ -12,7 +12,7 @@ import {
   makeTokenSuccess,
   stubGitHub,
 } from "./reviewer-github";
-import { ACCESS_TOKEN, REFRESH_TOKEN } from "./sign-in";
+import { ACCESS_TOKEN, REFRESH_TOKEN, findSetCookie } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 
 const RETURN_COOKIE = "__Host-mergebrief_oauth_return";
@@ -22,12 +22,6 @@ const PR_PATH = "/repos/424242/pulls/1?rev=1&thread=9";
 const STORED_PR_PATH = encodeURIComponent(PR_PATH);
 const STATE = "matching-state-nonce";
 const OFF_SITE_PATH = "//evil.example";
-
-function findSetCookie(res: Response, name: string): string | undefined {
-  return res.headers
-    .getSetCookie()
-    .find((cookie) => cookie.startsWith(`${name}=`));
-}
 
 function readCookieValue(setCookie: string | undefined): string | undefined {
   const pair = setCookie?.split(";")[0];
@@ -182,5 +176,6 @@ describe("sign-in return-to", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/?error=sign-in-failed");
     expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await harness.raw("select id from auth_session")).toEqual([]);
   });
 });

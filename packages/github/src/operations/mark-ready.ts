@@ -4,31 +4,20 @@
 // never a number, so the PR's node id is resolved first and never leaves this
 // module. Failures funnel through `mapGraphqlError`.
 // Convergence: a PR ALREADY out of draft is not a failure. The read-time check
-// and the race backstop ("Pull request is not a draft") both answer
-// `alreadyReady: true` with the read's `updatedAt`; a flip carries its own.
+// and the race backstop ("Pull request is not a draft") both answer ok with
+// the read's `updatedAt`; a flip carries its own.
 import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
-  GitHubApiErrorCodes,
   mapGraphqlError,
+  pullRequestNotFoundError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
 import type { Result } from "types/utils";
-
-export interface MarkPullRequestReadyInput {
-  readonly owner: string;
-  readonly repo: string;
-  readonly prNumber: number;
-}
+import type { PullRequestRef } from "./pull-request/types";
 
 export interface MarkReadyResult {
-  /**
-   * True when the PR was ALREADY out of draft, at read time or racing the
-   * mutation. A converged state, not a failure; surfaced only so a caller can
-   * tell a no-op apart from a fresh flip.
-   */
-  readonly alreadyReady: boolean;
   /** GitHub's `updatedAt` for the pull request the call last saw. */
   readonly githubUpdatedAt: Date;
 }
@@ -59,9 +48,7 @@ const nodeIdResponseSchema = z.object({
 const mutationResponseSchema = z.object({
   markPullRequestReadyForReview: z
     .object({
-      pullRequest: z
-        .object({ isDraft: z.boolean(), updatedAt: updatedAtSchema })
-        .nullable(),
+      pullRequest: z.object({ updatedAt: updatedAtSchema }).nullable(),
     })
     .nullable(),
 });
@@ -81,18 +68,10 @@ const MARK_READY_MUTATION = `
 mutation MarkPullRequestReady($pullRequestId: ID!) {
   markPullRequestReadyForReview(input: { pullRequestId: $pullRequestId }) {
     pullRequest {
-      isDraft
       updatedAt
     }
   }
 }`;
-
-function resourceNotFoundError(): GitHubApiError {
-  return {
-    code: GitHubApiErrorCodes.NOT_FOUND,
-    message: `failed to ${CONTEXT}: pull request not found`,
-  };
-}
 
 // GitHub rejects the mutation on a non-draft PR with a GraphQL error whose
 // discriminator lives ONLY in the human-readable message, so classification is
@@ -113,14 +92,9 @@ function isAlreadyReadyError(error: unknown): boolean {
   );
 }
 
-/**
- * Mark a draft PR ready for review, authored by whoever the octokit's token
- * identifies. An already-non-draft PR skips the mutation entirely; one that
- * races a concurrent ready transition likewise converges.
- */
 export async function markPullRequestReadyForReview(
   octokit: Octokit,
-  input: MarkPullRequestReadyInput,
+  input: PullRequestRef,
 ): Promise<Result<MarkReadyResult, GitHubApiError>> {
   const variables = {
     owner: input.owner,
@@ -141,15 +115,14 @@ export async function markPullRequestReadyForReview(
   }
   const pullRequest = parsed.data.repository?.pullRequest;
   if (pullRequest === null || pullRequest === undefined) {
-    return { ok: false, error: resourceNotFoundError() };
+    return { ok: false, error: pullRequestNotFoundError(CONTEXT) };
   }
 
-  // Already out of draft at read time: converged, no mutation needed.
   const readUpdatedAt = pullRequest.updatedAt;
   if (!pullRequest.isDraft) {
     return {
       ok: true,
-      value: { alreadyReady: true, githubUpdatedAt: readUpdatedAt },
+      value: { githubUpdatedAt: readUpdatedAt },
     };
   }
 
@@ -164,14 +137,12 @@ export async function markPullRequestReadyForReview(
     const flipped =
       parsedMutation.data.markPullRequestReadyForReview?.pullRequest;
     const githubUpdatedAt = flipped?.updatedAt ?? readUpdatedAt;
-    return { ok: true, value: { alreadyReady: false, githubUpdatedAt } };
+    return { ok: true, value: { githubUpdatedAt } };
   } catch (error) {
-    // Raced a concurrent ready transition → GitHub says "not a draft".
-    // Converged, not a failure.
     if (isAlreadyReadyError(error)) {
       return {
         ok: true,
-        value: { alreadyReady: true, githubUpdatedAt: readUpdatedAt },
+        value: { githubUpdatedAt: readUpdatedAt },
       };
     }
     return { ok: false, error: mapGraphqlError(error, CONTEXT) };

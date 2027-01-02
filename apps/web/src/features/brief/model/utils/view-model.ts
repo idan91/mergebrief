@@ -10,9 +10,7 @@ import {
   type Role,
   Roles,
   type ChangeGroup,
-  type LineRange,
   type ReadingOrderStep,
-  type UnattributedFile as StoredUnattributedFile,
 } from "brief-core/types";
 import {
   attributeDisplayMeta,
@@ -22,6 +20,7 @@ import {
   type AttributeSource,
   type RepoConfigContext,
 } from "./repo-config";
+import { countRangeLines } from "./line-ranges";
 import {
   GroupViewKinds,
   hydrateRemainderGroup,
@@ -41,8 +40,6 @@ interface GroupViewBase {
   chunks: BriefChunk[];
   added: number;
   deleted: number;
-  /** 1-based position in the Brief's Reading order; unset without a valid one. */
-  readingOrderStep?: number | undefined;
 }
 
 export interface AttributedGroupView extends GroupViewBase {
@@ -99,18 +96,8 @@ export interface RiskFlag {
   note?: string;
 }
 
-/**
- * One unattributed file with its counts derived from the ranges. Never the
- * rows: a view is built for every entry, and an entry's rows slice on read.
- */
-export interface UnattributedFileView extends StoredUnattributedFile {
-  added: number;
-  deleted: number;
-}
-
-/** The brief's unattributed remainder with derived per-file + total counts. */
+/** The brief's unattributed remainder, its counts derived from the ranges. */
 export interface UnattributedView {
-  files: UnattributedFileView[];
   added: number;
   deleted: number;
 }
@@ -381,12 +368,10 @@ export function buildBriefViewModel(
   return viewModel;
 }
 
-export type CategoryLabel = string;
-
 export function getCategoryLabel(
   t: TFunction,
   category: ChangeGroupCategory,
-): CategoryLabel {
+): string {
   return t(CATEGORY_LABEL_KEYS[category]);
 }
 
@@ -394,7 +379,7 @@ export function getCategoryLabel(
 export function getCategoryInlineLabel(
   t: TFunction,
   category: ChangeGroupCategory,
-): CategoryLabel {
+): string {
   return t(`${CATEGORY_LABEL_KEYS[category]}_inline`);
 }
 
@@ -464,9 +449,6 @@ export interface RiskChipView {
  * the canonical risk surface; the header only routes attention.
  */
 export function riskChipView(risks: RiskKey[]): RiskChipView {
-  if (risks.length <= MAX_HEADER_RISK_CHIPS) {
-    return { shown: risks, overflow: [] };
-  }
   return {
     shown: risks.slice(0, MAX_HEADER_RISK_CHIPS),
     overflow: risks.slice(MAX_HEADER_RISK_CHIPS),
@@ -495,10 +477,7 @@ function sortByConcern(chunks: BriefChunk[]): BriefChunk[] {
   );
 }
 
-/**
- * Recheck the reading-order permutation because fixtures can bypass validation.ts.
- * Invalid or absent orders preserve source order.
- */
+/** The stored-brief reader drops an order that is not a permutation of the groups. */
 function orderGroupsByReadingOrder(
   groups: AttributedGroupView[],
   readingOrder: ReadingOrderStep[] | undefined,
@@ -507,15 +486,7 @@ function orderGroupsByReadingOrder(
     return groups;
   }
   const byId = new Map(groups.map((group) => [group.id, group]));
-  const stepGroupIds = readingOrder.map((step) => step.groupId);
-  const isPermutation =
-    stepGroupIds.length === groups.length &&
-    new Set(stepGroupIds).size === stepGroupIds.length &&
-    stepGroupIds.every((id) => byId.has(id));
-  if (!isPermutation) {
-    return groups;
-  }
-  const ordered = readingOrder
+  return readingOrder
     .map((step, index): AttributedGroupView | undefined => {
       const group = byId.get(step.groupId);
       if (!group) {
@@ -524,14 +495,10 @@ function orderGroupsByReadingOrder(
       return {
         ...group,
         index,
-        readingOrderStep: index + 1,
         readingOrderWhy: step.why,
       };
     })
     .filter((group): group is AttributedGroupView => group !== undefined);
-  // isPermutation guarantees every step resolves; this is a defensive
-  // fallback in case that invariant is ever violated.
-  return ordered.length === groups.length ? ordered : groups;
 }
 
 /** Source, de-emphasis and the floor co-fire un-quiet rule, per attribute a chunk carries. */
@@ -572,9 +539,6 @@ function appendRemainderGroup(
     added: hydration.added,
     deleted: hydration.deleted,
   };
-  if (attributed[0]?.readingOrderStep !== undefined) {
-    remainder.readingOrderStep = attributed.length + 1;
-  }
 
   for (const chunk of hydration.chunks) {
     chunkToGroup.set(chunk.id, remainder.id);
@@ -587,37 +551,21 @@ function sumLoc(chunks: BriefChunk[], key: keyof BriefChunk["loc"]): number {
   return chunks.reduce((total, chunk) => total + chunk.loc[key], 0);
 }
 
-/** Ranges arrive engine-canonical (disjoint, ascending), a plain sum counts. */
-function sumRanges(ranges: LineRange[]): number {
-  return ranges.reduce(
-    (total, range) => total + (range.end - range.start + 1),
-    0,
-  );
-}
-
 function buildUnattributedView(
   files: UnattributedFile[] | undefined,
 ): UnattributedView | undefined {
   if (files === undefined) {
     return undefined;
   }
-  const fileViews = files.map((file) => {
-    const view: UnattributedFileView = {
-      file: file.file,
-      addedRanges: file.addedRanges,
-      removedRanges: file.removedRanges,
-      added: sumRanges(file.addedRanges),
-      deleted: sumRanges(file.removedRanges),
-    };
-    if (file.riskSurface !== undefined) {
-      view.riskSurface = file.riskSurface;
-    }
-    return view;
-  });
   return {
-    files: fileViews,
-    added: fileViews.reduce((total, file) => total + file.added, 0),
-    deleted: fileViews.reduce((total, file) => total + file.deleted, 0),
+    added: files.reduce(
+      (total, file) => total + countRangeLines(file.addedRanges),
+      0,
+    ),
+    deleted: files.reduce(
+      (total, file) => total + countRangeLines(file.removedRanges),
+      0,
+    ),
   };
 }
 

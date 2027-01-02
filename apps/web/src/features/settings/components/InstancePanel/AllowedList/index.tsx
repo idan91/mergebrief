@@ -16,9 +16,7 @@ import styles from "./AllowedList.module.scss";
 export interface AllowedListProps {
   heading: string;
   icon: IconName;
-  /** What the list does, under the heading. */
   description?: string | undefined;
-  /** Said while the list is read. */
   loadingLabel: string;
   emptyText: string;
   /** Absent until the list is read. */
@@ -29,22 +27,20 @@ export interface AllowedListProps {
   busy: boolean;
   /** What the last save did; the line stays mounted so a change to it is heard. */
   savedLine: string;
-  removalProblem: ListNotice | undefined;
+  /** Why the last change was not saved. */
+  problem: ListNotice | undefined;
   onRetry: () => void;
   /** Asks for an entry's removal; the confirmation sends it. */
   onRemove: (entryId: string, opener: HTMLElement) => void;
-  /** The removal waiting on its confirmation. */
   removalAsk: RemovalAsk | undefined;
   onKeepRemoval: () => void;
   onConfirmRemoval: () => void;
   onRegister: (entryId: string, button: HTMLButtonElement | null) => void;
-  /** Where the block's own add sits against the list. */
   addPlacement: AddPlacement;
   /** The block's own add, after the list. */
   children: ReactNode;
 }
 
-/** One `allowed` list as a section: its heading, its rows with a Remove each, and what the last save did. */
 export function AllowedList({
   heading,
   icon,
@@ -56,7 +52,7 @@ export function AllowedList({
   retrying,
   busy,
   savedLine,
-  removalProblem,
+  problem,
   onRetry,
   onRemove,
   removalAsk,
@@ -128,9 +124,9 @@ export function AllowedList({
           {savedLine}
         </p>
       </div>
-      {removalProblem === undefined ? undefined : (
+      {problem === undefined ? undefined : (
         <p className={styles["problem"]} role="alert">
-          {t(removalProblem.key, removalProblem.values)}
+          {t(problem.key, problem.values)}
         </p>
       )}
       {children}

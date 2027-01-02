@@ -4,12 +4,10 @@ import type {
   RevisionEndpoints,
   RevisionSource,
 } from "../../../../model/comparison/revision-explanation";
-// The comparison overlay: resolves the View/Compare state and the
-// active baseline's data from the supplied plan's descriptors.
 import type { ExplanationHighlights } from "../../Explanation/highlights";
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
 import type { StoredRevisionNarrative } from "brief-core/artifact";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { useMemo, useRef } from "react";
 
 import type {
@@ -29,7 +27,6 @@ import {
 } from "../../../../model/comparison/types";
 import type { ComparisonSource } from "../../../../model/comparison/runs";
 import type { ComparisonOverlayState } from "../../../../model/comparison/comparison-overlay";
-import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
 import { attachSpanDiffs } from "../../../../model/utils/diff-slicing";
 import {
   attachChunkListRows,
@@ -94,7 +91,7 @@ export interface UseComparisonOverlayValue {
   /** The PR's own change did not move since the checkpoint: no Delta Brief is owed. */
   deltaUnchanged: boolean;
   /** The ACTIVE baseline's raw span-diff descriptor (Changes Only toggle). */
-  activeRawSpanDiff: ComparisonQuery<string> | undefined;
+  activeRawSpanDiff: UseQueryOptions<string> | undefined;
   /** Where the delta's span rows stand; `absent` without a raw diff to slice. */
   deltaSpanStatus: DeltaSpanStatus;
   /** The delta span's retry while its read timed out with no rows landed. */
@@ -112,32 +109,19 @@ export interface UseComparisonOverlayValue {
   sinceReviewMarks: ComparisonMarks | null;
 }
 
-/**
- * The active Compare baseline drives both the Full Brief highlights and the
- * Changes Only content. Marks are the sole source of truth for highlights;
- * the narrative/Delta only supplies callout text and the changed-only
- * summaries. One state machine parameterized by baseline, not two.
- */
+/** Marks alone decide the highlights; the narrative and the Delta only supply text. */
 export function useComparisonOverlay(
   input: UseComparisonOverlayInput,
 ): UseComparisonOverlayValue {
   const { brief, comparisonPlan, fileRows, searchParams } = input;
   const planPrevious = comparisonPlan?.previousBrief;
   const planLastReview = comparisonPlan?.lastReview;
-  const availability = useMemo(
-    () => ({
-      previousBrief: planPrevious !== undefined,
-      lastReview: planLastReview !== undefined,
-    }),
-    [planLastReview, planPrevious],
-  );
-  const compareState = useMemo(
-    () => resolveBriefSearch(searchParams, availability),
-    [availability, searchParams],
-  );
+  const availability = {
+    previousBrief: planPrevious !== undefined,
+    lastReview: planLastReview !== undefined,
+  };
+  const compareState = resolveBriefSearch(searchParams, availability);
 
-  // Marks follow the ACTIVE baseline; narrative stays previous-brief-only,
-  // delta last-review-only.
   const activeCompare = compareState.compare;
   const planSlotByCompare: Record<CompareParam, ActivePlanSlot> = {
     [CompareParams.PREVIOUS_BRIEF]: planPrevious,
@@ -250,10 +234,8 @@ export function useComparisonOverlay(
     [narrativeSpanDiff],
   );
 
-  // Since-marker source: the last-review marks, fetched whenever the
-  // checkpoint slot EXISTS rather than when it is the active baseline. Shares
-  // the queryKey with the active fetch above, so React Query dedupes when
-  // Compare = last-review is on.
+  // Shares its queryKey with the active marks fetch, so React Query runs one
+  // request when Compare is last-review.
   const planSinceMarksOptions =
     planLastReview?.marks ??
     disabledComparisonQuery<ComparisonMarks>("since-marks");
@@ -328,7 +310,6 @@ export function useComparisonOverlay(
       span &&
       comparison.available &&
       !failed &&
-      span.comparison === (review ? "review" : "previous") &&
       span.baseline === marks?.baselineSha &&
       span.head === marks.headSha &&
       revision?.highlights &&
@@ -338,7 +319,7 @@ export function useComparisonOverlay(
       span.baseline === baselineSha
         ? { span, effects: revision.effects, stored: revision.highlights }
         : undefined,
-    [span, comparison.available, failed, review, marks, revision, baselineSha],
+    [span, comparison.available, failed, marks, revision, baselineSha],
   );
   return {
     highlights,

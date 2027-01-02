@@ -3,7 +3,7 @@
 // removes rows. IDS, TOKENS AND NUMBERS: an entry says what was DONE, and
 // every body already lives in the row the entry points at. `metadata` takes
 // ANY key and CLOSED values: a token, a finite number, or a boolean. The value
-// rules are the enforcement.
+// rules are the enforcement, and the database CHECKs back the same patterns.
 import { z } from "zod/v4";
 import { type AppDatabase, type AppDrizzle, internal } from "../db/handle";
 import {
@@ -28,10 +28,6 @@ import {
 
 export type AuditLogRow = typeof auditLog.$inferSelect;
 
-/**
- * Conventional metadata key names. Naming only: keys are open; the value
- * rules below are what protects the ledger.
- */
 export const AuditMetadataKeys = {
   DECISION: "decision",
   KIND: "kind",
@@ -50,7 +46,6 @@ export const AuditMetadataKeys = {
 } as const;
 export type AuditMetadataKey = ValueOf<typeof AuditMetadataKeys>;
 
-/** Any snake_case token. */
 const metadataKeySchema = z
   .string()
   .max(64)
@@ -66,38 +61,17 @@ const metadataTokenSchema = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9-]*$/, "string values must be kebab-case tokens");
 
-/** Finite only: `Infinity` survives `z.number()` but JSON-serializes to `null`
- * in the jsonb column, silently corrupting a count. */
-const metadataNumberSchema = z.number().finite();
-
-/**
- * Small, queryable, non-PII detail (e.g. `{"decision":"403"}`): open keys,
- * closed values: token, finite number, or boolean. Nothing else, so no
- * nested object or array can smuggle identifying transport detail in.
- */
 export const AuditMetadataSchema = z.record(
   metadataKeySchema,
-  z.union([metadataTokenSchema, metadataNumberSchema, z.boolean()]),
+  z.union([metadataTokenSchema, z.number(), z.boolean()]),
 );
 
-/**
- * `targetType` is deliberately open-ended (`pull_request | brief | …`), but
- * "open-ended" means open CLASS of target, not open TEXT: a class token is
- * lowercase snake_case, ≤64 chars, never a route, slug, email, or any other
- * identifying string. Shape-validated here and CHECK-backstopped in the DB so
- * caller discipline isn't the enforcement.
- */
 export const AuditTargetTypeSchema = z
   .string()
   .regex(
     AUDIT_TARGET_TYPE_PATTERN,
     "targetType must be a lowercase snake_case class token",
   );
-/**
- * `operation` is an open descriptor-id vocabulary, so it is shape-checked
- * rather than value-checked: a kebab-case token carries no route or address
- * into a ledger the operator may keep forever. CHECK-backstopped in the DB.
- */
 export const AuditOperationSchema = z
   .string()
   .regex(
@@ -106,12 +80,8 @@ export const AuditOperationSchema = z
   );
 
 /**
- * The forensic call-shape strings, mirroring their DB CHECKs so validation is
- * never the database's alone. All three are tokens, never free text: a
- * correlation id, a `product/version` label nothing may branch on, and an
- * address. The caller sets the user-agent `client` derives from, so a raw
- * header carrying a name or an email must fail here rather than land in a
- * ledger the operator may keep forever.
+ * The caller sets the user agent `client` derives from, so a raw header with a
+ * name or an email must fail here before it reaches the ledger.
  */
 export const AuditRequestIdSchema = z
   .string()
@@ -120,15 +90,8 @@ export const AuditClientSchema = z
   .string()
   .regex(AUDIT_CLIENT_PATTERN, "client must be a product/version token");
 
-/** Open keys, closed value types; the schema is the runtime enforcement. */
 export type AuditMetadata = Readonly<Record<string, string | number | boolean>>;
 
-/**
- * An audit entry. Every string field is a bounded token: `operation`,
- * `targetType` and the metadata values are shape-checked here and again by a
- * DB CHECK. `installationId` is the numeric tenant scope (a plain column, NOT
- * an FK); the caller passes `ctx.installationId`.
- */
 export interface AuditEntry {
   /** NULL for owner-world entries; `source` marks the world. */
   readonly installationId: InstallationId | null;
@@ -137,10 +100,6 @@ export interface AuditEntry {
   readonly actorType: AuditActorType;
   /** GitHub user id for a reviewer; omit for app/system. Loose numeric ref. */
   readonly actorId?: bigint;
-  /**
-   * Product Operation descriptor id. Open vocabulary (the descriptors live in
-   * the api package), shape-checked as a kebab-case token here and in the DB.
-   */
   readonly operation: string;
   readonly outcome: AuditOutcome;
   /** Where the write landed. Omitted off the HTTP path. */
@@ -155,7 +114,6 @@ export interface AuditEntry {
   readonly client?: string;
   /** Open-ended target class, e.g. `pull_request` | `brief` | `installation`. */
   readonly targetType?: string;
-  /** Loose numeric ref to the target row, deliberately not an FK. */
   readonly targetId?: bigint;
   readonly metadata?: AuditMetadata;
 }

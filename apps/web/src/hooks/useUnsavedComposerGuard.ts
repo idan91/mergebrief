@@ -9,10 +9,6 @@ const unsavedComposers = new Set<string>();
 // Written only from a click, a beforeunload and a flow's end, so the module singleton is safe under SSR.
 let leaveAllowedFor: ReadonlySet<string> = new Set();
 
-export function hasUnsavedComposerText(): boolean {
-  return unsavedComposers.size > 0;
-}
-
 /**
  * The page sends this tab away on purpose, as a sign-in in this tab does,
  * after saying the change it holds is lost: the browser's leave prompt would

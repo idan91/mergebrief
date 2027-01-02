@@ -12,7 +12,6 @@ import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
   createConnectionStore,
   createEnvKeyProvider,
-  createGenerationProjection,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
   type ConnectionSummary,
@@ -23,15 +22,15 @@ import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
 import {
   captureLogger,
-  ctx,
   harness,
   HEAD_1,
-  makeTarget,
   makeTask,
   setUpHarness,
   stubGenerator,
   trigger,
   type StubGenerator,
+  readRow,
+  readRowStatus,
 } from "./helpers";
 import { createConnectionSource } from "../../src/connections";
 import { seedInstanceSettings } from "../../src/first-boot";
@@ -110,11 +109,6 @@ async function openStoredSource(
   return { runSettings, handedKeys, generators, log };
 }
 
-async function readRow(pr: Parameters<typeof makeTarget>[0]) {
-  const projection = createGenerationProjection(harness.handle, ctx);
-  return projection.get(makeTarget(pr, HEAD_1));
-}
-
 describe("a run on an API provider", () => {
   it("generates on the key its Connection holds", async () => {
     await seedLiveConnection();
@@ -123,7 +117,7 @@ describe("a run on an API provider", () => {
 
     await makeTask({ runSettings: stored.runSettings })(payload);
 
-    expect((await readRow(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(stored.handedKeys.map((key) => key?.value)).toEqual([
       CONNECTION_KEY,
     ]);
@@ -140,7 +134,7 @@ describe("a run on an API provider", () => {
 
     await expect(task(payload)).resolves.toBeUndefined();
 
-    const row = await readRow(pr);
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GENERATION_CONFIG);
     expect(row?.errorParams).toEqual({
@@ -163,7 +157,7 @@ describe("a run on an API provider", () => {
 
     await task(payload);
 
-    expect((await readRow(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("ends provider-auth and marks the Connection failing on a refused key", async () => {
@@ -182,7 +176,7 @@ describe("a run on an API provider", () => {
 
     await expect(task(payload)).resolves.toBeUndefined();
 
-    const row = await readRow(pr);
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_AUTH);
     expect(await createConnectionStore(harness.handle).list()).toEqual([
@@ -204,7 +198,7 @@ describe("a run on a harness provider", () => {
 
     await makeTask({ runSettings: stored.runSettings })(payload);
 
-    expect((await readRow(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(stored.handedKeys).toEqual([undefined]);
   });
 });

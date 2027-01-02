@@ -8,7 +8,7 @@ import {
   LIVE_READ_WAIT_MS,
 } from "../../../live-read/consts";
 import { checkViewerCredential } from "../../logic/dead-credential";
-import { parseOwnerAndName } from "../../utils";
+import { requireOwnerAndName } from "../../utils";
 import type { BriefQuery } from "../reads/schemas";
 import type {
   ExplanationContext,
@@ -108,10 +108,7 @@ export async function readExplanationRevision(
   access: PullRequestAccess,
   span: BriefQuery,
 ): Promise<MergedExplanationRevision | undefined> {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (!repo) {
-    return undefined;
-  }
+  const repo = requireOwnerAndName(access.repoFullName);
   const { row, repoFullName } = access;
   const { mergedHeads } = ctx;
   const key = getRevisionKey(access, span);

@@ -9,7 +9,7 @@ import {
   parseSettingsKeyRef,
 } from "persistence";
 import { Runtimes } from "types/runtime";
-import type { Mutable, Result, ValueOf } from "types/utils";
+import type { Mutable, Result } from "types/utils";
 import { z } from "zod/v4";
 import {
   readSettingsPassphrase,
@@ -23,13 +23,7 @@ export const DEFAULT_API_PORT = 3001;
 /** The env var NAME new GitHub tokens seal under when `SESSION_KEY_REF` is unset. */
 const DEFAULT_SESSION_KEY_REF = "SESSION_KEY_V1";
 
-export const ConfigErrorCodes = {
-  INVALID: "invalid",
-} as const;
-export type ConfigErrorCode = ValueOf<typeof ConfigErrorCodes>;
-
 export interface ConfigError {
-  readonly code: ConfigErrorCode;
   /** Per-field problems as `field: reason`, never the offending VALUES. */
   readonly issues: readonly string[];
 }
@@ -124,7 +118,7 @@ function readLocalBriefsDir(value: ParsedConfig): string | undefined {
 }
 
 function buildConfigError(issues: readonly string[]): ConfigError {
-  return { code: ConfigErrorCodes.INVALID, issues };
+  return { issues };
 }
 
 /** The one API knob the migrate entry needs: the version it records. */
@@ -141,7 +135,6 @@ export function loadServerVersion(
   return parsed;
 }
 
-/** Parse the process env into the API's own knobs. Never throws. */
 export function loadConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): Result<ApiConfig, ConfigError> {

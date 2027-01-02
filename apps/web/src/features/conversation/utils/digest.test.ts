@@ -1,7 +1,5 @@
-// Digest sorting follows brief reading order, never bot self-assigned severity.
 import { ReviewCommentSides, ThreadSubjectTypes, type Mutable } from "types";
 import { describe, expect, it } from "vitest";
-import type { BriefChunk } from "../../brief/model";
 import {
   buildConversationDigest,
   buildInlineThreads,
@@ -10,32 +8,13 @@ import {
   DigestGroupKinds,
   DigestRowKinds,
 } from "./digest";
-import { type ConversationThread, type PrConversation } from "../types";
+import { buildConversation, stubChunk } from "../test-utils";
+import { type ConversationThread } from "../types";
 import { createI18n } from "i18n";
 import { ThreadPlacementKinds } from "./anchor";
 import { UnknownValues } from "@web/utils/open-enum/types";
 
 const t = createI18n().t;
-
-function chunk(id: string, file: string): BriefChunk {
-  return {
-    id,
-    changeGroupId: "g1",
-    file,
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [
-      { kind: "ctx", content: "a", oldLine: 9, newLine: 9 },
-      { kind: "add", content: "b", newLine: 10 },
-      { kind: "add", content: "c", newLine: 11 },
-      { kind: "add", content: "d", newLine: 12 },
-    ],
-  } as BriefChunk;
-}
 
 let nextId = 1000;
 function thread(overrides: {
@@ -83,25 +62,14 @@ function thread(overrides: {
   return conversationThread;
 }
 
-function conversation(threads: ConversationThread[]): PrConversation {
-  return {
-    threads,
-    reviews: [],
-    prComments: [],
-    hasMoreThreads: false,
-    hasMoreReviews: false,
-    hasMorePrComments: false,
-  };
-}
-
-const CHUNKS = [chunk("c1", "src/a.ts"), chunk("c2", "src/b.ts")];
+const CHUNKS = [stubChunk(), stubChunk({ id: "c2", file: "src/b.ts" })];
 
 describe("buildConversationDigest", () => {
   it("groups threads by chunk in the Brief's reading order", () => {
     const t1 = thread({ path: "src/b.ts", line: 10 });
     const t2 = thread({ path: "src/a.ts", line: 10 });
     const groups = buildConversationDigest(t, {
-      conversation: conversation([t1, t2]),
+      conversation: buildConversation({ threads: [t1, t2] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -112,8 +80,10 @@ describe("buildConversationDigest", () => {
   it("labels a chunk group by its path with hidden characters escaped", () => {
     const file = "src/\u202Etxt.exe";
     const groups = buildConversationDigest(t, {
-      conversation: conversation([thread({ path: file, line: 10 })]),
-      chunks: [chunk("c9", file)],
+      conversation: buildConversation({
+        threads: [thread({ path: file, line: 10 })],
+      }),
+      chunks: [stubChunk({ id: "c9", file })],
       ownThreadIds: new Set(),
     });
 
@@ -125,7 +95,9 @@ describe("buildConversationDigest", () => {
     const openLate = thread({ line: 12 });
     const openEarly = thread({ line: 11 });
     const groups = buildConversationDigest(t, {
-      conversation: conversation([resolved, openLate, openEarly]),
+      conversation: buildConversation({
+        threads: [resolved, openLate, openEarly],
+      }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -150,7 +122,7 @@ describe("buildConversationDigest", () => {
     });
     const human = thread({ login: "alice", line: 12 });
     const groups = buildConversationDigest(t, {
-      conversation: conversation([bot1, bot2, human]),
+      conversation: buildConversation({ threads: [bot1, bot2, human] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -162,20 +134,17 @@ describe("buildConversationDigest", () => {
     expect(botRow.author).toBe("checkbot");
     expect(botRow.threads).toHaveLength(2);
     expect(botRow.openCount).toBe(1);
-    // The human thread stays its own row.
     expect(rows.filter((row) => row.kind === "thread")).toHaveLength(1);
   });
 
   it("orders mixed LEFT/RIGHT rows by diff position", () => {
-    // Chunk rows: ctx(9/9)=0, add(10)=1, add(11)=2, add(12)=3, plus a del.
-    const mixedChunk = {
-      ...chunk("c1", "src/a.ts"),
+    const mixedChunk = stubChunk({
       diff: [
         { kind: "del", content: "gone", oldLine: 11 },
         { kind: "add", content: "b", newLine: 10 },
         { kind: "add", content: "c", newLine: 11 },
       ],
-    } as BriefChunk;
+    });
     // LEFT thread on oldLine 11 sits at row 0, BEFORE the RIGHT thread on
     // newLine 10 (row 1), even though 11 > 10 numerically.
     const leftThread: ConversationThread = {
@@ -184,7 +153,7 @@ describe("buildConversationDigest", () => {
     };
     const rightThread = thread({ line: 10 });
     const groups = buildConversationDigest(t, {
-      conversation: conversation([rightThread, leftThread]),
+      conversation: buildConversation({ threads: [rightThread, leftThread] }),
       chunks: [mixedChunk],
       ownThreadIds: new Set(),
     });
@@ -198,7 +167,7 @@ describe("buildConversationDigest", () => {
     const outdated = thread({ isOutdated: true, anchorSha: "b".repeat(40) });
     const fresh = thread({ line: 10 });
     const groups = buildConversationDigest(t, {
-      conversation: conversation([outdated, fresh]),
+      conversation: buildConversation({ threads: [outdated, fresh] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -215,7 +184,7 @@ describe("buildConversationDigest", () => {
   it("puts unanchored fresh threads and PR comments in the general group", () => {
     const renamed = thread({ path: "src/gone.ts", line: 10 });
     const convo = {
-      ...conversation([renamed]),
+      ...buildConversation({ threads: [renamed] }),
       prComments: [
         {
           commentId: 9001,
@@ -240,7 +209,7 @@ describe("buildConversationDigest", () => {
   it("marks own threads from the reconciliation set", () => {
     const own = thread({ line: 10 });
     const groups = buildConversationDigest(t, {
-      conversation: conversation([own]),
+      conversation: buildConversation({ threads: [own] }),
       chunks: CHUNKS,
       ownThreadIds: new Set([own.rootCommentId]),
     });
@@ -257,7 +226,7 @@ describe("buildConversationDigest", () => {
       body: "## Walkthrough\n\nReal point here.",
     });
     const groups = buildConversationDigest(t, {
-      conversation: conversation([noisy]),
+      conversation: buildConversation({ threads: [noisy] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -271,7 +240,7 @@ describe("buildConversationDigest", () => {
   it("returns no groups for an empty conversation", () => {
     expect(
       buildConversationDigest(t, {
-        conversation: conversation([]),
+        conversation: buildConversation({ threads: [] }),
         chunks: CHUNKS,
         ownThreadIds: new Set(),
       }),
@@ -284,7 +253,7 @@ describe("buildInlineThreads", () => {
     const openThread = thread({ line: 10 });
     const resolved = thread({ line: 11, isResolved: true });
     const inline = buildInlineThreads({
-      conversation: conversation([openThread, resolved]),
+      conversation: buildConversation({ threads: [openThread, resolved] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -304,7 +273,7 @@ describe("buildInlineThreads", () => {
       isResolved: true,
     });
     const inline = buildInlineThreads({
-      conversation: conversation([botOpen, botResolved]),
+      conversation: buildConversation({ threads: [botOpen, botResolved] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -321,7 +290,7 @@ describe("buildInlineThreads", () => {
     const outdated = thread({ isOutdated: true });
     const renamed = thread({ path: "src/gone.ts", line: 10 });
     const inline = buildInlineThreads({
-      conversation: conversation([outdated, renamed]),
+      conversation: buildConversation({ threads: [outdated, renamed] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -336,7 +305,7 @@ describe("buildInlineThreads", () => {
       isResolved: true,
     });
     const inline = buildInlineThreads({
-      conversation: conversation([botResolved]),
+      conversation: buildConversation({ threads: [botResolved] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -350,7 +319,7 @@ describe("splitInlineRows", () => {
     const bot = thread({ login: "checkbot", isBot: true, line: 11 });
     const rows =
       buildInlineThreads({
-        conversation: conversation([human, bot]),
+        conversation: buildConversation({ threads: [human, bot] }),
         chunks: CHUNKS,
         ownThreadIds: new Set(),
       }).get("c1") ?? [];
@@ -372,7 +341,7 @@ describe("splitInlineRows", () => {
     });
     const rows =
       buildInlineThreads({
-        conversation: conversation([fileThread]),
+        conversation: buildConversation({ threads: [fileThread] }),
         chunks: CHUNKS,
         ownThreadIds: new Set(),
       }).get("c1") ?? [];
@@ -386,16 +355,16 @@ describe("splitInlineRows", () => {
 
   it("duplicates a FILE thread under every header for a split file", () => {
     const splitChunks = [
-      chunk("c1", "src/a.ts"),
-      chunk("c1b", "src/a.ts"),
-      chunk("c2", "src/b.ts"),
+      stubChunk(),
+      stubChunk({ id: "c1b" }),
+      stubChunk({ id: "c2", file: "src/b.ts" }),
     ];
     const fileThread = thread({
       path: "src/a.ts",
       subjectType: ThreadSubjectTypes.FILE,
     });
     const inline = buildInlineThreads({
-      conversation: conversation([fileThread]),
+      conversation: buildConversation({ threads: [fileThread] }),
       chunks: splitChunks,
       ownThreadIds: new Set(),
     });
@@ -418,7 +387,9 @@ describe("buildLineThreadsByFile", () => {
     const outdated = thread({ line: 11, isOutdated: true });
     const other = thread({ path: "src/b.ts", line: 10 });
     const rows = buildLineThreadsByFile({
-      conversation: conversation([inChunk, outside, outdated, other]),
+      conversation: buildConversation({
+        threads: [inChunk, outside, outdated, other],
+      }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -436,7 +407,7 @@ describe("buildLineThreadsByFile", () => {
     const bot = thread({ line: 10, isBot: true, login: "checkbot" });
     const human = thread({ line: 11 });
     const rows = buildLineThreadsByFile({
-      conversation: conversation([bot, human]),
+      conversation: buildConversation({ threads: [bot, human] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -450,7 +421,7 @@ describe("buildLineThreadsByFile", () => {
     const left: Mutable<ConversationThread> = thread({ line: 14 });
     left.side = ReviewCommentSides.LEFT;
     const rows = buildLineThreadsByFile({
-      conversation: conversation([left]),
+      conversation: buildConversation({ threads: [left] }),
       chunks: CHUNKS,
       ownThreadIds: new Set(),
     });
@@ -464,7 +435,7 @@ describe("buildLineThreadsByFile", () => {
       const unknown: Mutable<ConversationThread> = thread({ line: 10 });
       unknown[field] = UnknownValues.UNKNOWN;
       const input = {
-        conversation: conversation([unknown]),
+        conversation: buildConversation({ threads: [unknown] }),
         chunks: CHUNKS,
         ownThreadIds: new Set<number>(),
       };

@@ -1,5 +1,3 @@
-// What the PrBrief cards and the latest-push notice share about a Generate
-// or Regenerate offer: the route's bar.
 import { PrStates, type PrState } from "types";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 

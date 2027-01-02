@@ -1,6 +1,6 @@
 // A run that finds its pull request on another head queues that head itself:
 // the push's own webhook may have been lost.
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { GenerationStatuses } from "types/generations";
 import { PrStates } from "types/pull-requests";
 import {
@@ -13,7 +13,6 @@ import {
   createTenantRepository,
   type PullRequestRow,
 } from "../src/stores/tenant";
-import type { PgliteHarness } from "../src/testing";
 import { isRepoId } from "../src/types";
 import { brandWith, registerSharedPglite } from "./helpers";
 
@@ -33,18 +32,13 @@ const PULL_REQUEST = {
 
 describe("queueMovedHead", () => {
   const shared = registerSharedPglite();
-  let harness: PgliteHarness;
-
-  beforeEach(() => {
-    harness = shared.harness;
-  });
 
   async function pushHead(
     headSha: string,
     options: Partial<TriggerGenerationInput> = {},
   ): Promise<PullRequestRow> {
     const outcome = await createIngestRoutines(
-      harness.handle,
+      shared.handle,
       CTX,
     ).triggerGeneration({
       pullRequest: { ...PULL_REQUEST, githubUpdatedAt: new Date() },
@@ -60,7 +54,7 @@ describe("queueMovedHead", () => {
     ctx = CTX,
   ): Promise<boolean> {
     const outcome = await createIngestRoutines(
-      harness.handle,
+      shared.handle,
       ctx,
     ).queueMovedHead({
       pullRequestId: pr.id,
@@ -76,20 +70,20 @@ describe("queueMovedHead", () => {
   }
 
   async function requestLeftHead(): Promise<void> {
-    await harness.raw(
+    await shared.harness.raw(
       "update generation set generate_requested_at = now() where head_sha = $1",
       [LEFT_HEAD],
     );
   }
 
   async function readHeads(): Promise<Record<string, unknown>[]> {
-    return harness.raw(
+    return shared.harness.raw(
       "select head_sha, status, generate_requested_at is not null as requested from generation order by head_sha",
     );
   }
 
   async function readJobHeads(): Promise<unknown[]> {
-    const jobs = await harness.raw(
+    const jobs = await shared.harness.raw(
       "select payload->>'head_sha' as head from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
     );
     return jobs.map((job) => job["head"]);
@@ -124,34 +118,23 @@ describe("queueMovedHead", () => {
   it("still waits for a push burst when it carries a request", async () => {
     const pr = await pushHead(LEFT_HEAD);
     await requestLeftHead();
-    await harness.raw("truncate graphile_worker.jobs");
+    await shared.harness.raw("truncate graphile_worker.jobs");
 
     await queueFoundHead(pr);
 
-    const jobs = await harness.raw(
+    const jobs = await shared.harness.raw(
       "select run_at > created_at as waits from graphile_worker.jobs where task_identifier = 'generate'",
     );
     expect(jobs).toEqual([{ waits: true }]);
   });
 
-  it("leaves behind a request a run already acted on", async () => {
+  it.each([
+    ["a run already acted on", "claims = 1"],
+    ["of a finished brief", "status = 'succeeded'"],
+  ])("leaves behind a request %s", async (_case, usedUp) => {
     const pr = await pushHead(LEFT_HEAD);
     await requestLeftHead();
-    await harness.raw("update generation set claims = 1");
-
-    await queueFoundHead(pr);
-
-    expect(await readHeads()).toContainEqual({
-      head_sha: FOUND_HEAD,
-      status: GenerationStatuses.PENDING,
-      requested: false,
-    });
-  });
-
-  it("leaves behind the request of a finished brief", async () => {
-    const pr = await pushHead(LEFT_HEAD);
-    await requestLeftHead();
-    await harness.raw("update generation set status = 'succeeded'");
+    await shared.harness.raw(`update generation set ${usedUp}`);
 
     await queueFoundHead(pr);
 
@@ -164,12 +147,12 @@ describe("queueMovedHead", () => {
 
   it("waits the draft window once a brief succeeded", async () => {
     const pr = await pushHead(LEFT_HEAD);
-    await harness.raw("update generation set status = 'succeeded'");
-    await harness.raw("truncate graphile_worker.jobs");
+    await shared.harness.raw("update generation set status = 'succeeded'");
+    await shared.harness.raw("truncate graphile_worker.jobs");
 
     await queueFoundHead(pr, { regenerationDebounceSeconds: 600 });
 
-    const [job] = await harness.raw(
+    const [job] = await shared.harness.raw(
       "select extract(epoch from (run_at - now()))::float8 as delay from graphile_worker.jobs where task_identifier = 'generate'",
     );
     expect(Number(job?.["delay"])).toBeGreaterThan(500);
@@ -212,7 +195,7 @@ describe("queueMovedHead", () => {
 
   it("queues nothing for a pull request closed meanwhile", async () => {
     const pr = await pushHead(LEFT_HEAD);
-    await createTenantRepository(harness.handle, CTX).pullRequests.upsert({
+    await createTenantRepository(shared.handle, CTX).pullRequests.upsert({
       repoId: pr.repoId,
       prNumber: pr.prNumber,
       state: PrStates.CLOSED,

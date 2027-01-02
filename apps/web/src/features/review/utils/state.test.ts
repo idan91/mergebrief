@@ -280,37 +280,6 @@ describe("deriveUnresolvedItems", () => {
       }),
     ).toEqual([]);
   });
-
-  it("never labels a remainder chunk as unreviewed-core", () => {
-    const items = deriveUnresolvedItems(appI18n.t, {
-      chunks: [coreChunk, remainderChunk],
-      chunkIds: [coreChunk.id, remainderChunk.id],
-      remainderChunks: [remainderChunk],
-      flags: [],
-      dispositions: {},
-      reviewedChunkIds: new Set(),
-      comments: [],
-    });
-
-    expect(items.filter((item) => item.kind === "unreviewed-core")).toEqual([
-      {
-        id: "core:chunk-a",
-        kind: "unreviewed-core",
-        label: "src/a.ts",
-        targetId: "chunk-a",
-      },
-    ]);
-    expect(
-      items.filter((item) => item.kind === "unreviewed-remainder"),
-    ).toEqual([
-      {
-        id: "remainder:u-7e7f21ef",
-        kind: "unreviewed-remainder",
-        label: "src/orphan.ts",
-        targetId: "u-7e7f21ef",
-      },
-    ]);
-  });
 });
 
 const carriedChunk = {

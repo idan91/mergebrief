@@ -20,7 +20,6 @@ export interface ModalHeaderProps {
   headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
-/** A dialog's one header: its title, an optional detail and the close control. */
 export function ModalHeader({
   id,
   title,

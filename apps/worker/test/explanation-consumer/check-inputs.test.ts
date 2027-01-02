@@ -7,7 +7,7 @@ import { connection } from "../explanation-run/helpers";
 
 const count = { maxInputTokens: 100, maxOutputTokens: 10, timeoutMs: 1_000 };
 const gate = createRateLimitGate(captureLogger().logger);
-const gated = { gate, label: "count" };
+const gated = { gate, label: "count", reportError: vi.fn() };
 const packets = ["first", "second", "third", "fourth"];
 
 async function answerCount(): Promise<Response> {
@@ -65,6 +65,22 @@ it("stops before sending another part for counting when access ends", async () =
   );
   expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("reports the error that kept a request from being counted", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(answerCount);
+  const error = new Error("connection terminated");
+  const canCount = () => Promise.reject(error);
+  const reportError = vi.fn();
+  const limits = { ...gated, atOnce: 1, maxMs: 5_000, canCount, reportError };
+  const checked = await checkInputs(
+    packets,
+    count,
+    { connection, fetch },
+    limits,
+  );
+  expect(checked).toBe(ExplanationInputChecks.UNCOUNTED);
+  expect(reportError.mock.calls).toEqual([[error]]);
 });
 
 it("aborts an in-flight count when a parallel count loses access", async () => {

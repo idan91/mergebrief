@@ -97,6 +97,7 @@ function findVisibleRail(railKey: string): HTMLElement | null {
   return null;
 }
 
+/** The element the scroll goes to, once it is mounted. */
 function findScrollElementOrNull(target: ScrollTarget): HTMLElement | null {
   if (target.kind === ScrollTargetKinds.GROUP) {
     return document.getElementById(deriveGroupSectionId(target.groupId));
@@ -113,13 +114,6 @@ function findScrollElementOrNull(target: ScrollTarget): HTMLElement | null {
   return document.getElementById(target.chunkId);
 }
 
-/** The element the scroll goes to, once it is mounted. */
-export function findScrollElement(
-  target: ScrollTarget,
-): HTMLElement | undefined {
-  return findScrollElementOrNull(target) ?? undefined;
-}
-
 /**
  * The cached element while it is still mounted and visible, so a watch does
  * not query the DOM every frame; otherwise a fresh lookup.
@@ -133,7 +127,7 @@ export function refindScrollElement(
   if (live) {
     return cached;
   }
-  return findScrollElement(target);
+  return findScrollElementOrNull(target) ?? undefined;
 }
 
 /**

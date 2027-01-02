@@ -19,10 +19,7 @@ import { attachChunkListRows } from "../../../../model/file-rows/cache";
 import { useFileRows } from "../../../../model/file-rows/useFileRows";
 import type { FileLineOwners } from "../../../../model/utils/line-owner";
 import { resolveSpanOwner } from "../../../../model/utils/line-owner";
-import {
-  groupSiblingSpans,
-  type SiblingSpan,
-} from "../../../../model/utils/sibling-spans";
+import { groupSiblingSpans } from "../../../../model/utils/sibling-spans";
 import {
   type GuestRowResolution,
   type GuestRowsInput,
@@ -71,12 +68,10 @@ function collectGuestOwners(
 export interface DiffTableModel {
   readonly isGuest: boolean;
   readonly guestByRow: (GuestRowResolution | undefined)[];
-  readonly spans: SiblingSpan[];
   readonly spanOwnerByRow: Map<number, string>;
   readonly split: boolean;
   readonly resolvedView: DiffView;
   readonly pairs: SplitRow[];
-  readonly spanFrames: SpanFrame[];
   readonly spanStarts: Map<number, SpanFrame>;
   readonly spanEnds: Set<number>;
   readonly spannedRows: ReadonlySet<number>;
@@ -210,12 +205,10 @@ export function useDiffTableModel({
   return {
     isGuest,
     guestByRow,
-    spans,
     spanOwnerByRow,
     split,
     resolvedView,
     pairs,
-    spanFrames,
     spanStarts,
     spanEnds,
     spannedRows,

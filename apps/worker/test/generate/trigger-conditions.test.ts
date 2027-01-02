@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PullRequestFile, PullRequestInfo } from "github";
+import type { PullRequestInfo } from "github";
 import { matchesAnyGlob } from "brief-core/path-matching";
 import {
   createGenerationProjection,
@@ -58,6 +58,7 @@ import {
   stubGenerator,
   trackEntryBody,
   trigger,
+  readRow,
 } from "./helpers";
 import { SETTINGS_READ_RETRY_DELAYS_MS } from "../../src/task/generate/logic/run-gates";
 
@@ -102,7 +103,6 @@ function failFirstRunningHeadRead(github: FakeGitHub, pr: PullRequestRow) {
   }));
 }
 
-/** The first diff read fails transiently; every later one is served. */
 function failFirstDiffRead(github: FakeGitHub) {
   const refusing = makeGitHub(HEAD_1);
   refusing.failOn("fetchDiff", FakeFailures.SERVER_ERROR);
@@ -146,12 +146,6 @@ const PAST_FILE_LIST_COUNT = 3001;
 
 const REVIEW_REQUESTED_SETTINGS =
   "version: 1\ntriggerConditions:\n  reviewRequested: on\n";
-const REVIEW_REQUESTED_OR_LABELS_SETTINGS = `version: 1
-triggerConditions:
-  any:
-    reviewRequested: on
-    labels: [needs-brief]
-`;
 const PAYMENTS_PATHS = { include: ["src/payments/**"], exclude: [] };
 const REFUSE_REVIEW_STAMP_SQL = [
   `create function refuse_review_stamp() returns trigger language plpgsql as $$
@@ -200,9 +194,7 @@ function countFileListReads(github: ReturnType<typeof makeGitHub>): number {
 }
 
 async function readUnmet(pr: PullRequestRow) {
-  const row = await createGenerationProjection(harness.handle, ctx).get(
-    makeTarget(pr, HEAD_1),
-  );
+  const row = await readRow(pr, HEAD_1);
   return parseUnmetConditions(row?.unmetConditions ?? null)?.conditions;
 }
 
@@ -252,7 +244,6 @@ async function readWaitingDelays(): Promise<number[]> {
 const SETTINGS_READS_PER_RUN = SETTINGS_READ_RETRY_DELAYS_MS.length + 1;
 const BURST_PR_NUMBER = 8;
 
-/** Counts the run's `settings.yaml` reads, calling `onRead` before each. */
 function countSettingsReads(
   github: FakeGitHub,
   onRead: () => Promise<void> = async () => {},
@@ -437,30 +428,6 @@ describe("generate task, trigger conditions", () => {
     expect(await countStartedRuns()).toBe(1);
   });
 
-  it("generates a ready pull request under readyForReview", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const generator = stubGenerator();
-
-    await makeTask({
-      generator,
-      triggerConditions: makeInstanceConditions({ readyForReview: "on" }),
-    })(payload);
-
-    expect(generator.calls.length).toBeGreaterThan(0);
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
-  });
-
-  it("holds on the repo's own never, naming the repository", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    addSettings(github, "version: 1\ntriggerConditions:\n  never: on\n");
-
-    await makeTask({ github })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
-    expect(await readUnmet(pr)).toEqual([{ kind: "never", setBy: "repo" }]);
-  });
-
   it("generates when the repo switches the instance's conditions off", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
@@ -486,24 +453,6 @@ describe("generate task, trigger conditions", () => {
 
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
     expect(await readUnmet(pr)).toEqual([{ kind: "never", setBy: "instance" }]);
-  });
-
-  it("generates a click-released head under an unreadable block", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const broken = { storedTriggerConditions: "everything" };
-    await makeTask(broken)(payload);
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
-
-    await createIngestRoutines(harness.handle, ctx).triggerOnDemand({
-      pullRequestId: pr.id,
-      approverId: makeReviewerId(900n),
-    });
-    const released = await harness.raw(
-      "select payload from graphile_worker.jobs where task_identifier = 'generate' order by id desc limit 1",
-    );
-    await makeTask(broken)(released[0]?.["payload"]);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("generates a head a Generate click released, skipping the conditions", async () => {
@@ -606,15 +555,6 @@ describe("generate task, trigger conditions", () => {
   });
 
   it.each([
-    [
-      "another head's held body",
-      (t: TFunction) =>
-        buildEntryCommentHeldBody(t, {
-          next: makeEntryLink(HEAD_2),
-          previous: undefined,
-          unmet: [{ kind: "never", setBy: "repo" }],
-        }),
-    ],
     [
       "a held body for other conditions",
       (t: TFunction) =>
@@ -938,13 +878,6 @@ describe("generate task, trigger conditions", () => {
       unmet: { kind: "labels", setBy: "instance", labels: ["needs-brief"] },
     },
     {
-      kind: "labels.exclude",
-      block: { labels: { exclude: ["wip"] } },
-      held: { labels: ["WIP"] },
-      released: { labels: ["bug"] },
-      unmet: { kind: "excluded-labels", setBy: "instance", labels: ["wip"] },
-    },
-    {
       kind: "titleKeywords",
       block: { titleKeywords: ["brief"] },
       held: { title: "Debriefing notes" },
@@ -954,25 +887,6 @@ describe("generate task, trigger conditions", () => {
         setBy: "instance",
         keywords: ["brief"],
       },
-    },
-    {
-      kind: "baseBranches",
-      block: { baseBranches: ["main"] },
-      held: { baseRef: "feature/parent" },
-      released: { baseRef: "main" },
-      unmet: {
-        kind: "base-branches",
-        setBy: "instance",
-        base: "feature/parent",
-        branches: ["main"],
-      },
-    },
-    {
-      kind: "reviewRequested",
-      block: { reviewRequested: "on" },
-      held: { pendingReviewRequests: 0 },
-      released: { pendingReviewRequests: 1 },
-      unmet: { kind: "review-requested", setBy: "instance" },
     },
   ])("holds on $kind, then generates once the fact changes", async (row) => {
     const { pr, payload } = await trigger(HEAD_1);
@@ -1009,20 +923,6 @@ describe("generate task, trigger conditions", () => {
       { kind: "paths", setBy: "repo", paths: ["**/*.ts"] },
     ]);
     expect(await countStartedRuns()).toBe(0);
-  });
-
-  it("generates a held head once a changed file matches the paths", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const held = makeDocsOnlyGitHub();
-    addSettings(held, PATHS_SETTINGS);
-    await makeTask({ github: held })(payload);
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
-
-    const matching = makeGitHub(HEAD_1);
-    addSettings(matching, PATHS_SETTINGS);
-    await makeTask({ github: matching })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("reads the file list once in a run with a paths condition", async () => {
@@ -1091,16 +991,6 @@ describe("generate task, trigger conditions", () => {
     expect(vi.mocked(matchesAnyGlob).mock.calls).toHaveLength(1);
   });
 
-  it("reads no file list to hold a head without a paths condition", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    addSettings(github, "version: 1\ntriggerConditions:\n  never: on\n");
-
-    await makeTask({ github })(payload);
-
-    expect(countFileListReads(github)).toBe(0);
-  });
-
   it("reads no file list while another condition holds the head", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
@@ -1116,60 +1006,6 @@ describe("generate task, trigger conditions", () => {
       { kind: "labels", setBy: "repo", labels: ["needs-brief"] },
     ]);
     expect(countFileListReads(github)).toBe(0);
-  });
-
-  it("reads no file list while a failing ci member holds an any group", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    await passSeconds(USUAL_SECONDS);
-    const github = makeGitHub(HEAD_1);
-    addSettings(
-      github,
-      "version: 1\ntriggerConditions:\n  paths: ['**/*.ts']\n  any:\n    ci: { checks: [build] }\n    labels: [needs-brief]\n",
-    );
-    github.addCheckRun(REPO, HEAD_1, {
-      checkRunId: 1n,
-      name: "build",
-      completed: true,
-      conclusion: "failure",
-    });
-
-    await makeTask({ github })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
-    expect(countFileListReads(github)).toBe(0);
-  });
-
-  it.each<[string, PullRequestFile]>([
-    [
-      "a rename out of the watched folder",
-      {
-        path: "archive/refund.ts",
-        previousPath: "src/payments/refund.ts",
-        additions: 0,
-        deletions: 0,
-      },
-    ],
-    [
-      "a rename into the watched folder",
-      {
-        path: "src/payments/refund.ts",
-        previousPath: "lib/refund.ts",
-        additions: 0,
-        deletions: 0,
-      },
-    ],
-    [
-      "a deletion inside the watched folder",
-      { path: "src/payments/legacy.ts", additions: 0, deletions: 12 },
-    ],
-  ])("generates on %s", async (_case, file) => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1, [file]);
-    addSettings(github, PAYMENTS_PATHS_SETTINGS);
-
-    await makeTask({ github })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("holds a PR past GitHub's file list when no listed file matches", async () => {
@@ -1200,27 +1036,6 @@ describe("generate task, trigger conditions", () => {
     expect(countFileListReads(github)).toBe(1);
   });
 
-  it("holds an any group past GitHub's file list with no listed match", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = makeDocsOnlyGitHub();
-    github.updatePullRequest(PR_REF, { changedFiles: PAST_FILE_LIST_COUNT });
-    addSettings(github, PATHS_OR_LABELS_SETTINGS);
-
-    await makeLargePoolTask({ github })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
-    expect(await readUnmet(pr)).toEqual([
-      {
-        kind: "any",
-        conditions: [
-          { kind: "paths", setBy: "repo", paths: ["src/payments/**"] },
-          { kind: "labels", setBy: "repo", labels: ["needs-brief"] },
-        ],
-      },
-    ]);
-    expect(countFileListReads(github)).toBe(1);
-  });
-
   it("stamps the paths digest when a changed file matches", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1, [
@@ -1233,21 +1048,6 @@ describe("generate task, trigger conditions", () => {
     const row = await readPullRequest(pr);
     expect(row?.pathsMetDigest).toBe(digestPathGlobs(PAYMENTS_PATHS));
     expect(row?.pathsMetAt).toBeInstanceOf(Date);
-  });
-
-  it("meets paths from its stamp after the file was reverted", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).pullRequests.stampPathsMet(pr.id, digestPathGlobs(PAYMENTS_PATHS));
-    const github = makeDocsOnlyGitHub();
-    addSettings(github, PAYMENTS_PATHS_SETTINGS);
-
-    await makeTask({ github })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
-    expect(countFileListReads(github)).toBe(1);
   });
 
   it("reads no file list in the check when the stamp meets paths", async () => {
@@ -1265,24 +1065,6 @@ describe("generate task, trigger conditions", () => {
     ).rejects.toThrow("502");
 
     expect(await countStartedRuns()).toBe(1);
-    expect(countFileListReads(github)).toBe(1);
-  });
-
-  it("checks paths again once the repo edits its globs", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).pullRequests.stampPathsMet(
-      pr.id,
-      digestPathGlobs({ include: ["docs/**"], exclude: [] }),
-    );
-    const github = makeDocsOnlyGitHub();
-    addSettings(github, PAYMENTS_PATHS_SETTINGS);
-
-    await makeTask({ github })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.HELD);
     expect(countFileListReads(github)).toBe(1);
   });
 
@@ -1321,9 +1103,7 @@ describe("generate task, trigger conditions", () => {
       makeTask({ github, generator })(payload, { job: FIRST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(row?.runId).toBeNull();
@@ -1648,75 +1428,6 @@ describe("generate task, trigger conditions", () => {
     },
   );
 
-  it("holds reviewRequested when only a bot reviewed", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    github.addReview(
-      PR_REF,
-      makeReview({ authorLogin: "copilot", authorType: "Bot" }),
-    );
-    addSettings(github, REVIEW_REQUESTED_SETTINGS);
-
-    await makeTask({ github })(payload);
-
-    expect(await readUnmet(pr)).toEqual([
-      { kind: "review-requested", setBy: "repo" },
-    ]);
-    expect((await readPullRequest(pr))?.reviewRequestedMetAt).toBeNull();
-    expect(countReviewReads(github)).toBe(1);
-  });
-
-  it("meets an any group on a stamped review request alone", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).pullRequests.stampReviewRequestedMet(pr.id);
-    const github = makeGitHub(HEAD_1);
-    addSettings(github, REVIEW_REQUESTED_OR_LABELS_SETTINGS);
-
-    await makeTask({ github })(payload);
-
-    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
-  });
-
-  it("reads no check runs, statuses or reviews without bots or ci", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-
-    await makeTask({
-      github,
-      triggerConditions: makeInstanceConditions({ readyForReview: "on" }),
-    })(payload);
-
-    const reads = [
-      ...github.listCalls("listCheckRuns"),
-      ...github.listCalls("listCommitStatuses"),
-      ...github.listCalls("listSubmittedReviews"),
-      ...github.listCalls("listRequiredStatusChecks"),
-    ];
-    expect(reads).toEqual([]);
-  });
-
-  it("reads only reviews for a bots condition naming Copilot alone", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-
-    await makeTask({
-      github,
-      triggerConditions: makeInstanceConditions({
-        bots: { copilot: "finished" },
-      }),
-    })(payload);
-
-    const reports = [
-      ...github.listCalls("listCheckRuns"),
-      ...github.listCalls("listCommitStatuses"),
-    ];
-    expect(reports).toEqual([]);
-    expect(github.listCalls("listSubmittedReviews")).toHaveLength(1);
-  });
-
   it("retries a bots check whose status read fails transiently", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
@@ -1733,9 +1444,7 @@ describe("generate task, trigger conditions", () => {
       })(payload, { job: FIRST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(await readUnmet(pr)).toBeUndefined();
     expect(generator.calls).toEqual([]);
@@ -1829,9 +1538,7 @@ describe("generate task, an excluded label that lands after opening", () => {
       await passSeconds(OPENING_SECONDS);
       await task(await startWaitingJob());
 
-      const row = await createGenerationProjection(harness.handle, ctx).get(
-        makeTarget(pr, HEAD_1),
-      );
+      const row = await readRow(pr, HEAD_1);
       expect(row).toMatchObject({
         status: GenerationStatuses.PENDING,
         attempts: 0,

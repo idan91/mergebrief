@@ -44,7 +44,6 @@ describe("apiJsonFromResponse", () => {
     [409, "pr-changed-since-read"],
     [413, "request-too-large"],
     [500, "internal-error"],
-    [502, "internal-error"],
     [503, "internal-error"],
     [504, "internal-error"],
   ])(

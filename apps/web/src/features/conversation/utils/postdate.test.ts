@@ -1,5 +1,3 @@
-// Cutoff derivations: strictly-after comparison, absent-cutoff and
-// unparsable-date safety, and the count spanning thread + PR-level comments.
 import { describe, expect, it } from "vitest";
 
 import type { PrConversation } from "../types";

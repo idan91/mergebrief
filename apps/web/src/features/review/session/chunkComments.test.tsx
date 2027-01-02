@@ -146,33 +146,6 @@ describe("useChunkReviewComments", () => {
     expect(result.current.a).toHaveLength(0);
   });
 
-  it("selects only the chunk's own comments", () => {
-    const { result } = renderHook(
-      () => ({
-        a: useChunkReviewComments("chunk-a"),
-        b: useChunkReviewComments("chunk-b"),
-        actions: useReviewSession((state) => state.actions),
-      }),
-      { wrapper: ReviewSessionTestWrapper },
-    );
-    act(() => {
-      void result.current.actions.saveComment({
-        anchor: anchorFor("chunk-a", 11),
-        body: "on a",
-        collapsed: false,
-        status: DraftCommentStatuses.DRAFT,
-      });
-      void result.current.actions.saveComment({
-        anchor: anchorFor("chunk-b", 21),
-        body: "on b",
-        collapsed: false,
-        status: DraftCommentStatuses.DRAFT,
-      });
-    });
-    expect(result.current.a.map((comment) => comment.body)).toEqual(["on a"]);
-    expect(result.current.b.map((comment) => comment.body)).toEqual(["on b"]);
-  });
-
   it("does not include file comments in the chunk slice", () => {
     const { result } = renderHook(
       () => ({

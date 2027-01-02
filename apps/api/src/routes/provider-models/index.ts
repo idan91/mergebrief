@@ -30,6 +30,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import {
   BadRequest,
   Conflict,
@@ -38,22 +39,14 @@ import {
 } from "../../shared-errors/api-error";
 import { RETRY_AFTER_HEADER } from "../../shared-errors/consts";
 import { providerConnectionTypeSchema } from "../connections/schemas";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import { PROVIDER_MODELS_TARGET } from "./consts";
 import { listModels } from "./list-models";
 import { listModelsQuerySchema } from "./schemas";
 import type { ProviderModelsRouteDeps } from "./types";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
 const PROVIDER_PATH = "/:provider";
 const REFRESH_PATH = "/:provider/refresh";
-
-const OPERATOR_POLICY = {
-  browserSessionOnly: true,
-  requiresOperator: true,
-  requiresPushAccess: false,
-  requiresInstallation: false,
-  requiresStoredPullRequest: false,
-} as const;
 
 /** The provider the path names: one the instance can hold a key for. */
 function readProvider(c: Context<AuthzEnv>): ProviderConnectionType {

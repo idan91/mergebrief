@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// Where the band mounts: under the Header on Home, rendered through the real
-// route tree, and under the Brief page's Header, pinned by the source order of
-// the screen that composes it. Only the failing-key band may sit between.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,7 +16,11 @@ import { ViewerStates, type ViewerState } from "../account/types";
 import { buildInboxQueryOptions } from "../inbox/queries";
 import { InboxStates, type InboxState } from "../inbox/types";
 import { buildConnectionsQueryOptions } from "../settings/queries";
-import { makeConnectionEntry } from "../settings/test-utils";
+import {
+  CONNECTIONS_PATH,
+  countConnectionReads,
+  makeConnectionEntry,
+} from "../settings/test-utils";
 import { routeTree } from "../../routeTree.gen";
 import { buildVersionQueryOptions } from "./queries";
 import { VersionStates, type VersionState } from "./types";
@@ -47,7 +48,6 @@ const VERSION: VersionState = {
   },
 };
 
-const CONNECTIONS_PATH = "/api/instance-settings/connections";
 const FAILING_KEY = {
   connections: [makeConnectionEntry("anthropic", "failing")],
 };
@@ -113,13 +113,6 @@ async function runHomeLoader(queryClient: QueryClient) {
   return router;
 }
 
-function countConnectionReads(): number {
-  const urls = fetchMock.mock.calls.map(([input]) =>
-    input instanceof Request ? input.url : input.toString(),
-  );
-  return urls.filter((url) => url.includes(CONNECTIONS_PATH)).length;
-}
-
 async function loadHome(operator = false): Promise<void> {
   const queryClient = seedHome({ operator, connectionsCached: true });
   const router = await runHomeLoader(queryClient);
@@ -165,7 +158,7 @@ describe("version notice mounts", () => {
       buildConnectionsQueryOptions().queryKey,
     );
     expect(cached).toEqual(FAILING_KEY);
-    expect(countConnectionReads()).toBe(1);
+    expect(countConnectionReads(fetchMock)).toBe(1);
   });
 
   it("reads no Connections in the Home loader for another viewer", async () => {
@@ -173,7 +166,7 @@ describe("version notice mounts", () => {
 
     await runHomeLoader(queryClient);
 
-    expect(countConnectionReads()).toBe(0);
+    expect(countConnectionReads(fetchMock)).toBe(0);
   });
 
   it("sits under the Header and the failing-key band on the Brief page", () => {
