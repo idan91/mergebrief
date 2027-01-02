@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Resolution uses refetches rather than optimistic state; a landed reply must never repost.
-import { appI18n } from "../../../../../i18n/I18nProvider";
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -16,16 +15,8 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 
-import {
-  buildBriefViewModel,
-  type Brief,
-  type BriefChunk,
-} from "@web/features/brief/model";
-import {
-  createReviewFlowStore,
-  ReviewSessionProvider,
-  ReviewFlowProvider,
-} from "@web/features/review/session";
+import { ReviewFlowProvider } from "@web/features/review/session";
+import { stubReviewFlowStore } from "@web/features/review/test-utils";
 import type { DigestThreadRow } from "../../../utils/digest";
 import type {
   ConversationThread,
@@ -39,54 +30,12 @@ import type {
 } from "../../../wiring";
 import { ThreadDetail } from ".";
 
-const BRIEF_ID = "db:42:7:base:head";
 const THREAD_ID = 9001;
 
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
 });
-
-function chunk(): BriefChunk {
-  return {
-    id: "c1",
-    changeGroupId: "g1",
-    file: "src/a.ts",
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [{ kind: "add", content: "b", newLine: 10 }],
-  } as BriefChunk;
-}
-
-const providerBrief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunk()],
-  concernView: [],
-};
 
 function threadRow(isResolved = false, withReply = false): DigestThreadRow {
   const comments: ConversationThread["comments"][number][] = [
@@ -194,16 +143,7 @@ function renderDetail(options: RenderOptions = {}) {
   if (resolution !== undefined) {
     composer.resolution = resolution;
   }
-  const flowStore = createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
+  const flowStore = stubReviewFlowStore();
   const announce = vi.fn(flowStore.getState().actions.announce);
   flowStore.setState({
     actions: { ...flowStore.getState().actions, announce },
@@ -211,21 +151,16 @@ function renderDetail(options: RenderOptions = {}) {
   const queryClient = new QueryClient();
   const buildTree = () => (
     <QueryClientProvider client={queryClient}>
-      <ReviewSessionProvider
-        briefId={BRIEF_ID}
-        model={buildBriefViewModel(providerBrief)}
-      >
-        <ReviewFlowProvider store={flowStore}>
-          <ThreadDetail
-            composer={composer}
-            jumpToChunk={vi.fn()}
-            row={threadRow(
-              options.isResolved ?? false,
-              options.withReply ?? false,
-            )}
-          />
-        </ReviewFlowProvider>
-      </ReviewSessionProvider>
+      <ReviewFlowProvider store={flowStore}>
+        <ThreadDetail
+          composer={composer}
+          jumpToChunk={vi.fn()}
+          row={threadRow(
+            options.isResolved ?? false,
+            options.withReply ?? false,
+          )}
+        />
+      </ReviewFlowProvider>
     </QueryClientProvider>
   );
   const view = render(buildTree());

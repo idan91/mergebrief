@@ -18,11 +18,9 @@ import {
 import modalStyles from "@web/components/Modal/Modal.module.scss";
 import rowStyles from "@web/components/Modal/UnresolvedRow/UnresolvedRow.module.scss";
 
-import {
-  createReviewFlowStore,
-  type ReviewFlowStore,
-} from "../../session/flow/store";
+import type { ReviewFlowStore } from "../../session/flow/store";
 import { ReviewFlowProvider } from "../../session/flow/provider";
+import { stubReviewFlowStore } from "../../test-utils";
 import type { Receipt } from "../../utils/receipt";
 import { SubmitModal, type SubmitModalProps } from ".";
 
@@ -44,19 +42,6 @@ function receipt(): Receipt {
   };
 }
 
-function flowStore(): ReviewFlowStore {
-  return createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
-}
-
 function baseProps(submit: () => void): SubmitModalProps {
   return {
     receipt: receipt(),
@@ -72,7 +57,7 @@ function baseProps(submit: () => void): SubmitModalProps {
 
 function renderModal(
   overrides: Partial<SubmitModalProps> = {},
-  store: ReviewFlowStore = flowStore(),
+  store: ReviewFlowStore = stubReviewFlowStore(),
 ) {
   const submit = vi.fn();
   const props = { ...baseProps(submit), ...overrides };

@@ -11,6 +11,7 @@ import {
   shouldRelandInPlace,
   type ThreadComposerInput,
 } from "./utils";
+import { buildConversation } from "../../test-utils";
 import type {
   ConversationReview,
   ConversationThread,
@@ -73,21 +74,6 @@ function prComment(commentId: number): PrLevelCommentView {
     body: "general",
     createdAt: "2026-08-01T00:00:00Z",
     url: `https://github.com/o/r/pull/1#issuecomment-${commentId}`,
-  };
-}
-
-function buildConversation(
-  parts: Partial<
-    Pick<PrConversation, "threads" | "reviews" | "prComments">
-  > = {},
-): PrConversation {
-  return {
-    threads: parts.threads ?? [],
-    reviews: parts.reviews ?? [],
-    prComments: parts.prComments ?? [],
-    hasMoreThreads: false,
-    hasMoreReviews: false,
-    hasMorePrComments: false,
   };
 }
 
