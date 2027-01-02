@@ -53,10 +53,8 @@ function listLatestOutcomes(
   name: string,
 ): CheckOutcome[] {
   const outcomes: CheckOutcome[] = [];
-  const run = findLatestRun(
-    reports.checkRuns,
-    (listed) => listed.name === name,
-  );
+  const runs = reports.checkRuns.filter((listed) => listed.name === name);
+  const run = findLatestRun(runs);
   if (run !== undefined) {
     outcomes.push(readRunOutcome(run));
   }
@@ -85,8 +83,10 @@ function findPinnedRun(
   if (check.appId === undefined) {
     return undefined;
   }
-  const appRuns = reports.checkRuns.filter((run) => run.appId === check.appId);
-  return findLatestRun(appRuns, (listed) => listed.name === check.context);
+  const appRuns = reports.checkRuns.filter(
+    (run) => run.appId === check.appId && run.name === check.context,
+  );
+  return findLatestRun(appRuns);
 }
 
 /**
