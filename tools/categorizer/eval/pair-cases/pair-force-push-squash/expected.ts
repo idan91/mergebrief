@@ -1,7 +1,3 @@
-// Revision-pair case, an AUTHORED fixture: a scratch git repo with a
-// placeholder PR locator, captured through capturePair over a local-git
-// span source, so pair.json records the span the production read built,
-// beside a hand-written base Brief with one group per file.
 // Squash: three commits force-pushed as one with the same tree. The span
 // is unchanged, so every group carries with no model call and the
 // narrative and delta write their no-change records.

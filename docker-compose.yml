@@ -27,7 +27,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mergebrief}
       POSTGRES_DB: ${POSTGRES_DB:-mergebrief}
     ports:
-      # Loopback-only: dev credentials must not be reachable from the LAN.
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data

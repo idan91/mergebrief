@@ -91,17 +91,14 @@ describe("runPairCase", () => {
     if (pair === undefined) {
       throw new Error("no pair");
     }
-    // The base run was fresh; the revised run was anchored.
     expect(generator.requests[0]?.system).not.toContain(
       "Anchored regeneration",
     );
     expect(generator.requests[1]?.system).toContain("Anchored regeneration");
     expect(generator.requests[1]?.user).toContain("<anchor_brief");
-    // The stitch carried the frozen group verbatim under its previous id.
     const carried = pair.revised.changeGroups.find((g) => g.id === "g1");
     expect(carried?.title).toBe("alpha");
     expect(pair.revised.anchoring?.carried).toEqual(["g1"]);
-    // The revised brief is stamped anchored like production.
     expect(pair.revised.anchor).toEqual({ state: "anchored" });
   });
 
@@ -167,7 +164,6 @@ describe("runPairCase fresh mode as the vacuous-pass probe", () => {
     expect(generator.requests[1]?.system).not.toContain(
       "Anchored regeneration",
     );
-    // Raw model output survives: temp ids intact, no stamp, no anchoring.
     expect(pair.revised.changeGroups.map((g) => g.id)).toEqual([
       "tmpA",
       "tmpB",
@@ -242,8 +238,7 @@ describe("evaluatePairCase", () => {
       ]),
       makeBriefOutput([
         { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        // genOutput derives summary from the title, so an over-cap title
-        // produces an over-cap summary (and an over-cap title violation).
+        // makeBriefOutput derives the summary from the title.
         { id: "tmpB", title: "x".repeat(260), file: "b.ts" },
       ]),
     ]);
@@ -442,11 +437,6 @@ describe("scorePairRuns", () => {
     expect(scored.notes[0]).toContain("boom");
   });
 });
-
-// ---------------------------------------------------------------------------
-// The shared property builders must be shown to FAIL against broken pairs:
-// mechanical vacuous-pass evidence before any live baseline lands.
-// ---------------------------------------------------------------------------
 
 import {
   anchoredStamp,

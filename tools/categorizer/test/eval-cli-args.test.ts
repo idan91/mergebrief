@@ -47,7 +47,6 @@ describe("parseEvalArgs", () => {
     }
     expect(parsed.value.noBaseline).toBe(true);
     expect(parsed.value.rebaseline).toBe(false);
-    // Characterize or write a baseline, never both in one run.
     expect(parseEvalArgs(["--no-baseline", "--rebaseline"]).ok).toBe(false);
   });
 

@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 import { scoreRuns, type EvalProperty } from "../eval/properties";
 import { briefWithGroups } from "./eval-fixtures";
 
-/**
- * Property engine: predicates over parsed Briefs, scored across runs.
- * A throwing predicate counts as a FAIL with a recorded note (a bad
- * property must be visible, never a crash or a silent pass).
- */
-
 const atLeastTwoGroups: EvalProperty = {
   id: "at-least-two-groups",
   description: ">=2 change groups",

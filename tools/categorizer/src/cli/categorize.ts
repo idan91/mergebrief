@@ -95,7 +95,6 @@ export interface Range {
   head: string;
 }
 
-/** Short, stable label for log lines: `owner/repo#number`, or the URL if unparseable. */
 function prTag(url: string): string {
   try {
     const { owner, repo, number } = parsePrUrl(url);
@@ -397,7 +396,6 @@ export async function generateAndWrite(
   const fileDiffs = splitDiffByFile(pr.diff);
   await writeFile(diffsFile, `${JSON.stringify(fileDiffs, null, 2)}\n`);
 
-  // Review comments sidecar (display data, +outdated).
   const commentsFile = join(outDir, commentsName(brief));
   await writeFile(commentsFile, `${JSON.stringify(comments, null, 2)}\n`);
 
@@ -645,7 +643,6 @@ async function generateAndWriteRevisionNarrative(args: {
   }
 }
 
-/** CLI wrapper: generate one brief into `outDir`, tagged log lines. */
 async function runOne(
   outDir: string,
   url: string,
@@ -843,9 +840,7 @@ async function main(): Promise<void> {
   }
 }
 
-// Only run the CLI when this file is the process entry point, `generateAndWrite`
-// (and the entry re-exports in ../index.ts) must be importable by other front doors
-// (e.g. the web app's server fn) without triggering argv parsing / process.exit.
+// Tests import this module, so main runs only when this file is the entry point.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((err: unknown) => {
     console.error(err instanceof Error ? err.message : String(err));

@@ -5,7 +5,6 @@ export const ALERT_TITLE_RULE_NAME = "docs-site-alert-titles";
 /** The token VitePress's GitHub-alert plugin opens an alert with. */
 const ALERT_OPEN_TOKEN = "github_alert_open";
 
-/** The title each GitHub alert takes on the site, as GitHub itself shows it. */
 export interface AlertLabels {
   note: string;
   tip: string;

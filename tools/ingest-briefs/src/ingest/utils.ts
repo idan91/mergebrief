@@ -2,13 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PullRequestRow } from "persistence";
 
-/** The map key a PR is held under while the directory is being mapped. */
 export function buildPrKey(slug: string, prNumber: number): string {
   return `${slug}#${String(prNumber)}`;
 }
 
-/** A malformed artifact stops the run: a partial ingest of a corrupt
- * directory would be harder to notice than a loud stop. */
 export function throwFileError(name: string, detail: string): never {
   throw new Error(`${name}: ${detail}`);
 }
@@ -65,7 +62,6 @@ export function parseHeadIndex(
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
-/** The row a stem names, or why it names none. */
 export type StemRowLookup =
   | { ok: true; row: PullRequestRow }
   | { ok: false; reason: string };

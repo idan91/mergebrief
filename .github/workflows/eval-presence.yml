@@ -1,21 +1,14 @@
 name: Eval presence
 
-# Mechanical enforcement of the eval-harness convention (root CLAUDE.md,
-# Changing the generation surface without running
+# Changing the generation surface (root CLAUDE.md) without running
 # `pnpm -C tools/categorizer eval` is how output quality regresses silently,
-# but the harness costs live API spend — so this job NEVER runs the eval. It
+# but the harness costs live API spend, so this job NEVER runs the eval. It
 # only checks that the PR body says what was run, or says why nothing was.
-#
-# Trigger paths are the generation surface named in root CLAUDE.md:
-# the prompt, the output schema, validators/salvage, the anchored plan and
-# stitch, repo-config injection, and output-affecting adapter defaults.
 on:
   pull_request:
     # `edited` matters: adding the eval report to the body is exactly how an
     # author fixes a red run, and without it the check would never re-run.
-    # (Re-running the job from the Actions tab replays the stored payload,
-    # so it would re-read the OLD body — a new event is the only way.) The
-    # `paths` filter below stays satisfied on an `edited` event because a
+    # The `paths` filter below stays satisfied on an `edited` event because a
     # `pull_request` path filter is evaluated against the whole base..head
     # diff, not against the commits of the triggering push.
     types: [opened, synchronize, reopened, edited]
@@ -56,11 +49,6 @@ jobs:
           body="$RUNNER_TEMP/pr-body.md"
           jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$body"
 
-          # Accepted markers, in the order an author is likely to reach for:
-          #   1. a heading that starts with "Eval" — `### Eval`,
-          #      `## Eval report`, `### Eval harness`
-          #   2. a line opening `Eval-harness gate:` — the skip form, e.g.
-          #      `Eval-harness gate: skipped — comment-only change`
           heading='^[[:space:]]*#{1,6}[[:space:]]*Eval'
           gate_line='^[[:space:]]*Eval-harness gate:'
 

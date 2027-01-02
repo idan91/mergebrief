@@ -83,13 +83,9 @@ export function planPackageStamp(
 
 /**
  * The published manifest text, nothing written: `private` and
- * `dependencies` dropped from a stamped manifest. The bundle inlines every
- * runtime dependency, and the repo keeps them under `dependencies` so
- * `pnpm audit --prod` still sees them; the shipped manifest must carry
- * none, or a publisher would rewrite the `workspace:` range to a public
- * package of the same name. Runs after the build: pnpm reinstalls before
- * a script whose manifest no longer matches the lockfile, which would
- * prune the bundle's inputs.
+ * `dependencies` dropped from a stamped manifest. Runs after the build:
+ * pnpm reinstalls before a script whose manifest no longer matches the
+ * lockfile, which would prune the bundle's inputs.
  */
 export function planManifestPrune(path: string): Result<string, StampError> {
   const manifest = readManifest(path);
@@ -129,7 +125,6 @@ export function planComposeStamp(
 }
 
 /**
- * The CLI manifest and both compose files under `root`, in that order.
  * Every file is planned before the first write, so a refusal leaves the
  * tree untouched and the sentinel check still passes on the retry.
  */
@@ -166,7 +161,6 @@ export function stampTree(
   return { ok: true, value: [CLI_PACKAGE_PATH, ...COMPOSE_PATHS] };
 }
 
-/** Drops the publish-only keys from the CLI manifest under `root`. */
 export function pruneTree(root: string): Result<string, StampError> {
   const manifestPath = join(root, CLI_PACKAGE_PATH);
   const pruned = planManifestPrune(manifestPath);

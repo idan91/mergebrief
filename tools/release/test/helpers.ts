@@ -42,7 +42,6 @@ export function makeNotesFile(frontMatter: FrontMatter, body: string): string {
   return `---\n${lines.join("\n")}\n---\n\n${body}`;
 }
 
-/** A notes dir under a temp root; returns the dir path. */
 export function makeNotesDir(files: Readonly<Record<string, string>>): string {
   const root = makeTempRoot();
   const dir = join(root, "docs", "releases");

@@ -1,5 +1,3 @@
-// Severity, not presence: a rule named in the config but turned off is not
-// configured, and removing its suppressions is a policy retirement.
 import { describe, expect, it } from "vitest";
 import { listConfiguredRules } from "../src/logic/lint-config";
 

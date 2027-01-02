@@ -32,7 +32,7 @@ export function createSearchRender(labels: SidebarLabels): SearchRender {
   };
 }
 
-/** Puts the trail before the page's H1 text. A page with no H1, a release note, gets one from the trail and `untitledName`. */
+/** Release notes carry no H1, so they get one from the trail and `untitledName`. */
 export function prefixPageTrail(
   html: string,
   trail: readonly string[],

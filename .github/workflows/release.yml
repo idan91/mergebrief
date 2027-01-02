@@ -1,17 +1,9 @@
 name: Release
 
-# One git tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) publishes a release with nothing
-# committed. `verify` refuses a tag without its notes file; `cli` stamps the
-# version and packs the tarball; `npm` publishes it through trusted
-# publishing, an rc under the `next` dist-tag; `image` pushes
-# `ghcr.io/idan91/mergebrief:X.Y.Z` for linux/amd64 and linux/arm64; and
-# `release` drafts the GitHub Release, uploads the stamped compose files
-# and version.json, then publishes it. `latest` on npm, on ghcr and on the
-# Releases page moves only when the tag is the highest stable version. A
-# run that does not publish (a dispatch, or a tag on any repository but the
-# publishing one) rehearses the same path with `--dry-run`, a `dry-run`
-# image built as `dev` that stays on the runner, and the assets as a
-# workflow artifact.
+# A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) publishes a release with nothing
+# committed. A run that does not publish (a dispatch, or a tag on any
+# repository but the publishing one) rehearses the same path: dry runs, and
+# the assets as a workflow artifact.
 on:
   push:
     tags:
@@ -165,8 +157,6 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-          # A publishing workflow restores no cache: a poisoned entry would
-          # ship in the release.
           package-manager-cache: false
 
       # The whole workspace: the CLI bundle takes the i18n catalog in.
@@ -411,8 +401,6 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-          # A publishing workflow restores no cache: a poisoned entry would
-          # ship in the release.
           package-manager-cache: false
 
       - name: Install the release tool

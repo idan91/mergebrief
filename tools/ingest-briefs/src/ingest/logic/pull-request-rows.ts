@@ -10,8 +10,6 @@ import type {
 } from "../types";
 import { buildPrKey } from "../utils";
 
-/** The highest-index brief for the same PR as `brief`. */
-/** Names of every brief file on the PR `key` addresses. */
 function listBriefFileNames(
   briefFiles: readonly ParsedBriefFile[],
   key: string,

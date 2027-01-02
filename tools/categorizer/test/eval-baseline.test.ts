@@ -14,11 +14,6 @@ import {
   saveBaseline,
 } from "../eval/baseline";
 
-/**
- * Baselines are checked-in snapshots keyed by provider:model; comparing across
- * keys is refused, not fudged: a Sonnet baseline says nothing about a GPT run.
- */
-
 const tempDirs: string[] = [];
 function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "eval-baseline-"));
@@ -92,7 +87,6 @@ describe("baseline round-trip", () => {
 });
 
 describe("preflightBaselineKeys", () => {
-  /** Cross-model runs must be refused BEFORE any generation spends money. */
   it("passes when every case's baseline matches the run key", () => {
     const a = tempDir();
     const b = tempDir();

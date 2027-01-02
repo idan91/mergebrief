@@ -62,7 +62,6 @@ export function parseArgv(
   return { ok: true, value: { positionals, flags } };
 }
 
-/** The value of a valued flag; absent flags read as `undefined`. */
 export function readValuedFlag(
   parsed: ParsedArgv,
   flag: string,

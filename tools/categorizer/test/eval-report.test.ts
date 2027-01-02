@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildReport, type CaseOutcome } from "../eval/report";
 
-/**
- * Report = the measurement artifact: terminal text, report JSON, and a
- * paste-ready markdown block. Quiet when clean; the regression count is the
- * only automation input (exit code).
- */
-
 function outcome(overrides: Partial<CaseOutcome> = {}): CaseOutcome {
   return {
     caseId: "button-under-split",
@@ -91,8 +85,6 @@ describe("buildReport", () => {
     expect(report.regressions).toBe(0);
     const p2 = report.json.cases[0]?.properties.find((p) => p.id === "p2");
     expect(p2?.verdict).toBe("no-baseline");
-    // A partially-baselined case must be visible in the terminal: an
-    // unbaselined property could otherwise fail forever without a line.
     expect(report.terminal).toContain("no baseline entry");
     expect(report.terminal).toContain("p2");
     expect(report.terminal).not.toContain("no change vs baseline");
@@ -160,8 +152,6 @@ describe("buildReport", () => {
       usage: null,
       costUsd: null,
     });
-    // Never asserts "subscription" as fact: the harness cannot verify which
-    // account the CLI authenticated with.
     expect(subscription.terminal).toContain("CLI's authenticated account");
     expect(subscription.terminal).not.toContain("subscription");
     expect(subscription.terminal).not.toContain("$0");

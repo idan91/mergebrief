@@ -4,8 +4,7 @@ import { execFileAsync, MAX_BUFFER } from "brief-core/gh-exec";
 import type { ReviewComment } from "brief-core/types";
 import { repoSlug } from "./fetch";
 
-/** Cap on comments fed to generation (prompt-cost bound). Every PrSource
- * implementation must apply it (the octokit source slices with it too). */
+/** Bounds prompt cost: every PrSource implementation must apply it. */
 export const MAX_COMMENTS = 100;
 export const MAX_COMMENT_CHARS = 2_000;
 

@@ -6,9 +6,9 @@ allowBuilds:
   "@parcel/watcher": true
   esbuild: true
 
-# Transitive pins for advisories that ARE fixable (unlike the accepted list
-# below): scoped to the affected major so unrelated majors keep their own
-# resolution. Drop an entry once the owning dependency's own range covers it.
+# Transitive pins for advisories that ARE fixable: scoped to the affected major
+# so unrelated majors keep their own resolution. Drop an entry once the owning
+# dependency's own range covers it.
 overrides:
   # js-yaml !!omap quadratic CPU (fixed in 4.3.1), the unbounded merge-key CPU
   # advisory (fixed in 4.3.2) and memory exhaustion through aliases repeated in
