@@ -5,7 +5,7 @@ import { z } from "zod/v4";
 import type { ApiClient } from "../client";
 import { CliError, ExitCodes } from "../exit";
 import type { BriefSpan } from "../types";
-import { buildSkewError } from "../utils";
+import { parseResponseBody } from "../utils";
 import { buildRequestPath } from "./request-path";
 
 const briefChunkSliceSchema = z.object({
@@ -43,20 +43,13 @@ export async function readGroupChunks(
       { base: span.base, head: span.head },
     ),
   });
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(brief.bodyText);
-  } catch {
-    throw buildSkewError("brief");
-  }
-  const parsed = briefChunkSliceSchema.safeParse(parsedJson);
-  if (!parsed.success) {
-    throw buildSkewError("brief");
-  }
-
-  const chunks = parsed.data.chunks.filter(
-    (chunk) => chunk.changeGroupId === group,
+  const slice = parseResponseBody(
+    brief.bodyText,
+    briefChunkSliceSchema,
+    "brief",
   );
+
+  const chunks = slice.chunks.filter((chunk) => chunk.changeGroupId === group);
   if (chunks.length === 0) {
     throw new CliError(
       ExitCodes.NOT_FOUND,

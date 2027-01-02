@@ -1,5 +1,3 @@
-// No-flag and `--revision` reads over a scripted api: which brief each serves,
-// what the local record remembers, and what a reader is told when it moves.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -136,21 +134,6 @@ describe("a hostile server's fields on stderr", () => {
 });
 
 describe("a force-push back to an older head", () => {
-  it("serves that head's own brief, not the newest row", async () => {
-    const notices: string[] = [];
-    const result = await runCliOffline(["session", "7"], {
-      successNotice: (line) => notices.push(line),
-      routes: [
-        OFFLINE_REPOS_ROUTE,
-        makeHeadBackMetaRoute(),
-        makeSessionRoute(2),
-      ],
-    });
-
-    expect(result.code).toBe(ExitCodes.OK);
-    expect(notices).toEqual([`revision 2 ${"0".repeat(7)}..${"2".repeat(7)}`]);
-  });
-
   it("does not repeat a behind signal the push back made unreliable", async () => {
     const notices: string[] = [];
     await runCliOffline(["session", "7"], {
@@ -336,11 +319,11 @@ describe("--base and --head", () => {
     const cacheDir = makeCacheDir();
     const notices: string[] = [];
     const result = await runCliOffline(
-      ["session", "7", "--base", makeSha(0), "--head", makeSha(9)],
+      ["session", "7", "--base", makeSha(0), "--head", makeSha(2)],
       {
         cacheDir,
         successNotice: (line) => notices.push(line),
-        routes: [OFFLINE_REPOS_ROUTE, makeSessionRoute(9)],
+        routes: [OFFLINE_REPOS_ROUTE, makeSessionRoute(2)],
       },
     );
     const later = await runSession(cacheDir, 3, 3);

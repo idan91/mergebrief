@@ -9,6 +9,12 @@ Server-side shape changes live in
 [`docs/api-changelog.md`](../../docs/api-changelog.md), keyed to the server
 version (`auth status` → `server.version`).
 
+## dev (2027-01-02)
+
+- **Removed** `--agents`, deprecated since 0.1.0. It only printed where the
+  agent guide moved, and is now an unknown option (exit 2). Install the guide
+  with `npx skills add idan91/mergebrief --skill mergebrief`.
+
 ## 0.1.0 (unreleased)
 
 - `explanation` reads shared answers, history, evidence, estimates and attempt

@@ -2,7 +2,7 @@
 // run it against the REAL api Hono app and assert the contract surface:
 // exit 0 ⇒ stdout is documented JSON; exit ≠ 0 ⇒ empty stdout, ONE stderr line.
 import { formatDisplayText } from "brief-core/hidden-chars";
-import { Command } from "commander";
+import { Command, CommanderError } from "commander";
 import type { Mutable } from "types";
 import { CliError, ExitCodes } from "./exit";
 import {
@@ -50,9 +50,7 @@ import {
 } from "./commands/write";
 import { resolveCliVersion } from "./commands/target";
 import type { CliDeps, CommandContext, GlobalOptions } from "./types";
-import { isRecord } from "./utils";
 
-/** Build the commander program over injected deps. */
 export function buildProgram(deps: CliDeps): Command {
   const program = new Command("mergebrief");
   program
@@ -61,7 +59,6 @@ export function buildProgram(deps: CliDeps): Command {
     )
     .version(resolveCliVersion(deps))
     .option("--json", "machine output: the documented JSON contract", false)
-    .option("--agents", "deprecated: prints where the agent guide moved", false)
     .option(
       "--profile <name>",
       "config profile (default: owners match, then the default profile)",
@@ -138,16 +135,6 @@ function readGlobalOptions(program: Command): GlobalOptions {
   return globalOptions;
 }
 
-const COMMANDER_CODE_PREFIX = "commander.";
-const AGENTS_MOVED = `The packaged agent guide moved: it now ships as the \`mergebrief\`
-agent skill, alongside the CLI in its repository (skills/mergebrief).
-Install it into your agent with skills.sh:
-
-    npx skills add idan91/mergebrief --skill mergebrief -a <your-agent>
-
-With the skill installed, your agent needs nothing from this flag.
-`;
-
 /** After a successful command: one stderr line when the CLI and the server differ by a major. */
 function warnOnMajorGap(deps: CliDeps): void {
   if (deps.env[NO_VERSION_WARNING_ENV] !== undefined) {
@@ -180,17 +167,6 @@ function emitErrorLine(deps: CliDeps, message: string): void {
   deps.stderr(formatDisplayText(line));
 }
 
-/** Commander's own exits only: a Node system error also carries a string `code`. */
-function readCommanderExitCode(error: unknown): string | undefined {
-  if (!isRecord(error)) {
-    return undefined;
-  }
-  const code = error["code"];
-  const isCommanderExit =
-    typeof code === "string" && code.startsWith(COMMANDER_CODE_PREFIX);
-  return isCommanderExit ? code : undefined;
-}
-
 /**
  * Run the CLI: parse + execute + map every failure to the stream/exit
  * invariant. Returns the process exit code; never throws.
@@ -199,10 +175,6 @@ export async function runCli(
   argv: readonly string[],
   deps: CliDeps,
 ): Promise<number> {
-  if (argv.includes("--agents")) {
-    deps.stdout(AGENTS_MOVED);
-    return ExitCodes.OK;
-  }
   try {
     await buildProgram(deps).parseAsync([...argv], { from: "user" });
     warnOnMajorGap(deps);
@@ -212,18 +184,9 @@ export async function runCli(
       emitErrorLine(deps, error.message);
       return error.code;
     }
-    // Commander's own exits (bad flags, --help). Help/version are success.
-    const code = readCommanderExitCode(error);
-    if (code !== undefined) {
-      if (
-        code === "commander.helpDisplayed" ||
-        code === "commander.help" ||
-        code === "commander.version"
-      ) {
-        return ExitCodes.OK;
-      }
-      // Usage errors already printed one line via configureOutput.
-      return ExitCodes.USAGE;
+    // Commander printed its own text: help and version exit 0, a usage error does not.
+    if (error instanceof CommanderError) {
+      return error.exitCode === 0 ? ExitCodes.OK : ExitCodes.USAGE;
     }
     const message = error instanceof Error ? error.message : "unexpected error";
     emitErrorLine(deps, message);

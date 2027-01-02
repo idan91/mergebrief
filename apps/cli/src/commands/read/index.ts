@@ -4,6 +4,7 @@ import type { Command } from "commander";
 import { CliError, ExitCodes } from "../../exit";
 import type { CommandContext } from "../../types";
 import { addSpanOptions, addRevisionOption } from "../options";
+import { passthroughGet } from "../session-read/run";
 import { parseSpanFlags, runSpanRead } from "../span";
 import type { SpanFlags } from "../span/types";
 import {
@@ -75,13 +76,11 @@ export function registerGroupsCommand(
     .action(async (raw: string) => {
       const prNumber = parsePrNumber(raw);
       const { client, repoId, io } = await resolveRepoTarget(context);
-      const response = await client.request({
-        path: buildRequestPath(ProductQueryIds.READ_SHARED_SPAN, {
-          repoId,
-          prNumber,
-        }),
+      const path = buildRequestPath(ProductQueryIds.READ_SHARED_SPAN, {
+        repoId,
+        prNumber,
       });
-      io.stdout(response.bodyText);
+      await passthroughGet(client, path, io);
     });
 
   const groups = program

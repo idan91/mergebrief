@@ -18,6 +18,7 @@ export {
   parseAttachmentFileName,
   parseAttachmentSource,
   readAssetPathId,
+  sniffImageMediaType,
   VIDEO_ASSETS_MISSING_PARAM,
   type AssetAttachmentSource,
   type AttachmentAssetId,
@@ -244,6 +245,7 @@ export {
 } from "./operations/types";
 export type { PullMetaView } from "./pull-meta";
 export type { ListReposResponse, RepoView } from "./repos";
+export { parseRetryAfterSeconds } from "./retry-after";
 export { EXPECTED_VIEWER_HEADER } from "./session";
 export type {
   PreviewReviewBody,

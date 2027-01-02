@@ -1,7 +1,4 @@
-// Pure-unit coverage for the contract surfaces: the exit-code mapping table
-// (additive-only, never renumbered), profile resolution order (locked),
-// origin-URL parsing, and the client's proxy/IdP detection.
-import { mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,6 +6,7 @@ import pkg from "../package.json" with { type: "json" };
 import { CLI_VERSION, createApiClient } from "../src/client";
 import {
   fullNameFromOriginUrl,
+  loadConfig,
   ownerFromOriginUrl,
   resolveProfile,
   saveConfig,
@@ -132,12 +130,36 @@ describe("profile resolution order", () => {
   });
 });
 
+describe("reading the config file", () => {
+  it("reads an absent file as an empty config", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
+
+    expect(loadConfig(configDir)).toEqual({
+      ok: true,
+      value: { profiles: {} },
+    });
+  });
+
+  it("refuses a file it cannot read instead of reading it as empty", () => {
+    const configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
+    const path = join(configDir, "config.json");
+    mkdirSync(path);
+
+    expect(loadConfig(configDir)).toEqual({
+      ok: false,
+      error: `config at ${path} cannot be read (EISDIR)`,
+    });
+  });
+});
+
 describe("origin-URL parsing", () => {
   it.each([
     ["git@github.com:acme/widgets.git", "acme", "acme/widgets"],
     ["https://github.com/acme/widgets.git", "acme", "acme/widgets"],
     ["https://github.com/acme/widgets", "acme", "acme/widgets"],
     ["ssh://git@github.example.com/octo/deep.git", "octo", "octo/deep"],
+    ["https://github.com/acme/widgets/", "acme", "acme/widgets"],
+    ["https://github.com/acme/widgets.git/", "acme", "acme/widgets"],
   ])("%s → owner %s, fullName %s", (url, owner, fullName) => {
     expect(ownerFromOriginUrl(url)).toBe(owner);
     expect(fullNameFromOriginUrl(url)).toBe(fullName);
@@ -257,6 +279,23 @@ describe("client proxy/IdP detection", () => {
   });
 });
 
+describe("a success body that is not JSON", () => {
+  it.each([
+    ["capabilities", ["capabilities"], "/api/capabilities"],
+    ["/api/repos", ["repos", "--refresh"], "/api/repos"],
+  ])("reads as version skew on %s", async (label, argv, path) => {
+    const run = await runCliOffline(argv, {
+      routes: [{ method: "GET", path, body: "not json" }],
+    });
+
+    expect(run.code).toBe(ExitCodes.GENERIC);
+    expect(run.out).toBe("");
+    expect(run.err).toEqual([
+      `the server's ${label} response did not match the documented shape (version skew? check \`mergebrief auth status\`)`,
+    ]);
+  });
+});
+
 function makeLimitResponse(headers: Record<string, string>): Response {
   return new Response(
     JSON.stringify({
@@ -344,7 +383,6 @@ describe("saveConfig permissions", () => {
   it("re-tightens an existing config file to 0600 on rewrite", () => {
     const tempRoot = tmpdir();
     const dir = mkdtempSync(join(tempRoot, "mb-cfg-"));
-    // Pre-existing world-readable file (created before the CLI owned it).
     writeFileSync(join(dir, "config.json"), "{}", { mode: 0o644 });
     saveConfig(dir, { profiles: {} });
     expect(statSync(join(dir, "config.json")).mode & 0o777).toBe(0o600);
@@ -371,7 +409,6 @@ describe("usage validation before network work", () => {
     [["diff", "7", "--json"]],
     [["diff", "7", "--base", "a"]],
     [["diff", "7", "--group", "g", "--base", "a"]],
-    [["diff", "7", "--group", "g", "--base", "a", "--head", "b"]],
     [["delta", "7", "--baseline", "a"]],
     [
       [

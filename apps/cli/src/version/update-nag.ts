@@ -183,9 +183,7 @@ export function startUpdateCheck(deps: UpdateCheckDeps): UpdateCheckHandle {
       return undefined;
     }
     const nag = buildNag(deps.cliVersion, cached.latest, deps.env);
-    if (nag !== undefined) {
-      writeCache(deps.cacheDir, { ...cached, notified: true });
-    }
+    writeCache(deps.cacheDir, { ...cached, notified: true });
     return nag;
   }
 

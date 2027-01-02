@@ -74,7 +74,7 @@ profile default → https://mergebrief.your-org.example
 token: configured · authenticated · server 1.4.0 · cli 1.4.0 · latest 1.4.0
 ```
 
-`authenticated` means the token works. `auth status` exits 0 even when the server is unreachable or the token is dead, so read the line, or `server.reachable` and `server.authenticated` in `auth status --json`. It exits 2 only when it cannot pick a profile: none is stored, `--profile` or `MERGEBRIEF_PROFILE` names one that is not, or `MERGEBRIEF_TOKEN` is set in a clone whose owner routes to a profile other than the default ([profiles](#several-instances-profiles)).
+`authenticated` means the token works. `auth status` exits 0 even when the server is unreachable or the token is dead, so read the line, or `server.reachable` and `server.authenticated` in `auth status --json`. `"reachable":true` with `"authenticated":null` means the instance answered with an error before it checked the token: wait and run it again, and check the server if it repeats. It exits 2 only when it cannot read the config file or pick a profile: none is stored, `--profile` or `MERGEBRIEF_PROFILE` names one that is not, or `MERGEBRIEF_TOKEN` is set in a clone whose owner routes to a profile other than the default ([profiles](#several-instances-profiles)).
 
 If an error says the instance "answered like an identity-provider proxy", your company's sign-in proxy is catching the CLI's requests. See [Behind an identity-aware proxy](#behind-an-identity-aware-proxy).
 
@@ -427,8 +427,6 @@ The agent guide ships as the `mergebrief` skill: the review workflow, what the a
 npx skills add idan91/mergebrief --skill mergebrief -a <your-agent>
 ```
 
-`mergebrief --agents` only prints where the guide moved.
-
 ## Several instances: profiles
 
 Keep one profile per instance. A token is not tied to an organization, so one profile covers every organization you reach on that instance.
@@ -543,7 +541,7 @@ The scope column is the smallest token scope the command needs. Per-command JSON
 ### Output contract
 
 - **Exit 0:** stdout is the documented JSON, the raw diff for `diff`, or empty for a command whose success has no body (`draft update`, `reanchor`, `delete`, `reclassify`, `chunk-read`, `ready`, `generate <number>`, `auth use`, `auth owners`).
-- **Any other exit:** stdout is empty and stderr is exactly one line. For an error the server sent, the line carries its message and HTTP status. One exception: if writing stdout fails for a reason other than the reader closing it, a successful command exits 1 and stdout may hold a partial write.
+- **Any other exit:** stdout is empty and stderr is exactly one line. For an error the server sent, the line carries its message and HTTP status. Two exceptions: a command line that names no command, such as `mergebrief draft`, prints its help on stderr with exit 2, and if writing stdout fails for a reason other than the reader closing it, a successful command exits 1 and stdout may hold a partial write.
 - **Responses pass through as the server sent them,** in the same shape the web app reads. Five shapes are the CLI's own: `delta`, `auth status`, `auth profiles`, `capabilities` and `product-diff`.
 - **Within a major version, fields are only added,** never removed, renamed or retyped, so read them tolerantly. Before the first release a field can still be removed; each removal is listed in [api-changelog.md](../api-changelog.md).
 - **Stderr carries notices on success:** which revision a read served, `diff mode: revision-span` or `diff mode: compare` after a diff, and the version lines.
@@ -557,7 +555,7 @@ Codes are only ever added, never renumbered.
 | --- | --- | --- |
 | 0 | Success, including data that says something is unavailable, such as `delta`'s `"available":false` | Read stdout |
 | 1 | The server could not be reached, answered 5xx or like a login proxy, or something unexpected failed | Read the error line; retry later or fix the URL or proxy |
-| 2 | A usage error caught before any request: bad flags, a lone `--base` or `--head`, a malformed payload, a missing profile | Fix the command |
+| 2 | A usage error caught before any request: bad flags, a lone `--base` or `--head`, a malformed payload, a missing profile, no command named | Fix the command |
 | 3 | The token was refused (401) | Create a new token and log in again |
 | 4 | Not found: the repository, pull request, group, span or revision, or no brief yet | Check the number, or wait for the brief |
 | 5 | The server rejected the request (any other 4xx, including `scope-exceeded` and `human-only`), or the CLI refused a `submit` with no revision flag | Fix the payload or the scope; for `submit`, re-read or pass `--revision` |

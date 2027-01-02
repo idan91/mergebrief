@@ -9,7 +9,7 @@ export interface ServerReleaseFields {
 
 export interface ServerStatus extends ServerReleaseFields {
   readonly reachable: boolean;
-  /** null when unreachable (undetermined). */
+  /** null when undetermined: unreachable, or the server answered with an error. */
   readonly authenticated: boolean | null;
   /** The server's version, null when undetermined. */
   readonly version: string | null;

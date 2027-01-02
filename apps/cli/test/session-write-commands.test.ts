@@ -1,39 +1,13 @@
-// Session-write command tests: the flag-form drafts and chunk-read against
-// the REAL api app, the payload builders as units, the refusals decided
-// before any request over the offline runner, and the -F relay plus the
-// human-only refusals over a scripted api.
-import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  isInstallationId,
-  isRepoId,
-  isReviewerId,
-  createTokenAuth,
-  type AppDatabase,
-  type KeyProvider,
-  type ReviewerId,
-  type TenantContext,
-} from "persistence";
-import { seedGrant, type PgliteHarness } from "persistence/testing";
-import {
-  CommentAnchorKinds,
-  PrStates,
-  ReviewOutcomes,
-  AccessLevels,
-} from "types";
+import { CommentAnchorKinds } from "types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ExitCodes } from "../src/exit";
 import {
   buildCreateDraftPayload,
   buildReanchorPayload,
 } from "../src/commands/session-write/utils";
-import { KEY_REF, startCliApiHarness, type CliApiHarness } from "./harness/api";
-import { BASE_URL, FIXTURE_BODY_VERSION } from "./harness/consts";
-import { STUB_INSTALLATION_ID } from "./harness/github-stub";
+import { ExitCodes } from "../src/exit";
+import { isRecord } from "../src/utils";
+import { startCliApiHarness, type CliApiHarness } from "./harness/api";
+import { BASE_SHA, HEAD_SHA, SPAN_FLAGS } from "./harness/consts";
 import {
   expectRefusedBeforeRequest,
   expectRelayedRequest,
@@ -42,15 +16,12 @@ import {
   OFFLINE_REPOS_ROUTE,
   runCliOffline,
 } from "./harness/offline";
-import { runCli } from "../src/program";
-import type { CliDeps } from "../src/types";
+import {
+  createOnlineCli,
+  seedSessionedPr,
+  type OnlineCli,
+} from "./harness/online";
 
-const INSTALLATION_ID = STUB_INSTALLATION_ID;
-const REVIEWER_ID = 555;
-const REPO_A = 42001;
-const BASE_SHA = "a".repeat(40);
-const HEAD_SHA = "b".repeat(40);
-const SPAN = ["--base", BASE_SHA, "--head", HEAD_SHA];
 const SPAN_QUERY = `base=${BASE_SHA}&head=${HEAD_SHA}`;
 const COMMENTS_PATH = `/api/repos/${OFFLINE_REPO_ID}/pulls/7/session/comments`;
 const CREATE_FLAGS = [
@@ -63,54 +34,6 @@ const CREATE_FLAGS = [
   "--body",
   "tighten this",
 ];
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
-const CTX: TenantContext = {
-  installationId: brand(isInstallationId, INSTALLATION_ID),
-};
-const REVIEWER: ReviewerId = brand(isReviewerId, REVIEWER_ID);
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      date: new Date().toUTCString(),
-    },
-  });
-}
-
-function stubGitHub(world: CliApiHarness): void {
-  world.github.serve((url) => {
-    if (url.includes("/user/installations/") && url.includes("/repositories")) {
-      return jsonResponse({
-        total_count: 1,
-        repositories: [{ id: REPO_A, full_name: "octo/hello" }],
-      });
-    }
-    if (/\/repositories\/\d+$/.test(url)) {
-      return jsonResponse({
-        id: REPO_A,
-        full_name: "octo/hello",
-        private: true,
-      });
-    }
-    return jsonResponse({ message: "unexpected endpoint" }, 404);
-  });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function draftIdOf(out: string): string {
   const parsed: unknown = JSON.parse(out);
@@ -126,134 +49,21 @@ function draftIdOf(out: string): string {
 
 describe("session write commands over the real api app", () => {
   let world: CliApiHarness;
-  let harness: PgliteHarness;
-  let kp: KeyProvider;
-  let appFetch: CliDeps["fetch"];
-  let configDir: string;
-  let cacheDir: string;
+  let cli: OnlineCli;
 
   beforeEach(async () => {
     world = await startCliApiHarness();
-    harness = world.harness;
-    kp = world.keyProvider;
-    appFetch = world.fetch;
-    configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
-    cacheDir = mkdtempSync(join(tmpdir(), "mb-cache-"));
-    stubGitHub(world);
+    cli = createOnlineCli(world);
   });
 
   afterEach(async () => {
     await world.close();
   });
 
-  async function seedToken(): Promise<string> {
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    const grant = await seedGrant(harness.handle, {
-      userId: REVIEWER,
-      accessToken: "ghu_ACCESS",
-      refreshToken: "ghr_REFRESH",
-      keyProvider: kp,
-      keyRef: KEY_REF,
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-    });
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: REVIEWER,
-      name: "ci-token",
-      tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-      grantId: grant.id,
-      expiresAt: null,
-    });
-    return plaintext;
-  }
-
-  /** PR + brief + a materialized session for the reviewer (the PR-1 harness). */
-  async function seedSessionedPr(handle: AppDatabase): Promise<void> {
-    const repo = createTenantRepository(handle, CTX);
-    const pr = await repo.pullRequests.upsert({
-      repoId: brand(isRepoId, REPO_A),
-      prNumber: 7,
-      repoSlug: "octo/hello",
-      title: "PR 7",
-      baseSha: BASE_SHA,
-      state: PrStates.OPEN,
-    });
-    const brief = await createArtifactStore(handle, CTX).briefs.write({
-      pullRequestId: pr.id,
-      baseSha: BASE_SHA,
-      headSha: HEAD_SHA,
-      headIndex: 1,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "claude-fable-5",
-      effort: "high",
-      bodyVersion: FIXTURE_BODY_VERSION,
-      body: JSON.stringify({
-        changeGroups: [],
-        chunks: [{ id: "chunk-1", file: "src/app.ts" }],
-      }),
-      usedGroupIds: [],
-    });
-    const session = await repo.reviewSessions.setOutcome(
-      { briefId: brief.id, reviewerId: REVIEWER },
-      ReviewOutcomes.COMMENT,
-    );
-    if (!session.ok) {
-      throw new Error("session seed failed");
-    }
-  }
-
-  interface Run {
-    readonly code: number;
-    readonly out: string;
-    readonly err: string[];
-  }
-
-  async function run(argv: string[], stdin?: string): Promise<Run> {
-    const out: string[] = [];
-    const err: string[] = [];
-    const token = await seedToken();
-    const code = await runCli(argv, {
-      fetch: appFetch,
-      env: { MERGEBRIEF_TOKEN: token },
-      configDir,
-      cacheDir,
-      stdout: (t) => out.push(t),
-      stderr: (l) => err.push(l),
-      readStdin: async () => {
-        if (stdin === undefined) {
-          throw new Error("stdin not expected");
-        }
-        return stdin;
-      },
-      readFile: (path) => readFileSync(path, "utf8"),
-      gitOriginUrl: () => "git@github.com:octo/hello.git",
-    });
-    return { code, out: out.join(""), err };
-  }
-
-  async function login(): Promise<void> {
-    const token = await seedToken();
-    const code = await runCli(
-      ["auth", "login", "--base-url", BASE_URL, "--json"],
-      {
-        fetch: appFetch,
-        env: {},
-        configDir,
-        cacheDir,
-        stdout: () => undefined,
-        stderr: () => undefined,
-        readStdin: async () => `${token}\n`,
-        gitOriginUrl: () => undefined,
-      },
-    );
-    expect(code).toBe(ExitCodes.OK);
-  }
-
   it("draft create --start-side and bare --file land as the session echoes", async () => {
-    await seedSessionedPr(harness.handle);
-    await login();
-    const crossing = await run([
+    await seedSessionedPr(world);
+    await cli.login();
+    const crossing = await cli.run([
       "draft",
       "create",
       "7",
@@ -267,12 +77,12 @@ describe("session write commands over the real api app", () => {
       "12",
       "--body",
       "spans both sides",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expect(crossing.err).toEqual([]);
     expect(crossing.code).toBe(ExitCodes.OK);
-    const onFile = await run([
+    const onFile = await cli.run([
       "draft",
       "create",
       "7",
@@ -280,13 +90,13 @@ describe("session write commands over the real api app", () => {
       "src/b.ts",
       "--body",
       "on the file",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expect(onFile.err).toEqual([]);
     expect(onFile.code).toBe(ExitCodes.OK);
 
-    const session = await run(["session", "7", ...SPAN, "--json"]);
+    const session = await cli.run(["session", "7", ...SPAN_FLAGS, "--json"]);
     expect(session.out).toContain('"startSide":"old"');
     expect(session.out).toContain('"kind":"file"');
     expect(session.out).toContain('"filePath":"src/b.ts"');
@@ -295,14 +105,14 @@ describe("session write commands over the real api app", () => {
   });
 
   it("draft create with flags answers a draft id; update edits it silently", async () => {
-    await seedSessionedPr(harness.handle);
-    await login();
-    const created = await run([
+    await seedSessionedPr(world);
+    await cli.login();
+    const created = await cli.run([
       "draft",
       "create",
       "7",
       ...CREATE_FLAGS,
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expect(created.err).toEqual([]);
@@ -310,54 +120,65 @@ describe("session write commands over the real api app", () => {
     const draftId = draftIdOf(created.out);
     expect(draftId).toMatch(/^\d+$/);
 
-    const flagged = await run([
+    const flagged = await cli.run([
       "draft",
       "update",
       "7",
       draftId,
       "--body",
       "sharper wording",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expect(flagged.err).toEqual([]);
     expect(flagged.code).toBe(ExitCodes.OK);
     expect(flagged.out).toBe("");
 
-    const filed = await run(
-      ["draft", "update", "7", draftId, "-F", "-", ...SPAN],
-      JSON.stringify({ body: "even sharper" }),
+    const filed = await cli.run(
+      ["draft", "update", "7", draftId, "-F", "-", ...SPAN_FLAGS],
+      { readStdin: async () => JSON.stringify({ body: "even sharper" }) },
     );
     expect(filed.err).toEqual([]);
     expect(filed.code).toBe(ExitCodes.OK);
     expect(filed.out).toBe("");
 
-    const session = await run(["session", "7", ...SPAN, "--json"]);
+    const session = await cli.run(["session", "7", ...SPAN_FLAGS, "--json"]);
     expect(session.out).toContain('"body":"even sharper"');
   });
 
   it("chunk-read marks read by default and --unread flips it", async () => {
-    await seedSessionedPr(harness.handle);
-    await login();
-    const marked = await run(["chunk-read", "7", "chunk-1", ...SPAN, "--json"]);
+    await seedSessionedPr(world, {
+      body: JSON.stringify({
+        changeGroups: [],
+        chunks: [{ id: "chunk-1", file: "src/app.ts" }],
+      }),
+    });
+    await cli.login();
+    const marked = await cli.run([
+      "chunk-read",
+      "7",
+      "chunk-1",
+      ...SPAN_FLAGS,
+      "--json",
+    ]);
     expect(marked.err).toEqual([]);
     expect(marked.code).toBe(ExitCodes.OK);
     expect(marked.out).toBe("");
-    const afterMark = await run(["session", "7", ...SPAN, "--json"]);
+    const afterMark = await cli.run(["session", "7", ...SPAN_FLAGS, "--json"]);
     expect(JSON.parse(afterMark.out).readMarks).toEqual(["chunk-1"]);
 
-    const cleared = await run([
+    const cleared = await cli.run([
       "chunk-read",
       "7",
       "chunk-1",
       "--unread",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expect(cleared.err).toEqual([]);
     expect(cleared.code).toBe(ExitCodes.OK);
     expect(cleared.out).toBe("");
-    const afterClear = await run(["session", "7", ...SPAN, "--json"]);
+    const afterClear = await cli.run(["session", "7", ...SPAN_FLAGS, "--json"]);
     expect(JSON.parse(afterClear.out).readMarks).toEqual([]);
   });
 });
@@ -394,50 +215,27 @@ describe("session write payload builders", () => {
     });
   });
 
-  it("buildCreateDraftPayload rejects --file mixed with a partial span", () => {
-    expect(() =>
-      buildCreateDraftPayload({
-        file: "src/a.ts",
-        start: "10",
-        body: "on the file",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: ExitCodes.USAGE,
-        message: expect.stringMatching(/only one of --start\/--end/),
-      }),
-    );
-  });
-
-  it("buildCreateDraftPayload rejects --file mixed with only --end", () => {
-    expect(() =>
-      buildCreateDraftPayload({
-        file: "src/a.ts",
-        end: "12",
-        body: "on the file",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: ExitCodes.USAGE,
-        message: expect.stringMatching(/only one of --start\/--end/),
-      }),
-    );
-  });
-
-  it("buildCreateDraftPayload rejects --file mixed with --side", () => {
-    expect(() =>
-      buildCreateDraftPayload({
-        file: "src/a.ts",
-        side: "new",
-        body: "on the file",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: ExitCodes.USAGE,
-        message: expect.stringMatching(/cannot take --side or --start-side/),
-      }),
-    );
-  });
+  it.each([
+    [{ start: "10" }, /only one of --start\/--end/],
+    [{ end: "12" }, /only one of --start\/--end/],
+    [{ side: "new" }, /cannot take --side or --start-side/],
+  ])(
+    "buildCreateDraftPayload rejects --file with only %j",
+    (flags, message) => {
+      expect(() =>
+        buildCreateDraftPayload({
+          file: "src/a.ts",
+          ...flags,
+          body: "on the file",
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          code: ExitCodes.USAGE,
+          message: expect.stringMatching(message),
+        }),
+      );
+    },
+  );
 
   it("buildReanchorPayload converts a Line comment onto a file", () => {
     expect(buildReanchorPayload({ file: "src/a.ts" })).toEqual({
@@ -454,7 +252,9 @@ describe("session write refusals before any request", () => {
     [["draft", "reanchor", "7", "1", "-F", "-", "--start", "5"]],
     [["draft", "update", "7", "1", "-F", "-", "--body", "x"]],
   ])("%j rejects -F mixed with flags, exit 2", async (argv) => {
-    const result = await runCliOffline([...argv, ...SPAN], { stdin: "{}" });
+    const result = await runCliOffline([...argv, ...SPAN_FLAGS], {
+      stdin: "{}",
+    });
     expectRefusedBeforeRequest(result, "mutually exclusive");
   });
 
@@ -471,7 +271,7 @@ describe("session write refusals before any request", () => {
       "2",
       "--body",
       "x",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expectRefusedBeforeRequest(result, "--start");
@@ -497,7 +297,7 @@ describe("session write refusals before any request", () => {
       "chunk-1",
       "--read",
       "--unread",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expectRefusedBeforeRequest(result, "--read and --unread");
@@ -521,7 +321,7 @@ describe("session write relays over a scripted api", () => {
       body: receipt,
     };
     const result = await runCliOffline(
-      ["draft", "create", "7", "-F", "-", ...SPAN, "--json"],
+      ["draft", "create", "7", "-F", "-", ...SPAN_FLAGS, "--json"],
       { stdin: payload, routes: [OFFLINE_REPOS_ROUTE, create] },
     );
     expect(result.err).toEqual([]);
@@ -549,7 +349,7 @@ describe("session write relays over a scripted api", () => {
         "20",
         "--end",
         "22",
-        ...SPAN,
+        ...SPAN_FLAGS,
         "--json",
       ],
       { routes: [OFFLINE_REPOS_ROUTE, reanchor] },
@@ -578,7 +378,7 @@ describe("session write relays over a scripted api", () => {
       body: HUMAN_ONLY_REFUSAL,
     };
     const result = await runCliOffline(
-      ["draft", "delete", "7", "9", ...SPAN, "--json"],
+      ["draft", "delete", "7", "9", ...SPAN_FLAGS, "--json"],
       { routes: [OFFLINE_REPOS_ROUTE, remove] },
     );
     expect(result.code).toBe(ExitCodes.SERVER_REJECTED);

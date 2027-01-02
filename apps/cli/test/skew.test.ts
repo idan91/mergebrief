@@ -1,7 +1,4 @@
-// Skew lines: the CLI reads `MergeBrief-Version` off the first response of
-// the run, warns on a major gap after a successful command, suffixes the one
-// error line when versions differ, and stays silent for a dev build.
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,13 +21,10 @@ interface Run {
 interface StubOptions {
   readonly cliVersion?: string;
   readonly env?: Record<string, string>;
-  /** A per-path body; absent paths take the answer's body. */
-  readonly bodies?: Record<string, unknown>;
 }
 
 function stubDeps(answer: Answer, options: StubOptions = {}): Run {
   const configDir = mkdtempSync(join(tmpdir(), "mb-skew-"));
-  mkdirSync(configDir, { recursive: true });
   writeFileSync(
     join(configDir, "config.json"),
     JSON.stringify({
@@ -50,14 +44,11 @@ function stubDeps(answer: Answer, options: StubOptions = {}): Run {
     out,
     err,
     deps: {
-      fetch: async (input: string) => {
-        const path = new URL(input).pathname;
-        const body = options.bodies?.[path] ?? answer.body ?? {};
-        return new Response(JSON.stringify(body), {
+      fetch: async () =>
+        new Response(JSON.stringify(answer.body ?? {}), {
           status: answer.status ?? 200,
           headers,
-        });
-      },
+        }),
       env: { MERGEBRIEF_TOKEN: "mergebrief_test", ...options.env },
       configDir,
       cacheDir: mkdtempSync(join(tmpdir(), "mb-skew-cache-")),
@@ -289,10 +280,10 @@ describe("the failure suffix", () => {
   });
 
   it("rides a command-level error line, not only the client's", async () => {
-    const run = stubDeps(
-      { body: { nothing: true }, serverVersion: "2.0.0" },
-      { bodies: { "/api/repos": { nothing: true } } },
-    );
+    const run = stubDeps({
+      body: { nothing: true },
+      serverVersion: "2.0.0",
+    });
 
     const code = await runCli(["-R", "octo/hello", "groups", "7"], run.deps);
 

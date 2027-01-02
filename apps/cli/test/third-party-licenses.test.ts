@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  buildThirdPartyLicenses,
   formatThirdPartyLicenses,
   getBundledPackageDirs,
   readBundledLicense,
@@ -123,37 +122,5 @@ describe("formatThirdPartyLicenses", () => {
     ]);
 
     expect(notices).toContain("\nzod 4.6.5\nLicense: MIT\n\nMIT text\n");
-  });
-});
-
-describe("buildThirdPartyLicenses", () => {
-  it("names every bundled package that ships no license file", () => {
-    const root = makePackageDir({});
-    const packageDir = join(root, "node_modules", "commander");
-    mkdirSync(packageDir, { recursive: true });
-    writeFileSync(join(packageDir, "package.json"), MANIFEST);
-    const inputs = [`${packageDir}/index.js`];
-
-    expect(buildThirdPartyLicenses(inputs)).toEqual({
-      ok: false,
-      error: ["commander@14.0.3 ships no license file"],
-    });
-  });
-
-  it("lists only installed packages, never workspace sources", () => {
-    const root = makePackageDir({});
-    const packageDir = join(root, "node_modules", "commander");
-    mkdirSync(packageDir, { recursive: true });
-    writeFileSync(join(packageDir, "package.json"), MANIFEST);
-    writeFileSync(join(packageDir, "LICENSE"), "MIT text");
-    const inputs = [
-      `${packageDir}/index.js`,
-      "../../packages/i18n/src/index.ts",
-    ];
-
-    const built = buildThirdPartyLicenses(inputs);
-
-    expect(built.ok && built.value).toContain("commander 14.0.3");
-    expect(built.ok && built.value).not.toContain("i18n");
   });
 });

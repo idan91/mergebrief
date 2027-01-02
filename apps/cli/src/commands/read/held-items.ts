@@ -147,10 +147,6 @@ function readAnyGroup(members: readonly unknown[]): HeldAnyGroup {
   return { kind: UnmetConditionKinds.ANY, conditions, rawKinds };
 }
 
-/**
- * An `any` group keeps the members this build knows and the raw kinds of
- * those it does not; with neither it prints raw.
- */
 function parseHeldItem(raw: unknown): HeldItem {
   const plain = parsePlainCondition(raw);
   if (plain !== undefined) {

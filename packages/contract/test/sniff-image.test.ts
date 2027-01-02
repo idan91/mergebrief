@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sniffImageMediaType } from "./sniff-image";
+import { sniffImageMediaType } from "../src/attachments/sniff-image";
 
 function bytes(...values: number[]): Uint8Array {
   return new Uint8Array(values);

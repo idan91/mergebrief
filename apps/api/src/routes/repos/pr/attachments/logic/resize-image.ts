@@ -1,4 +1,8 @@
-import { AttachmentThumbnails, type AttachmentThumbnail } from "contract";
+import {
+  AttachmentThumbnails,
+  sniffImageMediaType,
+  type AttachmentThumbnail,
+} from "contract";
 import sharp from "sharp";
 import type { Result } from "types/utils";
 import {
@@ -11,7 +15,6 @@ import {
 } from "../consts";
 import { ResizeImageFailureKinds, type ResizeImageFailure } from "../types";
 import { isBestServedAsIs, readImageHeader } from "./image-header";
-import { sniffImageMediaType } from "./sniff-image";
 
 type ResizeResult = Result<Uint8Array<ArrayBuffer>, ResizeImageFailure>;
 

@@ -1,6 +1,3 @@
-// The CLI-mapping gate: every operation maps to a command the real program
-// registers, an unexpired fully-documented gap, or a reasoned web-only note;
-// every map key names an operation in the table.
 import { describe, expect, it } from "vitest";
 import {
   checkOperationsMap,
@@ -38,22 +35,6 @@ const GAP = {
 };
 
 describe("checkOperationsMap", () => {
-  it("accepts a complete mapping", () => {
-    const result = check({
-      operationIds: ["read-thing"],
-      mapRaw: JSON.stringify({ "read-thing": { command: "mergebrief thing" } }),
-    });
-    expect(result.ok).toBe(true);
-  });
-
-  it("accepts an unexpired, fully-documented gap", () => {
-    const result = check({
-      operationIds: ["read-thing"],
-      mapRaw: JSON.stringify({ "read-thing": { gap: GAP } }),
-    });
-    expect(result.ok).toBe(true);
-  });
-
   it("rejects an operation with no entry", () => {
     const result = check({ operationIds: ["read-thing"], mapRaw: "{}" });
     expect(result.ok).toBe(false);

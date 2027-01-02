@@ -1,4 +1,3 @@
-// The `held:` line `pr <n>` prints under a held head.
 import { describe, expect, it } from "vitest";
 import type { z } from "zod/v4";
 import type { DescribableCondition } from "i18n";

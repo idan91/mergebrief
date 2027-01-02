@@ -1,29 +1,8 @@
-// Write-command tests: payload plumbing with the mutual-exclusion rule pinned,
-// the one client-side shape check, receipt passthrough byte-fidelity against
-// the REAL api app for submit -F and reply --body, and the file, flag and
-// stdin arms over a scripted api that pins the body each one sends.
-import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  isInstallationId,
-  isRepoId,
-  isReviewerId,
-  createTokenAuth,
-  type KeyProvider,
-  type ReviewerId,
-  type TenantContext,
-} from "persistence";
-import { seedGrant, type PgliteHarness } from "persistence/testing";
-import { PrStates, ReviewOutcomes, AccessLevels } from "types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ExitCodes } from "../src/exit";
-import { KEY_REF, startCliApiHarness, type CliApiHarness } from "./harness/api";
-import { BASE_URL, FIXTURE_BODY_VERSION } from "./harness/consts";
-import { STUB_INSTALLATION_ID } from "./harness/github-stub";
+import { startCliApiHarness, type CliApiHarness } from "./harness/api";
+import { BASE_SHA, HEAD_SHA, SPAN_FLAGS } from "./harness/consts";
+import { STUB_REPO_ID } from "./harness/github-stub";
 import {
   expectRefusedBeforeRequest,
   expectRelayedRequest,
@@ -31,17 +10,14 @@ import {
   OFFLINE_REPOS_ROUTE,
   runCliOffline,
 } from "./harness/offline";
-import { runCli } from "../src/program";
-import type { CliDeps } from "../src/types";
+import {
+  createOnlineCli,
+  seedSessionedPr,
+  type OnlineCli,
+} from "./harness/online";
 
-const INSTALLATION_ID = STUB_INSTALLATION_ID;
-const REVIEWER_ID = 555;
-const REPO_A = 42001;
-const COMMIT = "c".repeat(40);
-const BASE = "d".repeat(40);
-const SPAN = ["--base", BASE, "--head", COMMIT];
 const PULL_PATH = `/api/repos/${OFFLINE_REPO_ID}/pulls/7`;
-const SUBMIT_PATH = `${PULL_PATH}/review/confirm?base=${BASE}&head=${COMMIT}`;
+const SUBMIT_PATH = `${PULL_PATH}/review/confirm?base=${BASE_SHA}&head=${HEAD_SHA}`;
 const REPLY_PATH = `${PULL_PATH}/comments/12345/replies`;
 const SUBMIT_RECEIPT = JSON.stringify({
   reviewId: 987001,
@@ -50,70 +26,21 @@ const SUBMIT_RECEIPT = JSON.stringify({
   commentsTotal: 0,
 });
 
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
-const CTX: TenantContext = {
-  installationId: brand(isInstallationId, INSTALLATION_ID),
-};
-const REVIEWER: ReviewerId = brand(isReviewerId, REVIEWER_ID);
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      date: new Date().toUTCString(),
-    },
-  });
-}
-
 describe("write commands over the real api app", () => {
   let world: CliApiHarness;
-  let harness: PgliteHarness;
-  let kp: KeyProvider;
-  let appFetch: CliDeps["fetch"];
-  let configDir: string;
-  let cacheDir: string;
+  let cli: OnlineCli;
 
   beforeEach(async () => {
     world = await startCliApiHarness();
-    harness = world.harness;
-    kp = world.keyProvider;
-    appFetch = world.fetch;
-    configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
-    cacheDir = mkdtempSync(join(tmpdir(), "mb-cache-"));
+    cli = createOnlineCli(world);
     world.github.serve((url) => {
-      if (
-        url.includes("/user/installations/") &&
-        url.includes("/repositories")
-      ) {
-        return jsonResponse({
-          total_count: 1,
-          repositories: [{ id: REPO_A, full_name: "octo/hello" }],
-        });
-      }
-      if (/\/repositories\/\d+$/.test(url)) {
-        return jsonResponse({
-          id: REPO_A,
-          full_name: "octo/hello",
-          private: true,
-        });
-      }
       if (/\/repos\/[^/]+\/[^/]+\/pulls\/\d+$/.test(url)) {
-        return jsonResponse({
+        return Response.json({
           base: {
-            sha: BASE,
-            repo: { id: REPO_A, full_name: "octo/hello", private: true },
+            sha: BASE_SHA,
+            repo: { id: STUB_REPO_ID, full_name: "octo/hello", private: true },
           },
-          head: { sha: COMMIT, ref: "branch", repo: null },
+          head: { sha: HEAD_SHA, ref: "branch", repo: null },
           state: "open",
           labels: [],
           user: { login: "author" },
@@ -121,25 +48,19 @@ describe("write commands over the real api app", () => {
         });
       }
       if (/\/repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews$/.test(url)) {
-        return jsonResponse({ id: 987001, node_id: "PRR_stub" });
+        return Response.json({ id: 987001, node_id: "PRR_stub" });
       }
-      // URL-only dispatch: one payload satisfies both the thread and the
-      // submit mutation parsers.
       if (url.endsWith("/graphql")) {
-        return jsonResponse({
+        return Response.json({
           data: {
-            addPullRequestReviewThread: { thread: { id: "PRRT_stub" } },
             submitPullRequestReview: { pullRequestReview: { id: "PRR_stub" } },
           },
         });
       }
-      if (
-        /\/pulls\/comments\/\d+\/replies$/.test(url) ||
-        /\/comments\/\d+\/replies$/.test(url)
-      ) {
-        return jsonResponse({ id: 987002 }, 201);
+      if (/\/comments\/\d+\/replies$/.test(url)) {
+        return Response.json({ id: 987002 }, { status: 201 });
       }
-      return jsonResponse({ message: "unexpected endpoint" }, 404);
+      return undefined;
     });
   });
 
@@ -147,128 +68,23 @@ describe("write commands over the real api app", () => {
     await world.close();
   });
 
-  async function seedToken(): Promise<string> {
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    const grant = await seedGrant(harness.handle, {
-      userId: REVIEWER,
-      accessToken: "ghu_ACCESS",
-      refreshToken: "ghr_REFRESH",
-      keyProvider: kp,
-      keyRef: KEY_REF,
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-    });
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: REVIEWER,
-      name: "ci-token",
-      tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-      grantId: grant.id,
-      expiresAt: null,
-    });
-    return plaintext;
-  }
-
-  /**
-   * The PR and the brief the submit names.
-   */
-  async function seedPr(): Promise<void> {
-    const repo = createTenantRepository(harness.handle, CTX);
-    await repo.pullRequests.upsert({
-      repoId: brand(isRepoId, REPO_A),
-      prNumber: 7,
-      repoSlug: "octo/hello",
-      title: "PR 7",
-      state: PrStates.OPEN,
-    });
-    const pr = await repo.pullRequests.getByNumber(brand(isRepoId, REPO_A), 7);
-    if (pr === undefined) {
-      throw new Error("seedPr: pr missing");
-    }
-    const brief = await createArtifactStore(harness.handle, CTX).briefs.write({
-      pullRequestId: pr.id,
-      baseSha: BASE,
-      headSha: COMMIT,
-      headIndex: 1,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "claude",
-      effort: "high",
-      bodyVersion: FIXTURE_BODY_VERSION,
-      body: "{}",
-      usedGroupIds: [],
-    });
-    const written = await repo.reviewSessions.setOutcome(
-      { briefId: brief.id, reviewerId: REVIEWER },
-      ReviewOutcomes.COMMENT,
-    );
-    if (!written.ok) {
-      throw new Error("seedPr: session seed failed");
-    }
-  }
-
-  interface Run {
-    readonly code: number;
-    readonly out: string;
-    readonly err: string[];
-  }
-
-  async function run(argv: string[], stdin?: string): Promise<Run> {
-    const out: string[] = [];
-    const err: string[] = [];
-    const token = await seedToken();
-    const code = await runCli(argv, {
-      fetch: appFetch,
-      env: { MERGEBRIEF_TOKEN: token },
-      configDir,
-      cacheDir,
-      stdout: (t) => out.push(t),
-      stderr: (l) => err.push(l),
-      readStdin: async () => {
-        if (stdin === undefined) {
-          throw new Error("stdin not expected");
-        }
-        return stdin;
-      },
-      gitOriginUrl: () => "git@github.com:octo/hello.git",
-    });
-    return { code, out: out.join(""), err };
-  }
-
-  async function login(): Promise<void> {
-    const token = await seedToken();
-    const code = await runCli(
-      ["auth", "login", "--base-url", BASE_URL, "--json"],
-      {
-        fetch: appFetch,
-        env: {},
-        configDir,
-        cacheDir,
-        stdout: () => undefined,
-        stderr: () => undefined,
-        readStdin: async () => `${token}\n`,
-        gitOriginUrl: () => undefined,
-      },
-    );
-    expect(code).toBe(ExitCodes.OK);
-  }
-
   it("submit -F reads stdin and passes the receipt through verbatim", async () => {
-    await seedPr();
-    await login();
+    await seedSessionedPr(world);
+    await cli.login();
     const payload = JSON.stringify({ outcome: "comment", body: "looks fine" });
-    const preview = await run(
-      ["submit", "7", "--preview", "-F", "-", ...SPAN, "--json"],
-      payload,
+    const preview = await cli.run(
+      ["submit", "7", "--preview", "-F", "-", ...SPAN_FLAGS, "--json"],
+      { readStdin: async () => payload },
     );
     expect(preview.code).toBe(ExitCodes.OK);
     const { previewId, body } = JSON.parse(preview.out);
     expect(body).toContain("Submitted with MergeBrief");
-    const result = await run([
+    const result = await cli.run([
       "submit",
       "7",
       "--confirm",
       previewId,
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expect(result.err).toEqual([]);
@@ -282,9 +98,9 @@ describe("write commands over the real api app", () => {
   });
 
   it("reply --body posts under the comment; receipt is verbatim", async () => {
-    await seedPr();
-    await login();
-    const result = await run([
+    await seedSessionedPr(world);
+    await cli.login();
+    const result = await cli.run([
       "reply",
       "12345",
       "--pr",
@@ -295,6 +111,9 @@ describe("write commands over the real api app", () => {
     ]);
     expect(result.code).toBe(ExitCodes.OK);
     expect(JSON.parse(result.out)).toEqual({ commentId: 987002 });
+    expect(world.github.requested).toContain(
+      "/repos/octo/hello/pulls/7/comments/12345/replies",
+    );
   });
 });
 
@@ -318,7 +137,7 @@ describe("write relays over a scripted api", () => {
 
   const preview = {
     method: "POST",
-    path: `${PULL_PATH}/review/preview?base=${BASE}&head=${COMMIT}`,
+    path: `${PULL_PATH}/review/preview?base=${BASE_SHA}&head=${HEAD_SHA}`,
     body: '{"previewId":"private","body":"exact preview"}',
   };
   it.each([
@@ -332,9 +151,12 @@ describe("write relays over a scripted api", () => {
     ["--preview", "-F", "-", "--include-receipt"],
     ["--preview", "-F", "-", "--body", "extra"],
   ])("refuses conflicting or missing submit mode %j", async (...flags) => {
-    const result = await runCliOffline(["submit", "7", ...flags, ...SPAN], {
-      stdin: '{"outcome":"approve"}',
-    });
+    const result = await runCliOffline(
+      ["submit", "7", ...flags, ...SPAN_FLAGS],
+      {
+        stdin: '{"outcome":"approve"}',
+      },
+    );
     expect(result.code).toBe(ExitCodes.USAGE);
     expect(result.requests).toEqual([]);
   });
@@ -345,7 +167,7 @@ describe("write relays over a scripted api", () => {
     '{"outcome":"comment","comments":[]}',
   ])("rejects invalid preview JSON before transport %s", async (stdin) => {
     const result = await runCliOffline(
-      ["submit", "7", "--preview", "-F", "-", ...SPAN],
+      ["submit", "7", "--preview", "-F", "-", ...SPAN_FLAGS],
       { stdin },
     );
     expectRefusedBeforeRequest(result, "preview payload");
@@ -355,11 +177,11 @@ describe("write relays over a scripted api", () => {
     const id = "953c672a-8db2-477e-aaa8-defbc1b5db82";
     const status = {
       method: "GET",
-      path: `${PULL_PATH}/review/attempts/${id}?base=${BASE}&head=${COMMIT}`,
+      path: `${PULL_PATH}/review/attempts/${id}?base=${BASE_SHA}&head=${HEAD_SHA}`,
       body: '{"confirmed":false,"deliveryUncertain":true,"requiresNewPreview":false}',
     };
     const result = await runCliOffline(
-      ["reviews", "7", "--attempt", id, ...SPAN, "--json"],
+      ["reviews", "7", "--attempt", id, ...SPAN_FLAGS, "--json"],
       {
         routes: [OFFLINE_REPOS_ROUTE, status],
       },
@@ -372,12 +194,15 @@ describe("write relays over a scripted api", () => {
   it("reads shared reviews for a named revision verbatim", async () => {
     const history = {
       method: "GET",
-      path: `${PULL_PATH}/reviews/shared?base=${BASE}&head=${COMMIT}`,
+      path: `${PULL_PATH}/reviews/shared?base=${BASE_SHA}&head=${HEAD_SHA}`,
       body: '{"reviews":[{"reviewId":19,"body":"published"}]}',
     };
-    const result = await runCliOffline(["reviews", "7", ...SPAN, "--json"], {
-      routes: [OFFLINE_REPOS_ROUTE, history],
-    });
+    const result = await runCliOffline(
+      ["reviews", "7", ...SPAN_FLAGS, "--json"],
+      {
+        routes: [OFFLINE_REPOS_ROUTE, history],
+      },
+    );
     expect(result.code).toBe(ExitCodes.OK);
     expect(result.out).toBe(history.body);
     expectRelayedRequest(result, history, undefined);
@@ -391,7 +216,7 @@ describe("write relays over a scripted api", () => {
         "--include-receipt",
         "--body",
         "ok",
-        ...SPAN,
+        ...SPAN_FLAGS,
         "--json",
       ],
       { routes: [OFFLINE_REPOS_ROUTE, preview] },
@@ -414,7 +239,7 @@ describe("write relays over a scripted api", () => {
         "--preview",
         "-F",
         "/payloads/review.json",
-        ...SPAN,
+        ...SPAN_FLAGS,
         "--json",
       ],
       {
@@ -429,8 +254,15 @@ describe("write relays over a scripted api", () => {
   });
 
   const LOST_ID = "953c672a-8db2-477e-aaa8-defbc1b5db82";
-  const PREVIEW_ARGS = ["submit", "7", "--preview", "--body", "ok", ...SPAN];
-  const CONFIRM_ARGS = ["submit", "7", "--confirm", LOST_ID, ...SPAN];
+  const PREVIEW_ARGS = [
+    "submit",
+    "7",
+    "--preview",
+    "--body",
+    "ok",
+    ...SPAN_FLAGS,
+  ];
+  const CONFIRM_ARGS = ["submit", "7", "--confirm", LOST_ID, ...SPAN_FLAGS];
   const PLAIN = '{"outcome":"comment","body":"ok"}';
   const NAMES_LOST = JSON.stringify({
     outcome: "comment",
@@ -487,7 +319,7 @@ describe("write relays over a scripted api", () => {
       routes: [OFFLINE_REPOS_ROUTE],
     });
     const other = LOST_ID.replace("953c", "853c");
-    await runCliOffline(["submit", "7", "--confirm", other, ...SPAN], {
+    await runCliOffline(["submit", "7", "--confirm", other, ...SPAN_FLAGS], {
       routes: [OFFLINE_REPOS_ROUTE, { ...submit, status: 409, body: "{}" }],
       cacheDir,
     });
@@ -521,7 +353,7 @@ describe("write relays over a scripted api", () => {
     });
     const foldedSubmit = { ...submit, body: receipt };
     const result = await runCliOffline(
-      ["submit", "7", "--confirm", LOST_ID, ...SPAN, "--json"],
+      ["submit", "7", "--confirm", LOST_ID, ...SPAN_FLAGS, "--json"],
       { routes: [OFFLINE_REPOS_ROUTE, foldedSubmit] },
     );
     expect(result.code).toBe(ExitCodes.OK);
@@ -546,7 +378,7 @@ describe("write relays over a scripted api", () => {
         "approve",
         "--body",
         "lgtm",
-        ...SPAN,
+        ...SPAN_FLAGS,
         "--json",
       ],
       { routes: [OFFLINE_REPOS_ROUTE, preview] },

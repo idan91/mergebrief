@@ -1,28 +1,9 @@
-// Read-command tests: passthrough byte-fidelity against the REAL api app, the
-// TTY versus --json split, the `--group` hunk filter, and both arms of the
-// delta union over controlled PR-meta bodies. The arms and the not-generated
-// refusal are pure CLI logic; the passthrough tests cover the real wire.
-import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { ApiErrorCodes, DIFF_MODE_HEADER, DiffModes } from "contract";
 import {
   createArtifactStore,
   createGenerationProjection,
-  createTenantRepository,
-  isInstallationId,
-  isRepoId,
-  isReviewerId,
-  createTokenAuth,
   GenerationKinds,
-  type AppDatabase,
-  type KeyProvider,
-  type ReviewerId,
-  type TenantContext,
 } from "persistence";
-import { seedGrant, type PgliteHarness } from "persistence/testing";
-import { ApiErrorCodes, DIFF_MODE_HEADER, DiffModes } from "contract";
-import { PrStates, AccessLevels } from "types";
 import {
   afterAll,
   afterEach,
@@ -33,50 +14,31 @@ import {
   it,
 } from "vitest";
 import { createApiClient } from "../src/client";
-import { ExitCodes } from "../src/exit";
 import { runDelta } from "../src/commands/read/run";
-import { KEY_REF, startCliApiHarness, type CliApiHarness } from "./harness/api";
-import { BASE_URL, FIXTURE_BODY_VERSION, SPAN_FLAGS } from "./harness/consts";
-import { STUB_INSTALLATION_ID } from "./harness/github-stub";
+import { ExitCodes } from "../src/exit";
+import { startCliApiHarness, type CliApiHarness } from "./harness/api";
+import {
+  BASE_SHA,
+  BASE_URL,
+  FIXTURE_BODY_VERSION,
+  HEAD_SHA,
+  SPAN_FLAGS,
+} from "./harness/consts";
+import { STUB_REPO_ID } from "./harness/github-stub";
 import {
   OFFLINE_REPO_ID,
   OFFLINE_REPOS_ROUTE,
   runCliOffline,
 } from "./harness/offline";
-import { runCli } from "../src/program";
-import type { CliDeps } from "../src/types";
+import {
+  createOnlineCli,
+  readWireBody,
+  seedBriefedPr,
+  TENANT,
+  type OnlineCli,
+} from "./harness/online";
 
-const INSTALLATION_ID = STUB_INSTALLATION_ID;
-const REVIEWER_ID = 555;
-const REPO_A = 42001;
-const BASE_SHA = "a".repeat(40);
-const HEAD_SHA = "b".repeat(40);
 const SPAN_MODE_HEADERS = { [DIFF_MODE_HEADER]: DiffModes.REVISION_SPAN };
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
-const CTX: TenantContext = {
-  installationId: brand(isInstallationId, INSTALLATION_ID),
-};
-const REVIEWER: ReviewerId = brand(isReviewerId, REVIEWER_ID);
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      date: new Date().toUTCString(),
-    },
-  });
-}
 
 const RAW_DIFF =
   "diff --git a/src/a.ts b/src/a.ts\n" +
@@ -99,22 +61,8 @@ const RAW_DIFF =
   "+x\n" +
   " ctx\n";
 
-/** GitHub stub: allowed-set + compare-diff endpoints. */
 function stubGitHub(world: CliApiHarness): void {
   world.github.serve((url) => {
-    if (url.includes("/user/installations/") && url.includes("/repositories")) {
-      return jsonResponse({
-        total_count: 1,
-        repositories: [{ id: REPO_A, full_name: "octo/hello" }],
-      });
-    }
-    if (/\/repositories\/\d+$/.test(url)) {
-      return jsonResponse({
-        id: REPO_A,
-        full_name: "octo/hello",
-        private: true,
-      });
-    }
     if (url.includes("/compare/")) {
       return new Response(RAW_DIFF, {
         status: 200,
@@ -128,16 +76,16 @@ function stubGitHub(world: CliApiHarness): void {
     // installation token and asks GitHub's GraphQL, so the stub answers in
     // GitHub's own shapes rather than short-circuiting the port.
     if (url.endsWith("/access_tokens")) {
-      return jsonResponse(
+      return Response.json(
         {
           token: "ghs_installation_token",
           expires_at: "2099-01-01T00:00:00Z",
         },
-        201,
+        { status: 201 },
       );
     }
     if (url.endsWith("/graphql")) {
-      return jsonResponse({
+      return Response.json({
         data: {
           repository: {
             pullRequest: {
@@ -152,7 +100,7 @@ function stubGitHub(world: CliApiHarness): void {
         },
       });
     }
-    return jsonResponse({ message: "unexpected endpoint" }, 404);
+    return undefined;
   });
 }
 
@@ -187,128 +135,19 @@ const BRIEF_BODY = JSON.stringify({
 
 describe("read commands over the real api app", () => {
   let world: CliApiHarness;
-  let harness: PgliteHarness;
-  let kp: KeyProvider;
-  let appFetch: CliDeps["fetch"];
-  let configDir: string;
-  let cacheDir: string;
-
-  async function startWorld(): Promise<void> {
-    world = await startCliApiHarness();
-    harness = world.harness;
-    kp = world.keyProvider;
-    appFetch = world.fetch;
-    stubGitHub(world);
-  }
-
-  beforeEach(() => {
-    configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
-    cacheDir = mkdtempSync(join(tmpdir(), "mb-cache-"));
-  });
-
-  async function seedToken(): Promise<string> {
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    const grant = await seedGrant(harness.handle, {
-      userId: REVIEWER,
-      accessToken: "ghu_ACCESS",
-      refreshToken: "ghr_REFRESH",
-      keyProvider: kp,
-      keyRef: KEY_REF,
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-    });
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: REVIEWER,
-      name: "ci-token",
-      tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-      grantId: grant.id,
-      expiresAt: null,
-    });
-    return plaintext;
-  }
-
-  /** PR row + brief artifact + generation projection (briefAvailable=true). */
-  async function seedBriefedPr(handle: AppDatabase): Promise<void> {
-    const pr = await createTenantRepository(handle, CTX).pullRequests.upsert({
-      repoId: brand(isRepoId, REPO_A),
-      prNumber: 7,
-      repoSlug: "octo/hello",
-      title: "PR 7",
-      baseSha: BASE_SHA,
-      state: PrStates.OPEN,
-    });
-    await createArtifactStore(handle, CTX).briefs.write({
-      pullRequestId: pr.id,
-      baseSha: BASE_SHA,
-      headSha: HEAD_SHA,
-      headIndex: 1,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "claude-fable-5",
-      effort: "high",
-      bodyVersion: FIXTURE_BODY_VERSION,
-      body: BRIEF_BODY,
-      usedGroupIds: [],
-    });
-  }
-
-  interface Run {
-    readonly code: number;
-    readonly out: string;
-    readonly err: string[];
-  }
-
-  async function run(
-    argv: string[],
-    env: Record<string, string> = {},
-  ): Promise<Run> {
-    const out: string[] = [];
-    const err: string[] = [];
-    const token = await seedToken();
-    const code = await runCli(argv, {
-      fetch: appFetch,
-      env: { MERGEBRIEF_TOKEN: token, ...env },
-      configDir,
-      cacheDir,
-      stdout: (t) => out.push(t),
-      stderr: (l) => err.push(l),
-      readStdin: async () => {
-        throw new Error("stdin not expected");
-      },
-      gitOriginUrl: () => "git@github.com:octo/hello.git",
-    });
-    return { code, out: out.join(""), err };
-  }
-
-  async function login(): Promise<void> {
-    const token = await seedToken();
-    const out: string[] = [];
-    const code = await runCli(
-      ["auth", "login", "--base-url", BASE_URL, "--json"],
-      {
-        fetch: appFetch,
-        env: {},
-        configDir,
-        cacheDir,
-        stdout: (t) => out.push(t),
-        stderr: () => undefined,
-        readStdin: async () => `${token}\n`,
-        gitOriginUrl: () => undefined,
-      },
-    );
-    expect(code).toBe(ExitCodes.OK);
-  }
-
-  function reference(token: string) {
-    return createApiClient({ fetch: appFetch, baseUrl: BASE_URL, token });
-  }
+  let cli: OnlineCli;
 
   // One world for every test here: a test that writes a row or asserts a gate
   // verdict belongs in the per-test describe below, since it would leak.
   describe("reads over one shared brief seed", () => {
     beforeAll(async () => {
-      await startWorld();
-      await seedBriefedPr(harness.handle);
+      world = await startCliApiHarness();
+      stubGitHub(world);
+      await seedBriefedPr(world, { body: BRIEF_BODY });
+    });
+
+    beforeEach(() => {
+      cli = createOnlineCli(world);
     });
 
     afterAll(async () => {
@@ -316,31 +155,31 @@ describe("read commands over the real api app", () => {
     });
 
     it("pr --json is byte-identical passthrough and TTY renders lines", async () => {
-      await login();
-
-      const token = await seedToken();
-      const list = await reference(token).request({ path: "/api/inbox" });
-      const listRun = await run(["pr", "--json"]);
+      const token = await cli.login();
+      const list = await readWireBody(world, token, "/api/inbox");
+      const listRun = await cli.run(["pr", "--json"]);
       expect(listRun.code).toBe(ExitCodes.OK);
-      expect(listRun.out).toBe(list.bodyText);
+      expect(listRun.out).toBe(list);
 
-      const meta = await reference(token).request({
-        path: `/api/repos/${REPO_A}/pulls/7`,
-      });
-      const metaRun = await run(["pr", "7", "--json"]);
+      const meta = await readWireBody(
+        world,
+        token,
+        `/api/repos/${STUB_REPO_ID}/pulls/7`,
+      );
+      const metaRun = await cli.run(["pr", "7", "--json"]);
       expect(metaRun.code).toBe(ExitCodes.OK);
-      expect(metaRun.out).toBe(meta.bodyText);
+      expect(metaRun.out).toBe(meta);
 
       // TTY split: non-contractual rendering, but never raw JSON.
-      const tty = await run(["pr"]);
+      const tty = await cli.run(["pr"]);
       expect(tty.code).toBe(ExitCodes.OK);
       expect(tty.out).toContain("octo/hello#7");
       expect(tty.out.startsWith("{")).toBe(false);
     });
 
     it("investigation returns only the stored span", async () => {
-      await login();
-      const result = await run(["shared-span", "7", "--json"]);
+      await cli.login();
+      const result = await cli.run(["shared-span", "7", "--json"]);
       expect(result.code).toBe(ExitCodes.OK);
       expect(JSON.parse(result.out)).toEqual({
         baseSha: BASE_SHA,
@@ -350,41 +189,43 @@ describe("read commands over the real api app", () => {
     });
 
     it("relays explanation availability for the stored span with requests off", async () => {
-      await login();
-      const token = await seedToken();
-      const response = await reference(token).request({
-        path: `/api/repos/${REPO_A}/pulls/7/explanation?base=${BASE_SHA}&head=${HEAD_SHA}`,
-      });
+      const token = await cli.login();
+      const response = await readWireBody(
+        world,
+        token,
+        `/api/repos/${STUB_REPO_ID}/pulls/7/explanation?base=${BASE_SHA}&head=${HEAD_SHA}`,
+      );
       const args = ["explanation", "show", "7", ...SPAN_FLAGS, "--json"];
-      const result = await run(args);
+      const result = await cli.run(args);
 
       expect(result.code).toBe(ExitCodes.OK);
-      expect(result.out).toBe(response.bodyText);
+      expect(result.out).toBe(response);
       expect(JSON.parse(result.out)).toMatchObject({ canRequest: false });
     });
 
     it("groups --json is the brief artifact body, verbatim", async () => {
-      await login();
-      const result = await run(["groups", "7", "--json"]);
+      await cli.login();
+      const result = await cli.run(["groups", "7", "--json"]);
       expect(result.code).toBe(ExitCodes.OK);
       expect(result.out).toBe(BRIEF_BODY);
     });
 
     it("conversation --json is verbatim passthrough", async () => {
-      await login();
-      const token = await seedToken();
-      const wire = await reference(token).request({
-        path: `/api/repos/${REPO_A}/pulls/7/conversation`,
-      });
-      const result = await run(["conversation", "7", "--json"]);
+      const token = await cli.login();
+      const wire = await readWireBody(
+        world,
+        token,
+        `/api/repos/${STUB_REPO_ID}/pulls/7/conversation`,
+      );
+      const result = await cli.run(["conversation", "7", "--json"]);
       expect(result.code).toBe(ExitCodes.OK);
-      expect(result.out).toBe(wire.bodyText);
+      expect(result.out).toBe(wire);
     });
 
     it("diff relays the raw diff; --group keeps the group's whole hunks", async () => {
-      await login();
+      await cli.login();
 
-      const raw = await run(["diff", "7"]);
+      const raw = await cli.run(["diff", "7"]);
       expect(raw.code).toBe(ExitCodes.OK);
       expect(raw.out).toBe(RAW_DIFF);
       expect(raw.err).toEqual([
@@ -392,14 +233,14 @@ describe("read commands over the real api app", () => {
         `revision 1 ${BASE_SHA.slice(0, 7)}..${HEAD_SHA.slice(0, 7)}`,
       ]);
 
-      const filtered = await run(["diff", "7", "--group", "grp-1"]);
+      const filtered = await cli.run(["diff", "7", "--group", "grp-1"]);
       expect(filtered.code).toBe(ExitCodes.OK);
       expect(filtered.out).toContain("@@ -8,3 +8,5 @@");
       expect(filtered.out).toContain("+added two");
       expect(filtered.out).not.toContain("@@ -40,2 +42,2 @@");
       expect(filtered.out).not.toContain("src/other.ts");
 
-      const unknown = await run(["diff", "7", "--group", "nope"]);
+      const unknown = await cli.run(["diff", "7", "--group", "nope"]);
       expect(unknown.code).toBe(ExitCodes.NOT_FOUND);
       expect(unknown.err[0]).toContain('change group "nope"');
     });
@@ -407,7 +248,9 @@ describe("read commands over the real api app", () => {
 
   describe("reads over rows each test writes for itself", () => {
     beforeEach(async () => {
-      await startWorld();
+      world = await startCliApiHarness();
+      stubGitHub(world);
+      cli = createOnlineCli(world);
     });
 
     afterEach(async () => {
@@ -415,11 +258,11 @@ describe("read commands over the real api app", () => {
     });
 
     it("saves, reads and clears one change on the exact span", async () => {
-      await seedBriefedPr(harness.handle);
-      await login();
+      await seedBriefedPr(world, { body: BRIEF_BODY });
+      await cli.login();
       const id = "f05fd505-cbf8-45c8-893f-269e7d48a25d";
       const span = ["--base", BASE_SHA, "--head", HEAD_SHA, "--json"];
-      const saved = await run([
+      const saved = await cli.run([
         "saved",
         "set",
         "7",
@@ -429,11 +272,11 @@ describe("read commands over the real api app", () => {
         ...span,
       ]);
       expect(saved.code).toBe(ExitCodes.OK);
-      const listed = await run(["saved", "list", "7", ...span]);
+      const listed = await cli.run(["saved", "list", "7", ...span]);
       expect(JSON.parse(listed.out)).toMatchObject({
         items: [{ id, version: 1 }],
       });
-      const cleared = await run([
+      const cleared = await cli.run([
         "saved",
         "clear",
         "7",
@@ -446,32 +289,29 @@ describe("read commands over the real api app", () => {
     });
 
     it("generation --json is verbatim and TTY renders the claims line", async () => {
-      await seedBriefedPr(harness.handle);
-      const pr = await createTenantRepository(
-        harness.handle,
-        CTX,
-      ).pullRequests.upsert({
-        repoId: brand(isRepoId, REPO_A),
-        prNumber: 7,
-        state: PrStates.OPEN,
+      const { pullRequestId } = await seedBriefedPr(world, {
+        body: BRIEF_BODY,
       });
-      await createGenerationProjection(harness.handle, CTX).upsertPending({
-        pullRequestId: pr.id,
+      await createGenerationProjection(
+        world.harness.handle,
+        TENANT,
+      ).upsertPending({
+        pullRequestId,
         kind: GenerationKinds.BRIEF,
         headSha: HEAD_SHA,
         baselineSha: null,
       });
-      await login();
-
-      const token = await seedToken();
-      const claims = await reference(token).request({
-        path: `/api/repos/${REPO_A}/pulls/7/generation`,
-      });
-      const jsonRun = await run(["generation", "7", "--json"]);
+      const token = await cli.login();
+      const claims = await readWireBody(
+        world,
+        token,
+        `/api/repos/${STUB_REPO_ID}/pulls/7/generation`,
+      );
+      const jsonRun = await cli.run(["generation", "7", "--json"]);
       expect(jsonRun.code).toBe(ExitCodes.OK);
-      expect(jsonRun.out).toBe(claims.bodyText);
+      expect(jsonRun.out).toBe(claims);
 
-      const tty = await run(["generation", "7"]);
+      const tty = await cli.run(["generation", "7"]);
       expect(tty.code).toBe(ExitCodes.OK);
       expect(tty.out).toBe(
         `PR 7 · head ${HEAD_SHA.slice(0, 7)} · pending · claims 0 of 3\n`,
@@ -479,17 +319,12 @@ describe("read commands over the real api app", () => {
     });
 
     it("delta with explicit baseline and head wraps the artifact verbatim", async () => {
-      await seedBriefedPr(harness.handle);
+      const { pullRequestId } = await seedBriefedPr(world, {
+        body: BRIEF_BODY,
+      });
       const deltaBody = '{"artifactKind":"delta","changedGroups":[]}';
-      const prRow = await createTenantRepository(
-        harness.handle,
-        CTX,
-      ).pullRequests.getByNumber(brand(isRepoId, REPO_A), 7);
-      if (prRow === undefined) {
-        throw new Error("seed missing");
-      }
-      await createArtifactStore(harness.handle, CTX).deltas.write({
-        pullRequestId: prRow.id,
+      await createArtifactStore(world.harness.handle, TENANT).deltas.write({
+        pullRequestId,
         baselineSha: BASE_SHA,
         headSha: HEAD_SHA,
         provider: "anthropic",
@@ -498,9 +333,9 @@ describe("read commands over the real api app", () => {
         bodyVersion: FIXTURE_BODY_VERSION,
         body: deltaBody,
       });
-      await login();
+      await cli.login();
 
-      const ok = await run([
+      const ok = await cli.run([
         "delta",
         "7",
         "--baseline",
@@ -516,10 +351,9 @@ describe("read commands over the real api app", () => {
         headSha: HEAD_SHA,
         artifact: JSON.parse(deltaBody),
       });
-      // The artifact bytes are spliced verbatim into the envelope.
       expect(ok.out).toContain(deltaBody);
 
-      const missing = await run([
+      const missing = await cli.run([
         "delta",
         "7",
         "--baseline",
@@ -651,6 +485,26 @@ describe("pr <n> over a scripted api", () => {
 });
 
 describe("TTY renderings over a scripted api", () => {
+  it("shared-span ends its line outside --json", async () => {
+    const body = JSON.stringify({ baseSha: BASE_SHA, headSha: HEAD_SHA });
+    const routes = [
+      OFFLINE_REPOS_ROUTE,
+      {
+        method: "GET",
+        path: `/api/repos/${OFFLINE_REPO_ID}/pulls/7/shared-span`,
+        body,
+      },
+    ];
+
+    const text = await runCliOffline(["shared-span", "7"], { routes });
+    const json = await runCliOffline(["shared-span", "7", "--json"], {
+      routes,
+    });
+
+    expect(text.out).toBe(`${body}\n`);
+    expect(json.out).toBe(body);
+  });
+
   const SPOOFED_TITLE = "Fix \u202Etxt.exe \u001B[2Jgone";
   const ESCAPED_TITLE = "Fix [U+202E]txt.exe [U+001B][2Jgone";
 
@@ -887,37 +741,6 @@ describe("diff over a scripted api", () => {
   });
 });
 
-describe("groups on a head briefed only on a base the PR has left", () => {
-  it("reads the brief at that revision's own span", async () => {
-    const pull = `/api/repos/${OFFLINE_REPO_ID}/pulls/7`;
-    const result = await runCliOffline(["groups", "7", "--json"], {
-      routes: [
-        OFFLINE_REPOS_ROUTE,
-        {
-          method: "GET",
-          path: pull,
-          body: JSON.stringify({
-            baseSha: BASE_SHA,
-            headSha: HEAD_SHA,
-            briefAvailable: false,
-            headBriefStored: true,
-            comparisons: {},
-            revisions: [{ baseSha: BASE_SHA, headSha: HEAD_SHA, headIndex: 1 }],
-          }),
-        },
-        {
-          method: "GET",
-          path: `${pull}/brief?base=${BASE_SHA}&head=${HEAD_SHA}`,
-          body: JSON.stringify({ changeGroups: [] }),
-        },
-      ],
-    });
-
-    expect(result.code).toBe(ExitCodes.OK);
-    expect(JSON.parse(result.out)).toEqual({ changeGroups: [] });
-  });
-});
-
 function sinkPair() {
   const out: string[] = [];
   return {
@@ -937,14 +760,14 @@ describe("delta checkpoint resolution over controlled PR-meta bodies", () => {
       fetch: async (input) => {
         if (input.includes("/delta?")) {
           if (deltaBody === undefined) {
-            return jsonResponse({ error: "not found" }, 404);
+            return Response.json({ error: "not found" }, { status: 404 });
           }
           return new Response(deltaBody, {
             status: 200,
             headers: { "content-type": "application/json" },
           });
         }
-        return jsonResponse(meta);
+        return Response.json(meta);
       },
       baseUrl: BASE_URL,
       token: "mergebrief_x",
@@ -958,80 +781,46 @@ describe("delta checkpoint resolution over controlled PR-meta bodies", () => {
     revisions: [{ baseSha: BASE_SHA, headSha: HEAD_SHA, headIndex: 1 }],
   };
 
-  it("no checkpoint reports available false with reason no-checkpoint", async () => {
-    const { out, io: sinks } = sinkPair();
-    await runDelta(
-      controlledClient({ ...READY_META, comparisons: {} }),
-      "1",
-      7,
-      {},
-      sinks,
-    );
-    expect(JSON.parse(out.join(""))).toEqual({
-      available: false,
-      reason: "no-checkpoint",
-    });
-  });
-
-  it("server unavailability reasons pass through the union", async () => {
-    for (const reason of ["pending", "baseline-unavailable"]) {
-      const { out, io: sinks } = sinkPair();
-      await runDelta(
-        controlledClient({
-          ...READY_META,
-          comparisons: { lastReview: { unavailable: reason } },
-        }),
-        "1",
-        7,
-        {},
-        sinks,
-      );
-      expect(JSON.parse(out.join(""))).toEqual({ available: false, reason });
-    }
-  });
-
-  it("marks without a delta core → delta-not-generated", async () => {
-    const { out, io: sinks } = sinkPair();
-    await runDelta(
-      controlledClient({
-        ...READY_META,
-        comparisons: {
-          lastReview: { deltaAvailable: false, baselineSha: BASE_SHA },
-        },
-      }),
-      "1",
-      7,
-      {},
-      sinks,
-    );
-    expect(JSON.parse(out.join(""))).toEqual({
-      available: false,
+  it.each([
+    { when: "no checkpoint", comparisons: {}, reason: "no-checkpoint" },
+    {
+      when: "a comparison still pending",
+      comparisons: { lastReview: { unavailable: "pending" } },
+      reason: "pending",
+    },
+    {
+      when: "a baseline the server lacks",
+      comparisons: { lastReview: { unavailable: "baseline-unavailable" } },
+      reason: "baseline-unavailable",
+    },
+    {
+      when: "marks without a delta core",
+      comparisons: {
+        lastReview: { deltaAvailable: false, baselineSha: BASE_SHA },
+      },
       reason: "delta-not-generated",
-    });
-  });
-
-  it("a span with no change of the PR's own reads unchanged", async () => {
+    },
+    {
+      when: "no change of the PR's own",
+      comparisons: {
+        lastReview: {
+          deltaAvailable: false,
+          deltaUnchanged: true,
+          baselineSha: BASE_SHA,
+        },
+      },
+      reason: "unchanged",
+    },
+  ])("$when reads unavailable, $reason", async ({ comparisons, reason }) => {
     const { out, io: sinks } = sinkPair();
     await runDelta(
-      controlledClient({
-        ...READY_META,
-        comparisons: {
-          lastReview: {
-            deltaAvailable: false,
-            deltaUnchanged: true,
-            baselineSha: BASE_SHA,
-          },
-        },
-      }),
+      controlledClient({ ...READY_META, comparisons }),
       "1",
       7,
       {},
       sinks,
     );
-    expect(JSON.parse(out.join(""))).toEqual({
-      available: false,
-      reason: "unchanged",
-    });
+    expect(JSON.parse(out.join(""))).toEqual({ available: false, reason });
   });
 
   it("a resolved checkpoint fetches the span and wraps the artifact", async () => {

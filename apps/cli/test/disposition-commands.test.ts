@@ -1,31 +1,7 @@
-// Disposition command tests. Against the REAL api app: reclassify, thread
-// resolve and ready, with the GitHub GraphQL boundary stubbed at global
-// fetch. Over the offline runner: the risk ops' -F requirement and --reason
-// exclusion. Over a scripted api: the human-only relay with the merged
-// --reason, outcome and unresolve.
-import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  isInstallationId,
-  isRepoId,
-  isReviewerId,
-  createTokenAuth,
-  type AppDatabase,
-  type KeyProvider,
-  type ReviewerId,
-  type TenantContext,
-} from "persistence";
-import { seedGrant, type PgliteHarness } from "persistence/testing";
-import { PrStates, ReviewOutcomes, AccessLevels } from "types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ExitCodes } from "../src/exit";
-import { KEY_REF, startCliApiHarness, type CliApiHarness } from "./harness/api";
-import { BASE_URL, FIXTURE_BODY_VERSION } from "./harness/consts";
-import { STUB_INSTALLATION_ID } from "./harness/github-stub";
+import { startCliApiHarness, type CliApiHarness } from "./harness/api";
+import { BASE_SHA, HEAD_SHA, SPAN_FLAGS } from "./harness/consts";
 import {
   expectRefusedBeforeRequest,
   expectRelayedRequest,
@@ -34,15 +10,12 @@ import {
   OFFLINE_REPOS_ROUTE,
   runCliOffline,
 } from "./harness/offline";
-import { runCli } from "../src/program";
-import type { CliDeps } from "../src/types";
+import {
+  createOnlineCli,
+  seedSessionedPr,
+  type OnlineCli,
+} from "./harness/online";
 
-const INSTALLATION_ID = STUB_INSTALLATION_ID;
-const REVIEWER_ID = 555;
-const REPO_A = 42001;
-const BASE_SHA = "a".repeat(40);
-const HEAD_SHA = "b".repeat(40);
-const SPAN = ["--base", BASE_SHA, "--head", HEAD_SHA];
 const ROOT_COMMENT_ID = 12345;
 const THREAD_NODE_ID = "PRRT_thread1";
 const SPAN_QUERY = `base=${BASE_SHA}&head=${HEAD_SHA}`;
@@ -58,32 +31,6 @@ const ADDRESS_PAYLOAD = JSON.stringify({
   flags: [{ ...FLAG, evidence: { kind: "manual-note", ref: "by hand" } }],
 });
 
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
-const CTX: TenantContext = {
-  installationId: brand(isInstallationId, INSTALLATION_ID),
-};
-const REVIEWER: ReviewerId = brand(isReviewerId, REVIEWER_ID);
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      date: new Date().toUTCString(),
-    },
-  });
-}
-
-/** One review thread whose root comment is `ROOT_COMMENT_ID`, unresolved. */
 function threadWalkPage(): unknown {
   return {
     repository: {
@@ -105,190 +52,65 @@ function threadWalkPage(): unknown {
   };
 }
 
-/**
- * GitHub stub: the gate's REST endpoints plus a scripted GraphQL sequence
- * (each POST /graphql answers the next response in order).
- */
-function stubGitHub(
-  world: CliApiHarness,
-  graphql: readonly unknown[] = [],
-): void {
-  let graphqlCall = 0;
+/** Each GraphQL request gets the next answer in order. */
+function stubGraphql(world: CliApiHarness, answers: readonly unknown[]): void {
+  const pending = [...answers];
   world.github.serve((url) => {
-    if (url.includes("/user/installations/") && url.includes("/repositories")) {
-      return jsonResponse({
-        total_count: 1,
-        repositories: [{ id: REPO_A, full_name: "octo/hello" }],
-      });
+    if (!url.endsWith("/graphql")) {
+      return undefined;
     }
-    if (/\/repositories\/\d+$/.test(url)) {
-      return jsonResponse({
-        id: REPO_A,
-        full_name: "octo/hello",
-        private: true,
-      });
-    }
-    if (url.endsWith("/graphql")) {
-      const data = graphql[graphqlCall];
-      graphqlCall += 1;
-      if (data === undefined) {
-        return jsonResponse({ data: null, errors: [{ message: "boom" }] });
-      }
-      return jsonResponse({ data });
-    }
-    return jsonResponse({ message: "unexpected endpoint" }, 404);
+    const data = pending.shift();
+    return data === undefined
+      ? Response.json({ data: null, errors: [{ message: "boom" }] })
+      : Response.json({ data });
   });
 }
 
 describe("disposition commands over the real api app", () => {
   let world: CliApiHarness;
-  let harness: PgliteHarness;
-  let kp: KeyProvider;
-  let appFetch: CliDeps["fetch"];
-  let configDir: string;
-  let cacheDir: string;
+  let cli: OnlineCli;
 
   beforeEach(async () => {
     world = await startCliApiHarness();
-    harness = world.harness;
-    kp = world.keyProvider;
-    appFetch = world.fetch;
-    configDir = mkdtempSync(join(tmpdir(), "mb-config-"));
-    cacheDir = mkdtempSync(join(tmpdir(), "mb-cache-"));
-    stubGitHub(world);
+    cli = createOnlineCli(world);
   });
 
   afterEach(async () => {
     await world.close();
   });
 
-  async function seedToken(): Promise<string> {
-    const plaintext = `mergebrief_${randomBytes(32).toString("base64url")}`;
-    const grant = await seedGrant(harness.handle, {
-      userId: REVIEWER,
-      accessToken: "ghu_ACCESS",
-      refreshToken: "ghr_REFRESH",
-      keyProvider: kp,
-      keyRef: KEY_REF,
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-    });
-    await createTokenAuth(harness.handle).mintToken({
-      scope: AccessLevels.EXTERNAL_WRITE,
-      userId: REVIEWER,
-      name: "ci-token",
-      tokenHash: createHash("sha256").update(plaintext).digest("hex"),
-      grantId: grant.id,
-      expiresAt: null,
-    });
-    return plaintext;
-  }
-
-  /** PR + brief + a materialized session for the reviewer (the PR-1 harness). */
-  async function seedSessionedPr(handle: AppDatabase): Promise<void> {
-    const repo = createTenantRepository(handle, CTX);
-    const pr = await repo.pullRequests.upsert({
-      repoId: brand(isRepoId, REPO_A),
-      prNumber: 7,
-      repoSlug: "octo/hello",
-      title: "PR 7",
-      baseSha: BASE_SHA,
-      state: PrStates.OPEN,
-    });
-    const brief = await createArtifactStore(handle, CTX).briefs.write({
-      pullRequestId: pr.id,
-      baseSha: BASE_SHA,
-      headSha: HEAD_SHA,
-      headIndex: 1,
-      commitCount: 1,
-      provider: "anthropic",
-      model: "claude-fable-5",
-      effort: "high",
-      bodyVersion: FIXTURE_BODY_VERSION,
-      body: JSON.stringify({ changeGroups: [{ id: "grp-1" }], chunks: [] }),
-      usedGroupIds: [],
-    });
-    const session = await repo.reviewSessions.setOutcome(
-      { briefId: brief.id, reviewerId: REVIEWER },
-      ReviewOutcomes.COMMENT,
-    );
-    if (!session.ok) {
-      throw new Error("session seed failed");
-    }
-  }
-
-  interface Run {
-    readonly code: number;
-    readonly out: string;
-    readonly err: string[];
-  }
-
-  async function run(argv: string[]): Promise<Run> {
-    const out: string[] = [];
-    const err: string[] = [];
-    const token = await seedToken();
-    const code = await runCli(argv, {
-      fetch: appFetch,
-      env: { MERGEBRIEF_TOKEN: token },
-      configDir,
-      cacheDir,
-      stdout: (t) => out.push(t),
-      stderr: (l) => err.push(l),
-      readStdin: async () => {
-        throw new Error("stdin not expected");
-      },
-      gitOriginUrl: () => "git@github.com:octo/hello.git",
-    });
-    return { code, out: out.join(""), err };
-  }
-
-  async function login(): Promise<void> {
-    const token = await seedToken();
-    const code = await runCli(
-      ["auth", "login", "--base-url", BASE_URL, "--json"],
-      {
-        fetch: appFetch,
-        env: {},
-        configDir,
-        cacheDir,
-        stdout: () => undefined,
-        stderr: () => undefined,
-        readStdin: async () => `${token}\n`,
-        gitOriginUrl: () => undefined,
-      },
-    );
-    expect(code).toBe(ExitCodes.OK);
-  }
-
   it("reclassify --category writes the override and prints nothing", async () => {
-    await seedSessionedPr(harness.handle);
-    await login();
-    const result = await run([
+    await seedSessionedPr(world, {
+      body: JSON.stringify({ changeGroups: [{ id: "grp-1" }], chunks: [] }),
+    });
+    await cli.login();
+    const result = await cli.run([
       "reclassify",
       "7",
       "grp-1",
       "--category",
       "bugfix",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expect(result.err).toEqual([]);
     expect(result.code).toBe(ExitCodes.OK);
     expect(result.out).toBe("");
 
-    const session = await run(["session", "7", ...SPAN, "--json"]);
+    const session = await cli.run(["session", "7", ...SPAN_FLAGS, "--json"]);
     expect(session.out).toContain(
       '"reclassifications":[{"changeGroupId":"grp-1","category":"bugfix"}]',
     );
   });
 
   it("thread resolve flips over GitHub with a verbatim receipt, no span", async () => {
-    await seedSessionedPr(harness.handle);
-    await login();
-    stubGitHub(world, [
+    await seedSessionedPr(world);
+    await cli.login();
+    stubGraphql(world, [
       threadWalkPage(),
       { resolveReviewThread: { thread: { isResolved: true } } },
     ]);
-    const result = await run([
+    const result = await cli.run([
       "thread",
       "resolve",
       "7",
@@ -304,13 +126,13 @@ describe("disposition commands over the real api app", () => {
   });
 
   it("ready marks the PR ready with empty stdout and no span", async () => {
-    await seedSessionedPr(harness.handle);
-    await login();
+    await seedSessionedPr(world);
+    await cli.login();
     for (const argv of [
       ["ready", "7", "--json"],
       ["ready", "7"],
     ]) {
-      stubGitHub(world, [
+      stubGraphql(world, [
         {
           repository: {
             pullRequest: {
@@ -326,7 +148,7 @@ describe("disposition commands over the real api app", () => {
           },
         },
       ]);
-      const result = await run(argv);
+      const result = await cli.run(argv);
       expect(result.err).toEqual([]);
       expect(result.code).toBe(ExitCodes.OK);
       expect(result.out).toBe("");
@@ -342,7 +164,7 @@ describe("risk refusals before any request", () => {
       "7",
       "--reason",
       "false positive",
-      ...SPAN,
+      ...SPAN_FLAGS,
       "--json",
     ]);
     expectRefusedBeforeRequest(result, "-F");
@@ -350,7 +172,7 @@ describe("risk refusals before any request", () => {
 
   it("risk dismiss --reason conflicts with a payload reason, exit 2", async () => {
     const result = await runCliOffline(
-      ["risk", "dismiss", "7", "-F", "-", "--reason", "twice", ...SPAN],
+      ["risk", "dismiss", "7", "-F", "-", "--reason", "twice", ...SPAN_FLAGS],
       { stdin: JSON.stringify({ flags: [], reason: "already here" }) },
     );
     expectRefusedBeforeRequest(result, "--reason");
@@ -358,7 +180,7 @@ describe("risk refusals before any request", () => {
 
   it("risk dismiss --reason on a non-object payload exits 2, nothing merged", async () => {
     const result = await runCliOffline(
-      ["risk", "dismiss", "7", "-F", "-", "--reason", "nope", ...SPAN],
+      ["risk", "dismiss", "7", "-F", "-", "--reason", "nope", ...SPAN_FLAGS],
       { stdin: JSON.stringify([FLAG]) },
     );
     expectRefusedBeforeRequest(result, "JSON object");
@@ -383,7 +205,7 @@ describe("disposition relays over a scripted api", () => {
         status: 403,
         body: HUMAN_ONLY_REFUSAL,
       };
-      const result = await runCliOffline([...argv, ...SPAN, "--json"], {
+      const result = await runCliOffline([...argv, ...SPAN_FLAGS, "--json"], {
         stdin,
         routes: [OFFLINE_REPOS_ROUTE, route],
       });
@@ -403,7 +225,7 @@ describe("disposition relays over a scripted api", () => {
       body: receipt,
     };
     const result = await runCliOffline(
-      ["outcome", "7", "request-changes", ...SPAN, "--json"],
+      ["outcome", "7", "request-changes", ...SPAN_FLAGS, "--json"],
       { routes: [OFFLINE_REPOS_ROUTE, route] },
     );
     expect(result.err).toEqual([]);

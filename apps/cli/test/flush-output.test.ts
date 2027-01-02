@@ -144,7 +144,6 @@ describe("resolveExitCode", () => {
 const SKEW_NOTICE = "mergebrief 1.0.0 is behind this server (2.0.0)";
 const UPDATE_NAG = "mergebrief 1.1.0 is available";
 
-/** A writable that takes every write at once. */
 function makeOpenStream(): Writable {
   return new Writable({
     write(_chunk, _encoding, callback) {

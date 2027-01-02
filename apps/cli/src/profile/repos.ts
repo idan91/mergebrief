@@ -16,6 +16,7 @@ import {
 import { z } from "zod/v4";
 import { describeOtherProfiles, type ApiClient } from "../client";
 import { CliError, ExitCodes } from "../exit";
+import { parseResponseBody } from "../utils";
 
 const reposBodySchema = z.object({
   repos: z.array(z.object({ repoId: z.string(), fullName: z.string() })),
@@ -68,6 +69,24 @@ export interface ListedRepos {
   readonly bodyText: string;
 }
 
+function writeCache(deps: RepoCacheDeps, bodyText: string): void {
+  try {
+    mkdirSync(join(deps.cacheDir, deps.profileName), { recursive: true });
+    writeFileSync(cachePath(deps), bodyText);
+  } catch {
+    // The list is already in hand; without a cache the next command asks again.
+  }
+}
+
+/** GitHub names ignore case, so `Octo/Hello` and `octo/hello` are one repository. */
+function findRepo(
+  body: ListReposResponse,
+  fullName: string,
+): ListReposResponse["repos"][number] | undefined {
+  const wantedName = fullName.toLowerCase();
+  return body.repos.find((repo) => repo.fullName.toLowerCase() === wantedName);
+}
+
 /**
  * Fetch `GET /api/repos` and persist the VERBATIM body to the profile cache.
  * Returns both the parsed shape (for resolution) and the raw text (for
@@ -77,19 +96,15 @@ export async function refreshRepos(deps: RepoCacheDeps): Promise<ListedRepos> {
   const response = await deps.client.request({
     path: buildOperationPath(ProductQueryIds.LIST_REPOS, {}),
   });
-  const parsed = reposBodySchema.safeParse(JSON.parse(response.bodyText));
-  if (!parsed.success) {
-    throw new CliError(
-      ExitCodes.GENERIC,
-      "the server's /api/repos response did not match the documented shape (version skew? check `mergebrief auth status`)",
-    );
-  }
-  mkdirSync(join(deps.cacheDir, deps.profileName), { recursive: true });
-  writeFileSync(cachePath(deps), response.bodyText);
-  return { body: parsed.data, bodyText: response.bodyText };
+  const body = parseResponseBody(
+    response.bodyText,
+    reposBodySchema,
+    "/api/repos",
+  );
+  writeCache(deps, response.bodyText);
+  return { body, bodyText: response.bodyText };
 }
 
-/** The `repos` command's read: cache unless `--refresh`/missing. */
 export async function loadRepos(
   deps: RepoCacheDeps,
   options: { readonly refresh: boolean },
@@ -103,21 +118,17 @@ export async function loadRepos(
   return refreshRepos(deps);
 }
 
-/**
- * Resolve `owner/name` → repoId with the self-healing triggers.
- */
 export async function resolveRepoId(
   deps: RepoCacheDeps,
   fullName: string,
 ): Promise<string> {
   const cached = readCache(deps);
-  const hit = cached?.body.repos.find((repo) => repo.fullName === fullName);
+  const hit = cached && findRepo(cached.body, fullName);
   if (hit !== undefined) {
     return hit.repoId;
   }
-  // Miss OR slug mismatch → refresh ONCE and retry.
   const { body } = await refreshRepos(deps);
-  const fresh = body.repos.find((repo) => repo.fullName === fullName);
+  const fresh = findRepo(body, fullName);
   if (fresh === undefined) {
     const otherProfiles = describeOtherProfiles(deps.otherProfileNames ?? []);
     throw new CliError(
