@@ -255,8 +255,6 @@ export type Catalog = typeof en & {
       coreChunkCount: "{{core}} core";
     };
     story: (typeof en)["brief"]["story"] & {
-      stepOf: "Step {{step}} of {{total}}";
-      groupOf: "Change-group {{index}} of {{total}}";
       dominantAnnounce: "Dominant category set to {{category}}, recorded on the receipt.";
       splitterValueText: "Change-group column {{width}} pixels wide";
     };
