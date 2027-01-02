@@ -2,12 +2,8 @@
 // graphile's queue, who may change audit rows, how `generation.updated_at`
 // and `pull_request.row_version` move, and which factories trace their calls.
 // `src/testing/` is the harness that stubs graphile's schema, so it is skipped.
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { generateDrizzleJson } from "drizzle-kit/api";
 import {
-  createSourceFile,
   forEachChild,
   isArrowFunction,
   isBinaryExpression,
@@ -23,18 +19,22 @@ import {
   isStringLiteral,
   isTemplateLiteralToken,
   isVariableDeclaration,
-  ScriptTarget,
   SyntaxKind,
   type CallExpression,
   type Expression,
   type Node,
   type ObjectLiteralExpression,
-  type SourceFile,
 } from "typescript";
 import { describe, expect, it } from "vitest";
 import { generation } from "../src/schema";
+import {
+  collectSites,
+  formatSite,
+  listSourceFiles,
+  readFunctionName,
+  type SourceSite,
+} from "./source-sites";
 
-const SRC_DIR = fileURLToPath(new URL("../src", import.meta.url));
 const HARNESS_DIR = "testing/";
 
 const QUEUE_FILE = "stores/queue.ts";
@@ -58,64 +58,13 @@ const HANDLE_TYPE = "AppDatabase";
 const TRACE_CALL = "traceStore";
 const HANDLE_FACTORIES_FLOOR = 14;
 
-interface SourceSite {
-  readonly file: string;
-  readonly enclosing: string;
-  readonly node: Node;
+/** Every node `matches` accepts in the shipped sources. */
+function collectShippedSites(matches: (node: Node) => boolean): SourceSite[] {
+  return collectSites(matches, listShippedFiles());
 }
 
-function listSourceFiles(): string[] {
-  return readdirSync(SRC_DIR, { recursive: true })
-    .map(String)
-    .filter((name) => name.endsWith(".ts"))
-    .filter((name) => !name.startsWith(HARNESS_DIR));
-}
-
-const sourceByFile = new Map<string, SourceFile>();
-
-function parseSource(file: string): SourceFile {
-  const cached = sourceByFile.get(file);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const text = readFileSync(join(SRC_DIR, file), "utf8");
-  const parsed = createSourceFile(file, text, ScriptTarget.Latest, true);
-  sourceByFile.set(file, parsed);
-  return parsed;
-}
-
-function readFunctionName(node: Node): string | undefined {
-  if (isFunctionDeclaration(node) || isMethodDeclaration(node)) {
-    return node.name?.getText();
-  }
-  return undefined;
-}
-
-/** Every node `matches` accepts, with the named function it sits in. */
-function collectSites(
-  matches: (node: Node) => boolean,
-  files: readonly string[] = listSourceFiles(),
-): SourceSite[] {
-  const sites: SourceSite[] = [];
-
-  function visit(file: string, node: Node, enclosing: string): void {
-    if (matches(node)) {
-      sites.push({ file, enclosing, node });
-    }
-    const name = readFunctionName(node) ?? enclosing;
-    forEachChild(node, (child) => {
-      visit(file, child, name);
-    });
-  }
-  for (const file of files) {
-    visit(file, parseSource(file), "module");
-  }
-
-  return sites;
-}
-
-function formatSite(site: SourceSite): string {
-  return `${site.file} ${site.enclosing}`;
+function listShippedFiles(): string[] {
+  return listSourceFiles().filter((name) => !name.startsWith(HARNESS_DIR));
 }
 
 /** The text of a string or template literal piece; comments never reach here. */
@@ -347,7 +296,7 @@ const isPullRequestInsert = matchesTableCall("insert", "pullRequest");
 
 describe("graphile queue access", () => {
   it("only the queue store names graphile's schema", () => {
-    const sites = collectSites(namesQueueSchema);
+    const sites = collectShippedSites(namesQueueSchema);
     const texts = sites.map((site) => readLiteralText(site.node)).join("\n");
 
     expect(new Set(sites.map((site) => site.file))).toEqual(
@@ -361,13 +310,13 @@ describe("graphile queue access", () => {
 
 describe("audit log", () => {
   it("has no update anywhere in the package", () => {
-    const sites = collectSites(isAuditUpdate);
+    const sites = collectShippedSites(isAuditUpdate);
 
     expect(sites.map(formatSite)).toEqual([]);
   });
 
   it("is deleted from only by the retention sweep", () => {
-    const sites = collectSites(isAuditDelete);
+    const sites = collectShippedSites(isAuditDelete);
 
     expect(sites.map(formatSite)).toEqual([AUDIT_SWEEP]);
   });
@@ -375,7 +324,7 @@ describe("audit log", () => {
 
 describe("generation.updated_at", () => {
   it("is written only by the generation store", () => {
-    const sites = collectSites(isGenerationWrite);
+    const sites = collectShippedSites(isGenerationWrite);
 
     expect(sites.length).toBeGreaterThanOrEqual(GENERATION_WRITE_SITES_FLOOR);
     expect(new Set(sites.map((site) => site.file))).toEqual(
@@ -408,11 +357,11 @@ describe("generation.updated_at", () => {
 
 describe("pull_request.row_version", () => {
   it("moves on every update and every upsert conflict", () => {
-    const updates = collectSites(isPullRequestUpdate).map((site) => ({
+    const updates = collectShippedSites(isPullRequestUpdate).map((site) => ({
       site,
       set: readUpdateSet(site.node),
     }));
-    const upserts = collectSites(isPullRequestInsert).flatMap((site) =>
+    const upserts = collectShippedSites(isPullRequestInsert).flatMap((site) =>
       readUpsertSets(site.node).map((set) => ({ site, set })),
     );
     const writes = [...updates, ...upserts];
@@ -429,7 +378,7 @@ describe("pull_request.row_version", () => {
 
 describe("store spans", () => {
   it("every factory over the handle returns through traceStore", () => {
-    const factories = collectSites(isHandleFactory);
+    const factories = collectShippedSites(isHandleFactory);
     const untraced = factories
       .filter((site) => !callsTraceStore(site.node))
       .map((site) => readFunctionName(site.node));

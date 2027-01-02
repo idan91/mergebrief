@@ -26,7 +26,12 @@ import { explanationAttempt } from "../schema/explanation";
 import { generation } from "../schema/generation";
 import { generationAttempt } from "../schema/generation-attempt";
 import { pullRequest } from "../schema/pull-request";
-import { resolveScope, ScopeViolationError, type RowScope } from "./scope";
+import {
+  isPullRequestInScope,
+  resolveScope,
+  ScopeViolationError,
+  type RowScope,
+} from "./scope";
 import type { ScopeContext } from "./scope-context";
 import {
   addEntrySyncJob,
@@ -762,6 +767,15 @@ function keyWhere(scope: RowScope, target: GenerationTarget) {
   );
 }
 
+function briefHeadWhere(
+  scope: RowScope,
+  pullRequestId: PullRequestRowId,
+  headSha: string,
+) {
+  const kind = GenerationKinds.BRIEF;
+  return keyWhere(scope, { kind, pullRequestId, headSha, baselineSha: null });
+}
+
 /** No row the key and guard both match: another run holds it, or it is gone. */
 function failClaimLost(
   target: GenerationTarget,
@@ -1080,11 +1094,7 @@ export async function releaseAwaitingTrigger(
     .set(buildTriggerReset(pending, requeued))
     .where(
       and(
-        scope.matchesChild(generation.installationId, generation.pullRequestId),
-        eq(generation.pullRequestId, pullRequestId),
-        eq(generation.kind, GenerationKinds.BRIEF),
-        eq(generation.headSha, headSha),
-        isNull(generation.baselineSha),
+        briefHeadWhere(scope, pullRequestId, headSha),
         eq(generation.status, GenerationStatuses.AWAITING_TRIGGER),
       ),
     )
@@ -1116,11 +1126,7 @@ export async function releaseHeldHead(
     })
     .where(
       and(
-        scope.matchesChild(generation.installationId, generation.pullRequestId),
-        eq(generation.pullRequestId, pullRequestId),
-        eq(generation.kind, GenerationKinds.BRIEF),
-        eq(generation.headSha, headSha),
-        isNull(generation.baselineSha),
+        briefHeadWhere(scope, pullRequestId, headSha),
         eq(generation.status, GenerationStatuses.HELD),
       ),
     )
@@ -1141,15 +1147,7 @@ export async function stampGenerateRequested(
   await executor
     .update(generation)
     .set({ generateRequestedAt: sql`clock_timestamp()` })
-    .where(
-      and(
-        scope.matchesChild(generation.installationId, generation.pullRequestId),
-        eq(generation.pullRequestId, pullRequestId),
-        eq(generation.kind, GenerationKinds.BRIEF),
-        eq(generation.headSha, headSha),
-        isNull(generation.baselineSha),
-      ),
-    );
+    .where(briefHeadWhere(scope, pullRequestId, headSha));
 }
 
 /**
@@ -1165,16 +1163,10 @@ export async function stampBriefTriggered(
   pullRequestId: PullRequestRowId,
   headSha: string,
 ): Promise<void> {
-  const sameHead = and(
-    scope.matchesChild(generation.installationId, generation.pullRequestId),
-    eq(generation.pullRequestId, pullRequestId),
-    eq(generation.kind, GenerationKinds.BRIEF),
-    eq(generation.headSha, headSha),
-  );
   await executor
     .update(generation)
     .set({ triggeredAt: sql`clock_timestamp()` })
-    .where(sameHead);
+    .where(briefHeadWhere(scope, pullRequestId, headSha));
 }
 
 /**
@@ -1259,21 +1251,6 @@ export function createGenerationProjection(
 ): GenerationProjection {
   const db = internal(handle);
   const scope = resolveScope(ctx);
-
-  async function isPullRequestInScope(
-    pullRequestId: PullRequestRowId,
-  ): Promise<boolean> {
-    const ownRow = and(
-      scope.matchesPullRequest(),
-      eq(pullRequest.id, pullRequestId),
-    );
-    const inScope = await db
-      .select({ id: pullRequest.id })
-      .from(pullRequest)
-      .where(ownRow)
-      .limit(1);
-    return inScope[0] !== undefined;
-  }
 
   async function transition(
     target: GenerationTarget,
@@ -2104,7 +2081,7 @@ export function createGenerationProjection(
     },
 
     async getGenerateJobTiming(pullRequestId) {
-      if (!(await isPullRequestInScope(pullRequestId))) {
+      if (!(await isPullRequestInScope(db, scope, pullRequestId))) {
         return undefined;
       }
 
@@ -2146,7 +2123,7 @@ export function createGenerationProjection(
     },
 
     async readTakeoverJob(pullRequestId, headSha) {
-      if (!(await isPullRequestInScope(pullRequestId))) {
+      if (!(await isPullRequestInScope(db, scope, pullRequestId))) {
         return undefined;
       }
 

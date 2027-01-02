@@ -1798,32 +1798,17 @@ export function createReviewSessionRepository(
       db
         .select()
         .from(reviewDraftComment)
-        .where(
-          and(
-            scope.matchesWorld(reviewDraftComment.installationId),
-            eq(reviewDraftComment.reviewSessionId, session.id),
-          ),
-        )
+        .where(ownedBy(session.id))
         .orderBy(asc(reviewDraftComment.id)),
       db
         .select()
         .from(reviewReadMark)
-        .where(
-          and(
-            scope.matchesWorld(reviewReadMark.installationId),
-            eq(reviewReadMark.reviewSessionId, session.id),
-          ),
-        )
+        .where(ownedReadMarks(session.id))
         .orderBy(asc(reviewReadMark.id)),
       db
         .select()
         .from(reviewGroupReclassification)
-        .where(
-          and(
-            scope.matchesWorld(reviewGroupReclassification.installationId),
-            eq(reviewGroupReclassification.reviewSessionId, session.id),
-          ),
-        )
+        .where(ownedReclassifications(session.id))
         .orderBy(asc(reviewGroupReclassification.id)),
       db
         .select()
@@ -1838,12 +1823,7 @@ export function createReviewSessionRepository(
       db
         .select()
         .from(disposition)
-        .where(
-          and(
-            scope.matchesWorld(disposition.installationId),
-            eq(disposition.reviewSessionId, session.id),
-          ),
-        )
+        .where(ownedDispositions(session.id))
         .orderBy(asc(disposition.id)),
     ]);
     return {

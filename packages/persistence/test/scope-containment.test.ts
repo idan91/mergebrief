@@ -4,21 +4,23 @@
 // spelling this package uses, the drizzle `inArray` or a raw SQL `in`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
-  createSourceFile,
   forEachChild,
-  isFunctionDeclaration,
   isIdentifier,
   isMethodDeclaration,
   isMethodSignature,
-  ScriptTarget,
   type Node,
-  type SourceFile,
 } from "typescript";
 import { describe, expect, it } from "vitest";
+import {
+  collectSites,
+  formatSite,
+  listSourceFiles,
+  parseSource,
+  readFunctionName,
+  SRC_DIR,
+} from "./source-sites";
 
-const SRC_DIR = fileURLToPath(new URL("../src", import.meta.url));
 const STORES_DIR = join(SRC_DIR, "stores");
 const MULTI_SCOPE_MARKS = [
   "inArray(pullRequest.installationId",
@@ -201,25 +203,13 @@ const WORLD_SITES: readonly WorldSite[] = [
   {
     file: REVIEW_SESSION_FILE,
     enclosing: "snapshotFor",
-    calls: 5,
+    calls: 1,
     parentCheck: "findSession",
     checkedIn: ["snapshotFor"],
-    reason: "the session id is the one findSession found",
+    reason:
+      "the session id, here and in the owned predicates it uses, is the one findSession found",
   },
 ];
-
-function readSourceFiles(): string[] {
-  return readdirSync(SRC_DIR, { recursive: true })
-    .map(String)
-    .filter((name) => name.endsWith(".ts"));
-}
-
-function readFunctionName(node: Node): string | undefined {
-  if (isFunctionDeclaration(node) || isMethodDeclaration(node)) {
-    return node.name?.getText();
-  }
-  return undefined;
-}
 
 /** The interface member and the two scopes' implementations, not a use. */
 function isPredicateDeclaration(node: Node): boolean {
@@ -228,31 +218,13 @@ function isPredicateDeclaration(node: Node): boolean {
   return declares && parent.name === node;
 }
 
-function parseSource(file: string): SourceFile {
-  const source = readFileSync(join(SRC_DIR, file), "utf8");
-  return createSourceFile(file, source, ScriptTarget.Latest, true);
-}
-
-/** Every use of the predicate, a destructure or an alias included. */
-function collectWorldUses(file: string): string[] {
-  const uses: string[] = [];
-
-  function visit(node: Node, enclosing: string): void {
-    const usesPredicate =
-      isIdentifier(node) &&
-      node.text === WORLD_PREDICATE &&
-      !isPredicateDeclaration(node);
-    if (usesPredicate) {
-      uses.push(`${file} ${enclosing}`);
-    }
-    const name = readFunctionName(node) ?? enclosing;
-    forEachChild(node, (child) => {
-      visit(child, name);
-    });
-  }
-  visit(parseSource(file), "module");
-
-  return uses;
+/** A use of the predicate, a destructure or an alias included. */
+function isWorldUse(node: Node): boolean {
+  return (
+    isIdentifier(node) &&
+    node.text === WORLD_PREDICATE &&
+    !isPredicateDeclaration(node)
+  );
 }
 
 const functionTextsByFile = new Map<string, Map<string, string>>();
@@ -305,7 +277,7 @@ describe("multi-scope reads", () => {
 
 describe("owner-world reads that trust a parent check", () => {
   it("a matchesWorld use is listed with the parent check it relies on", () => {
-    const uses = readSourceFiles().flatMap(collectWorldUses);
+    const uses = collectSites(isWorldUse, listSourceFiles()).map(formatSite);
 
     expect(formatSiteCounts(uses)).toEqual(
       WORLD_SITES.map(formatAllowedSite).toSorted(),
