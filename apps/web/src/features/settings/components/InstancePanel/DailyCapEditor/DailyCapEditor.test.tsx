@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { InstanceSectionIds } from "../../../types";
@@ -69,11 +70,8 @@ function refuseNextSaveAsStale(): void {
 
 /** Holds the next save until the test answers it; returns the answer. */
 function holdNextSave(): (response: Response) => void {
-  let answer: (response: Response) => void = () => undefined;
-  server.capSave = () =>
-    new Promise<Response>((resolve) => {
-      answer = resolve;
-    });
+  const { promise, resolve: answer } = makeDeferred<Response>();
+  server.capSave = () => promise;
   return (response) => {
     answer(response);
   };

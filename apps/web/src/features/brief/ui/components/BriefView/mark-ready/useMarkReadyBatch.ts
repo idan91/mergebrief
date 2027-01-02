@@ -1,12 +1,7 @@
 import { useTranslation } from "react-i18next";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 import type { ReviewComment } from "@web/features/review/utils";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
 import type { BriefViewStore } from "../store";
@@ -101,19 +96,11 @@ export function useMarkReadyBatch(
   // passive effects flush reads the same render that stopped its batch. A
   // Brief switch swaps the live region with the store; a stopped batch still
   // reports the posts it made on the page now in view.
-  const latest = useRef<BatchStopSignals>({
+  const latest = useCommittedRef<BatchStopSignals>({
     ownDraftActive,
     markReadyAvailable,
     viewStore,
     announce,
-  });
-  useLayoutEffect(() => {
-    latest.current = {
-      ownDraftActive,
-      markReadyAvailable,
-      viewStore,
-      announce,
-    };
   });
 
   const runMarkReadyBatch = useCallback(
@@ -171,6 +158,7 @@ export function useMarkReadyBatch(
     [
       advanceMarkReadyBatch,
       closeMarkReadyGate,
+      latest,
       markReady,
       postDraft,
       startMarkReadyBatch,

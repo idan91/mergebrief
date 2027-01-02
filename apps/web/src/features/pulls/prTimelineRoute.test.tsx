@@ -2,7 +2,7 @@
 // Flat at the feature root with reason: the subject is src/routes' file-based
 // route, where a .test file could trip route generation, so it runs from the
 // owning feature instead.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRouter,
@@ -38,6 +38,7 @@ import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates, type ViewerState } from "../account/types";
 import { emptySessionPayload } from "@web/features/review/session";
 import type { PrSummary, RevisionSummary } from "./types";
+import { stubQueryClient } from "./test-utils";
 
 const REPO_ID = "424242";
 const PR_NUMBER = 7;
@@ -100,9 +101,7 @@ async function renderTimeline(
   seedExtra?: (queryClient: QueryClient) => void,
   brief = briefFixture,
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     metaValue,

@@ -30,3 +30,18 @@ export function getRight(box: Box): number {
 export function getMiddle(box: Box): number {
   return box.y + box.height / 2;
 }
+
+/** Scrolls the page at once, so that the element's edge sits `viewportY` below the viewport's top. */
+export async function scrollEdgeTo(
+  target: Locator,
+  edge: "top" | "bottom",
+  viewportY = 0,
+): Promise<void> {
+  await target.evaluate(
+    (element, { side, y }) => {
+      const top = element.getBoundingClientRect()[side] - y;
+      window.scrollBy({ top, behavior: "instant" });
+    },
+    { side: edge, y: viewportY },
+  );
+}

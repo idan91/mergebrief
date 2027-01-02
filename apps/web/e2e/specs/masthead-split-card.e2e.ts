@@ -317,16 +317,9 @@ test("a short overview holds the fold headers and spaces the changelog", async (
   page,
 }) => {
   await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
-  await page.goto("/");
-  await waitForFirstLoad(page);
-  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
-    const response = await route.fetch();
-    const brief: StoredBrief = await response.json();
-    const summary =
-      "Rename one property.\n\n## Changelog\n\n- Renamed the property";
-    await route.fulfill({ response, json: { ...brief, summary } });
-  });
-  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  await openPatchedBrief(page, () => ({
+    summary: "Rename one property.\n\n## Changelog\n\n- Renamed the property",
+  }));
   const { masthead, card } = getMasthead(page);
   const intent = masthead.getByRole("button", { name: /Intent check/ });
   await expect(masthead.getByRole("heading", { name: "Overview" })).toHaveCSS(
@@ -419,29 +412,17 @@ test("the split list fits on first paint with a three-line summary", async ({
 
 async function checkSplitList(page: Page, summary: string): Promise<void> {
   await page.setViewportSize({ width: WIDE_VIEWPORT, height: VIEWPORT_HEIGHT });
-  await page.goto("/");
-  await waitForFirstLoad(page);
   await page.route(`${MEDIA_SOURCE}/*.png`, (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"></svg>',
     }),
   );
-  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
-    const response = await route.fetch();
-    const brief: StoredBrief = await response.json();
-    const pr = { ...brief.pr, description: MEDIA_DESCRIPTION };
-    await route.fulfill({
-      response,
-      json: {
-        ...brief,
-        pr,
-        summary,
-        concernView: MEDIA_CONCERNS,
-      },
-    });
-  });
-  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  await openPatchedBrief(page, (brief) => ({
+    pr: { ...brief.pr, description: MEDIA_DESCRIPTION },
+    summary,
+    concernView: MEDIA_CONCERNS,
+  }));
   const { card, stack, masthead } = getMasthead(page);
   const strip = page.getByTestId("media-strip");
   const legend = card.getByRole("list", { name: "Attention split by concern" });
@@ -489,13 +470,22 @@ async function openWithGeneration(
   provider: Provider,
   model: string,
 ): Promise<void> {
+  await openPatchedBrief(page, () => ({
+    generation: { provider, model, effort: "medium" },
+  }));
+}
+
+/** Enters through the Inbox, so the browser reads the brief itself and gets the patched answer. */
+async function openPatchedBrief(
+  page: Page,
+  patch: (brief: StoredBrief) => object,
+): Promise<void> {
   await page.goto("/");
   await waitForFirstLoad(page);
   await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
     const response = await route.fetch();
     const brief: StoredBrief = await response.json();
-    const generation = { provider, model, effort: "medium" };
-    await route.fulfill({ response, json: { ...brief, generation } });
+    await route.fulfill({ response, json: { ...brief, ...patch(brief) } });
   });
   await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
 }
@@ -607,23 +597,16 @@ test("a single image stays inside Overview without moving the stats column", asy
     width: DESKTOP_WIDTHS[0],
     height: VIEWPORT_HEIGHT,
   });
-  // Enter through the Inbox so the browser reads the brief after hydration.
-  await page.goto("/");
-  await waitForFirstLoad(page);
   await page.route(imageUrl, (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="3840"></svg>',
     }),
   );
-  await page.route(`**/api${FIXTURE_PR_PATH}/brief?*`, async (route) => {
-    const response = await route.fetch();
-    const brief: StoredBrief = await response.json();
-    const pr = { ...brief.pr, description: `![Overview image](${imageUrl})` };
-    const summaryMedia = { shown: [{ key: imageUrl, position: "after-lede" }] };
-    await route.fulfill({ response, json: { ...brief, pr, summaryMedia } });
-  });
-  await page.locator(`a[href*="${FIXTURE_PR_PATH}"]`).first().click();
+  await openPatchedBrief(page, (brief) => ({
+    pr: { ...brief.pr, description: `![Overview image](${imageUrl})` },
+    summaryMedia: { shown: [{ key: imageUrl, position: "after-lede" }] },
+  }));
   const image = page
     .getByTestId("brief-summary")
     .getByRole("img", { name: "Overview image" });

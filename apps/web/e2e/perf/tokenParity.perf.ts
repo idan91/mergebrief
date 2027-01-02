@@ -5,18 +5,14 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { STORAGE_STATE_PATH } from "../harness/env";
-import { gotoBrief, waitForColours } from "../support/page";
+import { gotoBrief } from "../support/page";
+import { isRowHeight, openLeadingCards } from "./diff-rows";
 import { PERF_ROUTE_REV1 } from "./ids";
 import { report } from "./report";
 
-const MAX_LEADING_CARDS = 10;
-const PENDING_TIMEOUT_MS = 60_000;
 // 314ms across the ten leading cards the budget was set against.
 const TOKENIZE_BUDGET_PER_CARD_MS = 31.4;
 const PAINT_BUDGET_MS = 2_000;
-const ROW_LINE_PX = 22;
-const FULL_WIDTH_ROW_PX = 31;
-const LINE_TOLERANCE_PX = 1;
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
 const SLACK_TOLERANCE_PX = 1;
 
@@ -28,34 +24,6 @@ interface RowCounts {
   heights: number[];
   /** Pixels between the plain line's end and the cell's content edge. */
   slack: number[];
-}
-
-interface LeadingCards {
-  /** Cards the window mounted at load, capped at `MAX_LEADING_CARDS`. */
-  count: number;
-  /** From the last click to no row waiting on its colours. */
-  paintMs: number;
-}
-
-/** Opens the leading cards the window mounted and waits for their rows to settle. */
-async function openLeadingCards(page: Page): Promise<LeadingCards> {
-  const toggles = page.getByTestId("chunk-toggle");
-  const count = Math.min(MAX_LEADING_CARDS, await toggles.count());
-
-  for (let index = 0; index < count; index += 1) {
-    const toggle = toggles.nth(index);
-    const expanded = await toggle.getAttribute("aria-expanded");
-    if (expanded !== "true") {
-      await toggle.click();
-    }
-  }
-
-  const clickedAt = Date.now();
-  await waitForColours(page, {
-    timeout: PENDING_TIMEOUT_MS,
-  });
-
-  return { count, paintMs: Date.now() - clickedAt };
 }
 
 async function readCounts(page: Page, label: string): Promise<RowCounts> {
@@ -194,16 +162,4 @@ function readRowHeights(page: Page): Promise<number[]> {
     .evaluateAll((rows) =>
       rows.map((row) => Math.round(row.getBoundingClientRect().height)),
     );
-}
-
-/** A code row is a whole number of 22px lines; a hunk or note row is 31px. */
-function isRowHeight(height: number): boolean {
-  if (Math.abs(height - FULL_WIDTH_ROW_PX) <= LINE_TOLERANCE_PX) {
-    return true;
-  }
-
-  const lines = Math.round(height / ROW_LINE_PX);
-  return (
-    lines >= 1 && Math.abs(height - lines * ROW_LINE_PX) <= LINE_TOLERANCE_PX
-  );
 }

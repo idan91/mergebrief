@@ -23,6 +23,7 @@ import {
   type ValueReading,
   type ValueSaveCopy,
 } from "./types";
+import { useSendMark } from "./useSendMark";
 import {
   clearOutcome,
   editDraft,
@@ -103,7 +104,7 @@ export function useValueSave<Draft, Value>(
   const queryClient = useQueryClient();
   const configQuery = buildInstanceConfigQueryOptions();
   const [state, setState] = useState<RowState<Draft, Value>>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
+  const { sending, sendMarked } = useSendMark();
   // The answer to this row's last save, which stands until a read catches up with it.
   const [ownSave, setOwnSave] = useState<ValueReading<Value>>();
   const read = pickLatestReading(options.read, ownSave);
@@ -143,17 +144,6 @@ export function useValueSave<Draft, Value>(
     }
     pendingFocus.current = { value: read.value };
     setState(CLEAN_ROW);
-  }
-
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
   }
 
   async function readFresh(): Promise<ValueReading<Value> | undefined> {

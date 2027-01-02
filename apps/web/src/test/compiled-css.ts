@@ -14,6 +14,7 @@ export const SHORT_SCREEN_MEDIA = `(max-height: ${String(LANDSCAPE_HEIGHT_PX)}px
 /** The forced-colours query as a CompiledRule's `media` reads it. */
 export const FORCED_COLORS_MEDIA = "(forced-colors: active)";
 
+const WIDTH_CONDITION = /^width(<=|<|>=|>)(\d+)px$/;
 const CLASS_SELECTOR = /\.([A-Za-z_][\w-]*)/g;
 
 /** A style rule from compiled CSS, and the media and container queries it sits under. */
@@ -40,6 +41,22 @@ export function normalizeMediaQuery(query: string): string[] {
     const compact = branch.replace(/\s+/g, "");
     return isWrappedWhole(compact) ? compact.slice(1, -1) : compact;
   });
+}
+
+/** Whether one normalized width condition holds at `width`; false for a condition on anything else. */
+export function isWidthConditionMatching(
+  condition: string,
+  width: number,
+): boolean {
+  const [, operator, limit] = WIDTH_CONDITION.exec(condition) ?? [];
+  const bound = Number(limit);
+  const comparisons: Record<string, boolean> = {
+    "<=": width <= bound,
+    "<": width < bound,
+    ">=": width >= bound,
+    ">": width > bound,
+  };
+  return operator === undefined ? false : comparisons[operator] === true;
 }
 
 /** Every style rule in compiled CSS, in source order. */

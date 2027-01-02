@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { createI18n } from "i18n";
 import type { GenerationStatus } from "types";
 
@@ -106,12 +107,8 @@ describe("usePasteRegenerate", () => {
   });
 
   it("reports the request in flight until it settles", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-    );
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const { result } = renderPaste(makePastedMeta());
 
     act(() => result.current.trigger?.());
@@ -191,12 +188,8 @@ describe("usePasteRegenerate across pull requests", () => {
   });
 
   it("keeps a run's pending state and refusal on its own page", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-    );
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const view = renderPaste(makePastedMeta());
     act(() => view.result.current.trigger?.());
     await waitFor(() => expect(view.result.current.pending).toBe(true));

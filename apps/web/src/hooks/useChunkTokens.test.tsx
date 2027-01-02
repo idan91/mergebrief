@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { useChunkTokens, type ChunkTokensInput } from "./useChunkTokens";
 import { DiffLineKinds } from "types/diff-lines";
 import {
@@ -136,11 +137,9 @@ describe("useChunkTokens", () => {
   });
 
   it("ignores a reply that lands after its chunk changed", async () => {
-    let settleFirst: ((result: ChunkTokensResult) => void) | undefined;
+    const { promise, resolve: settleFirst } = makeDeferred<ChunkTokensResult>();
     requestChunkTokens.mockImplementationOnce(() => ({
-      promise: new Promise<ChunkTokensResult>((resolve) => {
-        settleFirst = resolve;
-      }),
+      promise,
       cancel,
     }));
     requestChunkTokens.mockReturnValue({
@@ -169,7 +168,7 @@ describe("useChunkTokens", () => {
         admitted={ADMITTED}
       />,
     );
-    settleFirst?.(makeReadyResult());
+    settleFirst(makeReadyResult());
 
     await vi.waitFor(() => {
       expect(readState()).toBe(ChunkTokenStatuses.PLAIN);

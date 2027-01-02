@@ -2,13 +2,7 @@
 // Ids collide across briefs on purpose (positional c1..cN), so a mark that
 // survived the switch would look valid.
 import { QueryClient } from "@tanstack/react-query";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EXPANDED_ROW_SELECTOR } from "@web/components/DiffRows/consts";
@@ -21,7 +15,6 @@ import type { Brief, PostCommentResult } from "../../../model/types";
 import { briefFixture, mountBriefView } from "@web/features/brief/test-utils";
 
 afterEach(() => {
-  cleanup();
   window.sessionStorage.clear();
 });
 

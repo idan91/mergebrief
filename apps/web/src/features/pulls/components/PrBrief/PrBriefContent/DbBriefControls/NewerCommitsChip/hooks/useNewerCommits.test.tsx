@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type { GenerationStatus } from "types";
 
 import { I18nProvider } from "../../../../../../../../i18n/I18nProvider";
@@ -84,12 +85,8 @@ function readRequestUrl(): string {
 
 describe("useNewerCommits across pull requests", () => {
   it("keeps a Retry on the pull request it was pressed on", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-    );
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const view = renderOverMetas(makeMeta());
     act(() => view.result.current.status?.action?.onTrigger());
     expect(view.result.current.status?.action?.pending).toBe(true);
@@ -323,12 +320,8 @@ describe("useNewerCommits on a base-only retarget", () => {
   });
 
   it("stays quiet when the head moves before the Retry is answered", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-    );
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const view = renderOverMetas(makeRetargetedMeta("failed"), false);
 
     act(() => view.result.current.status?.action?.onTrigger());

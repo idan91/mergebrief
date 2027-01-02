@@ -1,6 +1,7 @@
 import { ConfigValueTypes, InstanceConfigKeys, KeyLocations } from "types";
 import { describe, expect, it } from "vitest";
 
+import { UnknownValues } from "@web/utils/open-enum/types";
 import type { InstanceConfigEntry } from "../../../types";
 import {
   parseConcurrencyDraft,
@@ -9,6 +10,7 @@ import {
   readSavedNumber,
   readSavedRegeneration,
   readSavedSwitch,
+  toKnobConfigValue,
   toNumberDraft,
   toTimerDraft,
 } from "./utils";
@@ -106,6 +108,7 @@ describe("the timer's seconds and milliseconds", () => {
 
 describe("toNumberDraft", () => {
   it("writes a number as typed, and the default as empty", () => {
+    expect(toNumberDraft(90)).toBe("90");
     expect(toNumberDraft(0.65)).toBe("0.65");
     expect(toNumberDraft(undefined)).toBe("");
   });
@@ -130,5 +133,26 @@ describe("the readers of a knob's config entry", () => {
     expect(readSavedNumber(makeEntry("8"))).toBeUndefined();
     expect(readSavedSwitch(makeEntry(1))).toBeUndefined();
     expect(readSavedRegeneration(makeEntry("sometimes"))).toBeUndefined();
+  });
+
+  it("cannot read an entry of a type this bundle predates", () => {
+    const entry: InstanceConfigEntry = {
+      key: InstanceConfigKeys.DRAFT_DEBOUNCE,
+      livesIn: KeyLocations.DATABASE,
+      value: { type: UnknownValues.UNKNOWN },
+    };
+
+    expect(readSavedNumber(entry)).toBeUndefined();
+  });
+});
+
+describe("toKnobConfigValue", () => {
+  it("writes a value as the config read answers it, and none as none", () => {
+    expect(toKnobConfigValue(50)).toEqual({ type: "scalar", scalar: 50 });
+    expect(toKnobConfigValue("unlimited")).toEqual({
+      type: "scalar",
+      scalar: "unlimited",
+    });
+    expect(toKnobConfigValue(undefined)).toBeUndefined();
   });
 });

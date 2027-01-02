@@ -3,12 +3,12 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent,
   type PointerEvent,
   type RefObject,
 } from "react";
 
+import { useMediaQuery } from "@web/hooks/useMediaQuery";
 import type { SidebarLayout } from "../../utils";
 import {
   STORY_CARD_FLOOR_PX,
@@ -25,8 +25,6 @@ import {
   hasMovedPastSlop,
   isSameMeasure,
   readEntryWidth,
-  readServerStacked,
-  readStacked,
   resolveStackedQuery,
   resolveTextDirection,
   restoreTrack,
@@ -40,21 +38,6 @@ export interface UseStorySplitterFacadeInput {
 }
 
 const UNMEASURED: GroupMeasure = { column: 0, chunks: 0, card: 0 };
-
-function useStacked(sidebar: SidebarLayout | undefined): boolean {
-  const query = resolveStackedQuery(sidebar);
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const list = window.matchMedia(query);
-      list.addEventListener("change", onChange);
-      return () => list.removeEventListener("change", onChange);
-    },
-    [query],
-  );
-  const read = useCallback(() => readStacked(query), [query]);
-
-  return useSyncExternalStore(subscribe, read, readServerStacked);
-}
 
 interface MeasuredGroup {
   measure: GroupMeasure;
@@ -135,7 +118,7 @@ export function useStorySplitterFacade({
   resetTrack,
 }: UseStorySplitterFacadeInput) {
   const [handle, setHandle] = useState<HTMLElement | null>(null);
-  const stacked = useStacked(sidebar);
+  const stacked = useMediaQuery(resolveStackedQuery(sidebar));
   const dragRef = useRef<StoryDrag | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
   const { measure, latestRef, flush } = useGroupMeasure(handle);

@@ -64,18 +64,11 @@ export function RemainderGroupCard({
       </div>
       {groupFlags.length > 0 ? (
         <RiskSurface
-          dispositions={surface.dispositions}
-          flagsReadOnly={surface.flagsReadOnly}
-          flagsReadOnlyReason={surface.flagsReadOnlyReason}
           followsReader
           group={group}
           groupFlags={groupFlags}
           jumpToChunk={jumpToChunk}
-          reopenFlag={surface.reopenFlag}
-          selectedFlagSet={surface.selectedFlagSet}
-          setDismissTarget={surface.setDismissTarget}
-          setEvidenceTarget={surface.setEvidenceTarget}
-          toggleRiskGroup={surface.toggleRiskGroup}
+          surface={surface}
         />
       ) : null}
     </article>

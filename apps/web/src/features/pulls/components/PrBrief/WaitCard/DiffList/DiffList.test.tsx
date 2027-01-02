@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { intersectionObservers } from "@web/test/setup";
 import { ChunkTokenStatuses, TokenizeModes } from "@web/utils/diffTokens/types";
 import { makeDiff, makeFileDiff } from "../changed-files/test-utils";
@@ -474,10 +475,8 @@ describe("DiffList on a diff GitHub did not render in time", () => {
   });
 
   it("returns focus to the retry when a slow retry times out again", async () => {
-    let answerRetry: (answer: Response) => void = () => {};
-    const slowRetry = new Promise<Response>((resolve) => {
-      answerRetry = resolve;
-    });
+    const { promise: slowRetry, resolve: answerRetry } =
+      makeDeferred<Response>();
     fetchMock
       .mockResolvedValueOnce(answerDiffTimeout())
       .mockReturnValueOnce(slowRetry);

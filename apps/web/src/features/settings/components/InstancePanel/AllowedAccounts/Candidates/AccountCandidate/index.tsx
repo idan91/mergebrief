@@ -2,6 +2,7 @@ import type { AllowedAccountCandidateView } from "contract";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes } from "@web/components/Button";
+import { AllowedRow } from "../../../AllowedRow";
 import styles from "./AccountCandidate.module.scss";
 
 export interface AccountCandidateProps {
@@ -28,13 +29,10 @@ export function AccountCandidate({
     : t("instance.accounts.add");
 
   return (
-    <li className={styles["row"]}>
-      <div className={styles["text"]}>
-        <span className={styles["name"]}>{candidate.login}</span>
-        <span className={styles["detail"]}>
-          {t("instance.accounts.entryId", { id: candidate.githubId })}
-        </span>
-      </div>
+    <AllowedRow
+      detail={t("instance.accounts.entryId", { id: candidate.githubId })}
+      name={candidate.login}
+    >
       <Button
         aria-label={t("instance.accounts.addLabel", { login: candidate.login })}
         className={styles["add"]}
@@ -50,6 +48,6 @@ export function AccountCandidate({
       >
         {addLabel}
       </Button>
-    </li>
+    </AllowedRow>
   );
 }

@@ -24,6 +24,7 @@ import {
   type ValueEdit,
   type ValueSaveCopy,
 } from "../value-save/types";
+import { useSendMark } from "../value-save/useSendMark";
 import {
   clearOutcome,
   editDraft,
@@ -116,7 +117,7 @@ export function useTriggerConditionsFacade({
   const queryOptions = buildTriggerConditionsQueryOptions();
   const query = useQuery({ ...queryOptions, enabled: shown });
   const [state, setState] = useState<ConditionsState>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
+  const { sending, sendMarked } = useSendMark();
   const storedView = useSyncExternalStore(
     subscribeStoredTriggerView,
     readStoredTriggerView,
@@ -184,17 +185,6 @@ export function useTriggerConditionsFacade({
   function cancel(): void {
     pendingFocus.current = true;
     setState(CLEAN_ROW);
-  }
-
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
   }
 
   async function settleStaleRefusal(): Promise<void> {

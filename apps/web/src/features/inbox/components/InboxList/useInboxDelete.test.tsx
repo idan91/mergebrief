@@ -5,6 +5,8 @@ import { InboxReviewStates } from "types/inbox";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
+import { makeDeferred } from "@web/test/deferred";
 import { INBOX_QUERY_ROOT } from "../../consts";
 import type { InboxItem } from "../../types";
 import { ArchiveScopes } from "./types";
@@ -39,16 +41,6 @@ function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
     unreachable: false,
     ...overrides,
   };
-}
-
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
 }
 
 function answerWith(status: number, body: unknown): void {
@@ -110,7 +102,7 @@ describe("useInboxDelete", () => {
     });
 
     const [url] = fetchMock.mock.calls[0] ?? [];
-    expect(readRequestUrl(url ?? "")).toMatch(/\/api\/inbox\/424242\/7$/);
+    expect(readRequestUrl(url)).toMatch(/\/api\/inbox\/424242\/7$/);
   });
 
   it("a repo-admin-only refusal announces the admin copy and keeps the row", async () => {
@@ -239,12 +231,8 @@ describe("useInboxDelete", () => {
   });
 
   it("is busy while the delete is in flight", async () => {
-    let release: (value: Response) => void = () => {};
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        release = resolve;
-      }),
-    );
+    const { promise, resolve: release } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const { result } = renderInboxDelete();
     act(() => result.current.requestDelete([makeItem()], ArchiveScopes.ROW));
 

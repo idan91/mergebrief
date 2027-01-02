@@ -11,6 +11,7 @@ import {
 import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import {
@@ -361,6 +362,23 @@ describe("a stored generator setting that cannot be read", () => {
   });
 });
 
+describe("a stored provider this page does not know", () => {
+  it("lists the setting read-only and offers no form", async () => {
+    server.generator = undefined;
+    server.extraKeys = [
+      {
+        key: "provider",
+        livesIn: "database",
+        value: { type: "scalar", scalar: "gemini" },
+      },
+    ];
+    mountInstance(InstanceSectionIds.GENERATION);
+
+    expect(await screen.findByText("gemini")).toBeTruthy();
+    expect(screen.queryByRole("form", { name: "Generator" })).toBeNull();
+  });
+});
+
 describe("the host passphrase on a generator save", () => {
   beforeEach(() => {
     server.passphraseOn = true;
@@ -703,11 +721,8 @@ describe("Refresh", () => {
   });
 
   it("starts no wait when the provider changes while the refresh is out", async () => {
-    let take: (answer: Response) => void = () => undefined;
-    server.modelRefresh = () =>
-      new Promise<Response>((resolve) => {
-        take = resolve;
-      });
+    const { promise, resolve: take } = makeDeferred<Response>();
+    server.modelRefresh = () => promise;
     mountInstance(InstanceSectionIds.GENERATION);
     await findModelTrigger("gpt-5.2");
     fireEvent.click(

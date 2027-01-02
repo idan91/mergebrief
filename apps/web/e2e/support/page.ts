@@ -169,3 +169,19 @@ export async function gotoSettledBrief(
   await gotoBrief(page, path);
   await waitForSettledDiffs(page);
 }
+
+/** Holds every matching request until the returned function is called. */
+export async function holdResponses(
+  page: Page,
+  pattern: string | RegExp,
+): Promise<() => void> {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(pattern, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}

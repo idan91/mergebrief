@@ -12,6 +12,7 @@ import {
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
@@ -719,11 +720,8 @@ describe("the trackers on Connections", () => {
   });
 
   it("keeps Edit and Add off while a save is out", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    trackers.save = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    trackers.save = () => promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
     const github = await findRow("GitHub Issues");
@@ -766,11 +764,8 @@ describe("the trackers on Connections", () => {
     typeInto("Key prefix", "ACME");
     const prefix = screen.getByRole("textbox", { name: "Key prefix" });
     prefix.focus();
-    let answer: (response: Response) => void = () => undefined;
-    server.connectionsRead = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.connectionsRead = () => promise;
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {
@@ -805,11 +800,8 @@ describe("the trackers on Connections", () => {
     trackers.read = () => refuse("internal-error", 500);
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await screen.findByText("The trackers could not be read.");
-    let answer: (response: Response) => void = () => undefined;
-    trackers.read = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    trackers.read = () => promise;
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {

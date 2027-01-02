@@ -162,19 +162,6 @@ export function explainSaveFailure(
   }
 }
 
-/** The row whose Remove takes focus once `entryId` is gone: the next, else the one before; none sends focus past the list. */
-export function pickFocusAfterRemoval(
-  entries: readonly AllowedEntryView[],
-  entryId: string,
-): string | undefined {
-  const index = entries.findIndex((entry) => entry.id === entryId);
-  if (index === -1) {
-    return undefined;
-  }
-  const neighbour = entries[index + 1] ?? entries[index - 1];
-  return neighbour?.id;
-}
-
 /** An entry by the login it was added by, or by its id for one copied from the config file. */
 export function nameEntry(
   t: TFunction,

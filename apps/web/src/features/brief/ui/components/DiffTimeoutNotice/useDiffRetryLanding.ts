@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
+import { isFocusLost } from "@web/utils/main-content";
 import type { DiffQueryState, DiffRetryLandingWithRelease } from "./types";
-import { isFocusLost, isRetryFailed, readDiffFetchRetry } from "./utils";
+import { isRetryFailed, readDiffFetchRetry } from "./utils";
 
 /**
  * The surface's side of a timeout retry. When the notice left holding focus
@@ -49,7 +50,7 @@ export function useDiffRetryLanding(
     }
     focusReleased.current = false;
     const findNext = settled ? findTargetRef.current : findNoticeRetry;
-    if (isFocusLost()) {
+    if (isFocusLost(document.activeElement)) {
       findNext?.()?.focus({ preventScroll: true });
     }
     if (settled) {

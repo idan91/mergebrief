@@ -24,6 +24,8 @@ import { useState, type ReactNode } from "react";
 import { InboxLayouts, InboxReviewStates, InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
+import { makeDeferred } from "@web/test/deferred";
 import { NAVIGATION_NOTICE_DELAY } from "@web/components/NavigationProgress/consts";
 import {
   TOAST_ACTION_VISIBLE_MS,
@@ -83,16 +85,6 @@ function readRows() {
   return screen.getAllByTestId("inbox-row");
 }
 
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
-}
-
 const RESTORE_FAILED = "Unarchived 0 of 2; 2 failed";
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const ROW_STYLESHEET = readFileSync(
@@ -118,7 +110,7 @@ function readToastAside(): string | null {
 
 function readUnarchivedUrls(): string[] {
   return fetchMock.mock.calls
-    .map(([input]) => readRequestUrl(input ?? ""))
+    .map(([input]) => readRequestUrl(input))
     .filter((url) => url.includes("/unarchive"));
 }
 
@@ -154,14 +146,8 @@ async function failRestoreUnderNewerUndo(): Promise<HTMLElement> {
   await screen.findByText("Archived 2");
   const undoBulk = screen.getByRole("button", { name: "Undo" });
 
-  let openBeta: () => void = () => {};
-  const betaGate = new Promise<void>((resolve) => {
-    openBeta = resolve;
-  });
-  let openRestore: () => void = () => {};
-  const restoreGate = new Promise<void>((resolve) => {
-    openRestore = resolve;
-  });
+  const { promise: betaGate, resolve: openBeta } = makeDeferred();
+  const { promise: restoreGate, resolve: openRestore } = makeDeferred();
   fetchMock.mockImplementation(async (input) => {
     const path = new URL(readRequestUrl(input), "http://x").pathname;
     if (path.endsWith("/pulls/2/archive")) {
@@ -1159,9 +1145,7 @@ describe("InboxList", () => {
     });
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(readRequestUrl(url ?? "")).toMatch(
-      /\/api\/repos\/424242\/attachments$/,
-    );
+    expect(readRequestUrl(url)).toMatch(/\/api\/repos\/424242\/attachments$/);
     expect(init?.method).toBe("DELETE");
     await waitFor(() => {
       expect(
@@ -1374,7 +1358,7 @@ describe("InboxList", () => {
       expect(screen.getByText("Archived 4")).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(4);
     expect(readSelectionStatus()).toBe("Nothing selected");
@@ -1416,7 +1400,7 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(1);
     expect(archived[0]).toContain("/pulls/1/");
@@ -1451,7 +1435,7 @@ describe("InboxList", () => {
 
     await screen.findByText("Back in your Inbox");
     const restored = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/unarchive"));
     expect(restored).toHaveLength(1);
     expect(restored[0]).toContain("/pulls/1/");
@@ -1481,13 +1465,8 @@ describe("InboxList", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(heading);
     });
-    let finishRestore = (_response: Response): void => {};
-    fetchMock.mockImplementationOnce(
-      () =>
-        new Promise<Response>((resolve) => {
-          finishRestore = resolve;
-        }),
-    );
+    const { promise, resolve: finishRestore } = makeDeferred<Response>();
+    fetchMock.mockImplementationOnce(() => promise);
     await act(async () => {
       fireEvent.click(undo);
     });
@@ -1616,14 +1595,8 @@ describe("InboxList", () => {
     await screen.findByText("Archived 2");
     const undoBulk = screen.getByRole("button", { name: "Undo" });
 
-    let openBeta: () => void = () => {};
-    const betaGate = new Promise<void>((resolve) => {
-      openBeta = resolve;
-    });
-    let openRestore: () => void = () => {};
-    const restoreGate = new Promise<void>((resolve) => {
-      openRestore = resolve;
-    });
+    const { promise: betaGate, resolve: openBeta } = makeDeferred();
+    const { promise: restoreGate, resolve: openRestore } = makeDeferred();
     fetchMock.mockImplementation(async (input) => {
       const path = new URL(readRequestUrl(input), "http://x").pathname;
       if (path.endsWith("/pulls/2/archive")) {
@@ -1666,7 +1639,7 @@ describe("InboxList", () => {
       expect(readToastAside()).toBe("Unarchived 2");
     });
     const restored = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/unarchive"));
     expect(restored).toHaveLength(2);
     expect(restored.some((url) => url.includes("/pulls/2/"))).toBe(false);
@@ -1730,10 +1703,8 @@ describe("InboxList", () => {
       shouldAdvanceTime: true,
     });
     const undoBeta = await failRestoreUnderNewerUndo();
-    let openBetaRestore: () => void = () => {};
-    const betaRestoreGate = new Promise<void>((resolve) => {
-      openBetaRestore = resolve;
-    });
+    const { promise: betaRestoreGate, resolve: openBetaRestore } =
+      makeDeferred();
     fetchMock.mockImplementation(async () => {
       await betaRestoreGate;
       return new Response('{"ok":true}', { status: 200 });
@@ -1767,10 +1738,7 @@ describe("InboxList", () => {
 
   it("marks only the row whose brief is opening", async () => {
     answerMatchingPages();
-    let openBrief: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      openBrief = resolve;
-    });
+    const { promise: gate, resolve: openBrief } = makeDeferred();
     await renderBesideSlowBrief(
       <InboxList
         items={[
@@ -1800,10 +1768,7 @@ describe("InboxList", () => {
 
   it("marks the row when its brief opens at a revision", async () => {
     answerMatchingPages();
-    let openBrief: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      openBrief = resolve;
-    });
+    const { promise: gate, resolve: openBrief } = makeDeferred();
     const router = await renderBesideSlowBrief(
       <InboxList
         items={[makeItem({ prNumber: 1, title: "Alpha" })]}
@@ -1925,12 +1890,8 @@ describe("InboxList", () => {
   });
 
   it("a row delete is unavailable while all matching rows are read", async () => {
-    let releasePageTwo: () => void = () => {};
-    answerMatchingPages(
-      new Promise<void>((resolve) => {
-        releasePageTwo = resolve;
-      }),
-    );
+    const { promise, resolve: releasePageTwo } = makeDeferred();
+    answerMatchingPages(promise);
     await renderInRouter(
       <InboxList
         items={[
@@ -2016,18 +1977,14 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(0);
   });
 
   it("a tick during the matching read drops the action and says so", async () => {
-    let openGate: () => void = () => {};
-    answerMatchingPages(
-      new Promise<void>((resolve) => {
-        openGate = resolve;
-      }),
-    );
+    const { promise, resolve: openGate } = makeDeferred();
+    answerMatchingPages(promise);
     await renderInRouter(
       <InboxList
         items={[
@@ -2067,19 +2024,15 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Archive 1" })).toBeTruthy();
   });
 
   it("a page change during the matching read drops the action", async () => {
-    let openGate: () => void = () => {};
-    answerMatchingPages(
-      new Promise<void>((resolve) => {
-        openGate = resolve;
-      }),
-    );
+    const { promise, resolve: openGate } = makeDeferred();
+    answerMatchingPages(promise);
     const items = [
       makeItem({ prNumber: 1, title: "Alpha" }),
       makeItem({ prNumber: 2, title: "Beta" }),
@@ -2128,7 +2081,7 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(0);
     expect(readSelectionStatus()).toBe("Nothing selected");

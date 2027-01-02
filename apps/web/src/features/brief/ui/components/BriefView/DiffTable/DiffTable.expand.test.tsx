@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { appI18n } from "../../../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -469,6 +475,32 @@ describe("DiffTable expansion controls", () => {
         .getAttribute("aria-describedby"),
     ).toBe(screen.getByRole("status").id);
   });
+
+  it.each([
+    { line: 8, nearer: "below", farther: "above" },
+    { line: 45, nearer: "above", farther: "below" },
+  ])(
+    "reads through the arrow nearer a comment on line $line",
+    async ({ line, nearer, farther }) => {
+      const { queryClient } = renderHarness({
+        chunk: stubInnerGapChunk(),
+        view: "unified",
+        hiddenThreads: [stubHiddenThread(line)],
+      });
+      seedRange(queryClient, 4, 23, 80, { kind: "too-large" });
+      seedRange(queryClient, 30, 49, 80, { kind: "too-large" });
+      const chip = screen.getByTestId("expand-threads");
+      const readArrowNote = (side: string) =>
+        within(chip.closest("tr")!)
+          .getByRole("button", { name: `Show 20 more lines ${side}` })
+          .getAttribute("aria-describedby");
+      fireEvent.click(chip);
+
+      const note = await screen.findByRole("status");
+      expect(readArrowNote(nearer)).toBe(note.id);
+      expect(readArrowNote(farther)).toBeNull();
+    },
+  );
 
   it("offers the arrow above in split when the chunk opens on a pair", () => {
     renderHarness({ chunk: stubHeaderlessChunk(), view: "split" });

@@ -11,8 +11,8 @@ import {
 } from "@testing-library/react";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { compile } from "sass";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { compileStylesheet, parseCompiledRules } from "@web/test/compiled-css";
 import { appI18n } from "../../../../i18n/I18nProvider";
 
 import type * as QueriesModule from "../../queries";
@@ -562,25 +562,20 @@ describe("TokenSettings", () => {
   });
 });
 
-const TEST_DIRECTORY = dirname(fileURLToPath(import.meta.url));
-const STYLES_DIRECTORY = join(TEST_DIRECTORY, "../../../../styles");
-const NARROW_CONTAINER =
-  /@container \(width < [^)]+\) \{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/;
-const RULE = /([^{}]+)\{([^{}]*)\}/g;
+const FORM_STYLESHEET = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "TokenSettings.module.scss",
+);
 
 /** Selectors that take the whole form row once the settings column is narrow. */
 function readNarrowFullRowSelectors(): string[] {
-  const { css } = compile(join(TEST_DIRECTORY, "TokenSettings.module.scss"), {
-    loadPaths: [STYLES_DIRECTORY],
-  });
-  const narrowRules = NARROW_CONTAINER.exec(css)?.[1] ?? "";
-  const selectors: string[] = [];
-  for (const [, selector = "", body = ""] of narrowRules.matchAll(RULE)) {
-    if (body.includes("grid-column: 1/-1")) {
-      selectors.push(selector.trim());
-    }
-  }
-  return selectors;
+  return parseCompiledRules(compileStylesheet(FORM_STYLESHEET))
+    .filter(
+      (rule) =>
+        rule.container?.startsWith("(width <") &&
+        rule.declarations.get("grid-column") === "1/-1",
+    )
+    .flatMap((rule) => rule.selectors);
 }
 
 describe("TokenSettings create form", () => {

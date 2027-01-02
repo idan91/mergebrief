@@ -9,9 +9,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { compile } from "sass";
 import { describe, expect, it, vi } from "vitest";
 
+import { MOBILE_WIDTH_QUERY } from "@web/hooks/useMobileViewport";
+import { compileStylesheet, parseCompiledRules } from "@web/test/compiled-css";
 import type { Brief } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import {
@@ -737,37 +738,19 @@ describe("Header own-draft state", () => {
 });
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
-const PHONE_MEDIA = /@media[^{]*width\s*<=\s*880px[^{]*\{/g;
+const phoneRules = parseCompiledRules(
+  compileStylesheet(join(TEST_DIR, "Header.module.scss")),
+).filter((rule) => rule.media?.includes(MOBILE_WIDTH_QUERY));
 
-/** The compiled stylesheet's phone-width blocks, concatenated. */
-function readPhoneCss(): string {
-  const { css } = compile(join(TEST_DIR, "Header.module.scss"), {
-    loadPaths: [join(TEST_DIR, "../../../../../../styles")],
-    style: "compressed",
-  });
-  const blocks: string[] = [];
-  for (const match of css.matchAll(PHONE_MEDIA)) {
-    const open = match.index + match[0].length;
-    let depth = 1;
-    let at = open;
-    while (depth > 0 && at < css.length) {
-      depth += Number(css[at] === "{") - Number(css[at] === "}");
-      at += 1;
-    }
-    blocks.push(css.slice(open, at - 1));
-  }
-
-  return "}" + blocks.join("");
-}
-
-/** The declarations of the rule whose whole selector is `selector`. */
-function findDeclarations(css: string, selector: string): string | undefined {
-  const at = css.indexOf(`}${selector}{`);
-  if (at === -1) {
-    return undefined;
-  }
-  const start = at + selector.length + 2;
-  return css.slice(start, css.indexOf("}", start));
+/** What the phone rule whose whole selector is `selector` declares for `property`. */
+function readPhoneDeclaration(
+  selector: string,
+  property: string,
+): string | undefined {
+  const rule = phoneRules.find(
+    (candidate) => candidate.selectors.join(", ") === selector,
+  );
+  return rule?.declarations.get(property);
 }
 
 describe("Header terminal slot styling", () => {
@@ -794,32 +777,28 @@ describe("Header terminal slot styling", () => {
 
 describe("Header on a phone in focus mode", () => {
   it("keeps the terminal CTA beside Back and the title", () => {
-    const phoneCss = readPhoneCss();
-    const row = findDeclarations(phoneCss, ".identityRow");
-    const withSaved = findDeclarations(
-      phoneCss,
-      ".header[data-focus] .identityRow:has(.savedItems>*)",
-    );
-    const cta = findDeclarations(
-      phoneCss,
-      ".header[data-focus] .identityRow>.terminalSlot",
-    );
+    const focusRow = ".header[data-focus] .identityRow";
 
-    expect(row).toContain("grid-template-columns:auto minmax(0, 1fr) auto");
-    expect(withSaved).toContain(
-      "grid-template-columns:auto minmax(0, 1fr) auto auto",
+    expect(readPhoneDeclaration(".identityRow", "grid-template-columns")).toBe(
+      "auto minmax(0, 1fr) auto",
     );
-    expect(cta).toContain("display:inline-flex");
+    expect(
+      readPhoneDeclaration(
+        `${focusRow}:has(.savedItems > *)`,
+        "grid-template-columns",
+      ),
+    ).toBe("auto minmax(0, 1fr) auto auto");
+    expect(readPhoneDeclaration(`${focusRow} > .terminalSlot`, "display")).toBe(
+      "inline-flex",
+    );
   });
 });
 
 describe("Header on a sideways phone", () => {
   it("hides the row's title until the large title scrolls out", () => {
-    const hidden = findDeclarations(
-      readPhoneCss(),
-      ".header:not([data-title-out]) .titleBlock,.header:not([data-title-out]) [data-landscape-row] h1",
-    );
+    const rowTitle =
+      ".header:not([data-title-out]) .titleBlock, .header:not([data-title-out]) [data-landscape-row] h1";
 
-    expect(hidden).toContain("clip-path:inset(50%)");
+    expect(readPhoneDeclaration(rowTitle, "clip-path")).toBe("inset(50%)");
   });
 });

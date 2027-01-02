@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
-import { ChoiceGroup } from "../ChoiceGroup";
+import { ChoiceGroup } from "../../ChoiceGroup";
 import { SCOPE_HINT_KEYS, SCOPE_LABEL_KEYS, SCOPE_ORDER } from "../consts";
 import type { RepositorySearch } from "../hooks/useRepositorySearch";
 import { RepositoryScopes, type RepositoryScope } from "../types";

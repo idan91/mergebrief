@@ -12,6 +12,7 @@ import {
 import { SETTINGS_PASSPHRASE_HEADER, encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
@@ -446,11 +447,8 @@ describe("the accounts whose installations count", () => {
   });
 
   it("holds the candidates open while an add is out, so its refusal is seen", async () => {
-    let answerAdd: (response: Response) => void = () => {};
-    server.add = () =>
-      new Promise<Response>((resolve) => {
-        answerAdd = resolve;
-      });
+    const { promise, resolve: answerAdd } = makeDeferred<Response>();
+    server.add = () => promise;
     mountAccess();
     const region = await findAccounts();
     await openCandidates(region);

@@ -14,7 +14,6 @@ import {
   type ReviewBot,
   type BotVerdict,
   type StoredTriggerConditions,
-  type TriggerConditionKind,
 } from "types";
 
 import {
@@ -37,9 +36,7 @@ import {
 const EVERY_PUSH_BLOCK = "off";
 const ONLY_ON_GENERATE_BLOCK: StoredTriggerConditions = { never: "on" };
 
-function isInstanceKind(
-  kind: TriggerConditionKind,
-): kind is InstanceConditionKind {
+export function isInstanceKind(kind: string): kind is InstanceConditionKind {
   return INSTANCE_CONDITION_KINDS.some((rowKind) => rowKind === kind);
 }
 

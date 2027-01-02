@@ -5,6 +5,8 @@ import { InboxArchivedFilters, InboxReviewStates } from "types/inbox";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
+import { makeDeferred } from "@web/test/deferred";
 import { INBOX_QUERY_ROOT } from "../../consts";
 import type { InboxItem } from "../../types";
 import { ArchiveScopes, type ArchiveScope } from "./types";
@@ -39,16 +41,6 @@ function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
     unreachable: false,
     ...overrides,
   };
-}
-
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
 }
 
 function answerByPull(failing: readonly number[]): void {
@@ -86,13 +78,8 @@ function renderArchive(scope: ArchiveScope = ArchiveScopes.SELECTION) {
 function stubHeldReread(
   invalidate: ReturnType<typeof renderArchive>["invalidate"],
 ): () => void {
-  let release: () => void = () => undefined;
-  invalidate.mockImplementation(
-    () =>
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-  );
+  const { promise, resolve: release } = makeDeferred();
+  invalidate.mockImplementation(() => promise);
   return () => release();
 }
 

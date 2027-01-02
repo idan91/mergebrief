@@ -3,13 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import type { ConversationCommentView } from "contract";
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -296,7 +290,6 @@ describe("a comment composer and the page shortcuts", () => {
 
 describe("a composer hosted by the hidden scope pane", () => {
   afterEach(() => {
-    cleanup();
     window.sessionStorage.clear();
   });
 
@@ -334,7 +327,6 @@ describe("BriefView, a reply posted from the brief", () => {
   });
 
   afterEach(() => {
-    cleanup();
     window.sessionStorage.clear();
   });
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ConversationModule from "@web/features/conversation";
@@ -31,8 +31,6 @@ beforeEach(() => {
 
 afterEach(() => {
   sectionFault.thrown = false;
-  cleanup();
-  vi.restoreAllMocks();
   window.sessionStorage.clear();
 });
 

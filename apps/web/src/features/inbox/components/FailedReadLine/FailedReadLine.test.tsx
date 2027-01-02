@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { ApiErrorCodes } from "../../../../data/apiFetch";
 import { FailedReadLine } from ".";
 
@@ -80,13 +81,8 @@ describe("FailedReadLine", () => {
   });
 
   it("asks again once and holds the button while the read runs", async () => {
-    let finish: (arrived: boolean) => void = () => {};
-    const onRetry = vi.fn(
-      () =>
-        new Promise<boolean>((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const { promise, resolve: finish } = makeDeferred<boolean>();
+    const onRetry = vi.fn(() => promise);
     render(
       <FailedReadLine code={ApiErrorCodes.INTERNAL_ERROR} onRetry={onRetry} />,
     );
@@ -104,10 +100,7 @@ describe("FailedReadLine", () => {
   });
 
   it("leaves focus in a field the reader moved to while the read ran", async () => {
-    let finish: (arrived: boolean) => void = () => {};
-    const read = new Promise<boolean>((resolve) => {
-      finish = resolve;
-    });
+    const { promise: read, resolve: finish } = makeDeferred<boolean>();
     render(
       <>
         <main id="main-content" tabIndex={-1} />

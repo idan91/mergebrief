@@ -12,6 +12,7 @@ import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import { buildAllowedListsQueryOptions } from "../../../queries";
 import type { RemovalAsk } from "../RemovalDialog/types";
 import type { SettingSaver } from "../setting-save/types";
+import { pickFocusAfterRemoval } from "../utils";
 import { ENTRY_REMOVERS, LIST_COPY } from "./consts";
 import {
   SentChangeKinds,
@@ -25,7 +26,6 @@ import {
   explainSaveFailure,
   listEntryRows,
   nameEntry,
-  pickFocusAfterRemoval,
   readListEntries,
   withEntryAdded,
   withEntryRemoved,
@@ -162,7 +162,10 @@ export function useAllowedEntries({
         const latest = readLists();
         const latestEntries =
           latest === undefined ? [] : readListEntries(latest, listKey);
-        const nextId = pickFocusAfterRemoval(latestEntries, entryId);
+        const nextId = pickFocusAfterRemoval(
+          latestEntries.map((item) => item.id),
+          entryId,
+        );
         const nextButton =
           nextId === undefined ? undefined : removeButtons.current.get(nextId);
         // Before the row goes, so focus never falls to the page.

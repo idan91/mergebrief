@@ -196,9 +196,7 @@ export function buildKnobPath(key: string): string {
 
 function listKnobKeys(server: StubSettingsServer): object[] {
   return Object.entries(server.knobs).map(([key, scalar]) =>
-    scalar === null
-      ? { key, livesIn: "database" }
-      : { key, livesIn: "database", value: { type: "scalar", scalar } },
+    toStubScalarKey(key, scalar),
   );
 }
 
@@ -206,14 +204,6 @@ function readConfig(server: StubSettingsServer): Response {
   if (server.configFails) {
     return refuse("internal-error", 500);
   }
-  const wait =
-    server.wait === null
-      ? { key: "draft-debounce", livesIn: "database" }
-      : {
-          key: "draft-debounce",
-          livesIn: "database",
-          value: { type: "scalar", scalar: server.wait },
-        };
   const keys = [
     {
       key: "daily-cap",
@@ -230,7 +220,7 @@ function readConfig(server: StubSettingsServer): Response {
     ...(server.triggersListed
       ? [{ key: "trigger-conditions", livesIn: "database" }]
       : []),
-    wait,
+    toStubScalarKey("draft-debounce", server.wait),
     {
       key: "settings-passphrase",
       livesIn: "environment",
@@ -248,7 +238,10 @@ function readConfig(server: StubSettingsServer): Response {
   });
 }
 
-function toStubScalarKey(key: string, scalar: number | null): object {
+function toStubScalarKey(
+  key: string,
+  scalar: string | number | boolean | null,
+): object {
   return scalar === null
     ? { key, livesIn: "database" }
     : { key, livesIn: "database", value: { type: "scalar", scalar } };

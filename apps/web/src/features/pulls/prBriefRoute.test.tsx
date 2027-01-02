@@ -2,7 +2,7 @@
 // Keep route tests in the owning feature to avoid file-based route generation.
 // The real router uses seeded DB briefs with empty local artifacts;
 // meta-only states exercise the waiting and failure cards.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRouter,
@@ -18,6 +18,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
 import { reportSignedOut } from "@web/data/signed-out";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { listRevisionRows, openRevisionsTab } from "@web/test/revisions";
@@ -34,6 +35,7 @@ import {
 } from "./queries";
 import type { PrComparisons, PrSummary } from "./types";
 import type { Span } from "./utils";
+import { stubQueryClient } from "./test-utils";
 
 const REPO_ID = "424242";
 const PR_NUMBER = 7;
@@ -84,9 +86,7 @@ async function renderRoute(
   path: string,
   olderSpans: readonly Span[] = [],
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     metaValue,
@@ -120,9 +120,7 @@ async function renderRoute(
 
 /** Like renderRoute, but also seeds the previous-brief marks artifact. */
 async function renderRouteWithMarks(metaValue: PrSummary, path: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     metaValue,
@@ -355,9 +353,7 @@ describe("DB brief route", () => {
   });
 
   it("offers marks-only comparison and explains missing changes-only view", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
+    const queryClient = stubQueryClient();
     const withLastReview = metaOfferingComparisons({
       lastReview: {
         kind: "available",
@@ -422,9 +418,7 @@ describe("DB brief route", () => {
   });
 
   it("renders the pre-warmed last-review delta when available", async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
+    const queryClient = stubQueryClient();
     queryClient.setQueryData(
       buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
       metaOfferingComparisons({
@@ -575,16 +569,6 @@ describe("DB brief route", () => {
   });
 });
 
-function readRequestUrl(input: RequestInfo | URL): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
-}
-
 /**
  * Build the route with a fetch stub, so a read the test leaves unseeded hits
  * the network (the shared `renderRoute` helper above seeds every query).
@@ -601,9 +585,7 @@ async function renderRouteWithFetch(
       return Promise.resolve(fetchStub(url));
     }),
   );
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   seed(queryClient);
   const router = createRouter({
     routeTree,

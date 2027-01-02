@@ -31,9 +31,3 @@ export function isRetryFailed(
   const failedWithNoRetry = retry === undefined && hasError && settled;
   return failedWithNoRetry;
 }
-
-/** Focus went with a removed element: nothing on the page holds it now. */
-export function isFocusLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body;
-}

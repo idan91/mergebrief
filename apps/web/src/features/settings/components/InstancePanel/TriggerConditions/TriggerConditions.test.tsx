@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds, TriggerViews } from "../../../types";
@@ -316,11 +317,8 @@ describe("the trigger conditions form", () => {
   });
 
   it("keeps a row set while the save was out, to save next", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    server.triggersSave = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.triggersSave = () => promise;
     mountInstance(InstanceSectionIds.GENERATION);
     const form = await findForm();
     fireEvent.click(findPlacement(form, "Out of draft", "Required"));

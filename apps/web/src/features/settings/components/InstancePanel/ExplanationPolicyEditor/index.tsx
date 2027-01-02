@@ -7,7 +7,7 @@ import type { UnknownValue } from "@web/utils/open-enum/types";
 import type { StoredChoice } from "../GeneratorForm/types";
 import { SaveOutcome } from "../SaveOutcome";
 import type { SettingSaver } from "../setting-save/types";
-import { ChoiceGroup } from "./ChoiceGroup";
+import { ChoiceGroup } from "../ChoiceGroup";
 import { ModelChoice } from "./ModelChoice";
 import { Repositories } from "./Repositories";
 import { MODE_HINT_KEYS, MODE_LABEL_KEYS, MODE_ORDER } from "./consts";

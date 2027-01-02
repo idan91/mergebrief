@@ -2,6 +2,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { PENDING_CEILING_MS } from "@web/utils/diffTokens/consts";
 import { DiffLineKinds } from "types/diff-lines";
 import {
@@ -82,11 +83,9 @@ describe("useSnippetTokens pending ceiling", () => {
   }
 
   function holdReply(): (result: ChunkTokensResult) => void {
-    let settle: (result: ChunkTokensResult) => void = () => undefined;
+    const { promise, resolve: settle } = makeDeferred<ChunkTokensResult>();
     requestSnippetTokens.mockReturnValue({
-      promise: new Promise<ChunkTokensResult>((resolve) => {
-        settle = resolve;
-      }),
+      promise,
       cancel,
     });
 

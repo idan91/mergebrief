@@ -51,14 +51,7 @@ export function useAttributedGroupCardFacade({
     groupFlags,
     dominant,
     isReclassified,
-    dispositions: flagSurface.dispositions,
-    flagsReadOnly: flagSurface.flagsReadOnly,
-    flagsReadOnlyReason: flagSurface.flagsReadOnlyReason,
-    selectedFlagSet: flagSurface.selectedFlagSet,
-    reopenFlag: flagSurface.reopenFlag,
+    flagSurface,
     chooseDominant,
-    setDismissTarget: flagSurface.setDismissTarget,
-    setEvidenceTarget: flagSurface.setEvidenceTarget,
-    toggleRiskGroup: flagSurface.toggleRiskGroup,
   };
 }

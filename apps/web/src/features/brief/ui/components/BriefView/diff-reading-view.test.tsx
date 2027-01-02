@@ -2,7 +2,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   renderHook,
@@ -34,6 +33,7 @@ import {
   mountBriefView,
   type BriefViewOverrides,
 } from "@web/features/brief/test-utils";
+import { selectLineTen } from "@web/features/brief/test-utils/line-selection";
 
 const LEAK_PATCH = [
   "diff --git a/src/leak.ts b/src/leak.ts",
@@ -153,16 +153,6 @@ function Host({
   );
 }
 
-function findNumberCell(line: string): HTMLElement {
-  const cell = document.querySelector(
-    `td[data-select-anchor][data-line-new="${line}"]`,
-  );
-  if (!(cell instanceof HTMLElement)) {
-    throw new Error("expected a number cell");
-  }
-  return cell;
-}
-
 // briefFixture: one group (g1) with member files src/leak.ts + src/leak.test.ts.
 function checkpointMarks(
   files: ComparisonMarks["files"] = [
@@ -198,10 +188,6 @@ function planWith(marks: ComparisonMarks): BriefComparisonPlan {
 const FULL_COMPARE_OFF: BriefSearchParams = { view: "full", compare: "off" };
 
 describe("a landed PR diff", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   it("draws a card's rows under the same brief object", async () => {
     const view = await mountBriefView({ brief: STORED_BRIEF });
     expect(document.body.textContent).not.toContain("guardFromPatch(shared);");
@@ -244,10 +230,6 @@ describe("BriefView on a brief diff GitHub did not render in time", () => {
       </>
     );
   }
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
 
   it("bands the timeout under the header and retries the read", async () => {
     const retry = vi.fn();
@@ -320,11 +302,6 @@ describe("BriefView on a brief diff GitHub did not render in time", () => {
 });
 
 describe("the diff view preference", () => {
-  afterEach(() => {
-    cleanup();
-    document.cookie = `${DIFF_VIEW_COOKIE}=; Path=/; Max-Age=0`;
-  });
-
   describe("the remembered diff view", () => {
     it("keeps a group with nothing deleted unified under the split view", async () => {
       seedStored(DiffViews.SPLIT);
@@ -405,14 +382,7 @@ describe("line selection link", () => {
   it("writes the selection to the link param and drops it on Escape", async () => {
     const navigateLink = vi.fn();
     await mountBriefHost(<Host navigateLink={navigateLink} />);
-    const cell = await waitFor(() => findNumberCell("10"));
-    const row = cell.closest("tr");
-    if (row === null) {
-      throw new Error("expected a row");
-    }
-
-    fireEvent.mouseDown(cell);
-    fireEvent.mouseUp(row);
+    await selectLineTen();
     await waitFor(() =>
       expect(navigateLink).toHaveBeenLastCalledWith("chunk-a.R10"),
     );
@@ -444,13 +414,7 @@ describe("line selection link", () => {
     });
     const navigateLink = vi.fn();
     await mountBriefHost(<Host navigateLink={navigateLink} />);
-    const cell = await waitFor(() => findNumberCell("10"));
-    const row = cell.closest("tr");
-    if (row === null) {
-      throw new Error("expected a row");
-    }
-    fireEvent.mouseDown(cell);
-    fireEvent.mouseUp(row);
+    await selectLineTen();
     await waitFor(() =>
       expect(navigateLink).toHaveBeenLastCalledWith("chunk-a.R10"),
     );
@@ -480,13 +444,7 @@ describe("line selection link", () => {
   it("never drops a link an outside write replaced", async () => {
     const navigateLink = vi.fn();
     await mountBriefHost(<Host navigateLink={navigateLink} />);
-    const cell = await waitFor(() => findNumberCell("10"));
-    const row = cell.closest("tr");
-    if (row === null) {
-      throw new Error("expected a row");
-    }
-    fireEvent.mouseDown(cell);
-    fireEvent.mouseUp(row);
+    await selectLineTen();
     await waitFor(() =>
       expect(navigateLink).toHaveBeenLastCalledWith("chunk-a.R10"),
     );
@@ -504,13 +462,7 @@ describe("line selection link", () => {
   it("writes the same lines again after a brief switch", async () => {
     const navigateLink = vi.fn();
     await mountBriefHost(<Host navigateLink={navigateLink} />);
-    const cell = await waitFor(() => findNumberCell("10"));
-    const row = cell.closest("tr");
-    if (row === null) {
-      throw new Error("expected a row");
-    }
-    fireEvent.mouseDown(cell);
-    fireEvent.mouseUp(row);
+    await selectLineTen();
     await waitFor(() =>
       expect(navigateLink).toHaveBeenLastCalledWith("chunk-a.R10"),
     );
@@ -519,13 +471,7 @@ describe("line selection link", () => {
     await waitFor(() =>
       expect(document.querySelector("tr[data-selected]")).toBeNull(),
     );
-    const again = await waitFor(() => findNumberCell("10"));
-    const againRow = again.closest("tr");
-    if (againRow === null) {
-      throw new Error("expected a row");
-    }
-    fireEvent.mouseDown(again);
-    fireEvent.mouseUp(againRow);
+    await selectLineTen();
 
     await waitFor(() => expect(navigateLink).toHaveBeenCalledTimes(2));
     expect(navigateLink).toHaveBeenLastCalledWith("chunk-a.R10");
@@ -534,7 +480,6 @@ describe("line selection link", () => {
 
 describe("per-group changed-since marker", () => {
   afterEach(() => {
-    cleanup();
     window.sessionStorage.clear();
   });
 

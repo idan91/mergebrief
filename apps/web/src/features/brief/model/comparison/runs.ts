@@ -1,6 +1,7 @@
-import type { LineRange, RevisionNarrative } from "brief-core/types";
+import type { RevisionNarrative } from "brief-core/types";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import type { Brief, BriefChunk, RevisionChangeFile } from "../types";
+import { isLineInRanges } from "../utils/line-ranges";
 import { isUnattributedRemainderChunk } from "../utils/remainder";
 
 // Marks alone decide which lines are highlighted; a run's callout only adds text.
@@ -67,13 +68,6 @@ export type ComparisonSource =
     }
   | { kind: "last-review"; delta: Brief | null; deltaSkipped?: boolean };
 
-function lineInRanges(line: number | undefined, ranges: LineRange[]): boolean {
-  return (
-    typeof line === "number" &&
-    ranges.some((range) => line >= range.start && line <= range.end)
-  );
-}
-
 export function markComparisonRows(
   chunk: BriefChunk,
   marks: ComparisonMarkFiles | null,
@@ -94,12 +88,12 @@ export function markComparisonRows(
   diff.forEach((row, index) => {
     if (
       (row.kind === "add" || row.kind === "ctx") &&
-      lineInRanges(row.newLine, file.addedRanges)
+      isLineInRanges(row.newLine, file.addedRanges)
     ) {
       rows.set(index, "added");
     } else if (
       row.kind === "del" &&
-      lineInRanges(row.oldLine, file.removedRanges)
+      isLineInRanges(row.oldLine, file.removedRanges)
     ) {
       rows.set(index, "removed");
     }
@@ -280,8 +274,8 @@ export function bindRevisionNarrativeCallout(
   const narrativeChunk = narrative.chunks.find(
     (candidate) =>
       candidate.file === run.file &&
-      (headLines.some((line) => lineInRanges(line, candidate.addedRanges)) ||
-        oldLines.some((line) => lineInRanges(line, candidate.removedRanges))),
+      (headLines.some((line) => isLineInRanges(line, candidate.addedRanges)) ||
+        oldLines.some((line) => isLineInRanges(line, candidate.removedRanges))),
   );
   if (isUnattributedRemainderChunk(chunk)) {
     if (!narrativeChunk) {
@@ -335,8 +329,8 @@ export function bindDeltaCallout(
   const deltaChunk = delta.chunks.find(
     (candidate) =>
       candidate.file === run.file &&
-      (headLines.some((line) => lineInRanges(line, candidate.addedRanges)) ||
-        oldLines.some((line) => lineInRanges(line, candidate.removedRanges))),
+      (headLines.some((line) => isLineInRanges(line, candidate.addedRanges)) ||
+        oldLines.some((line) => isLineInRanges(line, candidate.removedRanges))),
   );
   if (!deltaChunk) {
     return { available: false };

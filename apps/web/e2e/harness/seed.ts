@@ -42,6 +42,7 @@ import {
   InboxSeedStates,
   type InboxFixtureRow,
 } from "../fixtures/inbox";
+import { FIXTURE_BASE_SHA } from "../fixtures/ids";
 import {
   E2E_DATABASE_URL,
   E2E_HIDDEN_INSTALLATION,
@@ -63,7 +64,6 @@ import { buildSeedBrief, MEDIA_REPO_CONFIG, SEED_ORIGIN } from "./seed-brief";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const SEED_BASE_SHA = "0000000099998888777766665555444433332222";
 const SEED_COMMIT_COUNT = 1;
 
 interface SeedPullRequest {
@@ -100,7 +100,7 @@ async function writeBrief(
     repoSlug: pullRequest.repoSlug,
     prNumber: pullRequest.prNumber,
     title: pullRequest.title,
-    baseSha: SEED_BASE_SHA,
+    baseSha: FIXTURE_BASE_SHA,
     headSha,
     headIndex,
     commitCount: SEED_COMMIT_COUNT,
@@ -108,7 +108,7 @@ async function writeBrief(
   let input: BriefWriteInput = {
     ...SEED_ORIGIN,
     pullRequestId: pullRequest.id,
-    baseSha: SEED_BASE_SHA,
+    baseSha: FIXTURE_BASE_SHA,
     headSha,
     headIndex,
     commitCount: SEED_COMMIT_COUNT,

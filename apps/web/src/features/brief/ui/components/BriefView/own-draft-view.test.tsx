@@ -37,10 +37,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function noop(): void {
-  return undefined;
-}
-
 /** The session the next render loads, seeded per test like the loader would. */
 let seededDrafts: ReviewSessionPayload["draftComments"] = [];
 
@@ -498,18 +494,12 @@ describe("own-draft Brief view", () => {
   it("counts a post-now as a session write until it settles", async () => {
     seedDrafts([comment("c1", "chunk-a", "draft")]);
     const reads = makeSessionReadDriver();
-    let finishPost: (result: PostCommentResult) => void = noop;
-    const postComment = vi.fn(
-      (_draftId: string) =>
-        new Promise<PostCommentResult>((resolve) => {
-          finishPost = resolve;
-        }),
-    );
+    const posts = holdPosts();
     const markReady = vi.fn(() =>
       Promise.resolve<MarkReadyResult>({ kind: "ready" }),
     );
     await renderBriefView(
-      { markReady, postComment },
+      { markReady, postComment: posts.postComment },
       flaglessBrief,
       false,
       reads.source,
@@ -521,12 +511,10 @@ describe("own-draft Brief view", () => {
       await screen.findByRole("checkbox", { name: /post my 1 draft comment/i }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Mark ready anyway" }));
-    await waitFor(() => expect(postComment).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(posts.postComment).toHaveBeenCalledTimes(1));
 
     expect(reads.hasPendingWrite()).toBe(true);
-    act(() => {
-      finishPost({ kind: "posted", commentId: 1 });
-    });
+    await posts.settleNext({ kind: "posted", commentId: 1 });
     await waitFor(() => expect(reads.hasPendingWrite()).toBe(false));
   });
 
@@ -985,14 +973,11 @@ describe("own-draft Brief view", () => {
 
   it("one in-flight post per draft, a second click fires nothing", async () => {
     seedDrafts([comment("c1", "chunk-a", "draft")]);
-    let settle: (result: PostCommentResult) => void = noop;
-    const postComment = vi.fn(
-      (_draftId: string) =>
-        new Promise<PostCommentResult>((resolve) => {
-          settle = resolve;
-        }),
-    );
-    await renderBriefView({ markReady: vi.fn(), postComment });
+    const posts = holdPosts();
+    await renderBriefView({
+      markReady: vi.fn(),
+      postComment: posts.postComment,
+    });
     const post = (
       await screen.findAllByRole("button", { name: /^post$/i })
     )[0]!;
@@ -1009,12 +994,9 @@ describe("own-draft Brief view", () => {
     );
 
     fireEvent.click(post);
-    expect(postComment).toHaveBeenCalledTimes(1);
+    expect(posts.postComment).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      settle({ kind: "posted", commentId: 1 });
-      await Promise.resolve();
-    });
+    await posts.settleNext({ kind: "posted", commentId: 1 });
     // Settled: the comment is server-owned now, so Post is gone entirely.
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: /^post$/i })).toBeNull(),
@@ -1023,14 +1005,11 @@ describe("own-draft Brief view", () => {
 
   it("a failed post releases the gate: the draft stays and Post works again", async () => {
     seedDrafts([comment("c1", "chunk-a", "draft")]);
-    let settle: (result: PostCommentResult) => void = noop;
-    const postComment = vi.fn(
-      (_draftId: string) =>
-        new Promise<PostCommentResult>((resolve) => {
-          settle = resolve;
-        }),
-    );
-    await renderBriefView({ markReady: vi.fn(), postComment });
+    const posts = holdPosts();
+    await renderBriefView({
+      markReady: vi.fn(),
+      postComment: posts.postComment,
+    });
     const post = (
       await screen.findAllByRole("button", { name: /^post$/i })
     )[0]!;
@@ -1039,10 +1018,7 @@ describe("own-draft Brief view", () => {
       expect(post.getAttribute("aria-disabled")).toBe("true"),
     );
 
-    await act(async () => {
-      settle({ kind: "upstream" });
-      await Promise.resolve();
-    });
+    await posts.settleNext({ kind: "upstream" });
 
     expect(
       await screen.findByText(appI18n.t(POST_COMMENT_COPY_KEYS.UPSTREAM)),
@@ -1051,7 +1027,7 @@ describe("own-draft Brief view", () => {
       expect(post.getAttribute("aria-disabled")).not.toBe("true"),
     );
     fireEvent.click(post);
-    expect(postComment).toHaveBeenCalledTimes(2);
+    expect(posts.postComment).toHaveBeenCalledTimes(2);
   });
 
   it.each([

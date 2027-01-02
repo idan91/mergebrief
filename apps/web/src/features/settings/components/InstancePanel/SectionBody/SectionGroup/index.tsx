@@ -55,31 +55,25 @@ function GeneratorGroup({
   refreshConfig,
 }: EditorGroupProps) {
   const choice = readGeneratorChoice([...entries.values()]);
-  if (choice === undefined) {
-    return (
-      <ConfigGroup
-        entries={entries}
-        group={group}
+  const rest =
+    choice === undefined
+      ? group.keys
+      : group.keys.filter((key) => !GENERATOR_FORM_KEYS.has(key));
+  const form =
+    choice === undefined ? undefined : (
+      <GeneratorForm
+        providers={generatorProviders}
         refreshConfig={refreshConfig}
-        revision={revision}
+        saved={{ value: choice.value, revision }}
         saver={saver}
+        shown={shown}
       />
     );
-  }
-  const rest = group.keys.filter((key) => !GENERATOR_FORM_KEYS.has(key));
   return (
     <ConfigGroup
       entries={entries}
       group={{ ...group, keys: rest }}
-      lead={
-        <GeneratorForm
-          providers={generatorProviders}
-          refreshConfig={refreshConfig}
-          saved={{ value: choice.value, revision }}
-          saver={saver}
-          shown={shown}
-        />
-      }
+      lead={form}
       refreshConfig={refreshConfig}
       revision={revision}
       saver={saver}
@@ -97,34 +91,25 @@ function TriggerGroup({
   onTriggerViewChange,
   saver,
   refreshConfig,
-}: SectionGroupProps) {
+}: Omit<SectionGroupProps, "generatorProviders">) {
   const block = entries.get(InstanceConfigKeys.TRIGGER_CONDITIONS);
-  if (block === undefined) {
-    return (
-      <ConfigGroup
-        entries={entries}
-        group={group}
-        refreshConfig={refreshConfig}
-        revision={revision}
-        saver={saver}
-      />
-    );
-  }
   const rest = group.keys.filter(
     (key) => key !== InstanceConfigKeys.TRIGGER_CONDITIONS,
   );
+  const form =
+    block === undefined ? undefined : (
+      <TriggerConditions
+        saver={saver}
+        shown={shown}
+        view={triggerView}
+        onViewChange={onTriggerViewChange}
+      />
+    );
   return (
     <ConfigGroup
       entries={entries}
       group={{ ...group, keys: rest }}
-      lead={
-        <TriggerConditions
-          saver={saver}
-          shown={shown}
-          view={triggerView}
-          onViewChange={onTriggerViewChange}
-        />
-      }
+      lead={form}
       refreshConfig={refreshConfig}
       revision={revision}
       saver={saver}
@@ -161,7 +146,6 @@ export function SectionGroup({
     return (
       <TriggerGroup
         entries={entries}
-        generatorProviders={generatorProviders}
         group={group}
         refreshConfig={refreshConfig}
         revision={revision}

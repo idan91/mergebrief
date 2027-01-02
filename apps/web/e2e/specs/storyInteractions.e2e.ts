@@ -9,6 +9,7 @@ import {
   getBottom,
   getMiddle,
   readBox,
+  scrollEdgeTo,
 } from "../support/geometry";
 import { gotoSettledBrief } from "../support/page";
 
@@ -425,19 +426,13 @@ test.describe("an upright phone", () => {
         await expect(last).toBeInViewport();
         await expect(pinned).toBeVisible();
 
-        await last.evaluate((element) => {
-          const top = element.getBoundingClientRect().bottom;
-          window.scrollBy({ top, behavior: "instant" });
-        });
+        await scrollEdgeTo(last, "bottom");
         await expect(nextHeading).toBeInViewport();
         await expect(pinned).toBeHidden();
       }
       const heading = group.getByRole("heading", { level: 2 }).first();
       const title = await heading.innerText();
-      await heading.evaluate((element) => {
-        const top = element.getBoundingClientRect().bottom;
-        window.scrollBy({ top, behavior: "instant" });
-      });
+      await scrollEdgeTo(heading, "bottom");
       await expect(pinned).toContainText(title);
     }
 
@@ -450,10 +445,7 @@ test.describe("an upright phone", () => {
     await expect(pinned).toContainText(`1/${String(total)}`);
 
     const chunk = first.getByTestId("brief-chunk").first();
-    await chunk.evaluate((element) => {
-      const top = element.getBoundingClientRect().top;
-      window.scrollBy({ top, behavior: "instant" });
-    });
+    await scrollEdgeTo(chunk, "top");
     const fileHead = chunk.locator(":scope > :first-child");
     await expect
       .poll(async () => {
@@ -484,10 +476,7 @@ test.describe("an upright phone", () => {
     const pinned = page.getByTestId("sticky-group-title");
     await pinned.focus();
     const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
-    await next.evaluate((element) => {
-      const top = element.getBoundingClientRect().bottom;
-      window.scrollBy({ top, behavior: "instant" });
-    });
+    await scrollEdgeTo(next, "bottom");
     await expect(next).toBeFocused();
   });
 
@@ -504,20 +493,11 @@ test.describe("an upright phone", () => {
     );
     await pinned.focus();
     const row = await readBox(pinned);
-    await last.evaluate(
-      (element, middle) => {
-        const top = element.getBoundingClientRect().bottom - middle;
-        window.scrollBy({ top, behavior: "instant" });
-      },
-      row.y + row.height / 2,
-    );
+    await scrollEdgeTo(last, "bottom", getMiddle(row));
     await expect(pinned).toBeHidden();
     await expect(next).toBeFocused();
 
-    await next.evaluate((element) => {
-      const top = element.getBoundingClientRect().bottom;
-      window.scrollBy({ top, behavior: "instant" });
-    });
+    await scrollEdgeTo(next, "bottom");
     await expect(pinned).toBeVisible();
     await page.keyboard.press("Tab");
     const focused = groups.nth(1).locator(":focus");
@@ -525,18 +505,9 @@ test.describe("an upright phone", () => {
     const control = await readBox(focused);
     expect(control.y).toBeGreaterThanOrEqual(getBottom(row));
 
-    await next.evaluate((element) => {
-      const top = element.getBoundingClientRect().bottom;
-      window.scrollBy({ top, behavior: "instant" });
-    });
+    await scrollEdgeTo(next, "bottom");
     await pinned.focus();
-    await next.evaluate(
-      (element, middle) => {
-        const top = element.getBoundingClientRect().bottom - middle;
-        window.scrollBy({ top, behavior: "instant" });
-      },
-      row.y + row.height / 2,
-    );
+    await scrollEdgeTo(next, "bottom", getMiddle(row));
     await expect(pinned).toBeHidden();
     await expect(next).toBeFocused();
   });
@@ -570,10 +541,7 @@ test.describe("an upright phone", () => {
     const first = groups.first();
     const summary = await first.getByRole("paragraph").first().innerText();
     const chunk = first.getByTestId("brief-chunk").first();
-    await chunk.evaluate((element) => {
-      const top = element.getBoundingClientRect().top;
-      window.scrollBy({ top, behavior: "instant" });
-    });
+    await scrollEdgeTo(chunk, "top");
     const toggle = page.getByRole("button", { name: "Change-group details" });
     const pinned = page.getByTestId("sticky-group-title");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -607,10 +575,7 @@ test.describe("an upright phone", () => {
 
     await toggle.tap();
     const next = groups.nth(1).getByRole("heading", { level: 2 }).first();
-    await next.evaluate((element) => {
-      const top = element.getBoundingClientRect().bottom;
-      window.scrollBy({ top, behavior: "instant" });
-    });
+    await scrollEdgeTo(next, "bottom");
     await expect(pinned).toContainText(await next.innerText());
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
@@ -646,10 +611,7 @@ test("a line stepped to over the bottom bar comes out above it", async ({
   const barTop = await bar.evaluate(
     (element) => element.getBoundingClientRect().top,
   );
-  await start.evaluate((line, bottom) => {
-    const top = line.getBoundingClientRect().bottom - bottom;
-    window.scrollBy({ top, behavior: "instant" });
-  }, barTop - ABOVE_BAR_PX);
+  await scrollEdgeTo(start, "bottom", barTop - ABOVE_BAR_PX);
   const readBarOverlap = (line: Locator) =>
     line.evaluate(
       (element, top) => element.getBoundingClientRect().bottom - top,

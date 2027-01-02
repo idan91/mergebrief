@@ -1,5 +1,6 @@
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import type { AddressedReviewComment, BriefChunk } from "../types";
+import { isLineInRanges } from "./line-ranges";
 
 export function pathOnlyFileCommentsForChunk(
   comments: AddressedReviewComment[],
@@ -58,7 +59,7 @@ function reviewCommentBelongsToChunk(
 ): boolean {
   const currentLine = comment.line;
   if (currentLine !== undefined) {
-    return lineInRanges(currentLine, chunk.addedRanges);
+    return isLineInRanges(currentLine, chunk.addedRanges);
   }
 
   const originalLine = comment.originalLine;
@@ -66,14 +67,7 @@ function reviewCommentBelongsToChunk(
     return false;
   }
   return (
-    lineInRanges(originalLine, chunk.removedRanges) ||
-    lineInRanges(originalLine, chunk.addedRanges)
+    isLineInRanges(originalLine, chunk.removedRanges) ||
+    isLineInRanges(originalLine, chunk.addedRanges)
   );
-}
-
-function lineInRanges(
-  line: number,
-  ranges: BriefChunk["addedRanges"],
-): boolean {
-  return ranges.some((range) => line >= range.start && line <= range.end);
 }

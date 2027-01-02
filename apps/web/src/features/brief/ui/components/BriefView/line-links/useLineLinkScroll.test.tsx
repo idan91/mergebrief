@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import type { TFunction } from "i18next";
 import { describe, expect, it, vi } from "vitest";
+import { makeDeferred } from "@web/test/deferred";
 import { type ReactNode, useState } from "react";
 import { Button } from "@web/components/Button";
 import type { LineLinkTarget } from "@web/features/review/utils";
@@ -324,12 +325,8 @@ describe("useLineLinkScroll", () => {
 
 function stubLineLinkInput() {
   const queryClient = new QueryClient();
-  let settleRead: (result: FileRangeResult) => void = () => undefined;
-  vi.spyOn(queryClient, "fetchQuery").mockReturnValue(
-    new Promise<FileRangeResult>((resolve) => {
-      settleRead = resolve;
-    }),
-  );
+  const { promise, resolve: settleRead } = makeDeferred<FileRangeResult>();
+  vi.spyOn(queryClient, "fetchQuery").mockReturnValue(promise);
   function provideQueryClient({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

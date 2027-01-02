@@ -9,6 +9,7 @@ import {
 import { RequestBounds } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 import { renderInRouter } from "../../../../test/router";
 import { UrlBox } from ".";
@@ -52,12 +53,8 @@ describe("UrlBox", () => {
   });
 
   it("announces a refusal after dismissal without stealing focus", async () => {
-    let refuse: (response: Response) => void = () => {};
-    fetchMock.mockReturnValueOnce(
-      new Promise<Response>((resolve) => {
-        refuse = resolve;
-      }),
-    );
+    const { promise, resolve: refuse } = makeDeferred<Response>();
+    fetchMock.mockReturnValueOnce(promise);
     await renderInRouter(<UrlBox toolbar />);
     const trigger = screen.getByRole("button", { name: "New brief" });
     fireEvent.click(trigger);
@@ -172,12 +169,8 @@ describe("UrlBox", () => {
   });
 
   it("an accepted URL holds the field busy until the brief page takes over", async () => {
-    let accept: (response: Response) => void = () => {};
-    fetchMock.mockReturnValueOnce(
-      new Promise<Response>((resolve) => {
-        accept = resolve;
-      }),
-    );
+    const { promise, resolve: accept } = makeDeferred<Response>();
+    fetchMock.mockReturnValueOnce(promise);
     const { router } = await renderInRouter(<UrlBox />, undefined, [
       BRIEF_PATH,
     ]);

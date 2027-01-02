@@ -12,6 +12,7 @@ import {
   type ExpanderStep,
   FileRangeResultKinds,
 } from "../../../../../model/expansion/types";
+import { isLineInRanges } from "../../../../../model/utils/line-ranges";
 import { resolveReachableLines } from "../../../../../model/expansion/edges";
 import { EXPAND_STEP } from "../../../../../model/expansion/gaps";
 import {
@@ -43,7 +44,7 @@ export interface ExpandControlProps {
   /** The hunk header this control shares its row with, if any. */
   header?: string | undefined;
   /** Head-file lines of shipped threads the gap hides. */
-  hiddenThreadLines?: readonly number[] | undefined;
+  hiddenThreadLines: readonly number[];
   /** Fires at click time, before the read, so the landing is known when rows arrive. */
   onExpanded: (event: ExpandedEvent) => void;
   /** The read failed: the landing registered for this edge is off. */
@@ -92,14 +93,16 @@ export function ExpandControl({
   );
   const { t } = useTranslation();
   const reachable = resolveReachableLines(edges);
-  const hidden = countHiddenThreads(reachable, hiddenThreadLines);
+  const hidden = hiddenThreadLines.filter((line) =>
+    isLineInRanges(line, reachable),
+  );
   const upControl = useExpandEdge({ edge: up ?? NO_EDGE, path });
   const downControl = useExpandEdge({ edge: down ?? NO_EDGE, path });
   const noteId = useId();
   const failures = listFailures(upControl.failure, downControl.failure);
   const resolveNoteId = (failure: ExpandFailure | undefined) =>
     failure === undefined ? undefined : `${noteId}-${failure}`;
-  const nearest = nearestEdge(edges, reachable, hiddenThreadLines ?? []);
+  const nearest = nearestEdge(up, down, hidden);
   const nearestIsUp = nearest !== undefined && nearest === up;
   const chipControl = nearestIsUp ? upControl : downControl;
 
@@ -133,10 +136,10 @@ export function ExpandControl({
         {header !== undefined ? (
           <span className={styles["header"]}>{header}</span>
         ) : null}
-        {hidden > 0 ? (
+        {hidden.length > 0 ? (
           <HiddenThreadsChip
             control={chipControl}
-            count={hidden}
+            count={hidden.length}
             edge={nearest}
             noteId={resolveNoteId(chipControl.failure)}
             onAbandoned={onAbandoned}
@@ -308,40 +311,17 @@ function resolveArrowLabel(
   });
 }
 
-/** Threads whose head-file line a click at this gap can still reveal. */
-function countHiddenThreads(
-  reachable: readonly LineRange[],
-  lines: readonly number[] | undefined,
-): number {
-  if (lines === undefined || lines.length === 0) {
-    return 0;
-  }
-
-  return lines.filter((line) => isInside(line, reachable)).length;
-}
-
-function isInside(line: number, ranges: readonly LineRange[]): boolean {
-  return ranges.some((range) => line >= range.start && line <= range.end);
-}
-
 /** The edge whose next read lands nearer the hidden threads. */
 function nearestEdge(
-  edges: readonly ExpandableEdge[],
-  reachable: readonly LineRange[],
-  lines: readonly number[],
+  up: ExpandableEdge | undefined,
+  down: ExpandableEdge | undefined,
+  hiddenLines: readonly number[],
 ): ExpandableEdge | undefined {
-  const inside = lines.filter((line) => isInside(line, reachable));
-  if (inside.length === 0) {
+  if (hiddenLines.length === 0) {
     return undefined;
   }
-  const nearestLine = Math.min(...inside);
-  const farthestLine = Math.max(...inside);
-  const down = edges.find(
-    (edge) => edge.gap.edge.direction === ExpansionDirections.DOWN,
-  );
-  const up = edges.find(
-    (edge) => edge.gap.edge.direction === ExpansionDirections.UP,
-  );
+  const nearestLine = Math.min(...hiddenLines);
+  const farthestLine = Math.max(...hiddenLines);
   const downStart = down?.expansion?.range.end ?? down?.gap.start;
   const upEnd = up?.expansion?.range.start ?? up?.gap.end;
   const fromTop = downStart === undefined ? Infinity : nearestLine - downStart;

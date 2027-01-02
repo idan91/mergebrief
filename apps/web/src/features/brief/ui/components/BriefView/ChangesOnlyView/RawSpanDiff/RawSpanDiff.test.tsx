@@ -38,6 +38,7 @@ import { stubFileRowsCache } from "../../../../../test-utils/fixtures";
 import { buildLineOwnersByFile } from "../../../../../model/utils/line-owner";
 import { buildBriefViewModel } from "../../../../../model/utils/view-model";
 import { DiffTable } from "../../DiffTable";
+import { findGuestRow } from "../test-utils";
 import type { ChangesReviewWiring } from "../types";
 import { RawSpanDiff } from ".";
 import { ReviewPostureProvider } from "../../../../hooks/useReviewPosture";
@@ -277,21 +278,6 @@ function renderRaw(
   return { ...view, flowStore, openCommentComposer };
 }
 
-function findSpanRow(container: HTMLElement, content: string): HTMLElement {
-  const rows = Array.from(
-    container.querySelectorAll<HTMLElement>(
-      '[data-line-origin="guest"][data-line-kind]',
-    ),
-  );
-  const row = rows.find((candidate) =>
-    candidate.textContent?.includes(content),
-  );
-  if (row === undefined) {
-    throw new Error(`no span row shows ${content}`);
-  }
-  return row;
-}
-
 /** `count` files, each with one added line no other file has. */
 function makeManyFileDiff(count: number): string {
   return Array.from({ length: count }, (_, index) =>
@@ -382,7 +368,7 @@ describe("RawSpanDiff toggle", () => {
     );
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
 
     expect(row.hasAttribute("data-commentable")).toBe(true);
     fireEvent.keyDown(row, { key: "Enter" });
@@ -408,7 +394,7 @@ describe("RawSpanDiff toggle", () => {
     );
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
 
     expect(row.getAttribute("aria-disabled")).toBe("true");
     fireEvent.keyDown(row, { key: "Enter" });
@@ -422,7 +408,7 @@ describe("RawSpanDiff toggle", () => {
     });
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
     const reasonId = row.getAttribute("aria-describedby") ?? "";
 
     expect(row.getAttribute("aria-disabled")).toBe("true");
@@ -440,7 +426,7 @@ describe("RawSpanDiff toggle", () => {
     });
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
 
     expect(row.nextElementSibling?.textContent).toContain("right thread");
     expect(screen.queryByText("left thread")).toBeNull();
@@ -452,8 +438,8 @@ describe("RawSpanDiff toggle", () => {
       withOwnerTable: true,
     });
     fireEvent.click(toggleButton());
-    await waitFor(() => findSpanRow(container, "validate(a);"));
-    fireEvent.keyDown(findSpanRow(container, "validate(a);"), {
+    await waitFor(() => findGuestRow(container, "validate(a);"));
+    fireEvent.keyDown(findGuestRow(container, "validate(a);"), {
       key: "Enter",
     });
     fireEvent.change(screen.getByLabelText("Comment"), {
@@ -473,7 +459,7 @@ describe("RawSpanDiff toggle", () => {
     const { container, flowStore } = renderRaw(diffQuery("chk", "head"));
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    fireEvent.keyDown(findSpanRow(container, "validate(a);"), {
+    fireEvent.keyDown(findGuestRow(container, "validate(a);"), {
       key: "Enter",
     });
     expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.OPEN);
@@ -492,7 +478,7 @@ describe("RawSpanDiff toggle", () => {
     const { container, flowStore } = renderRaw(diffQuery("chk", "head"));
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    fireEvent.keyDown(findSpanRow(container, "validate(a);"), {
+    fireEvent.keyDown(findGuestRow(container, "validate(a);"), {
       key: "Enter",
     });
     expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.OPEN);
