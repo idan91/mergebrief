@@ -43,6 +43,7 @@ export function makePrSummary(overrides: Partial<PrSummary>): PrSummary {
     title: "t",
     state: "open",
     briefAvailable: false,
+    headBriefStored: false,
     draft: false,
     viewerIsAuthor: false,
     viewerCanResolve: false,

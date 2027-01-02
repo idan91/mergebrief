@@ -113,10 +113,9 @@ export interface RevisionSummary {
   readonly createdAt: string;
   /**
    * When this revision's brief generation started, the conversation cutoff:
-   * comments newer than this postdate the brief. Absent on wire bodies from
-   * servers predating the field.
+   * comments newer than this postdate the brief.
    */
-  readonly generatedAt?: string;
+  readonly generatedAt: string;
   readonly comparisons: PrComparisons;
 }
 
@@ -135,10 +134,10 @@ export interface PrSummary {
   /** A brief is stored for the PR's current base and head, as the regenerate route tests it. */
   readonly briefAvailable: boolean;
   /**
-   * The latest brief is for `headSha`, on whatever base it was built. Absent
-   * from a server that predates it; `hasStoredHeadBrief` reads that case.
+   * The latest brief is for `headSha`, on whatever base it was built: what
+   * display, polling and route state ask. Action offers read `briefAvailable`.
    */
-  readonly headBriefStored?: boolean;
+  readonly headBriefStored: boolean;
   readonly draft: boolean;
   readonly authorLogin?: string;
   readonly viewerIsAuthor: boolean;
@@ -148,24 +147,20 @@ export interface PrSummary {
    * enforces push permission or authorship at mutation time.
    */
   readonly viewerCanResolve: boolean;
-  /**
-   * Push alone, PR-meta only: gates Regenerate, which GitHub never checks.
-   * A server predating the field reads false.
-   */
+  /** Push alone, PR-meta only: gates Regenerate, which GitHub never checks. */
   readonly viewerCanPush: boolean;
   /**
    * The PR sits in an installation's world, so the App can push an
-   * attachment for it. PR-meta only; a server predating the field reads
-   * false and the composer's attach control stays off.
+   * attachment for it. PR-meta only.
    */
   readonly appInstalled: boolean;
-  /** Every push of this PR generates, trigger conditions or not; a server predating the field reads false. */
+  /** Every push of this PR generates, trigger conditions or not. */
   readonly generateEveryPush: boolean;
   /** A new brief opens once its high-level explanation is written. */
   readonly explainsEveryBrief?: true;
   readonly generation?: GenerationSummary;
   readonly updatedAt: string;
-  /** GitHub reports a head the latest brief does not cover; a server predating the field reads false. */
+  /** GitHub reports a head the latest brief does not cover. */
   readonly behind: boolean;
   readonly comparisons?: PrComparisons;
   /**

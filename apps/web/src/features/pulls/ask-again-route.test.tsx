@@ -44,6 +44,7 @@ const WIRE_META = {
   state: "open",
   headSha: "b".repeat(40),
   briefAvailable: false,
+  headBriefStored: false,
   draft: false,
   viewerIsAuthor: false,
   viewerCanResolve: false,

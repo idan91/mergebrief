@@ -102,7 +102,11 @@ describe("useNewerCommits across pull requests", () => {
 
 describe("useNewerCommits", () => {
   it("shows no chip while the brief on screen covers the head", () => {
-    const meta = makeMeta({ briefAvailable: true, behind: false });
+    const meta = makeMeta({
+      briefAvailable: true,
+      headBriefStored: true,
+      behind: false,
+    });
     const { result } = renderNewerCommits(meta, false);
 
     expect(result.current.status).toBeUndefined();
@@ -183,6 +187,7 @@ describe("useNewerCommits", () => {
     const meta = makeMeta({
       appInstalled: false,
       briefAvailable: true,
+      headBriefStored: true,
       generation: makeGeneration({ status: "succeeded" }),
     });
     const { result } = renderNewerCommits(meta, false);

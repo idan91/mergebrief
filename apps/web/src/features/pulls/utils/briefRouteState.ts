@@ -81,16 +81,6 @@ export type BriefRouteState =
       readonly units?: GenerationUnitsParams | undefined;
     };
 
-/**
- * A brief is stored for the current head, on any base: what display, polling
- * and route state ask. Action offers read `briefAvailable`, the regenerate
- * route's test for a failed head. A server older than `headBriefStored`
- * meant this by `briefAvailable`.
- */
-export function hasStoredHeadBrief(meta: PrSummary): boolean {
-  return meta.headBriefStored ?? meta.briefAvailable;
-}
-
 const NO_UNMET_CONDITIONS: readonly HeldCondition[] = [];
 
 function isInFlight(status: GenerationSummary["status"] | undefined): boolean {
@@ -129,13 +119,13 @@ export function deriveBriefRouteState(
   const explicitAwaitsHead =
     explicitSpan !== undefined &&
     explicitNamesGeneratingHead(meta, explicitSpan) &&
-    !hasStoredHeadBrief(meta);
+    !meta.headBriefStored;
   const rendersExplicitSpan = explicitSpan !== undefined && !explicitAwaitsHead;
   if (rendersExplicitSpan) {
     return { kind: "render", span: explicitSpan };
   }
   const span = metaSpan(meta);
-  const rendersHeadBrief = hasStoredHeadBrief(meta) && span !== undefined;
+  const rendersHeadBrief = meta.headBriefStored && span !== undefined;
   if (rendersHeadBrief) {
     return { kind: "render", span };
   }
@@ -230,7 +220,7 @@ export function selectBriefRouteState(
     return deriveBriefRouteState(meta, request.explicitSpan);
   }
   const awaitsLinkedRevision =
-    !hasStoredHeadBrief(meta) &&
+    !meta.headBriefStored &&
     requestNamesUnstoredRevision(meta, timeline, request);
   if (awaitsLinkedRevision) {
     return deriveBriefRouteState(meta, request.explicitSpan);
@@ -258,7 +248,7 @@ export function shouldPollMeta(meta: PrSummary): boolean {
   }
   const awaitsReplacement =
     status === GenerationStatuses.SUPERSEDED &&
-    !hasStoredHeadBrief(meta) &&
+    !meta.headBriefStored &&
     !isSupersededForGood(meta);
   if (awaitsReplacement) {
     return true;
@@ -278,7 +268,7 @@ function isHeadBriefRunning(meta: PrSummary): boolean {
   const inFlight =
     deriveGenerationWait(generation) === GenerationWaits.IN_FLIGHT;
   const running = inFlight && generation?.status === GenerationStatuses.RUNNING;
-  return running && !hasStoredHeadBrief(meta);
+  return running && !meta.headBriefStored;
 }
 
 /**
@@ -309,7 +299,6 @@ export function resolveMetaPollMs(
  * comparison warmup after the artifact landed); show the warming chip.
  */
 export function comparisonsWarming(meta: PrSummary): boolean {
-  const warming =
-    hasStoredHeadBrief(meta) && isInFlight(meta.generation?.status);
+  const warming = meta.headBriefStored && isInFlight(meta.generation?.status);
   return warming;
 }

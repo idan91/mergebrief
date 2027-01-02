@@ -29,7 +29,7 @@ function generation(overrides: Partial<GenerationSummary>): GenerationSummary {
 describe("deriveBriefRouteState", () => {
   it("an explicit span always renders, an older-span deep link included", () => {
     const state = deriveBriefRouteState(
-      meta({ briefAvailable: false, generation: generation({}) }),
+      meta({ headBriefStored: false, generation: generation({}) }),
       { base: "b1", head: "h1" },
     );
     expect(state).toEqual({ kind: "render", span: { base: "b1", head: "h1" } });
@@ -42,7 +42,7 @@ describe("deriveBriefRouteState", () => {
     // generating PR produces.
     const state = deriveBriefRouteState(
       meta({
-        briefAvailable: false,
+        headBriefStored: false,
         baseSha: "b2",
         headSha: "head-2",
         generation: generation({ status: "running", phase: "generating" }),
@@ -64,7 +64,7 @@ describe("deriveBriefRouteState", () => {
     // revision-selection key; base is a pinned convenience).
     const state = deriveBriefRouteState(
       meta({
-        briefAvailable: false,
+        headBriefStored: false,
         baseSha: "b-ingest",
         headSha: "head-2",
         generation: generation({ status: "running", phase: "generating" }),
@@ -81,7 +81,7 @@ describe("deriveBriefRouteState", () => {
 
   it("the current span STILL renders once its artifact exists", () => {
     const state = deriveBriefRouteState(
-      meta({ briefAvailable: true, baseSha: "b2", headSha: "head-2" }),
+      meta({ headBriefStored: true, baseSha: "b2", headSha: "head-2" }),
       { base: "b2", head: "head-2" },
     );
     expect(state).toEqual({
@@ -93,7 +93,7 @@ describe("deriveBriefRouteState", () => {
   it("a known span renders while generation runs: the artifact beats status", () => {
     const state = deriveBriefRouteState(
       meta({
-        briefAvailable: true,
+        headBriefStored: true,
         baseSha: "b2",
         headSha: "head-2",
         generation: generation({ status: "running", phase: "delta-warmup" }),
@@ -214,14 +214,14 @@ describe("deriveBriefRouteState", () => {
   it("a status this bundle predates reads empty and ends the fast poll", () => {
     const unknown = meta({
       generation: generation({ status: "unknown" }),
-      briefAvailable: false,
+      headBriefStored: false,
     });
 
     expect(deriveBriefRouteState(unknown, undefined)).toEqual({
       kind: "empty",
     });
     expect(shouldPollMeta(unknown)).toBe(false);
-    expect(comparisonsWarming({ ...unknown, briefAvailable: true })).toBe(
+    expect(comparisonsWarming({ ...unknown, headBriefStored: true })).toBe(
       false,
     );
   });
@@ -238,7 +238,7 @@ describe("deriveBriefRouteState", () => {
   it("an awaiting-trigger head reads its own state and ends the fast poll", () => {
     const awaiting = meta({
       generation: generation({ status: "awaiting-trigger" }),
-      briefAvailable: false,
+      headBriefStored: false,
     });
 
     expect(deriveBriefRouteState(awaiting, undefined)).toEqual({
@@ -332,7 +332,7 @@ describe("deriveBriefRouteState", () => {
     const state = deriveBriefRouteState(
       meta({
         generation: generation({ status: "succeeded" }),
-        briefAvailable: false,
+        headBriefStored: false,
       }),
       undefined,
     );
@@ -348,7 +348,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "running" }),
         }),
       ),
@@ -364,7 +364,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "superseded" }),
         }),
       ),
@@ -383,7 +383,7 @@ describe("shouldPollMeta", () => {
         meta({
           draft: true,
           viewerIsAuthor: true,
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -395,7 +395,7 @@ describe("shouldPollMeta", () => {
         meta({
           draft: true,
           viewerIsAuthor: false,
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -406,7 +406,7 @@ describe("shouldPollMeta", () => {
         meta({
           draft: false,
           viewerIsAuthor: true,
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -417,7 +417,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
           comparisons: {
             lastReview: { kind: "unavailable", reason: "pending" },
@@ -429,7 +429,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
           comparisons: {
             lastReview: {
@@ -443,7 +443,7 @@ describe("shouldPollMeta", () => {
     expect(
       shouldPollMeta(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
           comparisons: {
             lastReview: {
@@ -473,7 +473,7 @@ describe("comparisonsWarming", () => {
     expect(
       comparisonsWarming(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "running" }),
         }),
       ),
@@ -481,7 +481,7 @@ describe("comparisonsWarming", () => {
     expect(
       comparisonsWarming(
         meta({
-          briefAvailable: true,
+          headBriefStored: true,
           generation: generation({ status: "succeeded" }),
         }),
       ),
@@ -542,7 +542,7 @@ describe("resolveMetaPollMs", () => {
 
   it("keeps a thirty second poll once nothing is in flight", () => {
     const settled = meta({
-      briefAvailable: true,
+      headBriefStored: true,
       generation: generation({ status: "succeeded" }),
     });
 
@@ -557,11 +557,12 @@ describe("selectBriefRouteState", () => {
     baseSha: "base-1",
     headIndex: 1,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons: {},
   };
   const newerHeadPending = meta({
     headSha: "head-2",
-    briefAvailable: false,
+    headBriefStored: false,
     generation: generation({ status: "pending" }),
     revisions: [storedRevision],
   });
@@ -595,7 +596,7 @@ describe("selectBriefRouteState", () => {
   it("renders a stored span whose head is generating again on a new base", () => {
     const reset = meta({
       headSha: "head-1",
-      briefAvailable: false,
+      headBriefStored: false,
       generation: generation({ status: "pending" }),
       revisions: [
         storedRevision,
