@@ -28,7 +28,7 @@ import {
 import type { Brief, BriefChunk, ComparisonMarks } from "../../../model/types";
 import { buildBriefViewModel } from "../../../model/utils/view-model";
 import { RevisionExplanation } from "./RevisionExplanation";
-import { ChangesOnlyView } from "./ChangesOnlyView";
+import { ChangesOnlyView, type ChangesOnlyViewProps } from "./ChangesOnlyView";
 import { ComparisonCallout } from "./DiffTable/ComparisonCallout";
 import { ReviewPostureProvider } from "../../hooks/useReviewPosture";
 import { makeReviewPosture } from "../../utils/review-posture";
@@ -60,6 +60,23 @@ const chunkA: BriefChunk = {
   ],
 };
 
+/** The view with nothing to compare; each test names the comparison it reads. */
+function TestChanges({
+  brief = fullBrief,
+  ...props
+}: Pick<ChangesOnlyViewProps, "compare"> & Partial<ChangesOnlyViewProps>) {
+  return (
+    <ChangesOnlyView
+      brief={brief}
+      model={buildBriefViewModel(brief)}
+      narrative={null}
+      delta={null}
+      skipReason={null}
+      {...props}
+    />
+  );
+}
+
 const fullBrief: Brief = {
   artifactKind: "brief",
   pr: PR,
@@ -78,6 +95,11 @@ const fullBrief: Brief = {
   ],
   chunks: [chunkA],
   concernView: [],
+};
+
+const restarted: Brief = {
+  ...fullBrief,
+  anchor: { state: "fresh-restart", reason: "model-swap" },
 };
 
 const previousBriefMarks: ComparisonMarks = {
@@ -320,19 +342,7 @@ describe("Changes Only rendering", () => {
   it.each(["previous-brief", "last-review"] as const)(
     "keeps %s pending distinct from a missing account",
     (compare) => {
-      render(
-        withClient(
-          <ChangesOnlyView
-            compare={compare}
-            brief={fullBrief}
-            model={buildBriefViewModel(fullBrief)}
-            narrative={null}
-            delta={null}
-            skipReason={null}
-            revisionPending
-          />,
-        ),
-      );
+      render(withClient(<TestChanges compare={compare} revisionPending />));
       expect(screen.getByRole("status").textContent).toBe("Loading revision…");
       expect(screen.queryByText(/summary unavailable/i)).toBeNull();
     },
@@ -341,14 +351,7 @@ describe("Changes Only rendering", () => {
   it("Previous Brief groups narrative chunks under full Brief groups", () => {
     render(
       withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={narrative}
-          skipReason={null}
-          delta={null}
-        />,
+        <TestChanges compare="previous-brief" narrative={narrative} />,
       ),
     );
     expect(
@@ -364,19 +367,12 @@ describe("Changes Only rendering", () => {
   });
 
   it("shows the muted fresh-restart line only on a fresh-restart brief", () => {
-    const restarted: Brief = {
-      ...fullBrief,
-      anchor: { state: "fresh-restart", reason: "model-swap" },
-    };
     render(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
           brief={restarted}
-          model={buildBriefViewModel(restarted)}
           narrative={narrative}
-          skipReason={null}
-          delta={null}
         />,
       ),
     );
@@ -386,21 +382,8 @@ describe("Changes Only rendering", () => {
   });
 
   it("shows the fresh-restart line even when the narrative is unavailable", () => {
-    const restarted: Brief = {
-      ...fullBrief,
-      anchor: { state: "fresh-restart", reason: "model-swap" },
-    };
     render(
-      withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={restarted}
-          model={buildBriefViewModel(restarted)}
-          narrative={null}
-          skipReason={null}
-          delta={null}
-        />,
-      ),
+      withClient(<TestChanges compare="previous-brief" brief={restarted} />),
     );
     expect(
       screen.getByText("Regenerated from scratch after a model change."),
@@ -409,19 +392,12 @@ describe("Changes Only rendering", () => {
   });
 
   it("shows the fresh-restart line above the skip-reason empty state too", () => {
-    const restarted: Brief = {
-      ...fullBrief,
-      anchor: { state: "fresh-restart", reason: "model-swap" },
-    };
     render(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
           brief={restarted}
-          model={buildBriefViewModel(restarted)}
-          narrative={null}
           skipReason="span too large"
-          delta={null}
         />,
       ),
     );
@@ -445,13 +421,10 @@ describe("Changes Only rendering", () => {
     };
     render(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
           brief={verbose}
-          model={buildBriefViewModel(verbose)}
           narrative={narrative}
-          skipReason={null}
-          delta={null}
         />,
       ),
     );
@@ -474,14 +447,7 @@ describe("Changes Only rendering", () => {
     };
     render(
       withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={verboseNarrative}
-          skipReason={null}
-          delta={null}
-        />,
+        <TestChanges compare="previous-brief" narrative={verboseNarrative} />,
       ),
     );
     expect(
@@ -502,16 +468,7 @@ describe("Changes Only rendering", () => {
       ],
     };
     render(
-      withClient(
-        <ChangesOnlyView
-          compare="last-review"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={null}
-          skipReason={null}
-          delta={verboseDelta}
-        />,
-      ),
+      withClient(<TestChanges compare="last-review" delta={verboseDelta} />),
     );
     expect(
       screen.getByText(/Some brief text is longer than the length guidance/),
@@ -521,14 +478,7 @@ describe("Changes Only rendering", () => {
   it("hides the length-guidance line on a clean brief", () => {
     render(
       withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={narrative}
-          skipReason={null}
-          delta={null}
-        />,
+        <TestChanges compare="previous-brief" narrative={narrative} />,
       ),
     );
     expect(screen.queryByText(/longer than the length guidance/)).toBeNull();
@@ -538,13 +488,10 @@ describe("Changes Only rendering", () => {
     const anchored: Brief = { ...fullBrief, anchor: { state: "anchored" } };
     const { unmount } = render(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
           brief={anchored}
-          model={buildBriefViewModel(anchored)}
           narrative={narrative}
-          skipReason={null}
-          delta={null}
         />,
       ),
     );
@@ -552,14 +499,7 @@ describe("Changes Only rendering", () => {
     unmount();
     render(
       withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={narrative}
-          skipReason={null}
-          delta={null}
-        />,
+        <TestChanges compare="previous-brief" narrative={narrative} />,
       ),
     );
     expect(screen.queryByText(/^Regenerated/)).toBeNull();
@@ -571,35 +511,14 @@ describe("Changes Only rendering", () => {
       generationWarnings: ["narrative missed 2 changed spans"],
     };
     render(
-      withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={warned}
-          skipReason={null}
-          delta={null}
-        />,
-      ),
+      withClient(<TestChanges compare="previous-brief" narrative={warned} />),
     );
     expect(screen.queryByText("narrative missed 2 changed spans")).toBeNull();
     expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("explains a last-review summary skipped as too large", () => {
-    render(
-      withClient(
-        <ChangesOnlyView
-          compare="last-review"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={null}
-          skipReason={null}
-          delta={null}
-          deltaSkipped
-        />,
-      ),
-    );
+    render(withClient(<TestChanges compare="last-review" deltaSkipped />));
 
     const line = screen.getByRole("status");
     expect(line.textContent).toBe(
@@ -610,13 +529,8 @@ describe("Changes Only rendering", () => {
   it("says nothing changed since the last review for an unchanged span", () => {
     render(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="last-review"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={null}
-          skipReason={null}
-          delta={null}
           deltaUnchanged
           revisionFailure="brief.changes.revisionReadFailed"
         />,
@@ -631,15 +545,10 @@ describe("Changes Only rendering", () => {
   it("says nothing changed since the previous brief for an unchanged span", () => {
     render(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={null}
-          skipReason={null}
           narrativeUnchanged
           revisionPending
-          delta={null}
         />,
       ),
     );
@@ -650,18 +559,7 @@ describe("Changes Only rendering", () => {
   });
 
   it("Your last review renders the Delta artifact under Changes Only copy", () => {
-    render(
-      withClient(
-        <ChangesOnlyView
-          compare="last-review"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={null}
-          skipReason={null}
-          delta={delta}
-        />,
-      ),
-    );
+    render(withClient(<TestChanges compare="last-review" delta={delta} />));
     expect(screen.getByText(/Changes since your last review/)).toBeTruthy();
     expect(
       screen.getByRole("heading", { name: "Guarded shared path" }),
@@ -725,14 +623,7 @@ describe("Changes Only raw span diff toggle", () => {
   it("offers no toggle when no raw span diff descriptor is supplied", () => {
     render(
       withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={narrative}
-          skipReason={null}
-          delta={null}
-        />,
+        <TestChanges compare="previous-brief" narrative={narrative} />,
       ),
     );
     expect(screen.queryByRole("button", { name: /raw diff/i })).toBeNull();
@@ -744,13 +635,9 @@ describe("Changes Only raw span diff toggle", () => {
     // part of the remount key.
     const { rerender } = render(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
           narrative={narrative}
-          skipReason={null}
-          delta={null}
           rawSpanDiff={rawDiffQuery("prev1234")}
         />,
       ),
@@ -764,12 +651,8 @@ describe("Changes Only raw span diff toggle", () => {
 
     rerender(
       withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="last-review"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={null}
-          skipReason={null}
           delta={delta}
           rawSpanDiff={rawDiffQuery("prev1234")}
         />,
@@ -800,12 +683,8 @@ it("leads with the consequence and links each point to its evidence", () => {
   };
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="last-review"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
         delta={revised}
         rawSpanDiff={rawDiffQuery("chk1234")}
       />,
@@ -871,18 +750,7 @@ it("shows one lead and a labelled comparison above the reviewable code", () => {
       },
     ],
   };
-  render(
-    withClient(
-      <ChangesOnlyView
-        compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={rich}
-        skipReason={null}
-        delta={null}
-      />,
-    ),
-  );
+  render(withClient(<TestChanges compare="previous-brief" narrative={rich} />));
   expect(screen.getByText("Previous brief")).toBeTruthy();
   expect(screen.getByText("Brief 2")).toBeTruthy();
   expect(screen.getByText("Current")).toBeTruthy();
@@ -918,13 +786,9 @@ it("keeps a large fallback file available without mounting its table", async () 
   );
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
         skipReason="span too large"
-        delta={null}
         rawSpanDiff={{
           ...rawDiffQuery("prev1234"),
           queryFn: async () => patch,
@@ -950,14 +814,9 @@ it.each(["previous-brief", "last-review"] as const)(
     client.setQueryData(query.queryKey, RAW_DIFF);
     function renderRevision(pending: boolean) {
       return withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare={compare}
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={null}
-          delta={null}
           revisionPending={pending}
-          skipReason={null}
           rawSpanDiff={query}
         />,
         client,
@@ -979,14 +838,10 @@ it("resets snippet navigation when only the explanation changes", () => {
   const client = new QueryClient();
   function renderRevision(selectionKey: string) {
     return withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="last-review"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
         selectionKey={selectionKey}
-        narrative={null}
         delta={{ ...localDelta, summary: selectionKey }}
-        skipReason={null}
       />,
       client,
     );
@@ -1009,13 +864,9 @@ it("resets snippet navigation when only the explanation changes", () => {
 it("keeps return focus while a replacement explanation loads", () => {
   function renderStage(pending: boolean) {
     return withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
         narrative={pending ? null : narrative}
-        delta={null}
-        skipReason={null}
         revisionPending={pending}
       />,
     );
@@ -1036,13 +887,9 @@ it("keeps return focus when cached raw rows stay pinned", async () => {
   client.setQueryData(query.queryKey, RAW_DIFF);
   function renderStage(pending: boolean) {
     return withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
         narrative={pending ? null : narrative}
-        delta={null}
-        skipReason={null}
         rawSpanDiff={query}
         revisionPending={pending}
       />,
@@ -1064,13 +911,8 @@ it("keeps return focus when cached raw rows stay pinned", async () => {
 it("distinguishes a failed read from an unavailable summary", () => {
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="last-review"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        delta={null}
-        skipReason={null}
         revisionFailure="brief.changes.revisionReadFailed"
       />,
     ),
@@ -1085,13 +927,8 @@ it("waits for the summary before fetching automatic fallback code", () => {
   const fetch = vi.fn(async () => "");
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
-        delta={null}
         revisionPending
         rawSpanDiff={{ ...rawDiffQuery("prev1234"), queryFn: fetch }}
       />,
@@ -1147,12 +984,8 @@ it("resets open snippets when a local comparison changes baseline", () => {
   const effects = [{ support }, { support, text: "The client retries." }];
   function renderComparison(baselineSha: string) {
     return withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="last-review"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
         delta={{ ...localDelta, baselineSha, effects }}
       />,
     );
@@ -1174,12 +1007,8 @@ it("distinguishes two consequences supported by the same line", () => {
   const support = [{ chunkId: "dchunk-a", side: "new" as const, line: 11 }];
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="last-review"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
         delta={{ ...localDelta, effects: [{ support }, { support, text }] }}
         evidenceReview={{ chunks: fullBrief.chunks, open: jump }}
       />,
@@ -1206,12 +1035,10 @@ it("opens the rendered remainder when no authored chunk owns the line", () => {
   const open = vi.fn();
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="last-review"
         brief={{ ...fullBrief, chunks: [] }}
         model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
         delta={localDelta}
         evidenceReview={{ chunks: [chunkA], open }}
       />,
@@ -1327,12 +1154,8 @@ it("opens matching Full brief code from local Delta evidence", () => {
   const jump = vi.fn();
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="last-review"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
         delta={localDelta}
         evidenceReview={{ chunks: fullBrief.chunks, open: jump }}
       />,
@@ -1464,13 +1287,9 @@ it("reads removed evidence from the selected span only when opened", async () =>
   };
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
         narrative={rich}
-        skipReason={null}
-        delta={null}
         rawSpanDiff={{ ...query, queryFn: fetch }}
       />,
     ),
@@ -1500,13 +1319,8 @@ it("reads removed evidence from the selected span only when opened", async () =>
 it("opens available span rows immediately when the summary is missing", async () => {
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
-        delta={null}
         rawSpanDiff={rawDiffQuery("prev1234")}
       />,
     ),
@@ -1527,13 +1341,9 @@ it.each(["scroll", "find", "unrelated"])(
       return withClient(
         <div data-testid="pane">
           <div data-testid="other" />
-          <ChangesOnlyView
+          <TestChanges
             compare="previous-brief"
-            brief={fullBrief}
-            model={buildBriefViewModel(fullBrief)}
             narrative={value}
-            skipReason={null}
-            delta={null}
             rawSpanDiff={rawDiffQuery("prev1234")}
           />
         </div>,
@@ -1565,13 +1375,9 @@ it.each(["pointer", "find", "wheel", "page"])(
   async (interaction) => {
     function renderChanges(value: RevisionNarrative | null) {
       return withClient(
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
           narrative={value}
-          skipReason={null}
-          delta={null}
           rawSpanDiff={rawDiffQuery("prev1234")}
         />,
       );
@@ -1611,18 +1417,7 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
       },
     ],
   };
-  render(
-    withClient(
-      <ChangesOnlyView
-        compare="last-review"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
-        narrative={null}
-        skipReason={null}
-        delta={partial}
-      />,
-    ),
-  );
+  render(withClient(<TestChanges compare="last-review" delta={partial} />));
   expect(
     screen.getByRole("heading", { name: "Change details", level: 2 }),
   ).toBeTruthy();
@@ -1633,14 +1428,10 @@ it("keeps effects and the Checkpoint commit without a lead", () => {
 it("keeps selected endpoints when skipped prose has no artifact", () => {
   render(
     withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
         range={{ baseline: 2, head: 3 }}
-        narrative={null}
         skipReason="span too large"
-        delta={null}
       />,
     ),
   );
@@ -1668,13 +1459,9 @@ it("keeps open rows when only the navigation callback changes", () => {
   };
   function renderWithCallback() {
     return withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
         narrative={rich}
-        delta={null}
-        skipReason={null}
         rawSpanDiff={query}
         evidenceReview={{ chunks: fullBrief.chunks, open: vi.fn(), readSpan }}
       />,
@@ -1706,13 +1493,9 @@ it("reads only marked local narrative additions from the Full brief", async () =
   const open = vi.fn();
   function renderLocal(pending: boolean) {
     return withClient(
-      <ChangesOnlyView
+      <TestChanges
         compare="previous-brief"
-        brief={fullBrief}
-        model={buildBriefViewModel(fullBrief)}
         narrative={rich}
-        delta={null}
-        skipReason={null}
         evidenceReview={{
           chunks: fullBrief.chunks,
           marks: pending ? null : previousBriefMarks,
@@ -1757,13 +1540,9 @@ it("waits for the full diff before recording related evidence", async () => {
   function renderEvidence(ready: boolean) {
     return withClient(
       <FileRowsProvider cache={ready ? cache : undefined}>
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
           narrative={rich}
-          skipReason={null}
-          delta={null}
           rawSpanDiff={rawDiffQuery("prev1234")}
         />
       </FileRowsProvider>,
@@ -1831,13 +1610,9 @@ it.each([
   render(
     withClient(
       <FileRowsProvider cache={createFileRowsCache(new Map())}>
-        <ChangesOnlyView
+        <TestChanges
           compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
           narrative={rich}
-          skipReason={null}
-          delta={null}
           rawSpanDiff={{
             ...rawDiffQuery("prev1234"),
             queryFn: async () => patch,

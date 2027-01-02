@@ -100,6 +100,15 @@ function comment(
   };
 }
 
+const TWO_DRAFTS = [
+  comment("c1", "chunk-a", "draft"),
+  comment("c2", "chunk-b", "draft"),
+];
+
+function stubMarkReady() {
+  return vi.fn(() => Promise.resolve<MarkReadyResult>({ kind: "ready" }));
+}
+
 const flaglessBrief: Brief = {
   ...briefFixture,
   chunks: briefFixture.chunks.map((chunk) => ({ ...chunk, riskSurface: [] })),
@@ -269,9 +278,7 @@ describe("own-draft Brief view", () => {
   it("mark-ready gate: flags on the Brief open the modal, nothing posted", async () => {
     const markReady = vi.fn();
     await renderBriefView({ markReady });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(screen.getByText("Before marking ready")).toBeTruthy();
     expect(markReady).toHaveBeenCalledTimes(0);
     fireEvent.click(screen.getByRole("button", { name: "Mark ready anyway" }));
@@ -310,13 +317,9 @@ describe("own-draft Brief view", () => {
         maskedFixes: [],
       },
     };
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    const markReady = stubMarkReady();
     await renderBriefView({ markReady }, intentGapBrief);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(screen.queryByText("Before marking ready")).toBeNull();
     expect(markReady).toHaveBeenCalledTimes(1);
   });
@@ -326,9 +329,7 @@ describe("own-draft Brief view", () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     await renderBriefView({ markReady: vi.fn() }, briefWithGaps);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     const gate = screen
       .getByText("Before marking ready")
       .closest("[data-state]");
@@ -375,9 +376,7 @@ describe("own-draft Brief view", () => {
           searchParams: { view: "full", compare: "previous-brief" },
         }),
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     fireEvent.click(screen.getByText("1 stated ask not found in the diff"));
 
     const barToggle = await screen.findByRole("button", {
@@ -427,28 +426,19 @@ describe("own-draft Brief view", () => {
       },
     };
     await renderBriefView({ markReady: vi.fn() }, briefWithTensions);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(screen.getByText("2 intent tensions flagged")).toBeTruthy();
     expect(screen.queryByText(/stated ask.* not found/)).toBeNull();
   });
 
   it("mark-ready gate: unposted drafts open the gate with the batch checkbox", async () => {
-    seedDrafts([
-      comment("c1", "chunk-a", "draft"),
-      comment("c2", "chunk-b", "draft"),
-    ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    seedDrafts(TWO_DRAFTS);
+    const markReady = stubMarkReady();
     const postComment = vi.fn((_draftId: string) =>
       Promise.resolve<PostCommentResult>({ kind: "posted", commentId: 1 }),
     );
     await renderBriefView({ markReady, postComment }, flaglessBrief);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(screen.getByText("Before marking ready")).toBeTruthy();
     expect(markReady).toHaveBeenCalledTimes(0);
     expect(
@@ -464,12 +454,28 @@ describe("own-draft Brief view", () => {
     expect(postComment).toHaveBeenCalledTimes(2);
   });
 
+  it("unticks the post-my-drafts box each time the gate opens", async () => {
+    seedDrafts(TWO_DRAFTS);
+    await renderBriefView({ markReady: stubMarkReady() });
+    fireEvent.click(markReadyCta());
+    const readPostBox = () =>
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: /post my 2 draft comments/i,
+      });
+    fireEvent.click(readPostBox());
+    expect(readPostBox().checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep self-reviewing" }));
+    fireEvent.click(markReadyCta());
+
+    expect(overlayState("Before marking ready")).toBe("open");
+    expect(readPostBox().checked).toBe(false);
+  });
+
   it("a gate whose drafts left elsewhere lets Mark ready run again", async () => {
     seedDrafts([comment("c1", "chunk-a", "draft")]);
     const reads = makeSessionReadDriver();
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    const markReady = stubMarkReady();
     await renderBriefView({ markReady }, flaglessBrief, false, reads.source);
     fireEvent.click(markReadyCta());
     expect(
@@ -495,18 +501,14 @@ describe("own-draft Brief view", () => {
     seedDrafts([comment("c1", "chunk-a", "draft")]);
     const reads = makeSessionReadDriver();
     const posts = holdPosts();
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    const markReady = stubMarkReady();
     await renderBriefView(
       { markReady, postComment: posts.postComment },
       flaglessBrief,
       false,
       reads.source,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     fireEvent.click(
       await screen.findByRole("checkbox", { name: /post my 1 draft comment/i }),
     );
@@ -523,9 +525,7 @@ describe("own-draft Brief view", () => {
       Promise.resolve<MarkReadyResult>({ kind: "upstream" }),
     );
     await renderBriefView({ markReady }, flaglessBrief);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     await waitFor(() =>
       expect(
         screen.getByText(appI18n.t("pulls.markReady.upstream")),
@@ -563,9 +563,7 @@ describe("own-draft Brief view", () => {
       comment("c3", "chunk-a", "submitted"),
     ]);
     await renderBriefView({ markReady: vi.fn() });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(
       await screen.findByText("You have 2 unposted draft comments."),
     ).toBeTruthy();
@@ -588,9 +586,7 @@ describe("own-draft Brief view", () => {
       comment("c2", "chunk-b", "draft"),
       comment("c3", "chunk-a", "draft"),
     ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    const markReady = stubMarkReady();
     let call = 0;
     const postComment = vi.fn((_draftId: string) => {
       call += 1;
@@ -599,9 +595,7 @@ describe("own-draft Brief view", () => {
       );
     });
     await renderBriefView({ markReady, postComment });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(
       await screen.findByText("You have 3 unposted draft comments."),
     ).toBeTruthy();
@@ -632,16 +626,12 @@ describe("own-draft Brief view", () => {
       comment("c1", "chunk-a", "draft"),
       { ...comment("c2", "chunk-b", "draft"), body: "x".repeat(65_537) },
     ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    const markReady = stubMarkReady();
     const postComment = vi.fn((_draftId: string) =>
       Promise.resolve<PostCommentResult>({ kind: "posted", commentId: 1 }),
     );
     await renderBriefView({ markReady, postComment });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(
       await screen.findByText("You have 2 unposted draft comments."),
     ).toBeTruthy();
@@ -670,20 +660,13 @@ describe("own-draft Brief view", () => {
   it("batch failure rescues focus onto the terminal-slot CTA", async () => {
     // The closing gate drops focus, and neither sibling rescue fires: the state
     // stayed and the head did not move.
-    seedDrafts([
-      comment("c1", "chunk-a", "draft"),
-      comment("c2", "chunk-b", "draft"),
-    ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    seedDrafts(TWO_DRAFTS);
+    const markReady = stubMarkReady();
     const postComment = vi.fn((_draftId: string) =>
       Promise.resolve<PostCommentResult>({ kind: "upstream" }),
     );
     await renderBriefView({ markReady, postComment });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(
       await screen.findByText("You have 2 unposted draft comments."),
     ).toBeTruthy();
@@ -704,20 +687,13 @@ describe("own-draft Brief view", () => {
   });
 
   it("batch unchecked marks ready without posting anything", async () => {
-    seedDrafts([
-      comment("c1", "chunk-a", "draft"),
-      comment("c2", "chunk-b", "draft"),
-    ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    seedDrafts(TWO_DRAFTS);
+    const markReady = stubMarkReady();
     const postComment = vi.fn((_draftId: string) =>
       Promise.resolve<PostCommentResult>({ kind: "posted", commentId: 1 }),
     );
     await renderBriefView({ markReady, postComment });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(
       await screen.findByText("You have 2 unposted draft comments."),
     ).toBeTruthy();
@@ -765,9 +741,7 @@ describe("own-draft Brief view", () => {
 
   it("ready elsewhere under an open gate unmounts it without resurrection", async () => {
     const { rerenderWith } = await renderBriefView({ markReady: vi.fn() });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Mark ready for review" }),
-    );
+    fireEvent.click(markReadyCta());
     expect(overlayState("Before marking ready")).toBe("open");
 
     // The PR is marked ready on GitHub while the gate is open: the refreshed
@@ -793,13 +767,8 @@ describe("own-draft Brief view", () => {
   });
 
   it("head advancing during the last post never marks ready", async () => {
-    seedDrafts([
-      comment("c1", "chunk-a", "draft"),
-      comment("c2", "chunk-b", "draft"),
-    ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    seedDrafts(TWO_DRAFTS);
+    const markReady = stubMarkReady();
     const posts = holdPosts();
     const { rerenderWith } = await renderBriefView({
       markReady,
@@ -824,9 +793,7 @@ describe("own-draft Brief view", () => {
       comment("c2", "chunk-b", "draft"),
       comment("c3", "chunk-a", "draft"),
     ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    const markReady = stubMarkReady();
     const posts = holdPosts();
     const { rerenderWith } = await renderBriefView({
       markReady,
@@ -846,13 +813,8 @@ describe("own-draft Brief view", () => {
   });
 
   it("a revision switch mid-batch never marks the pull request ready", async () => {
-    seedDrafts([
-      comment("c1", "chunk-a", "draft"),
-      comment("c2", "chunk-b", "draft"),
-    ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    seedDrafts(TWO_DRAFTS);
+    const markReady = stubMarkReady();
     const posts = holdPosts();
     const { switchBriefWith } = await renderBriefView({
       markReady,
@@ -871,13 +833,8 @@ describe("own-draft Brief view", () => {
   });
 
   it("unmounting mid-batch never marks the pull request ready", async () => {
-    seedDrafts([
-      comment("c1", "chunk-a", "draft"),
-      comment("c2", "chunk-b", "draft"),
-    ]);
-    const markReady = vi.fn(() =>
-      Promise.resolve<MarkReadyResult>({ kind: "ready" }),
-    );
+    seedDrafts(TWO_DRAFTS);
+    const markReady = stubMarkReady();
     const posts = holdPosts();
     await renderBriefView({ markReady, postComment: posts.postComment });
     await startBatch(2);
@@ -1113,10 +1070,7 @@ describe("own-draft focus rescue on a phone", () => {
 
   it("lands on Brief controls after a failed batch", async () => {
     setMediaQueryMatches(MOBILE_QUERY, true);
-    seedDrafts([
-      comment("c1", "chunk-a", "draft"),
-      comment("c2", "chunk-b", "draft"),
-    ]);
+    seedDrafts(TWO_DRAFTS);
     const postComment = vi.fn((_draftId: string) =>
       Promise.resolve<PostCommentResult>({ kind: "upstream" }),
     );
