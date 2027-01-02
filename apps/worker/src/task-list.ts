@@ -15,7 +15,7 @@ import { SWEEP_SESSIONS_TASK } from "./task/sweep-sessions";
 import { SWEEP_WEBHOOK_DELIVERIES_TASK } from "./task/sweep-webhook-deliveries";
 
 export interface WorkerTasks {
-  readonly consumeExplanation?: ConsumeExplanation | undefined;
+  readonly consumeExplanation: ConsumeExplanation;
   readonly generate: Task;
   readonly recoverGeneration: Task;
   readonly syncEntry: Task;

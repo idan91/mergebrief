@@ -73,6 +73,7 @@ describe("sweep-connections task", () => {
   it("is registered in the worker's task list beside the key check", () => {
     const skip = (): undefined => undefined;
     const taskList = buildTaskList({
+      consumeExplanation: () => Promise.resolve(),
       generate: skip,
       recoverGeneration: skip,
       syncEntry: skip,

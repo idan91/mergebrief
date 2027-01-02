@@ -101,7 +101,6 @@ function openCalls(
   const calls: ExplanationSplitCalls = {
     id,
     runId,
-    inputs,
     request,
     secrets,
     minCallMs,
@@ -167,7 +166,6 @@ async function runCalls(
   return {
     dispatch: ExplanationDispatches.TERMINAL,
     answer: joined.value,
-    historical: !access.current,
     failedParts: missing.length,
   };
 }

@@ -14,18 +14,6 @@ import {
   packet,
 } from "./helpers";
 
-it("stands down on redelivery without opening a Connection", async () => {
-  const deps = makeDeps();
-  deps.readQueued.mockResolvedValue(undefined);
-
-  await runExplanation(ID, deps);
-
-  expect(deps.readQueued).toHaveBeenCalledWith(ID);
-  expect(deps.reprepare).not.toHaveBeenCalled();
-  expect(deps.dispatch).not.toHaveBeenCalled();
-  expect(deps.openConnection).not.toHaveBeenCalled();
-});
-
 it("stops a changed source version before reserving a run", async () => {
   const deps = makeDeps();
   const sources = inputs.sources.map((source) => ({ ...source, version: "3" }));
@@ -87,15 +75,10 @@ it("leaves a refused reservation without credentials or a provider call", async 
   expect(deps.settle).not.toHaveBeenCalled();
 });
 
-it("retains one uncertain run after a transport loss and a redelivery", async () => {
+it("retains one uncertain run after a transport loss", async () => {
   const deps = makeDeps();
-  deps.dispatch.mockImplementation(async () => {
-    deps.readQueued.mockResolvedValue(undefined);
-    return { ok: true, value: { runId: RUN } };
-  });
   deps.fetch.mockRejectedValue(new Error("synthetic-api-key"));
 
-  await runExplanation(ID, deps);
   await runExplanation(ID, deps);
 
   expect(deps.dispatch).toHaveBeenCalledOnce();
@@ -130,7 +113,6 @@ it("reads cited files at pinned refs and settles inclusive usage", async () => {
   expect(outcome).toMatchObject({
     dispatch: "terminal",
     usage,
-    historical: false,
     answer: {
       outcomes: [
         {
@@ -143,7 +125,7 @@ it("reads cited files at pinned refs and settles inclusive usage", async () => {
   });
 });
 
-it("keeps a late answer historical when the head returns", async () => {
+it("settles an answer that arrives after the head moved", async () => {
   const deps = makeDeps();
   deps.checkAccess
     .mockResolvedValueOnce({ ok: true, value: { current: true } })
@@ -154,7 +136,7 @@ it("keeps a late answer historical when the head returns", async () => {
   expect(deps.settle).toHaveBeenCalledWith(
     ID,
     RUN,
-    expect.objectContaining({ historical: true, usage }),
+    expect.objectContaining({ answer: expect.anything(), usage }),
   );
 });
 
@@ -219,12 +201,11 @@ it("screens the excerpts added by the evidence reader", async () => {
 });
 
 it.each(["dispatch", "settle"] as const)(
-  "never resends after a crash at %s",
+  "writes nothing more after a crash at %s",
   async (stage) => {
     const deps = makeDeps();
     const crash = new Error("sensitive database detail");
     deps.dispatch.mockImplementation(async () => {
-      deps.readQueued.mockResolvedValue(undefined);
       if (stage === "dispatch") {
         throw crash;
       }
@@ -236,7 +217,6 @@ it.each(["dispatch", "settle"] as const)(
       message: "Explanation storage failed",
       cause: crash,
     });
-    await runExplanation(ID, deps);
 
     expect(deps.dispatch).toHaveBeenCalledOnce();
     expect(deps.fetch).toHaveBeenCalledTimes(stage === "dispatch" ? 0 : 1);

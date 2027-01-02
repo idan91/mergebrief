@@ -14,8 +14,8 @@ import type { ExplanationPackets } from "brief-core/explanation-packet";
 import type { ExplanationInputs } from "persistence";
 
 export interface ExplanationDeps {
-  /** Only the authorised waiting attempt. Replays never resume a dispatch. */
-  readQueued(id: string): Promise<ExplanationInputs | undefined>;
+  /** Only the authorised waiting attempt. */
+  readQueued(id: string): Promise<ExplanationInputs>;
   /** Rebuild under the initiating grant with fresh sources, policy and quoteExplanation. */
   reprepare(id: string): Promise<Result<PreparedExplanation, unknown>>;
   /** Recheck initiating grant, every pinned source version and revision freshness. */
@@ -65,7 +65,7 @@ export interface ExplanationDeps {
   readonly signal?: AbortSignal | undefined;
   /** When the run around this one stops it, in epoch milliseconds. */
   readonly deadline?: number | undefined;
-  /** Fence by run and original revision. Recheck access on write. Never promote historical results.
+  /** Fence by run and original revision. Recheck access on write.
    * Keep uncertain reservations until reconciled. Absent usage is unknown. */
   settle(
     id: string,
@@ -137,7 +137,6 @@ interface ExplanationFile extends Pick<ExplanationSource, "ref" | "path"> {
 interface Completion {
   readonly dispatch: typeof ExplanationDispatches.TERMINAL;
   readonly usage?: ExplanationUsage;
-  readonly historical: boolean;
   readonly answer: ExplanationAnswer;
   /** Parts nobody explained, when the pull request was read in parts. */
   readonly failedParts?: number;

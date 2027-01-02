@@ -146,7 +146,7 @@ async function openConnection(
     return refused;
   }
   const secrets = guardOutput
-    ? collectGuardSecrets(options.secrets ?? [], reading)
+    ? collectGuardSecrets(options.secrets, reading)
     : [];
   return {
     ok: true,
@@ -277,7 +277,7 @@ function bindAttempt(
   let capReached = false;
   /** Why the attempt was not sent, for the log. The row keeps a broader reason. */
   let refusal: string | undefined;
-  let guardSecrets = options.secrets ?? [];
+  let guardSecrets = options.secrets;
   function reportError(
     attemptId: string,
     step: ExplanationStep,
@@ -314,14 +314,11 @@ function bindAttempt(
   return {
     signal,
     deadline,
-    providerRouting: route?.providerRouting,
+    providerRouting: route.providerRouting,
     fetch: options.fetch,
     gate: gateCalls(options, request),
     readQueued: async () => inputs,
     async reprepare() {
-      if (!route) {
-        return refuse(SendRefusals.ROUTE);
-      }
       reader = await readAccess(options, request);
       if (!reader) {
         return refuse(SendRefusals.DENIED);
@@ -338,11 +335,11 @@ function bindAttempt(
     reportError,
     async dispatch(id, quoted, packets) {
       const selected = quoted.route;
-      if (!route?.providers.includes(selected.provider)) {
+      if (!route.providers.includes(selected.provider)) {
         return refuse(SendRefusals.ROUTE);
       }
       if (isSubscriptionProvider(selected.provider)) {
-        if (!options.subscription || quoted.connectionId !== undefined) {
+        if (quoted.connectionId !== undefined) {
           return refuse(SendRefusals.SUBSCRIPTION);
         }
         const reading = await createInstanceSettingsStore(handle).read();
@@ -381,7 +378,7 @@ function bindAttempt(
         local = {
           config: block.value,
           env,
-          secrets: collectGuardSecrets(options.secrets ?? [], credentials),
+          secrets: collectGuardSecrets(options.secrets, credentials),
         };
         guardSecrets = local.secrets;
       } else {

@@ -5,7 +5,7 @@ import type { ConsumeExplanation } from "../src/task/explanation";
 import { buildTaskList } from "../src/task-list";
 
 function getTask(
-  consumeExplanation?: ConsumeExplanation,
+  consumeExplanation: ConsumeExplanation,
   name: QueueTask = QueueTasks.EXPLANATION,
 ) {
   const skip = (): undefined => undefined;
@@ -44,13 +44,6 @@ it("runs a large explanation like any other", async () => {
   const run = getTask(consume, QueueTasks.EXPLANATION_LARGE);
   await run({ version: 1, attempt_id: "7" });
   expect(consume).toHaveBeenCalledExactlyOnceWith(7n);
-});
-
-it("refuses a job while the explanation consumer is disabled", async () => {
-  const run = getTask();
-  await expect(run({ version: 1, attempt_id: "7" })).rejects.toThrow(
-    "disabled",
-  );
 });
 
 it("drops unknown versions, malformed ids and foreign payloads", async () => {

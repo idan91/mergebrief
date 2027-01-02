@@ -80,9 +80,6 @@ export async function runExplanation(
 
 async function processAttempt(id: string, deps: ExplanationDeps) {
   const queued = await deps.readQueued(id);
-  if (!queued) {
-    return;
-  }
   const prepared = await prepareAttempt(id, queued, deps);
   if (!prepared.ok) {
     return deps.stop(id, prepared.error);
@@ -175,12 +172,11 @@ async function runAttempt(
       maxOutputTokens,
       timeoutMs,
     };
-    const wire =
-      route && selectExplanationWireRoute(route, deps.providerRouting);
-    if (route && !wire) {
+    const wire = selectExplanationWireRoute(route, deps.providerRouting);
+    if (!wire) {
       return failure;
     }
-    const selected = wire ? { ...request, route: wire } : request;
+    const selected = { ...request, route: wire };
     let sentAt = Date.now();
     function onSend() {
       sentAt = Date.now();
@@ -247,8 +243,7 @@ async function runAttempt(
     if (!after.ok) {
       return failure;
     }
-    const historical = !before.value.current || !after.value.current;
-    return { ...terminal, answer, historical };
+    return { ...terminal, answer };
   } catch (error) {
     deps.reportError(id, ExplanationSteps.ANSWER, error);
     return failure;
