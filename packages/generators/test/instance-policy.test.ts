@@ -259,7 +259,7 @@ describe("loadInstancePolicy update check", () => {
 });
 
 describe("loadInstancePolicy rules every block shares", () => {
-  it.each(["drafts", "attachments", "audit", "updateCheck"])(
+  it.each(["drafts", "attachments", "audit", "updateCheck", "allowed"])(
     "redacts a secret-shaped unknown key inside the %s block",
     (block) => {
       // A pasted credential used as a stray KEY must never echo (same posture
