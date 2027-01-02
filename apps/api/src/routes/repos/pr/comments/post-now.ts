@@ -4,7 +4,6 @@ import type { PullRequestAccess } from "../../../../access/types";
 import { releaseUnsentClaim } from "../publish";
 import {
   checkInDoubtDraft,
-  claimDraft,
   isClaimInDoubt,
   postClaimedDraft,
   readHeldDraft,
@@ -25,7 +24,7 @@ async function claimAndPost(
   known: ReviewerRepoClient | undefined,
 ): Promise<PostNowResult> {
   const { session } = request;
-  const claimed = await claimDraft(session, request.draftId);
+  const claimed = await session.publish.claim([request.draftId]);
   if (!claimed.ok) {
     return claimed;
   }

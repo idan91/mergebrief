@@ -13,7 +13,7 @@ import {
 import { explanationRoutes, createExplanationContext } from "./explanation";
 import type { ExplanationRouteDeps } from "./explanation/types";
 import { commentWriteRoutes } from "./comments";
-import { conversationRoute, type ConversationRoutes } from "./conversation";
+import { conversationRoute } from "./conversation";
 import { archivePullRoutes } from "./archive";
 import {
   attachmentsRoute,
@@ -45,12 +45,7 @@ export function prRoutes(
 
   // Conversation built first: it owns the conversation cache, and the write
   // routes evict a PR's entry on their success paths.
-  const conversation = conversationRoute(deps);
-  const evictConversation: ConversationRoutes["evictConversation"] = (
-    ctx,
-    repoId,
-    prNumber,
-  ) => conversation.evictConversation(ctx, repoId, prNumber);
+  const { router: conversation, evictConversation } = conversationRoute(deps);
   // Rooted, not prefixed: the reads leaf's paths share no common prefix.
   app.route("/", readsRoutes(deps));
   app.route("/", deletePullRoute(deps));
@@ -74,6 +69,6 @@ export function prRoutes(
   app.route("/committed-file", committedFileRoute(deps, mediaStreams));
   app.route("/video-assets", videoAssetsRoute(deps, renderedSources));
   app.route("/comments", commentWriteRoutes(deps, evictConversation));
-  app.route("/conversation", conversation.router);
+  app.route("/conversation", conversation);
   return app;
 }

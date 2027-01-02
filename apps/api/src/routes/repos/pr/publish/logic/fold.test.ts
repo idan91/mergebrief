@@ -32,7 +32,6 @@ describe("foldCommentsIntoBody", () => {
     expect(foldCommentsIntoBody("overall verdict", [], 3)).toBe(
       "overall verdict",
     );
-    expect(foldCommentsIntoBody(undefined, [], 3)).toBeUndefined();
   });
 
   it("names how many of the total were folded", () => {
@@ -44,7 +43,7 @@ describe("foldCommentsIntoBody", () => {
     expect(folded).toContain(
       "1 of 3 comments could not be anchored to the diff and were folded into this review body:",
     );
-    expect(folded?.startsWith("overall verdict")).toBe(true);
+    expect(folded.startsWith("overall verdict")).toBe(true);
   });
 
   it("reads a full fold of one comment as that comment", () => {
@@ -61,11 +60,12 @@ describe("foldCommentsIntoBody", () => {
       shapePublishComment(makeFileDraft()),
       shapePublishComment(makeDraftCommentRow()),
     ];
-    const folded = foldCommentsIntoBody(undefined, comments, 2);
+    const folded = foldCommentsIntoBody("overall verdict", comments, 2);
     expect(folded).toContain(
       "These 2 comments could not be anchored to the diff, so they are included here:",
     );
     expect(folded).not.toContain("2 of 2");
+    expect(folded).toContain("**`src/a.ts:12`**");
   });
 
   it("folds a File comment as path with no range", () => {
@@ -77,16 +77,6 @@ describe("foldCommentsIntoBody", () => {
     expect(folded).toContain("**`src/app.ts`**");
     expect(folded).not.toContain("src/app.ts:");
     expect(folded).toContain("on the file");
-  });
-
-  it("folds without a body when the review has none", () => {
-    const folded = foldCommentsIntoBody(
-      undefined,
-      [shapePublishComment(makeDraftCommentRow())],
-      1,
-    );
-    expect(folded?.startsWith("---")).toBe(true);
-    expect(folded).toContain("**`src/a.ts:12`**");
   });
 
   it("folds the fixture the web submit mirror pins to the same length", () => {
@@ -124,7 +114,7 @@ describe("foldCommentsIntoBody", () => {
       drafts.length,
     );
 
-    expect(folded?.length).toBe(273);
+    expect(folded.length).toBe(273);
   });
 
   it("folds the fixture the web pins with its unplaced drafts", () => {
@@ -167,7 +157,7 @@ describe("foldCommentsIntoBody", () => {
       drafts.length,
     );
 
-    expect(folded?.length).toBe(305);
+    expect(folded.length).toBe(305);
   });
 
   it("a partial fold is never longer than the fold of every comment", () => {
@@ -175,11 +165,11 @@ describe("foldCommentsIntoBody", () => {
     // may outgrow it: dropping the smallest block must pay for the longer preamble.
     for (let total = 2; total <= MAX_TOTAL_CHECKED; total += 1) {
       const comments = makeMinimalFoldComments(total);
-      const partial = foldCommentsIntoBody(undefined, comments.slice(1), total);
-      const full = foldCommentsIntoBody(undefined, comments, total);
+      const partial = foldCommentsIntoBody("body", comments.slice(1), total);
+      const full = foldCommentsIntoBody("body", comments, total);
 
-      expect(partial?.length, `total ${String(total)}`).toBeLessThanOrEqual(
-        full?.length ?? 0,
+      expect(partial.length, `total ${String(total)}`).toBeLessThanOrEqual(
+        full.length,
       );
     }
   });

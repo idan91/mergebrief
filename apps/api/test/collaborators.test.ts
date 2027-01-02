@@ -97,14 +97,11 @@ function stubRepoAccess(repositories: (call: number) => Response): {
 
 async function getCollaborators(
   app: ApiApp,
-  cookie: string | undefined,
+  cookie: string,
   path = COLLABORATORS_PATH,
 ): Promise<Response> {
   return await app.request(path, {
-    headers:
-      cookie === undefined
-        ? {}
-        : { cookie: `__Host-mergebrief_session=${cookie}` },
+    headers: { cookie: `__Host-mergebrief_session=${cookie}` },
   });
 }
 

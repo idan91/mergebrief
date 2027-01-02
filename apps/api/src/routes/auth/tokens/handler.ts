@@ -11,7 +11,6 @@ import {
   Unauthorized,
 } from "../../../shared-errors/api-error";
 import { stampAuditTarget } from "../../../product-operations/audit";
-import { API_TOKEN_PREFIX } from "../../../access/consts";
 import {
   throwInstanceAccessFailure,
   type InstanceAccessCheck,
@@ -58,7 +57,6 @@ export function createTokensHandlers(
         name: parsed.data.name,
         scope: parsed.data.scope,
         expiresInDays: parsed.data.expiresInDays,
-        tokenPrefix: API_TOKEN_PREFIX,
       },
     );
     if (!minted.ok) {

@@ -1,12 +1,9 @@
-import type { ValueOf } from "types";
-
 export const MentionQueryKeys = {
   /** What the reviewer typed after `@`. */
   QUERY: "q",
   /** Comma-separated `login` and `org/slug` targets. */
   TARGETS: "targets",
 } as const;
-export type MentionQueryKey = ValueOf<typeof MentionQueryKeys>;
 
 export interface MentionUserView {
   readonly login: string;

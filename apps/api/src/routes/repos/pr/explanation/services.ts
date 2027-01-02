@@ -155,11 +155,7 @@ export function createExplanationServices(
     async submit(access, target, span, quoteId) {
       const expiry = Number.parseInt(quoteId.slice(0, TIME_DIGITS), 16);
       const now = Date.now();
-      if (
-        !Number.isSafeInteger(expiry) ||
-        expiry <= now ||
-        expiry > now + VALID_MS
-      ) {
+      if (expiry <= now || expiry > now + VALID_MS) {
         return { ok: false, error: "expired" };
       }
       const prepared = await prepare(
@@ -188,9 +184,7 @@ export function createExplanationServices(
         return { ok: false, error: "expired" };
       }
       const { id, channel, reviewerId, grantId } = access.session;
-      const requests = createExplanationRequests(handle, access.rowScope, {
-        consumerAvailable: true,
-      });
+      const requests = createExplanationRequests(handle, access.rowScope);
       const { confirmedMerge } = prepared;
       return requests.request({
         ...target,

@@ -256,20 +256,7 @@ export function attachPrStack(
   selfNumber: number,
   open: readonly OpenPullRequest[],
 ): void {
-  const self: Mutable<PrStackSelf> = {
-    number: selfNumber,
-    title: meta.title,
-    headRef: meta.headRef ?? "",
-  };
-  if (meta.baseRef !== undefined) {
-    self.baseRef = meta.baseRef;
-  }
-  if (meta.headRepo !== undefined) {
-    self.headRepo = meta.headRepo;
-  }
-  if (meta.baseRepo !== undefined) {
-    self.baseRepo = meta.baseRepo;
-  }
+  const self = { ...meta, number: selfNumber, headRef: meta.headRef ?? "" };
   const stack = resolvePrStack(self, open);
   if (stack !== undefined) {
     meta.stack = stack;

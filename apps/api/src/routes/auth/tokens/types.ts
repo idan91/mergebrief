@@ -29,6 +29,4 @@ export interface MintInput {
   readonly scope: AccessLevel;
   /** `null` = no expiry; `undefined` = the default window. */
   readonly expiresInDays: number | null | undefined;
-  /** The opaque secret's scanner-friendly prefix (authz owns the constant). */
-  readonly tokenPrefix: string;
 }

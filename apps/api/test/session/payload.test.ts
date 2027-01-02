@@ -2,11 +2,10 @@
 // exists for, where the payload is an in-memory verdict. The integration
 // suite covers a materialized session end to end; this pins what only the
 // projection decides: the id a carried subject carries.
-import {
-  isReviewSessionId,
-  type CarriedWork,
-  type ReviewSessionId,
-  type ReviewSessionView,
+import type {
+  CarriedWork,
+  ReviewSessionId,
+  ReviewSessionView,
 } from "persistence";
 import { ChangeGroupCategories } from "types/reviews";
 import {
@@ -22,13 +21,6 @@ import {
 } from "types/comments";
 import { describe, expect, it } from "vitest";
 import { buildSessionPayload } from "../../src/routes/repos/pr/session/logic/payload";
-
-function sessionId(value: bigint): ReviewSessionId {
-  if (!isReviewSessionId(value)) {
-    throw new Error("not a review session id");
-  }
-  return value;
-}
 
 const DECIDED_AT = new Date("2026-08-01T09:30:00.000Z");
 
@@ -73,7 +65,7 @@ const CARRIED_VIEW: ReviewSessionView = {
   session: undefined,
   carried: CARRIED,
   carriedFrom: {
-    sessionId: sessionId(9n),
+    sessionId: 9n as ReviewSessionId,
     headSha: "aaa111",
     headIndex: 3,
     items: 2,

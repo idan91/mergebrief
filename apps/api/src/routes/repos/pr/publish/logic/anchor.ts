@@ -2,8 +2,6 @@ import {
   ReviewSubjectTypes,
   type AddReviewThreadInput,
   type CreateInlineReviewCommentInput,
-  type CreateLineInlineReviewCommentInput,
-  type LineReviewThreadInput,
   type RepoScoped,
   type PendingReviewComment,
 } from "github";
@@ -57,32 +55,7 @@ export function shapeInlineCommentInput(
   comment: PublishComment,
   pin: CommentPin,
 ): RepoScoped<CreateInlineReviewCommentInput> {
-  const { anchor } = comment;
-  if (isFileGitHubAnchor(anchor)) {
-    return {
-      prNumber: pin.prNumber,
-      commitId: pin.commitId,
-      path: anchor.path,
-      body: comment.body,
-      subjectType: anchor.subjectType,
-    };
-  }
-
-  const input: Mutable<RepoScoped<CreateLineInlineReviewCommentInput>> = {
-    prNumber: pin.prNumber,
-    commitId: pin.commitId,
-    path: anchor.path,
-    line: anchor.line,
-    side: anchor.side,
-    body: comment.body,
-  };
-  if (anchor.startLine !== undefined) {
-    input.startLine = anchor.startLine;
-  }
-  if (anchor.startSide !== undefined) {
-    input.startSide = anchor.startSide;
-  }
-  return input;
+  return { ...pin, ...comment.anchor, body: comment.body };
 }
 
 /** The GraphQL input for one comment as a thread on a pending review. */
@@ -90,31 +63,12 @@ export function shapeThreadInput(
   reviewNodeId: string,
   comment: PublishComment,
 ): AddReviewThreadInput {
-  const { anchor } = comment;
-  if (isFileGitHubAnchor(anchor)) {
-    return {
-      reviewNodeId,
-      subjectType: ReviewSubjectTypes.FILE,
-      path: anchor.path,
-      body: comment.body,
-    };
-  }
-
-  const thread: Mutable<LineReviewThreadInput> = {
+  return {
     reviewNodeId,
     subjectType: ReviewSubjectTypes.LINE,
-    path: anchor.path,
-    line: anchor.line,
-    side: anchor.side,
+    ...comment.anchor,
     body: comment.body,
   };
-  if (anchor.startLine !== undefined) {
-    thread.startLine = anchor.startLine;
-  }
-  if (anchor.startSide !== undefined) {
-    thread.startSide = anchor.startSide;
-  }
-  return thread;
 }
 
 /** One comment as GitHub lists it on a pending review. */

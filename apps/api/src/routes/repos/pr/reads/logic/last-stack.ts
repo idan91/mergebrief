@@ -5,11 +5,9 @@ import {
   mergeStackHistory,
   PrStackSchema,
   type PrStack,
-  type PrStackSelf,
   type StoredPrStack,
 } from "brief-core/pr-stack";
 import type { ForkPrStackView, PrStackView, PullStackView } from "contract";
-import type { PullRequestInfo } from "github";
 import type { Logger } from "logging";
 import type { PullRequestRow, TenantRepository } from "persistence";
 
@@ -94,28 +92,6 @@ export function shapeStoredStack(
     stack: shapeStackView(parsed.data),
     asOf: pr.stackReadAt.toISOString(),
   };
-}
-
-/** The refs of a PR the open list does not hold, from its own fetch. */
-export function shapeFetchedSelf(
-  prNumber: number,
-  fetched: PullRequestInfo,
-): PrStackSelf {
-  const self: PrStackSelf = {
-    number: prNumber,
-    title: fetched.title,
-    headRef: fetched.headRef,
-  };
-  if (fetched.baseRef !== undefined) {
-    self.baseRef = fetched.baseRef;
-  }
-  if (fetched.headRepo !== undefined) {
-    self.headRepo = fetched.headRepo;
-  }
-  if (fetched.baseRepo !== undefined) {
-    self.baseRepo = fetched.baseRepo;
-  }
-  return self;
 }
 
 function shapeStackView(stack: StoredPrStack): PrStackView {

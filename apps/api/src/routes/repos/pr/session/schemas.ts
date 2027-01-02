@@ -53,17 +53,17 @@ const anchorShape = {
   endLine: coordinateSchema,
 };
 // Cross-side line numbers are not comparable; ordering binds same-side only.
-const ORDERED_LINES = {
-  check: (anchor: {
-    side: DiffSide;
-    startSide?: DiffSide | undefined;
-    startLine: number;
-    endLine: number;
-  }) =>
+function hasOrderedLines(anchor: {
+  side: DiffSide;
+  startSide?: DiffSide | undefined;
+  startLine: number;
+  endLine: number;
+}): boolean {
+  return (
     (anchor.startSide !== undefined && anchor.startSide !== anchor.side) ||
-    anchor.startLine <= anchor.endLine,
-  message: "startLine must not follow endLine",
-};
+    anchor.startLine <= anchor.endLine
+  );
+}
 
 /**
  * `startSide` equal to `side` is the single-side shape in disguise: stored
@@ -101,9 +101,7 @@ function withLineAnchorChecks<
     endLine: number;
   }>,
 >(schema: Schema) {
-  return schema
-    .refine(ORDERED_LINES.check, { message: ORDERED_LINES.message })
-    .transform(normalizeStartSide);
+  return schema.refine(hasOrderedLines).transform(normalizeStartSide);
 }
 
 export const anchorSchema = z.union([
@@ -137,14 +135,13 @@ const riskAnchorObject = z.object({
   regionStart: coordinateSchema,
   regionEnd: coordinateSchema,
 });
-const ORDERED_REGION = {
-  check: (flag: { regionStart: number; regionEnd: number }) =>
-    flag.regionStart <= flag.regionEnd,
-  message: "regionStart must not follow regionEnd",
-};
-const flagSchema = riskAnchorObject.refine(ORDERED_REGION.check, {
-  message: ORDERED_REGION.message,
-});
+function hasOrderedRegion(flag: {
+  regionStart: number;
+  regionEnd: number;
+}): boolean {
+  return flag.regionStart <= flag.regionEnd;
+}
+const flagSchema = riskAnchorObject.refine(hasOrderedRegion);
 
 /** Bulk is ONE call carrying an array: the operation's shape, not batching. */
 function buildFlagsSchema<T extends z.ZodType>(flag: T) {
@@ -174,13 +171,12 @@ const evidenceSchema = z
     (evidence) =>
       evidence.kind === DispositionEvidenceKinds.MANUAL_NOTE ||
       evidence.ref.length <= MAX_ID_LENGTH,
-    { message: "a pointer ref is an id" },
   ) satisfies z.ZodType<DispositionEvidence>;
 
 export const addressSchema = buildFlagsSchema(
   riskAnchorObject
     .extend({ evidence: evidenceSchema })
-    .refine(ORDERED_REGION.check, { message: ORDERED_REGION.message }),
+    .refine(hasOrderedRegion),
 ) satisfies z.ZodType<AddressRiskBody>;
 
 export const reopenSchema = buildFlagsSchema(

@@ -1,5 +1,5 @@
 import { buildRevisionViews } from "./revision-views";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   isBriefRowId,
   isPullRequestRowId,
@@ -64,8 +64,8 @@ describe("derivePreviousBriefComparison", () => {
     brief(3, "h3"),
   ];
 
-  it("uses the latest earlier distinct head on each retarget", async () => {
-    const views = await buildRevisionViews({
+  it("uses the latest earlier distinct head on each retarget", () => {
+    const views = buildRevisionViews({
       briefs,
       certificates: new Map(),
       checkpoint: undefined,
@@ -75,7 +75,6 @@ describe("derivePreviousBriefComparison", () => {
       narrativeSpans: NO_NARRATIVES,
       generatedAtByHead: new Map(),
       latestBriefPending: false,
-      latestPendingProbe: async () => false,
     });
     expect(
       views.map((view) => view.comparisons.previousBrief?.baselineIndex),
@@ -224,31 +223,31 @@ describe("derivePreviousBriefComparison", () => {
 describe("deriveLastReviewComparison", () => {
   const briefs = [brief(0, "base-sha"), brief(1, "head-sha")];
 
-  it("is absent with no checkpoint or an empty span", async () => {
+  it("is absent with no checkpoint or an empty span", () => {
     expect(
-      await deriveLastReviewComparison(
+      deriveLastReviewComparison(
         "head-sha",
         undefined,
         briefs,
         new Set(),
         NO_DELTAS,
-        undefined,
+        false,
       ),
     ).toBeUndefined();
     expect(
-      await deriveLastReviewComparison(
+      deriveLastReviewComparison(
         "head-sha",
         { lastSubmittedSha: "head-sha" },
         briefs,
         new Set(),
         NO_DELTAS,
-        undefined,
+        false,
       ),
     ).toBeUndefined();
   });
 
-  it("offers marks-backed comparisons with delta richness and baseline index", async () => {
-    const view = await deriveLastReviewComparison(
+  it("offers marks-backed comparisons with delta richness and baseline index", () => {
+    const view = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "base-sha" },
       briefs,
@@ -261,7 +260,7 @@ describe("deriveLastReviewComparison", () => {
           unchanged: false,
         },
       ]),
-      undefined,
+      false,
     );
     expect(view).toEqual({
       deltaAvailable: true,
@@ -270,8 +269,8 @@ describe("deriveLastReviewComparison", () => {
     });
   });
 
-  it("says a skipped delta is skipped, never available", async () => {
-    const view = await deriveLastReviewComparison(
+  it("says a skipped delta is skipped, never available", () => {
+    const view = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "base-sha" },
       briefs,
@@ -284,7 +283,7 @@ describe("deriveLastReviewComparison", () => {
           unchanged: false,
         },
       ]),
-      undefined,
+      false,
     );
     expect(view).toEqual({
       deltaAvailable: false,
@@ -294,14 +293,14 @@ describe("deriveLastReviewComparison", () => {
     });
   });
 
-  it("says an unchanged span is unchanged, never available", async () => {
-    const view = await deriveLastReviewComparison(
+  it("says an unchanged span is unchanged, never available", () => {
+    const view = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "base-sha" },
       briefs,
       new Set([spanKey("base-sha", "head-sha")]),
       buildDeltaSpanSets([stubDeltaRow({ unchanged: true })]),
-      undefined,
+      false,
     );
     expect(view).toEqual({
       deltaAvailable: false,
@@ -311,14 +310,14 @@ describe("deriveLastReviewComparison", () => {
     });
   });
 
-  it("omits baselineIndex when the checkpoint SHA was never a briefed head", async () => {
-    const view = await deriveLastReviewComparison(
+  it("omits baselineIndex when the checkpoint SHA was never a briefed head", () => {
+    const view = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "native-sha" },
       briefs,
       new Set([spanKey("native-sha", "head-sha")]),
       NO_DELTAS,
-      undefined,
+      false,
     );
     expect(view).toEqual({
       deltaAvailable: false,
@@ -326,7 +325,7 @@ describe("deriveLastReviewComparison", () => {
     });
   });
 
-  it("resolves a later Checkpoint only for the returning live revision", async () => {
+  it("resolves a later Checkpoint only for the returning live revision", () => {
     const pullRequestId = 1n;
     if (!isPullRequestRowId(pullRequestId)) {
       throw new Error("Invalid fixture");
@@ -359,9 +358,8 @@ describe("deriveLastReviewComparison", () => {
       narrativeSpans: NO_NARRATIVES,
       generatedAtByHead: new Map(),
       latestBriefPending: false,
-      latestPendingProbe: async () => false,
     };
-    const sameBase = await buildRevisionViews({
+    const sameBase = buildRevisionViews({
       ...context,
       currentHeadSha: "other",
       briefs: [brief(1, "target", "first"), brief(2, "review", "first")],
@@ -372,7 +370,7 @@ describe("deriveLastReviewComparison", () => {
     expect(sameBase[0]?.comparisons.lastReview).toEqual({
       unavailable: "baseline-unavailable",
     });
-    const live = await buildRevisionViews(context);
+    const live = buildRevisionViews(context);
     expect(live[1]?.comparisons.lastReview).toMatchObject({
       baselineIndex: 3,
       deltaAvailable: true,
@@ -384,26 +382,26 @@ describe("deriveLastReviewComparison", () => {
       { currentBaseSha: "second" },
       { currentHeadSha: "other" },
     ]) {
-      const history = await buildRevisionViews({ ...context, ...other });
+      const history = buildRevisionViews({ ...context, ...other });
       expect(history[1]?.comparisons.lastReview).toEqual({
         unavailable: "baseline-unavailable",
       });
     }
   });
 
-  it("resolves duplicate checkpoint heads to the latest brief index", async () => {
+  it("resolves duplicate checkpoint heads to the latest brief index", () => {
     const withDuplicates = [
       brief(0, "base-sha"),
       brief(1, "base-sha"),
       brief(2, "head-sha"),
     ];
-    const view = await deriveLastReviewComparison(
+    const view = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "base-sha" },
       withDuplicates,
       new Set([spanKey("base-sha", "head-sha")]),
       NO_DELTAS,
-      undefined,
+      false,
     );
     expect(view).toEqual({
       deltaAvailable: false,
@@ -412,9 +410,8 @@ describe("deriveLastReviewComparison", () => {
     });
   });
 
-  it("says a refused span is too large instead of probing", async () => {
-    const pendingProbe = vi.fn(async () => true);
-    const view = await deriveLastReviewComparison(
+  it("says a refused span is too large even while a run goes on", () => {
+    const view = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "base-sha" },
       briefs,
@@ -427,31 +424,28 @@ describe("deriveLastReviewComparison", () => {
           unchanged: false,
         },
       ]),
-      pendingProbe,
+      true,
     );
-
     expect(view).toEqual({ unavailable: "span-too-large" });
-    expect(pendingProbe).not.toHaveBeenCalled();
   });
 
-  it("reports pending only when the probe says a generation is live", async () => {
-    const pendingProbe = vi.fn(async () => true);
-    const pending = await deriveLastReviewComparison(
+  it("reports pending only while the target head still generates", () => {
+    const pending = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "base-sha" },
       briefs,
       new Set(),
       NO_DELTAS,
-      pendingProbe,
+      true,
     );
     expect(pending).toEqual({ unavailable: "pending" });
-    const unavailable = await deriveLastReviewComparison(
+    const unavailable = deriveLastReviewComparison(
       "head-sha",
       { lastSubmittedSha: "base-sha" },
       briefs,
       new Set(),
       NO_DELTAS,
-      undefined,
+      false,
     );
     expect(unavailable).toEqual({ unavailable: "baseline-unavailable" });
   });

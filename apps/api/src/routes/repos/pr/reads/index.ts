@@ -42,7 +42,7 @@ import {
 import {
   resolveDiffError,
   resolveFileRangeError,
-  resolveStackError,
+  resolveLiveReadError,
 } from "./logic/wire-failures";
 import {
   readBrief,
@@ -247,7 +247,7 @@ function createReadStackHandler(
     };
     const read = await readStack(stackDeps, c.get("pullRequestAccess"));
     if (!read.ok) {
-      throw resolveStackError(read.error);
+      throw resolveLiveReadError(read.error);
     }
 
     return c.json(read.value, HttpStatuses.OK, NO_STORE);

@@ -60,6 +60,5 @@ export function judgeTrackerSave(
   if (!checkTrackerList([...others, tracker]).ok) {
     return { ok: false, error: TrackerSaveFailures.CONFLICT };
   }
-  const judged = replaced === undefined ? { tracker } : { tracker, replaced };
-  return { ok: true, value: judged };
+  return { ok: true, value: { tracker } };
 }

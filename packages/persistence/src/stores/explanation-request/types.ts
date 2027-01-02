@@ -110,7 +110,3 @@ export interface ExplanationRequests {
   ): Promise<ExplanationStatus | undefined>;
   request(input: ExplanationRequestInput): Promise<ExplanationRequestResult>;
 }
-
-export interface ExplanationQueueOptions {
-  readonly consumerAvailable: boolean;
-}

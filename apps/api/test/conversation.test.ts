@@ -251,36 +251,28 @@ async function seedBrief(
 
 async function getConversation(
   app: ApiApp,
-  cookie: string | undefined,
+  cookie: string,
   path = conversationPath(),
 ): Promise<Response> {
   return await app.request(path, {
-    headers:
-      cookie === undefined
-        ? {}
-        : { cookie: `__Host-mergebrief_session=${cookie}` },
+    headers: { cookie: `__Host-mergebrief_session=${cookie}` },
   });
 }
 
 async function postReply(
   app: ApiApp,
-  cookie: string | undefined,
+  cookie: string,
   body: unknown,
   path = replyPath(),
 ): Promise<Response> {
-  const headers: Record<string, string> = {
-    ...SAME_ORIGIN_HEADERS,
-    [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
-    "content-type": "application/json",
-  };
-
-  if (cookie !== undefined) {
-    headers["cookie"] = `__Host-mergebrief_session=${cookie}`;
-  }
-
   return await app.request(path, {
     method: "POST",
-    headers,
+    headers: {
+      ...SAME_ORIGIN_HEADERS,
+      [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
+      "content-type": "application/json",
+      cookie: `__Host-mergebrief_session=${cookie}`,
+    },
     body: JSON.stringify(body),
   });
 }

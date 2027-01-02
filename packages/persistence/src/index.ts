@@ -83,14 +83,12 @@ export type { AppDatabase, CreateDbOptions } from "./db/handle";
 export {
   migrateApp,
   ensureAppSchema,
-  SchemaCheckErrorCodes,
   CHECKOUT_MIGRATE_COMMAND,
   IMAGE_MIGRATE_COMMAND,
   resolveMigrateCommand,
 } from "./db/migrate";
 export type {
   SchemaCheckError,
-  SchemaCheckErrorCode,
   EnsureAppSchemaOptions,
   MigrateCommand,
 } from "./db/migrate";

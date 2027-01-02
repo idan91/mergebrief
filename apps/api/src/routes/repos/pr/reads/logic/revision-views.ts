@@ -30,12 +30,9 @@ export interface RevisionViewContext {
   readonly currentBaseSha: string | null;
   /** The current head's brief generation is still running. */
   readonly latestBriefPending: boolean;
-  readonly latestPendingProbe: (baselineSha: string) => Promise<boolean>;
 }
 
-export function buildRevisionViews(
-  ctx: RevisionViewContext,
-): Promise<RevisionView[]> {
+export function buildRevisionViews(ctx: RevisionViewContext): RevisionView[] {
   const checkpointSha = ctx.checkpoint?.lastSubmittedSha;
   const newestCheckpoint = ctx.briefs.findLast(
     (row) => row.headSha === checkpointSha,
@@ -43,7 +40,7 @@ export function buildRevisionViews(
   let earlierCheckpoint: BriefSpanRow | undefined;
   let latest: BriefSpanRow | undefined;
   let previous: BriefSpanRow | undefined;
-  const views = ctx.briefs.map((entry) => {
+  return ctx.briefs.map((entry) => {
     if (entry.headSha !== latest?.headSha) {
       previous = latest;
     }
@@ -73,7 +70,6 @@ export function buildRevisionViews(
       certifyRevision(reviewRow, entry, checkpoint),
     );
   });
-  return Promise.all(views);
 }
 
 function certifyRevision(
@@ -90,30 +86,31 @@ function certifyRevision(
   return row;
 }
 
-async function buildRevisionView(
+function buildRevisionView(
   entry: BriefSpanRow,
   ctx: RevisionViewContext,
   previous: BriefSpanRow | undefined,
   prior: BriefSpanRow | undefined,
   previousRow: ComparisonCertificate | undefined,
   reviewRow: ComparisonCertificate | undefined,
-): Promise<RevisionView> {
+): RevisionView {
   const isCurrentHead = entry.headSha === ctx.currentHeadSha;
+  const targetPending = isCurrentHead && ctx.latestBriefPending;
 
   const previousBrief = derivePreviousBriefComparison(
     entry,
     previous ? [previous] : [],
     comparisonSpanSet(previousRow ? [previousRow] : []),
     ctx.narrativeSpans,
-    isCurrentHead && ctx.latestBriefPending,
+    targetPending,
   );
-  const lastReview = await deriveLastReviewComparison(
+  const lastReview = deriveLastReviewComparison(
     entry.headSha,
     ctx.checkpoint,
     prior ? [prior] : [],
     comparisonSpanSet(reviewRow ? [reviewRow] : []),
     ctx.deltaSpans,
-    isCurrentHead ? ctx.latestPendingProbe : undefined,
+    targetPending,
   );
   const comparisons: {
     previousBrief?: PreviousBriefComparisonView;

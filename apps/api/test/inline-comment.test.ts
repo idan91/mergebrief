@@ -23,7 +23,6 @@ import {
   type AnchorStatus,
   AnchorStatuses,
   CommentAnchorKinds,
-  type DiffSide,
   DiffSides,
   type DraftCommentStatus,
   DraftCommentStatuses,
@@ -84,6 +83,7 @@ interface GitHubArrangement {
   readonly fullName?: string;
   readonly reviews?: readonly FakeReview[];
   readonly listed?: readonly ListedReviewComment[];
+  readonly isListCutShort?: boolean;
 }
 
 /** The repository the fresh re-resolve reads and the PR a comment lands on. */
@@ -97,7 +97,10 @@ function arrangeGitHub(
     repoId: REPO_ID,
     fullName,
     reviews: arrangement.reviews ?? [],
-    reviewComments: { comments: arrangement.listed ?? [], complete: true },
+    reviewComments: {
+      comments: arrangement.listed ?? [],
+      complete: arrangement.isListCutShort !== true,
+    },
   });
 }
 
@@ -144,7 +147,6 @@ async function seedDraft(
   body = "post now",
   status: DraftCommentStatus = DraftCommentStatuses.DRAFT,
   anchorStatus: AnchorStatus | null = null,
-  startSide: DiffSide | null = null,
 ): Promise<{ briefId: BriefRowId; draftId: bigint }> {
   const repo = createTenantRepository(handle, CTX);
   const pr = await repo.pullRequests.getByNumber(
@@ -167,15 +169,13 @@ async function seedDraft(
     body: "{}",
     usedGroupIds: [],
   });
-  const line = {
+  const anchor: DraftAnchor = {
     kind: CommentAnchorKinds.LINE,
     file: "src/index.ts",
     side: DiffSides.NEW,
     startLine: 10,
     endLine: 12,
   };
-  const anchor: DraftAnchor =
-    startSide === null ? line : { ...line, startSide };
   const draftId = await writeDraft(handle, brief.id, anchor, body);
   if (status === DraftCommentStatuses.SUBMITTED) {
     await createTenantRepository(
@@ -1057,6 +1057,22 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/comments", () => {
       const edited = await editDraft(cookie, draftId);
       expect(edited.status).toBe(409);
       expect(await readWireCode(edited)).toBe("draft-publish-in-doubt");
+    });
+
+    it("409s in-doubt when the list of comments was cut short", async () => {
+      arrangeFakeGate(fake, { repoId: REPO_ID });
+      arrangeGitHub(fake, { isListCutShort: true });
+      await seedPr(harness.handle);
+      const { cookie } = await seedSignIn(harness.handle, kp);
+      const { briefId, draftId } = await seedDraft(harness.handle);
+      await stubClaim(briefId, draftId, IN_DOUBT_AGE_MS);
+
+      const res = await post(app, cookie, named(draftId));
+
+      expect(res.status).toBe(409);
+      expect(await readWireCode(res)).toBe("draft-publish-in-doubt");
+      expect(countPosts(fake)).toBe(0);
+      expect(typeof (await readDraftRow()).claim).toBe("string");
     });
 
     it("409s in-doubt when the viewer's reviews cannot be read", async () => {

@@ -42,12 +42,6 @@ export interface ParsedBody {
   readonly readRevision: bigint;
 }
 
-/** The Instance settings in effect now, with the revision they were read at. */
-export interface CurrentReading {
-  readonly settings: ReadonlyMap<string, unknown>;
-  readonly revision: bigint;
-}
-
 /** One single-value save, judged and ready for the store. */
 export interface ValueSave {
   readonly dependsOn?: string | undefined;

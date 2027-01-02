@@ -6,9 +6,6 @@
 import { MS_PER_SECOND } from "../consts";
 import type { UploadQuota, UploadReservation, UploadWindow } from "../types";
 
-/** The least `Retry-After` a refusal names: a window always has a moment left. */
-const MIN_RETRY_AFTER_SECONDS = 1;
-
 function readOpenWindow(
   quota: UploadQuota,
   reviewerId: string,
@@ -40,8 +37,7 @@ export function reserveUpload(
     if (open !== undefined) {
       windows.set(reviewerId, open, endsAt, now);
     }
-    const secondsLeft = Math.ceil((endsAt - now) / MS_PER_SECOND);
-    const retryAfterSeconds = Math.max(secondsLeft, MIN_RETRY_AFTER_SECONDS);
+    const retryAfterSeconds = Math.ceil((endsAt - now) / MS_PER_SECOND);
     return { ok: false, error: { retryAfterSeconds } };
   }
 

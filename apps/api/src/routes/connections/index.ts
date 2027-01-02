@@ -47,11 +47,7 @@ import {
 import { CONNECTIONS_SETTING_KEY, CONNECTION_TARGET } from "./consts";
 import { readConnections, toConnectionView } from "./read-connections";
 import { removeConnection } from "./remove-connection";
-import {
-  readSaveTarget,
-  SaveTargetRefusals,
-  type SaveTarget,
-} from "./logic/save-target";
+import { readSaveTarget, type SaveTarget } from "./logic/save-target";
 import { saveConnection, type SaveConnectionDeps } from "./save-connection";
 import { connectionTypeSchema, saveConnectionBodySchema } from "./schemas";
 import {
@@ -119,9 +115,6 @@ async function readTarget(
   const target = readSaveTarget(type, body, fileGenerator);
   if (target.ok) {
     return target.value;
-  }
-  if (target.error === SaveTargetRefusals.INVALID_REQUEST) {
-    throw new BadRequest();
   }
   throw new BadRequest(target.error);
 }

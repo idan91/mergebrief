@@ -205,7 +205,9 @@ describe("product router", () => {
     );
     repos.route("/:repoId/pulls/:prNumber", pr);
     const root = productRouter();
-    root.route("/api", productRouterWrapping("/repos", repos));
+    const api = productRouter();
+    api.route("/repos", repos);
+    root.route("/api", api);
     root.commit(registry);
     expect(registry.list().map((d) => d.endpoint)).toEqual([
       "GET /api/repos",
@@ -490,16 +492,6 @@ describe("product router", () => {
     expect((await root.app.request("/api/version")).status).toBe(200);
   });
 });
-
-/** Wrap a child under one extra prefix, composition-index shorthand. */
-function productRouterWrapping(
-  prefix: string,
-  child: ReturnType<typeof productRouter>,
-) {
-  const wrapper = productRouter();
-  wrapper.route(prefix, child);
-  return wrapper;
-}
 
 async function post<E extends Env>(
   app: Hono<E>,

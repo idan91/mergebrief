@@ -17,7 +17,6 @@ import { parseOwnerAndName } from "../../utils";
 import { PR_STACK_OPEN_PULLS_CACHE_TTL_MS } from "./consts";
 import {
   recordResolvedStack,
-  shapeFetchedSelf,
   shapeRecordedStack,
   shapeStoredStack,
 } from "./logic/last-stack";
@@ -88,7 +87,7 @@ async function resolveStackSelf(
   return {
     ok: true,
     value: {
-      self: shapeFetchedSelf(prNumber, fetched.value),
+      self: { ...fetched.value, number: prNumber },
       open: fetched.value.state === "open",
       draft: fetched.value.draft,
     },

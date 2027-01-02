@@ -86,9 +86,7 @@ async function queueAttempt(
     grantId: grant.id,
     expiresAt: future,
   });
-  const requests = createExplanationRequests(handle, ctx, {
-    consumerAvailable: true,
-  });
+  const requests = createExplanationRequests(handle, ctx);
   const input = {
     ...target,
     reviewerId: GATE_REVIEWER,
