@@ -81,17 +81,6 @@ export function reviewSubmitRoute(
 ): ProductRouter<PullRequestEnv> {
   const app = productRouter<PullRequestEnv>();
   app.action(
-    { ...POLICY, id: ProductActionIds.SUBMIT_REVIEW },
-    "/review",
-    (c) => {
-      c.header(
-        "Link",
-        '<review/preview>; rel="successor-version"; title="Update your client to preview and confirm this review"',
-      );
-      throw new Conflict(ApiErrorCodes.PR_CHANGED_SINCE_READ);
-    },
-  );
-  app.action(
     { ...POLICY, id: ProductActionIds.PREVIEW_REVIEW },
     "/review/preview",
     async (c) => {

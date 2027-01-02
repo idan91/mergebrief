@@ -1,6 +1,6 @@
 import type { DiffSide, ReviewOutcome } from "types";
 
-/** `submit-review`. The comments are the drafts the session holds, never sent. */
+/** A verdict and its words. The comments are the drafts the session holds, never sent. */
 export interface SubmitReviewBody {
   readonly outcome: ReviewOutcome;
   /** The reviewer's own words; the review also carries a signature line. */

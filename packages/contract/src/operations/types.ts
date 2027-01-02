@@ -64,7 +64,6 @@ export const ProductActionIds = {
   REQUEST_EXPLANATION: "request-explanation",
   PREVIEW_REVIEW: "preview-review",
   CONFIRM_REVIEW: "confirm-review",
-  SUBMIT_REVIEW: "submit-review",
   MARK_READY: "mark-ready",
   REGENERATE_BRIEF: "regenerate-brief",
   CREATE_INLINE_COMMENT: "create-inline-comment",

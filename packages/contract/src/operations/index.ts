@@ -172,12 +172,6 @@ export const ProductOperations = {
     method: HttpMethods.POST,
     path: "/api/repos/:repoId/pulls/:prNumber/review/confirm",
   },
-  [ProductActionIds.SUBMIT_REVIEW]: {
-    kind: OperationKinds.ACTION,
-    classification: AccessLevels.EXTERNAL_WRITE,
-    method: HttpMethods.POST,
-    path: "/api/repos/:repoId/pulls/:prNumber/review",
-  },
   [ProductActionIds.MARK_READY]: {
     kind: OperationKinds.ACTION,
     classification: AccessLevels.EXTERNAL_WRITE,

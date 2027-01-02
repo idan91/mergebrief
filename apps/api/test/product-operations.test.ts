@@ -153,10 +153,10 @@ describe("product operation registry", () => {
 });
 
 const QUERY = { id: ProductQueryIds.LIST_INBOX, ...OPEN_POLICY } as const;
-const ACTION = { id: ProductActionIds.SUBMIT_REVIEW, ...OPEN_POLICY } as const;
+const ACTION = { id: ProductActionIds.CONFIRM_REVIEW, ...OPEN_POLICY } as const;
 
 const INBOX_PATH = ProductOperations[ProductQueryIds.LIST_INBOX].path;
-const REVIEW_PATH = ProductOperations[ProductActionIds.SUBMIT_REVIEW].path;
+const REVIEW_PATH = ProductOperations[ProductActionIds.CONFIRM_REVIEW].path;
 
 /** What the auth middleware contributes, as far as the scope check cares. */
 interface SessionEnv {
@@ -175,18 +175,18 @@ describe("product router", () => {
   it("action mounts each operation under its table row's method", async () => {
     const router = productRouter<SessionEnv>();
     router.use(scopeSetter(AccessLevels.EXTERNAL_WRITE));
-    router.action(ACTION, "/review", (c) => c.json({ ok: true }));
+    router.action(ACTION, "/review/confirm", (c) => c.json({ ok: true }));
     router.action(
       { id: ProductActionIds.REVOKE_TOKEN, ...OPEN_POLICY },
       "/tokens/:id",
       (c) => c.json({ id: c.req.param("id") }),
     );
     expect(
-      (await router.app.request("/review", { method: "POST" })).status,
+      (await router.app.request("/review/confirm", { method: "POST" })).status,
     ).toBe(200);
     const res = await router.app.request("/tokens/7", { method: "DELETE" });
     expect(await res.json()).toEqual({ id: "7" });
-    expect((await router.app.request("/review")).status).toBe(404);
+    expect((await router.app.request("/review/confirm")).status).toBe(404);
   });
 
   it("commit stamps full endpoints from the mount prefixes", () => {
@@ -197,7 +197,7 @@ describe("product router", () => {
       "/conversation",
       (c) => c.body(null, 204),
     );
-    pr.action(ACTION, "/review", (c) => c.body(null, 204));
+    pr.action(ACTION, "/review/confirm", (c) => c.body(null, 204));
     const repos = productRouter();
     repos.query({ id: ProductQueryIds.LIST_REPOS, ...OPEN_POLICY }, "/", (c) =>
       c.body(null, 204),
@@ -209,9 +209,9 @@ describe("product router", () => {
     root.route("/api", api);
     root.commit(registry);
     expect(registry.list().map((d) => d.endpoint)).toEqual([
+      "POST /api/repos/:repoId/pulls/:prNumber/review/confirm",
       "GET /api/repos",
       "GET /api/repos/:repoId/pulls/:prNumber/conversation",
-      "POST /api/repos/:repoId/pulls/:prNumber/review",
     ]);
   });
 
@@ -220,7 +220,7 @@ describe("product router", () => {
     const inbox = productRouter();
     inbox.query(QUERY, "/", (c) => c.body(null, 204));
     const pr = productRouter();
-    pr.action(ACTION, "/review", (c) => c.body(null, 204));
+    pr.action(ACTION, "/review/confirm", (c) => c.body(null, 204));
     const api = productRouter();
     api.route("/inbox", inbox);
     api.route("/repos/:repoId/pulls/:prNumber", pr);
@@ -273,12 +273,12 @@ describe("product router", () => {
         .map((descriptor) => [descriptor.id, descriptor.classification]),
     ).toEqual([
       [
-        ProductQueryIds.LIST_INBOX,
-        ProductOperations[ProductQueryIds.LIST_INBOX].classification,
+        ProductActionIds.CONFIRM_REVIEW,
+        ProductOperations[ProductActionIds.CONFIRM_REVIEW].classification,
       ],
       [
-        ProductActionIds.SUBMIT_REVIEW,
-        ProductOperations[ProductActionIds.SUBMIT_REVIEW].classification,
+        ProductQueryIds.LIST_INBOX,
+        ProductOperations[ProductQueryIds.LIST_INBOX].classification,
       ],
     ]);
   });
@@ -298,7 +298,7 @@ describe("product router", () => {
       c.body(null, 204),
     );
     root.action(ACTION, "/elsewhere", (c) => c.body(null, 204));
-    expect(() => root.commit(registry)).toThrowError(/submit-review/);
+    expect(() => root.commit(registry)).toThrowError(/confirm-review/);
     expect(registry.list()).toHaveLength(0);
   });
 
@@ -323,11 +323,11 @@ describe("product router", () => {
     expect(() =>
       router.query(
         // @ts-expect-error, a query id must come from ProductQueryIds
-        { id: ProductActionIds.SUBMIT_REVIEW, ...OPEN_POLICY },
+        { id: ProductActionIds.CONFIRM_REVIEW, ...OPEN_POLICY },
         "/probe",
         (c) => c.body(null, 204),
       ),
-    ).toThrowError(/"submit-review" has kind "action", not "query"/);
+    ).toThrowError(/"confirm-review" has kind "action", not "query"/);
     expect(router.app.routes).toEqual([]);
   });
 
@@ -337,7 +337,7 @@ describe("product router", () => {
     const root = productRouter();
     root.route("/api", child);
     expect(() =>
-      child.action(ACTION, "/review", (c) => c.body(null, 204)),
+      child.action(ACTION, "/review/confirm", (c) => c.body(null, 204)),
     ).toThrowError(/mounted/);
   });
 
@@ -394,7 +394,7 @@ describe("product router", () => {
     root.commit(createProductOperationRegistry());
     // Anything added now is served but never registered, silent drift.
     expect(() =>
-      root.action(ACTION, "/review", (c) => c.body(null, 204)),
+      root.action(ACTION, "/review/confirm", (c) => c.body(null, 204)),
     ).toThrowError(/committed/);
     expect(() =>
       root.query(
@@ -505,7 +505,7 @@ describe("the scope check at the router seam", () => {
     if (scope !== undefined) {
       router.use(scopeSetter(scope));
     }
-    router.action(ACTION, "/review", (c) => c.json({ ok: true }));
+    router.action(ACTION, "/review/confirm", (c) => c.json({ ok: true }));
     router.action(
       { id: ProductActionIds.GENERATE_BRIEF, ...OPEN_POLICY },
       "/generate",
@@ -517,7 +517,7 @@ describe("the scope check at the router seam", () => {
 
   it("refuses a read-scoped credential on either write class", async () => {
     const app = actionApp(AccessLevels.READ);
-    for (const path of ["/generate", "/review"]) {
+    for (const path of ["/generate", "/review/confirm"]) {
       const res = await post(app, path);
       expect(res.status).toBe(403);
       expect(await res.json()).toMatchObject({ code: "scope-exceeded" });
@@ -532,7 +532,7 @@ describe("the scope check at the router seam", () => {
   it("stops a private-write credential at the instance boundary", async () => {
     const app = actionApp(AccessLevels.PRIVATE_WRITE);
     expect((await post(app, "/generate")).status).toBe(200);
-    const external = await post(app, "/review");
+    const external = await post(app, "/review/confirm");
     expect(external.status).toBe(403);
     expect(await external.json()).toMatchObject({ code: "scope-exceeded" });
   });
@@ -540,11 +540,11 @@ describe("the scope check at the router seam", () => {
   it("lets an external-write credential through everywhere", async () => {
     const app = actionApp(AccessLevels.EXTERNAL_WRITE);
     expect((await post(app, "/generate")).status).toBe(200);
-    expect((await post(app, "/review")).status).toBe(200);
+    expect((await post(app, "/review/confirm")).status).toBe(200);
   });
 
   it("fails closed when no principal reached the handler", async () => {
-    const res = await post(actionApp(undefined), "/review");
+    const res = await post(actionApp(undefined), "/review/confirm");
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ code: "unauthorized" });
   });
@@ -555,8 +555,8 @@ describe("the scope check at the router seam", () => {
       c.set("session", { scope: "admin" });
       await next();
     });
-    router.action(ACTION, "/review", (c) => c.json({ ok: true }));
-    expect((await post(router.app, "/review")).status).toBe(401);
+    router.action(ACTION, "/review/confirm", (c) => c.json({ ok: true }));
+    expect((await post(router.app, "/review/confirm")).status).toBe(401);
   });
 });
 

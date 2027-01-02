@@ -15,6 +15,12 @@ The rule: any release can add a field or a route. A removal, a rename or a
 change of type is announced on this page first and happens no earlier than the
 release after that one. An entry that breaks the rule says so.
 
+## dev (2027-01-02)
+
+The removals below predate the rule above, so this page did not announce them first. The CLI and the web app of 0.7.0 and later need none of them.
+
+- **Removed** `POST /api/repos/:repoId/pulls/:prNumber/review`, the one-step review submit, and its `submit-review` operation. Since 0.7.0 it only answered `409 pr-changed-since-read`; it now answers `404`. `mergebrief submit` of 0.6.5 or earlier exits 4 where it exited 5, and the `mergebrief` skill of 0.6.5 or earlier stops at its opening `capabilities --require` check, because `submit-review` is no longer listed. Update the CLI and the skill, then use `submit --preview` and `submit --confirm <id>`.
+
 ## dev (2026-12-29)
 
 - **Added** `GET /api/repos/:repoId/pulls/:prNumber/planned-groups?head=`, to whoever may read the pull request's brief. While a pull request's first brief is written in more than one model call, it answers `{ groups }`, each `{ id, title, summary }` in reading order, from the moment the PR meta's `parts` appears. A retry may plan other groups. In every other state, a `head` that is not the newest included, it answers `{}`.
