@@ -7,7 +7,6 @@ import {
   createArtifactStore,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
-  createTenantRepository,
   type PullRequestRowId,
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
@@ -22,7 +21,6 @@ import {
   HEAD_2,
   makeConnectionError,
   makeGitHub,
-  makeReviewerId,
   makeTask,
   PR_REF,
   setUpHarness,
@@ -31,6 +29,7 @@ import {
   stubRunSettingsSource,
   trigger,
   type StubRunSettingsSource,
+  submitCheckpoint,
 } from "./helpers";
 import { seedInstanceSettings } from "../../src/first-boot";
 import { createRateLimitGates } from "../../src/rate-limit-gate";
@@ -60,20 +59,6 @@ async function readBriefRevision(
   const store = createArtifactStore(harness.handle, ctx);
   const brief = await store.briefs.get(pullRequestId, BASE, headSha);
   return brief?.settingsRevision;
-}
-
-/** A reviewer's checkpoint, so a run over the head owes that reviewer a delta. */
-async function submitCheckpoint(
-  pullRequestId: PullRequestRowId,
-  lastSubmittedSha: string,
-): Promise<void> {
-  const repository = createTenantRepository(harness.handle, ctx);
-  await repository.checkpoints.upsertOnSubmit({
-    pullRequestId,
-    reviewerId: makeReviewerId(100n),
-    lastSubmittedSha,
-    submittedAt: new Date(),
-  });
 }
 
 /** `source`, its settings moving to `later` as soon as a run has taken its reading. */

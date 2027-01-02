@@ -19,7 +19,6 @@ import {
   listCommentCalls,
   makeConnectionError,
   makeGitHub,
-  makeReviewerId,
   makeTarget,
   makeTask,
   PR_REF,
@@ -34,6 +33,8 @@ import {
   addSettings,
   stubGeneratorFailingOn,
   trackEntryBody,
+  submitCheckpoint,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -88,15 +89,7 @@ describe("generate task, daily generation cap", () => {
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
     await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(second.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: second.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(second.pr.id, HEAD_1);
 
     const generator = stubGenerator();
     await makeTask({ generator, github, dailyCap: 3 })(second.payload);
@@ -116,15 +109,7 @@ describe("generate task, daily generation cap", () => {
   it("a paid retry over a stored brief counts toward the cap", async () => {
     const CAP = 2;
     const first = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, BASE);
     const failingDelta = stubGeneratorFailingOn("delta", makeConnectionError());
     await expect(
       makeTask({ generator: failingDelta, dailyCap: CAP })(first.payload),
@@ -156,15 +141,7 @@ describe("generate task, daily generation cap", () => {
   it("a stored-brief run refused at its first paid call writes no row", async () => {
     const first = await trigger(HEAD_1);
     await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, BASE);
     const projection = createGenerationProjection(harness.handle, ctx);
     const before = await projection.get(makeTarget(first.pr, HEAD_1));
     const inner = stubGenerator();
@@ -199,15 +176,7 @@ describe("generate task, daily generation cap", () => {
     const first = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, BASE);
     const generator = stubGenerator();
     const { logger, readLines } = captureLogger();
 
@@ -313,15 +282,7 @@ describe("generate task, daily generation cap", () => {
   it("a stored-brief rerun refused at its paid call settles a failed row", async () => {
     const first = await trigger(HEAD_1);
     await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, BASE);
     await unsettleRow(GenerationStatuses.FAILED);
     const github = makeGitHub(HEAD_1);
     interceptInstallationRepo(github, (client) => ({
@@ -459,13 +420,9 @@ describe("generate task, daily generation cap", () => {
     // spend, not the row count.
     const first = await trigger(HEAD_1);
     for (let failedRuns = 0; failedRuns < 2; failedRuns += 1) {
-      const failing = stubGenerator();
-      failing.failNextWith = makeConnectionError();
-      await expect(
-        makeTask({ generator: failing, dailyCap: DailyCaps.UNLIMITED })(
-          first.payload,
-        ),
-      ).rejects.toThrow("Connection error");
+      await failRunOnConnection(first.payload, {
+        dailyCap: DailyCaps.UNLIMITED,
+      });
     }
     await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
     const { pr, payload } = await trigger(HEAD_2);

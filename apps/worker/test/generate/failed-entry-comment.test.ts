@@ -5,18 +5,12 @@ import {
   GeneratorErrorKinds,
   type Generator,
 } from "generators";
-import {
-  createGenerationProjection,
-  createIngestRoutines,
-  createTenantRepository,
-  parseScopeContext,
-} from "persistence";
+import { createIngestRoutines, createTenantRepository } from "persistence";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { RepoConfigPaths } from "repo-config";
 import {
   GenerationFailureCodes,
   GenerationStatuses,
-  PrStates,
   type GenerationFailureCode,
 } from "types";
 import {
@@ -36,13 +30,9 @@ import {
   interceptInstallationRepo,
   LAST_ATTEMPT,
   listCommentCalls,
-  makeConnectionError,
   makeEntryLink,
   makeGitHub,
   makeRecoveryTask,
-  makeRepoId,
-  makeReviewerId,
-  makeTarget,
   makeTask,
   NEWER_BODY,
   NEWER_COMMENT_ID,
@@ -54,7 +44,6 @@ import {
   REPO,
   runAfterEachPost,
   SECOND_ATTEMPT,
-  seedViewerGrant,
   openPerTestHarness,
   setUpHarness,
   storeAnotherRunsEntry,
@@ -65,6 +54,9 @@ import {
   readRow,
   stubGeneratorFailingOn,
   interceptGeneratorCall,
+  seedUrlBoxJob,
+  submitCheckpoint,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -328,22 +320,13 @@ describe("generate task, failed Entry comment", () => {
   it("posts nothing on a retrying failure and replaces on the last", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
 
     const [generating] = readLiveBodies(github);
     expect(generating).toContain("Brief is generating for this push");
     expect(readLiveBodies(github)).toHaveLength(1);
 
-    const last = stubGenerator();
-    last.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: last })(payload, { job: LAST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: LAST_ATTEMPT });
 
     expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.FAILED);
     expect(readLiveBodies(github)).toEqual([
@@ -411,15 +394,7 @@ describe("generate task, failed Entry comment", () => {
 
   it("keeps the ready body when a follow-on step fails after the brief", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(pr.id, BASE);
     const github = makeGitHub(HEAD_1);
     const generator = stubGeneratorFailingOn(
       "delta",
@@ -436,15 +411,7 @@ describe("generate task, failed Entry comment", () => {
 
   it("a stored brief whose ready post failed gets no failed comment", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(pr.id, BASE);
     const github = makeGitHub(HEAD_1);
     runAfterEachPost(github, async () => {
       github.failOn("postEntryComment", FakeFailures.SERVER_ERROR);
@@ -465,29 +432,11 @@ describe("generate task, failed Entry comment", () => {
   });
 
   it("a url-box job that fails makes no GitHub comment call", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-      makeTarget(pr, HEAD_1),
-    );
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const github = makeGitHub(HEAD_1);
     refuseDiffs(github);
 
-    await makeTask({ github })({
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    });
+    await makeTask({ github })(payload);
 
     const row = await readRow(pr, HEAD_1, ownerCtx);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
@@ -565,11 +514,7 @@ describe("generate task, failed Entry comment", () => {
   it("a spent head over a failed row posts the row's own code", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     const [generating] = readLiveBodies(github);
     expect(generating).toContain("Brief is generating for this push");
     await harness.raw(
@@ -609,13 +554,11 @@ describe("generate task, failed Entry comment", () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     const dailyCap = 1;
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: failing, dailyCap })(payload, {
-        job: FIRST_ATTEMPT,
-      }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(
+      payload,
+      { github, dailyCap },
+      { job: FIRST_ATTEMPT },
+    );
 
     await makeTask({ github, dailyCap })(payload, { job: LAST_ATTEMPT });
 
@@ -728,11 +671,7 @@ describe("generate task, failed Entry comment", () => {
   it("a last attempt failing on the first PR read replaces generating", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
 
     await expect(
@@ -1034,11 +973,7 @@ describe("generate task, failed Entry comment", () => {
   it("a failure beside a live holder stands down without a post", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    const first = stubGenerator();
-    first.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: first })(payload, { job: FIRST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     const holderBodies = readLiveBodies(github);
     await harness.raw(
       "update generation set status = 'running', run_id = $1, lease_expires_at = now() + interval '2 minutes'",

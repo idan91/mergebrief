@@ -19,7 +19,6 @@ import {
   createEnvKeyProvider,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
-  createProviderModelStore,
   formatJiraCredential,
   type ConnectionSummary,
   type KeyProvider,
@@ -37,7 +36,6 @@ import {
 import { GenerationFailureCodes } from "types/generations";
 import { InstanceConfigKeys } from "types/instance-config";
 import type { Mutable } from "types/utils";
-import type { JobHelpers } from "graphile-worker";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { createConnectionSource } from "../src/connections";
@@ -52,7 +50,6 @@ import {
 } from "../src/run-settings";
 import { markConnectionFailing } from "../src/run-settings/logic/mark-failing";
 import type { GeneratorBuilder } from "../src/run-settings/types";
-import { createCheckConnectionTask } from "../src/task/check-connection";
 import { classifyFailure, PermanentJobError } from "../src/task/failure";
 import {
   collectOutputSecrets,
@@ -61,9 +58,8 @@ import {
 import {
   captureLogger,
   makeRateLimitError,
-  makeTrackerTransports,
   stubAdapter,
-  stubNoGitHubCheck,
+  openConnectionCheck,
 } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 import { JIRA_EMAIL, JIRA_TOKEN } from "./helpers";
@@ -888,29 +884,16 @@ describe("a saved key that passed its check", () => {
       state: ConnectionStates.PENDING,
       secret: NEW_KEY,
     });
-    const check = createCheckConnectionTask({
-      store: createConnectionStore(shared.handle),
-      models: createProviderModelStore(shared.handle),
+    const check = openConnectionCheck(shared.handle, {
       keyProvider: KEYS,
-      fileGenerator: ANTHROPIC_FILE,
-      settings: createInstanceSettingsReader(
-        createInstanceSettingsStore(shared.handle),
-      ),
-      trackers: makeTrackerTransports(),
-      github: stubNoGitHubCheck(),
-      envSecrets: [],
-      log: captureLogger().logger,
       fetch: async () =>
         Response.json({
           data: [{ type: "model", id: "claude-opus-5-5" }],
           has_more: false,
         }),
-      maxRetries: 0,
     });
 
-    await check({ connection_id: saved.id }, {
-      job: { attempts: 1, max_attempts: 5 },
-    } as JobHelpers);
+    await check.run(saved.id);
     const reading = await source.read();
     const onNewKey = await generate(reading.generator);
     builder.answer = () => ({ summary: `leaked ${LIVE_KEY}` });

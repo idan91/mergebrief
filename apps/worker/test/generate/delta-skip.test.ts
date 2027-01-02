@@ -3,7 +3,6 @@ import type { z } from "zod/v4";
 import {
   createArtifactStore,
   createGenerationProjection,
-  createTenantRepository,
   type PullRequestRow,
 } from "persistence";
 import { createBriefExplainer } from "../../src/task/explanation-automatic";
@@ -29,7 +28,6 @@ import {
   LARGE_PR_FILES,
   makeGitHub,
   MANY_HUNKS_DIFF,
-  makeReviewerId,
   makeTarget,
   makeTask,
   PR_REF,
@@ -38,6 +36,7 @@ import {
   stubGenerator,
   trigger,
   type StubGenerator,
+  submitCheckpoint,
 } from "./helpers";
 
 setUpHarness();
@@ -62,19 +61,6 @@ interface CheckpointedSecondHead {
   readonly github: FakeGitHub;
 }
 
-async function checkpointReviewerAt(
-  pr: PullRequestRow,
-  sha: string,
-): Promise<void> {
-  const repo = createTenantRepository(harness.handle, ctx);
-  await repo.checkpoints.upsertOnSubmit({
-    pullRequestId: pr.id,
-    reviewerId: makeReviewerId(100n),
-    lastSubmittedSha: sha,
-    submittedAt: new Date(),
-  });
-}
-
 /** Briefs HEAD_1, checkpoints a reviewer there, and pushes HEAD_2 with `spanDiff`. */
 async function pushPastCheckpoint(
   task: (payload: unknown) => Promise<void>,
@@ -83,7 +69,7 @@ async function pushPastCheckpoint(
 ): Promise<CheckpointedSecondHead> {
   const first = await trigger(HEAD_1);
   await task(first.payload);
-  await checkpointReviewerAt(first.pr, HEAD_1);
+  await submitCheckpoint(first.pr.id, HEAD_1);
 
   github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
   arrangeRevisionSpan(github, spanDiff);
@@ -321,7 +307,7 @@ describe("generate task, a checkpoint span too large for its delta", () => {
     const task = makeTask({ generator, github });
     const first = await trigger(HEAD_1);
     await task(first.payload);
-    await checkpointReviewerAt(first.pr, BASE);
+    await submitCheckpoint(first.pr.id, BASE);
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     github.failOn("fetchCheckedCompareDiff", FakeFailures.NOT_ACCEPTABLE);
     const second = await trigger(HEAD_2);
@@ -347,7 +333,7 @@ describe("generate task, a checkpoint span too large for its delta", () => {
     const task = makeTask({ github });
     const first = await trigger(HEAD_1);
     await task(first.payload);
-    await checkpointReviewerAt(first.pr, BASE);
+    await submitCheckpoint(first.pr.id, BASE);
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     github.failOn("fetchCheckedCompareDiff", FakeFailures.NOT_ACCEPTABLE);
     const second = await trigger(HEAD_2);
@@ -370,7 +356,7 @@ describe("generate task, a checkpoint span too large for its delta", () => {
     const task = makeTask({ github });
     const first = await trigger(HEAD_1);
     await task(first.payload);
-    await checkpointReviewerAt(first.pr, BASE);
+    await submitCheckpoint(first.pr.id, BASE);
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     github.failOn("fetchCheckedCompareDiff", FakeFailures.NOT_FOUND);
     const second = await trigger(HEAD_2);
@@ -406,7 +392,7 @@ describe("generate task, a checkpoint span too large for its delta", () => {
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
     await briefTask(second.payload);
-    await checkpointReviewerAt(second.pr, HEAD_1);
+    await submitCheckpoint(second.pr.id, HEAD_1);
     arrangeRevisionSpan(github, RATIO_HUGE_DIFF);
 
     await makeTask({ github, effort: "low" })(second.payload);

@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeFailures } from "github/testing";
 import { TransientJobError } from "../../src/task/failure";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  type PullRequestRowId,
-} from "persistence";
+import { createArtifactStore, type PullRequestRowId } from "persistence";
 import {
   arrangeNewHeadPrDiff,
   arrangeRevisionSpan,
@@ -19,7 +15,6 @@ import {
   makeGitHub,
   makeHeadPrDiff,
   makePullRequestInfo,
-  makeReviewerId,
   makeTask,
   PR_REF,
   REPO,
@@ -28,6 +23,7 @@ import {
   trigger,
   readBriefRow,
   makePnpmLockfileOf,
+  submitCheckpoint,
 } from "./helpers";
 
 setUpHarness();
@@ -375,15 +371,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
     const github = makeGitHub(HEAD_1);
     const task = makeTask({ generator, github });
     await task(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, HEAD_1);
     arrangeRevisionSpan(github, FOO_BUMP_DIFF);
     const span = { base: HEAD_1, head: HEAD_2 };
     github.addCompare(REPO, span, {
@@ -437,15 +425,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
     );
     const task = makeTask({ generator, github });
     await task(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, HEAD_1);
     const newPrDiff = `${makeHeadPrDiff(HEAD_1)}${FOO_BUMP_DIFF}`;
     arrangeNewHeadPrDiff(github, newPrDiff, OTHER_BASE);
     github.addCompare(

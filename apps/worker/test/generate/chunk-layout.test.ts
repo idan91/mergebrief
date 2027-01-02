@@ -5,7 +5,6 @@ import {
 } from "brief-core/chunk-layout";
 import {
   createArtifactStore,
-  createTenantRepository,
   type ChunkLayoutRow,
   type PullRequestRowId,
 } from "persistence";
@@ -17,13 +16,13 @@ import {
   HEAD_1,
   makeGitHub,
   makePullRequestInfo,
-  makeReviewerId,
   makeTask,
   PR_REF,
   setUpHarness,
   SMALL_DIFF,
   stubGenerator,
   trigger,
+  submitCheckpoint,
 } from "./helpers";
 
 setUpHarness();
@@ -116,13 +115,7 @@ describe("generate task, chunk layout sidecar", () => {
     const { pr, payload } = await trigger(HEAD_1);
     await makeTask()(payload);
     await harness.raw(DROP_SIDECARS);
-    const repo = createTenantRepository(harness.handle, ctx);
-    await repo.checkpoints.upsertOnSubmit({
-      pullRequestId: pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(pr.id, BASE);
     const generator = stubGenerator();
 
     await makeTask({ generator })(payload);

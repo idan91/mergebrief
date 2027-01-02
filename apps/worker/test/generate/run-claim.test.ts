@@ -25,6 +25,7 @@ import {
   trigger,
   readRow,
   readBriefRow,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -134,11 +135,7 @@ describe("generate task, run claim", () => {
 
   it("at a cap of 1 the retry of a failed attempt is capped", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(makeTask({ generator: failing })(payload)).rejects.toThrow(
-      "Connection error",
-    );
+    await failRunOnConnection(payload);
     const generator = stubGenerator();
 
     await makeTask({ generator, dailyCap: 1 })(payload);

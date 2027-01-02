@@ -1,19 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createI18n } from "i18n";
-import {
-  createGenerationProjection,
-  createTenantRepository,
-  parseScopeContext,
-  type PullRequestRow,
-} from "persistence";
+import { createGenerationProjection, type PullRequestRow } from "persistence";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { claimTestRun } from "persistence/testing";
-import {
-  GenerationFailureCodes,
-  GenerationStatuses,
-  PrStates,
-  type Effort,
-} from "types";
+import { GenerationFailureCodes, GenerationStatuses, type Effort } from "types";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import {
@@ -29,14 +19,11 @@ import {
   makeConnectionError,
   makeGitHub,
   makeRecoveryTask,
-  makeRepoId,
-  makeReviewerId,
   makeTarget,
   makeTask,
   PR_REF,
   readLiveBodies,
   SECOND_ATTEMPT,
-  seedViewerGrant,
   openPerTestHarness,
   setUpHarness,
   stubGenerator,
@@ -46,6 +33,9 @@ import {
   readRow,
   readRowStatus,
   interceptInstallationRepo,
+  seedUrlBoxJob,
+  submitCheckpoint,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -85,12 +75,7 @@ async function storeBriefOwingDelta(): Promise<{
 }> {
   const triggered = await trigger(HEAD_1);
   await makeTask()(triggered.payload);
-  await createTenantRepository(harness.handle, ctx).checkpoints.upsertOnSubmit({
-    pullRequestId: triggered.pr.id,
-    reviewerId: makeReviewerId(100n),
-    lastSubmittedSha: BASE,
-    submittedAt: new Date(),
-  });
+  await submitCheckpoint(triggered.pr.id, BASE);
   return triggered;
 }
 
@@ -133,11 +118,7 @@ async function leaveDeadHolderWithEntry(
   github: FakeGitHub,
 ): Promise<{ pr: PullRequestRow; payload: unknown }> {
   const triggered = await trigger(HEAD_1);
-  const failing = stubGenerator();
-  failing.failNextWith = makeConnectionError();
-  await expect(
-    makeTask({ github, generator: failing })(triggered.payload),
-  ).rejects.toThrow("Connection error");
+  await failRunOnConnection(triggered.payload, { github });
   await claimRowForOtherRun();
   await leaveDeadHolder();
   return triggered;
@@ -170,11 +151,7 @@ async function releaseTakeoverOnShutdown(
 describe("generate task, claim recovery", () => {
   it("a claim queues one recovery job per head for after the lease", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(makeTask({ generator: failing })(payload)).rejects.toThrow(
-      "Connection error",
-    );
+    await failRunOnConnection(payload);
 
     await makeTask()(payload);
 
@@ -486,31 +463,14 @@ describe("generate task, claim recovery", () => {
   });
 
   it("an exhausted url-box recovery ends failed without a GitHub write", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const projection = createGenerationProjection(harness.handle, ownerCtx);
-    await projection.upsertPending(makeTarget(pr, HEAD_1));
     await claimRowForOtherRun();
     await harness.raw(
       "update generation set lease_expires_at = now() - interval '1 second'",
     );
     const github = makeGitHub(HEAD_1);
     github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
-    const payload = {
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    };
 
     await expect(
       makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
@@ -553,11 +513,7 @@ describe("generate task, claim recovery", () => {
     const first = await leaveDeadHolderWithEntry(github);
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: failing })(second.payload),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(second.payload, { github });
     await harness.raw(
       "update generation set status = 'running', run_id = $1, lease_expires_at = now() - interval '1 second' where head_sha = $2",
       [OTHER_RUN_ID, HEAD_1],

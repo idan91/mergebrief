@@ -3,20 +3,15 @@
 // answer is the owner the token serves. A refusal is stored as a fixed text
 // naming its kind, never anything of the token.
 import { randomBytes } from "node:crypto";
-import { JiraTransports, NotionTransports } from "brief-core";
 import {
   GitHubApiErrorCodes,
   OperatorTokenReads,
   type GitHubApiError,
   type GitHubApiErrorCode,
 } from "github";
-import type { JobHelpers } from "graphile-worker";
 import {
   createConnectionStore,
   createEnvKeyProvider,
-  createInstanceSettingsReader,
-  createInstanceSettingsStore,
-  createProviderModelStore,
   type ConnectionSummary,
   type ReviewerId,
 } from "persistence";
@@ -26,8 +21,12 @@ import { QueueTasks } from "types/jobs";
 import type { Result } from "types/utils";
 import { describe, expect, it } from "vitest";
 import { createFallbackTokenSource } from "../src/connections/fallback-token";
-import { createCheckConnectionTask } from "../src/task/check-connection";
-import { captureLogger, makeReviewerId } from "./generate/helpers";
+import {
+  captureLogger,
+  makeReviewerId,
+  openConnectionCheck,
+  type ConnectionCheck,
+} from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
 const shared = registerSharedPglite();
@@ -38,7 +37,6 @@ const KEYS = createEnvKeyProvider({
 });
 const TOKEN = "github_pat_saved_token_aaaabbbbccccTOKN";
 const OWNER = makeReviewerId(4242n);
-const FIRST_ATTEMPT = { attempts: 1, max_attempts: 5 };
 const LAST_ATTEMPT = { attempts: 5, max_attempts: 5 };
 
 type OwnerAnswer = Result<ReviewerId, GitHubApiError>;
@@ -64,46 +62,22 @@ function refuseWith(code: GitHubApiErrorCode): OwnerAnswer {
   };
 }
 
-interface OpenedCheck {
-  readonly run: (
-    id: string,
-    attempts?: typeof FIRST_ATTEMPT,
-  ) => Promise<unknown>;
+interface OwnerCheck extends ConnectionCheck {
   readonly tokens: string[];
-  readonly readLogLines: () => Array<Record<string, unknown>>;
 }
 
-function openCheck(answer: OwnerAnswer): OpenedCheck {
+function openCheck(answer: OwnerAnswer): OwnerCheck {
   const tokens: string[] = [];
-  const log = captureLogger();
-  const task = createCheckConnectionTask({
-    store: createConnectionStore(shared.handle),
-    models: createProviderModelStore(shared.handle),
+  const check = openConnectionCheck(shared.handle, {
     keyProvider: KEYS,
-    fileGenerator: { provider: "anthropic" },
-    settings: createInstanceSettingsReader(
-      createInstanceSettingsStore(shared.handle),
-    ),
-    trackers: {
-      notion: NotionTransports.HTTP.create(),
-      jira: JiraTransports.HTTP.create(),
-    },
     github: {
       readTokenOwner: (token) => {
         tokens.push(token);
         return Promise.resolve(answer);
       },
     },
-    envSecrets: [],
-    log: log.logger,
-    maxRetries: 0,
   });
-  return {
-    run: async (id, attempts = FIRST_ATTEMPT) =>
-      task({ connection_id: id }, { job: attempts } as JobHelpers),
-    tokens,
-    readLogLines: () => log.readLines(),
-  };
+  return { ...check, tokens };
 }
 
 async function findToken(): Promise<{

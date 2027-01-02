@@ -3,14 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   createGenerationProjection,
   createIngestRoutines,
-  createTenantRepository,
-  parseScopeContext,
   type PullRequestRow,
 } from "persistence";
 import { approveTestTrigger, claimTestRun } from "persistence/testing";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { RepoConfigPaths } from "repo-config";
-import { GenerationFailureCodes, GenerationStatuses, PrStates } from "types";
+import { GenerationFailureCodes, GenerationStatuses } from "types";
 import {
   buildEntryCommentFailedBody,
   buildEntryCommentGeneratingBody,
@@ -35,7 +33,6 @@ import {
   makeConnectionError,
   makeGitHub,
   makeRecoveryTask,
-  makeRepoId,
   makeReviewerId,
   makeTarget,
   makeTask,
@@ -49,7 +46,6 @@ import {
   REPO,
   runWithPullRequestsOffline,
   SECOND_ATTEMPT,
-  seedViewerGrant,
   openPerTestHarness,
   setUpHarness,
   storeAnotherRunsEntry,
@@ -58,6 +54,7 @@ import {
   countStartedRuns,
   readRow,
   readBriefRow,
+  seedUrlBoxJob,
 } from "./helpers";
 
 setUpHarness();
@@ -627,29 +624,11 @@ describe("generate task, author gate", () => {
   });
 
   it("never gates a url-box job for a bot PR", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
-    await createGenerationProjection(harness.handle, ownerCtx).upsertPending(
-      makeTarget(pr, HEAD_1),
-    );
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const github = makeBotGitHub(HEAD_1);
     const generator = stubGenerator();
 
-    await makeTask({ github, generator })({
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    });
+    await makeTask({ github, generator })(payload);
 
     expect(generator.calls).toContain("brief");
     const brief = await readBriefRow(pr, HEAD_1, ownerCtx);
