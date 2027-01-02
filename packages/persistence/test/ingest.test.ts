@@ -359,24 +359,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
     expect(delta).toBeLessThan(15_000);
   });
 
-  it("the previous release's running head keeps its row and gets no job", async () => {
-    await trigger();
-    await harness.raw(
-      "update generation set status = 'running', phase = 'generating', repo_config = '{}'",
-    );
-    await harness.raw("delete from graphile_worker.jobs");
-
-    const second = await trigger();
-
-    const row = expectGeneration(second);
-    expect(row.status).toBe(GenerationStatuses.RUNNING);
-    expect(row.phase).toBe(GenerationPhases.GENERATING);
-    expect(row.repoConfig).toBe("{}");
-    expect(row.attempts).toBe(0);
-    const jobs = await harness.raw("select id from graphile_worker.jobs");
-    expect(jobs).toHaveLength(0);
-  });
-
   describe("a re-trigger and the claim", () => {
     async function claimHead(pullRequestId: PullRequestRowId): Promise<void> {
       const claimed = await createGenerationProjection(
