@@ -211,6 +211,18 @@ export async function readBaseInputFingerprint(): Promise<string> {
   return readInputFingerprint(base.pr, base.repoContext);
 }
 
+export async function loadOnlyCase(root: string): Promise<PairCase> {
+  const cases = await loadPairCases(root);
+  if (!cases.ok) {
+    throw new Error(cases.error);
+  }
+  const [pairCase] = cases.value;
+  if (pairCase === undefined) {
+    throw new Error("no case");
+  }
+  return pairCase;
+}
+
 /** One run of the case's two Briefs; the canned models answer no narrative or delta call. */
 export async function runBriefPair(
   pairCase: PairCase,

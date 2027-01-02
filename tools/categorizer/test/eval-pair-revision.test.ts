@@ -24,6 +24,7 @@ import {
   NEW_HEAD,
   PREV_HEAD,
   SequenceGenerator,
+  loadOnlyCase,
   makeBriefOutput,
   makeManyHunkSpan,
   makePairJson,
@@ -205,18 +206,6 @@ async function loadOnlyCaseById(root: string, id: string): Promise<PairCase> {
     throw new Error(cases.ok ? "no case" : cases.error);
   }
   return cases.value[0];
-}
-
-async function loadOnlyCase(root: string): Promise<PairCase> {
-  const cases = await loadPairCases(root);
-  if (!cases.ok) {
-    throw new Error(cases.error);
-  }
-  const [pairCase] = cases.value;
-  if (pairCase === undefined) {
-    throw new Error("no case");
-  }
-  return pairCase;
 }
 
 async function readLoadError(root: string): Promise<string> {

@@ -16,10 +16,25 @@ import { parseEvalArgs } from "../eval/cli";
 import {
   EXPECTED_TS,
   SequenceGenerator,
+  loadOnlyCase,
   makeBriefOutput,
   makePairJson,
   writePairCase,
 } from "./pair-fixtures";
+
+/** The base's answer, then a push's answer that rewrites both groups under new ids. */
+function makeDemoAnswers(): unknown[] {
+  return [
+    makeBriefOutput([
+      { id: "g1", title: "alpha", file: "a.ts", start: 5 },
+      { id: "g2", title: "beta", file: "b.ts" },
+    ]),
+    makeBriefOutput([
+      { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
+      { id: "tmpB", title: "beta v2", file: "b.ts" },
+    ]),
+  ];
+}
 
 describe("loadPairCases", () => {
   it("rejects a case with an empty property list", async () => {
@@ -62,26 +77,11 @@ describe("loadPairCases", () => {
 
 describe("runPairCase", () => {
   it("stitches a fresh base and anchored revision so frozen carry survives", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
 
-    const generator = new SequenceGenerator([
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ]);
+    const generator = new SequenceGenerator(makeDemoAnswers());
     const result = await runPairCase(pairCase, generator, "medium", 1);
     expect(result.pairs).toHaveLength(1);
     expect(result.generationFailures).toBe(0);
@@ -101,15 +101,9 @@ describe("runPairCase", () => {
   });
 
   it("counts a failed revision generation as a run failure, not a crash", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
 
     const generator = new SequenceGenerator([
       makeBriefOutput([
@@ -127,25 +121,10 @@ describe("runPairCase", () => {
 
 describe("runPairCase fresh mode as the vacuous-pass probe", () => {
   it("skips the anchor view and the stitch: raw model output, no stamp", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const generator = new SequenceGenerator([
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ]);
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
+    const generator = new SequenceGenerator(makeDemoAnswers());
     const result = await runPairCase(
       pairCase,
       generator,
@@ -173,25 +152,10 @@ describe("runPairCase fresh mode as the vacuous-pass probe", () => {
 
 describe("evaluatePairCase", () => {
   it("scores, persists both sides, and reports no baseline for a dry case", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const generator = new SequenceGenerator([
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ]);
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
+    const generator = new SequenceGenerator(makeDemoAnswers());
     const outDir = mkdtempSync(join(tmpdir(), "pair-out-"));
     const evaluated = await evaluatePairCase(
       pairCase,
@@ -220,15 +184,9 @@ describe("evaluatePairCase", () => {
   });
 
   it("carries a labeled text-length note when a side's summary is over cap", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
     const generator = new SequenceGenerator([
       makeBriefOutput([
         { id: "g1", title: "alpha", file: "a.ts", start: 5 },
@@ -262,29 +220,13 @@ describe("evaluatePairCase", () => {
   it("no-baseline mode neither loads nor writes baseline.json", async () => {
     // The characterization guard: a branch flip sending NONE into the write
     // path would overwrite a committed baseline during a cross-model run.
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const outputs = () => [
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ];
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
     const outDir = mkdtempSync(join(tmpdir(), "pair-out-"));
     const evaluated = await evaluatePairCase(
       pairCase,
-      new SequenceGenerator(outputs()),
+      new SequenceGenerator(makeDemoAnswers()),
       "medium",
       1,
       "cross:model-with-no-baseline",
@@ -301,29 +243,13 @@ describe("evaluatePairCase", () => {
   });
 
   it("rebaseline writes and re-reads the baseline at the same key", async () => {
-    const root = writePairCase("demo-pair", EXPECTED_TS);
-    const cases = await loadPairCases(root);
-    if (!cases.ok) {
-      throw new Error(cases.error);
-    }
-    const pairCase = cases.value[0];
-    if (pairCase === undefined) {
-      throw new Error("no case");
-    }
-    const outputs = () => [
-      makeBriefOutput([
-        { id: "g1", title: "alpha", file: "a.ts", start: 5 },
-        { id: "g2", title: "beta", file: "b.ts" },
-      ]),
-      makeBriefOutput([
-        { id: "tmpA", title: "alpha rewritten", file: "a.ts", start: 5 },
-        { id: "tmpB", title: "beta v2", file: "b.ts" },
-      ]),
-    ];
+    const pairCase = await loadOnlyCase(
+      writePairCase("demo-pair", EXPECTED_TS),
+    );
     const outDir = mkdtempSync(join(tmpdir(), "pair-out-"));
     const wrote = await evaluatePairCase(
       pairCase,
-      new SequenceGenerator(outputs()),
+      new SequenceGenerator(makeDemoAnswers()),
       "medium",
       1,
       "fake:fake-model",
@@ -339,7 +265,7 @@ describe("evaluatePairCase", () => {
 
     const reread = await evaluatePairCase(
       pairCase,
-      new SequenceGenerator(outputs()),
+      new SequenceGenerator(makeDemoAnswers()),
       "medium",
       1,
       "fake:fake-model",
