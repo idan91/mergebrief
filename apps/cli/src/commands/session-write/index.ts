@@ -65,15 +65,7 @@ function registerDraftCreateCommand(
   addSpanOptions(create).action(
     async (
       raw: string,
-      options: AnchorFlags & {
-        payload?: string;
-        body?: string;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
-      },
+      options: AnchorFlags & SpanFlags & { payload?: string; body?: string },
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
@@ -118,15 +110,7 @@ function registerDraftUpdateCommand(
     async (
       raw: string,
       draftId: string,
-      options: {
-        payload?: string;
-        body?: string;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
-      },
+      options: SpanFlags & { payload?: string; body?: string },
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
@@ -169,14 +153,7 @@ function registerDraftReanchorCommand(
     async (
       raw: string,
       draftId: string,
-      options: AnchorFlags & {
-        payload?: string;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
-      },
+      options: AnchorFlags & SpanFlags & { payload?: string },
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
@@ -293,15 +270,10 @@ export function registerChunkReadCommand(
     async (
       raw: string,
       chunkIds: string[],
-      options: {
+      options: SpanFlags & {
         group?: string;
         read?: boolean;
         unread?: boolean;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
       },
     ) => {
       const prNumber = parsePrNumber(raw);
