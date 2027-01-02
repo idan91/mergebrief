@@ -6,7 +6,6 @@ import {
   hasMovedPastSlop,
   isSameMeasure,
   readEntryWidth,
-  readServerStacked,
   resolveStackedQuery,
   restoreTrack,
   stepTrack,
@@ -122,12 +121,6 @@ describe("hasMovedPastSlop", () => {
 
   it("stays armed once it has moved", () => {
     expect(hasMovedPastSlop({ ...drag, moved: true }, 100, 2)).toBe(true);
-  });
-});
-
-describe("readServerStacked", () => {
-  it("never stacks on the server", () => {
-    expect(readServerStacked()).toBe(false);
   });
 });
 

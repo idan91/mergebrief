@@ -72,14 +72,6 @@ export function resolveTextDirection(node: Element): TextDirection {
   return dir === "rtl" ? "rtl" : "ltr";
 }
 
-export function readStacked(query: string): boolean {
-  return window.matchMedia(query).matches;
-}
-
-export function readServerStacked(): boolean {
-  return false;
-}
-
 /** Border-box width, which is what the grid track and the clamp size. */
 export function readEntryWidth(entry: ResizeObserverEntry): number {
   const borderBox = entry.borderBoxSize?.[0];

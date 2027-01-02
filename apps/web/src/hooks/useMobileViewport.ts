@@ -1,14 +1,9 @@
-import { useSyncExternalStore } from "react";
-
+import { useMediaQuery } from "./useMediaQuery";
 import { TABLET_BREAKPOINT_PX } from "./useViewportBoundary";
 
-// Kept equal to $breakpoints.small-mobile in styles/_functions.scss by styles/breakpoints.test.ts.
+// styles/breakpoints.test.ts keeps these equal to small-mobile, mobile and landscape-height in styles/_functions.scss.
 export const SMALL_MOBILE_BREAKPOINT_PX = 760;
-
-// Kept equal to $breakpoints.mobile in styles/_functions.scss by styles/breakpoints.test.ts.
 export const MOBILE_BREAKPOINT_PX = 880;
-
-// Kept equal to $breakpoints.landscape-height in styles/_functions.scss by styles/breakpoints.test.ts.
 export const LANDSCAPE_HEIGHT_PX = 500;
 
 /**
@@ -25,32 +20,6 @@ export const MOBILE_WIDTH_QUERY = `(width <= ${MOBILE_BREAKPOINT_PX}px)`;
 /** Any phone, as `for-phone` reads it: the portrait width or the landscape shape. */
 export const MOBILE_QUERY = `${MOBILE_WIDTH_QUERY}, ${LANDSCAPE_PHONE_QUERY}`;
 
-function subscribe(query: string, onChange: () => void): () => void {
-  const list = window.matchMedia(query);
-  list.addEventListener("change", onChange);
-  return () => list.removeEventListener("change", onChange);
-}
-
-function subscribeMobile(onChange: () => void): () => void {
-  return subscribe(MOBILE_QUERY, onChange);
-}
-
-function subscribeWidth(onChange: () => void): () => void {
-  return subscribe(MOBILE_WIDTH_QUERY, onChange);
-}
-
-function readMobileWidth(): boolean {
-  return window.matchMedia(MOBILE_WIDTH_QUERY).matches;
-}
-
-function readMobile(): boolean {
-  return window.matchMedia(MOBILE_QUERY).matches;
-}
-
-function readServerMobile(): boolean {
-  return false;
-}
-
 /** A phone held sideways right now, for code answering an event, never a render. */
 export function readLandscapePhone(): boolean {
   return window.matchMedia(LANDSCAPE_PHONE_QUERY).matches;
@@ -58,14 +27,10 @@ export function readLandscapePhone(): boolean {
 
 /** At or under the mobile breakpoint or a phone held sideways; wide during SSR. */
 export function useMobileViewport(): boolean {
-  return useSyncExternalStore(subscribeMobile, readMobile, readServerMobile);
+  return useMediaQuery(MOBILE_QUERY);
 }
 
 /** Width alone decides whether a tab rail fits, including on landscape phones. */
 export function useMobileWidth(): boolean {
-  return useSyncExternalStore(
-    subscribeWidth,
-    readMobileWidth,
-    readServerMobile,
-  );
+  return useMediaQuery(MOBILE_WIDTH_QUERY);
 }
