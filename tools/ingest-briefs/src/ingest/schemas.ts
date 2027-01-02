@@ -50,22 +50,6 @@ export const BriefMetaSchema = z.object({
   changeGroups: changeGroupsSchema,
 });
 
-/**
- * The PRE-INDEX brief shape: one brief per PR, its head under `pr.sha`, with
- * no index and no commit range. Two of these are in the migration set, so the
- * cutover has to carry them rather than report them lost. The PR-base SHA
- * they lack comes from the repo resolution (`--resolve-repos`).
- */
-export const LegacyBriefMetaSchema = z.object({
-  pr: z.object({
-    repo: repoSlugSchema,
-    number: z.number().int().positive(),
-    title: z.string().optional(),
-    sha: z.string().min(1),
-  }),
-  changeGroups: changeGroupsSchema,
-});
-
 /** The legacy previous-brief marks alias: same coordinates, older wrapper. */
 export const RevchangesSchema = z.object({
   prevHeadSha: z.string().min(1),

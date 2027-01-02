@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { UNKNOWN_ORIGIN } from "../consts";
 import { DeltaMetaSchema } from "../schemas";
-import type { IngestRun, ResolvedPullRequests } from "../types";
+import type { IngestRun, PullRequestRowsByKey } from "../types";
 import { buildPrKey, throwFileError } from "../utils";
 
 export async function writeDeltas(
   run: IngestRun,
   deltaNames: readonly string[],
-  resolved: ResolvedPullRequests,
+  prRows: PullRequestRowsByKey,
 ): Promise<number> {
   let deltaCount = 0;
 
@@ -28,9 +28,7 @@ export async function writeDeltas(
       return throwFileError(name, "delta body missing its metadata slice");
     }
 
-    const row = resolved.prRows.get(
-      buildPrKey(meta.data.pr.repo, meta.data.pr.number),
-    );
+    const row = prRows.get(buildPrKey(meta.data.pr.repo, meta.data.pr.number));
     if (row === undefined) {
       run.skipped.push(name);
       run.log(`skip ${name}: no ingested pull request for its delta`);

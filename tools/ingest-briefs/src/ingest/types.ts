@@ -13,8 +13,6 @@ import type { BriefMetaSchema } from "./schemas";
 export interface RepoResolution {
   readonly repoId: RepoId;
   readonly lifecycle: PullRequestLifecycle;
-  /** The PR's base SHA, the only way a pre-index brief can be placed. */
-  readonly baseSha?: string;
 }
 
 export type ResolveRepo = (
@@ -45,8 +43,6 @@ export interface ParsedBriefFile {
   readonly name: string;
   readonly body: string;
   readonly meta: z.infer<typeof BriefMetaSchema>;
-  /** Pre-index brief: its base SHA is unknown until the repo resolves. */
-  readonly legacy?: boolean;
 }
 
 /** One directory sorted into the artifact families the mapper writes. */
@@ -72,8 +68,5 @@ export interface IngestRun {
   readonly unmapped: string[];
 }
 
-/** Every PR row this run wrote, plus the bases pre-index briefs write with. */
-export interface ResolvedPullRequests {
-  readonly prRows: ReadonlyMap<string, PullRequestRow>;
-  readonly legacyBaseShas: ReadonlyMap<string, string>;
-}
+/** Every PR row this run wrote, by its `buildPrKey`. */
+export type PullRequestRowsByKey = ReadonlyMap<string, PullRequestRow>;
