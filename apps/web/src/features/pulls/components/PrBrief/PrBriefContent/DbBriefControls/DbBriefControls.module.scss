@@ -1,15 +1,4 @@
 @layer components {
-  // One flat line in the header's comparison toolbar; wrapping is the narrow-width
-  // fallback — the header re-measures --top-bar-h as it grows.
-  .controls {
-    display: flex;
-    flex: 1;
-    min-inline-size: 0;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-3) clamp(var(--space-3-5), 1.5vw, var(--space-5));
-  }
-
   .comparisonRegion {
     display: flex;
     align-items: center;

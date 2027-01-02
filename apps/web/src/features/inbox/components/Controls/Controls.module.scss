@@ -32,10 +32,6 @@
     margin-inline-start: auto;
   }
 
-  .clear {
-    font-size: var(--font-size-2);
-  }
-
   // Keep the filter and action groups intact when a selection adds Clear.
   @include mixins.for-breakpoint("small-mobile", ">=") {
     .filters,
@@ -62,7 +58,6 @@
   }
 
   @include mixins.for-breakpoint("small-mobile", "<") {
-    .controls,
     .filters,
     .end {
       display: contents;

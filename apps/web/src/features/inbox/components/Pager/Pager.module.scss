@@ -33,7 +33,6 @@
     background: transparent;
     color: var(--color-text-2);
     cursor: pointer;
-    font: inherit;
 
     @include mixins.hover {
       &:hover:not([aria-disabled="true"]) {
