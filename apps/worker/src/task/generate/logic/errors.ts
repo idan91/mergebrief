@@ -13,7 +13,11 @@ import {
 } from "persistence";
 import { GenerationFailureCodes } from "types/generations";
 import type { Result } from "types/utils";
-import { PermanentJobError, TransientJobError } from "../../failure";
+import {
+  PermanentJobError,
+  TransientJobError,
+  readErrorStatus,
+} from "../../failure";
 import {
   HTTP_STATUS_NOT_FOUND,
   HTTP_STATUS_REQUEST_TIMEOUT,
@@ -67,10 +71,7 @@ function isTransientGenerationError(error: unknown): boolean {
   if (error instanceof GeneratorError) {
     return error.kind === GeneratorErrorKinds.PROVIDER_TRANSIENT;
   }
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-  const status = Reflect.get(error, "status");
+  const status = readErrorStatus(error);
   if (typeof status === "number") {
     const isRetryableStatus =
       status === HTTP_STATUS_REQUEST_TIMEOUT ||
@@ -81,12 +82,16 @@ function isTransientGenerationError(error: unknown): boolean {
   return false;
 }
 
+/** A permanent classification keeps the original throw as its cause. */
+function unwrapPermanentError(error: unknown): unknown {
+  return error instanceof PermanentJobError && error.cause !== undefined
+    ? error.cause
+    : error;
+}
+
 /** The call stopped at its output cap; `runGenerator` keeps that throw as `cause`. */
 export function isOutputCut(error: unknown): boolean {
-  const unwrapped =
-    error instanceof PermanentJobError && error.cause !== undefined
-      ? error.cause
-      : error;
+  const unwrapped = unwrapPermanentError(error);
   const cut =
     unwrapped instanceof GeneratorError &&
     unwrapped.kind === GeneratorErrorKinds.OUTPUT_CUT;
@@ -100,10 +105,7 @@ export function isOutputCut(error: unknown): boolean {
  * its missing model is not read here.
  */
 export function isModelGone(error: unknown): boolean {
-  const unwrapped =
-    error instanceof PermanentJobError && error.cause !== undefined
-      ? error.cause
-      : error;
+  const unwrapped = unwrapPermanentError(error);
   const refused =
     unwrapped instanceof GeneratorError &&
     unwrapped.kind === GeneratorErrorKinds.CONFIG;
@@ -111,10 +113,7 @@ export function isModelGone(error: unknown): boolean {
     return false;
   }
   const { cause } = unwrapped;
-  const status =
-    typeof cause === "object" && cause !== null
-      ? Reflect.get(cause, "status")
-      : undefined;
+  const status = readErrorStatus(cause);
   return status === HTTP_STATUS_NOT_FOUND;
 }
 
@@ -129,15 +128,8 @@ export function emitProviderError(
   inputs: Pick<JobFailureInputs, "deps" | "settings">,
   thrown: unknown,
 ): void {
-  // A permanent classification wraps the original throw, read through it.
-  const error =
-    thrown instanceof PermanentJobError && thrown.cause !== undefined
-      ? thrown.cause
-      : thrown;
-  const status =
-    typeof error === "object" && error !== null
-      ? Reflect.get(error, "status")
-      : undefined;
+  const error = unwrapPermanentError(thrown);
+  const status = readErrorStatus(error);
   const isProviderFailure =
     error instanceof GeneratorError || typeof status === "number";
   if (!isProviderFailure) {

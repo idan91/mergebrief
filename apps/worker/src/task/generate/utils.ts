@@ -4,7 +4,6 @@ import {
   isCompleteBrief,
   readStoredBrief,
   type ArtifactIssue,
-  type StoredBrief,
 } from "brief-core/artifact";
 import type { Anchor } from "generators";
 import type { LogFields, Logger } from "logging";
@@ -30,7 +29,6 @@ import {
   type GenerationOrigin,
   type RunStart,
   type RunState,
-  type StoredBodyRecovery,
 } from "./types";
 
 /**
@@ -132,11 +130,8 @@ function logReadIssues(issues: readonly ArtifactIssue[], log: Logger): void {
   }
 }
 
-/** The reader's value whenever the body reads, stamped sections or not. */
-export function recoverStoredBody(
-  body: string,
-  log: Logger,
-): StoredBodyRecovery {
+/** The stored body as a full Brief; a body that does not read, or lacks a stamped section, logs a warning. */
+export function recoverBrief(body: string, log: Logger): CompleteBriefRecovery {
   const read = readStoredBrief(body);
   if (!read.ok) {
     logReadIssues(read.error, log);
@@ -144,34 +139,17 @@ export function recoverStoredBody(
       (issue) => issue.code === ArtifactIssueCodes.NOT_JSON,
     );
     log.warn(notJson ? NOT_JSON_WARNING : UNEXPECTED_SHAPE_WARNING);
-    return read;
+    return { ok: false, error: BriefRecoveryFailures.UNREADABLE };
   }
 
-  logReadIssues(read.value.issues, log);
-  return { ok: true, value: read.value.brief };
-}
-
-/** The stored body as a full Brief, or a warning when a stamped section is gone. */
-export function recoverCompleteBrief(
-  stored: StoredBrief,
-  log: Logger,
-): CompleteBriefRecovery {
-  const isComplete = isCompleteBrief(stored);
-  if (!isComplete) {
+  const { issues, brief } = read.value;
+  logReadIssues(issues, log);
+  if (!isCompleteBrief(brief)) {
     log.warn(UNEXPECTED_SHAPE_WARNING);
     return { ok: false, error: BriefRecoveryFailures.INCOMPLETE };
   }
 
-  return { ok: true, value: stored };
-}
-
-export function recoverBrief(body: string, log: Logger): CompleteBriefRecovery {
-  const stored = recoverStoredBody(body, log);
-  if (!stored.ok) {
-    return { ok: false, error: BriefRecoveryFailures.UNREADABLE };
-  }
-
-  return recoverCompleteBrief(stored.value, log);
+  return { ok: true, value: brief };
 }
 
 export function getPrLocator(pr: PullRequestRow): PrLocator {

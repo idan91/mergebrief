@@ -10,6 +10,7 @@ import {
 import { isRateLimitResponse } from "generators/explanation";
 import type { Logger } from "logging";
 import { createMutex, raceAbort } from "./mutex";
+import { readErrorStatus } from "./task/failure";
 import { HTTP_STATUS_TOO_MANY_REQUESTS } from "./task/generate/consts";
 
 /** A provider that refuses every call is still sent one at a time. */
@@ -69,12 +70,7 @@ function isRateLimitError(error: unknown): error is GeneratorError {
   ) {
     return false;
   }
-  const { cause } = error;
-  const status =
-    typeof cause === "object" && cause !== null
-      ? Reflect.get(cause, "status")
-      : undefined;
-  return status === HTTP_STATUS_TOO_MANY_REQUESTS;
+  return readErrorStatus(error.cause) === HTTP_STATUS_TOO_MANY_REQUESTS;
 }
 
 /**
