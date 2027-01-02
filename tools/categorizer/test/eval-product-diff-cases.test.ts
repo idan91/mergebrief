@@ -3,7 +3,6 @@
 // property is scored against a brief that should pass it and one that should
 // fail it, and every fixture must stay a one-call brief, or the section is
 // unavailable and every row property fails for a reason the case is not about.
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CallPlanKinds, decideCallPlan } from "brief-core";
 import {
@@ -15,11 +14,8 @@ import {
   type ProductChange,
 } from "brief-core/types";
 import { ChangeGroupCategories } from "types/reviews";
-import { loadCases, type EvalCase } from "../eval/loadCase";
 import { scoreRuns } from "../eval/properties";
-import { makeBrief } from "./eval-fixtures";
-
-const CASES_DIR = fileURLToPath(new URL("../eval/cases", import.meta.url));
+import { loadShippedCase, makeBrief } from "./eval-fixtures";
 
 const ProductDiffCaseIds = {
   REMOVED_LINES: "product-diff-removed-lines",
@@ -55,24 +51,11 @@ const REGENERATE_HELD_ROW = {
   after: "The route answers 409 and queues nothing.",
 };
 
-async function loadProductDiffCase(id: string): Promise<EvalCase> {
-  const loaded = await loadCases(CASES_DIR, id);
-  if (!loaded.ok) {
-    throw new Error(loaded.error);
-  }
-
-  const found = loaded.value[0];
-  if (found === undefined) {
-    throw new Error(`${id} did not load`);
-  }
-  return found;
-}
-
 async function scoreCase(
   id: string,
   brief: Brief,
 ): Promise<Record<string, number>> {
-  const { properties } = await loadProductDiffCase(id);
+  const { properties } = await loadShippedCase(id);
   const { scores } = scoreRuns(properties, [brief], [1]);
   const entries = [...scores].map(([propertyId, score]) => [
     propertyId,
@@ -134,17 +117,15 @@ function stubOverCapBrief(hasMore: boolean): Brief {
 
 describe("the Product diff cases", () => {
   it.each(CASE_IDS)("keeps %s a one-call brief", async (id) => {
-    const { fixture } = await loadProductDiffCase(id);
+    const { fixture } = await loadShippedCase(id);
     const plan = decideCallPlan({ diff: fixture.pr.diff });
 
     expect(plan.kind).toBe(CallPlanKinds.SINGLE);
   });
 
   it("shares one diff between the removed-lines case and its twin", async () => {
-    const removed = await loadProductDiffCase(ProductDiffCaseIds.REMOVED_LINES);
-    const twin = await loadProductDiffCase(
-      ProductDiffCaseIds.PR_TEXT_CONTRADICTS,
-    );
+    const removed = await loadShippedCase(ProductDiffCaseIds.REMOVED_LINES);
+    const twin = await loadShippedCase(ProductDiffCaseIds.PR_TEXT_CONTRADICTS);
 
     expect(twin.fixture.pr.diff).toBe(removed.fixture.pr.diff);
     expect(twin.fixture.pr.meta.files).toEqual(removed.fixture.pr.meta.files);

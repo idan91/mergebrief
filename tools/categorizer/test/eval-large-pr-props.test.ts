@@ -50,6 +50,8 @@ function findPartitionProperty(id: string): EvalProperty {
 }
 
 describe("buildPartitionProperties", () => {
+  const coverage = findPartitionProperty("every-line-attributed-or-remainder");
+
   it("passes a brief whose groups partition its chunks", () => {
     const brief = makeCoveredBrief();
     const results = buildPartitionProperties().map((property) =>
@@ -82,9 +84,6 @@ describe("buildPartitionProperties", () => {
   });
 
   it("passes a brief whose chunks and remainder claim the diff's lines", () => {
-    const property = findPartitionProperty(
-      "every-line-attributed-or-remainder",
-    );
     const remainder = {
       file: "src/b.ts",
       addedRanges: [],
@@ -95,13 +94,10 @@ describe("buildPartitionProperties", () => {
       diffTotals: { added: 3, deleted: 2 },
     });
 
-    expect(property.check(brief, CHANGED_FILES)).toBe(true);
+    expect(coverage.check(brief, CHANGED_FILES)).toBe(true);
   });
 
   it("fails coverage when a changed line is left out", () => {
-    const property = findPartitionProperty(
-      "every-line-attributed-or-remainder",
-    );
     const brief = makeCoveredBrief({
       chunks: [makeChunk({ addedRanges: [{ start: 1, end: 2 }] })],
       unattributed: [
@@ -110,24 +106,18 @@ describe("buildPartitionProperties", () => {
       diffTotals: { added: 3, deleted: 2 },
     });
 
-    expect(property.check(brief, CHANGED_FILES)).toBe(false);
+    expect(coverage.check(brief, CHANGED_FILES)).toBe(false);
   });
 
   it("passes a chunk range spilling past the changed lines", () => {
-    const property = findPartitionProperty(
-      "every-line-attributed-or-remainder",
-    );
     const brief = makeCoveredBrief({
       chunks: [makeChunk({ addedRanges: [{ start: 1, end: 9 }] })],
     });
 
-    expect(property.check(brief, CHANGED_FILES.slice(0, 1))).toBe(true);
+    expect(coverage.check(brief, CHANGED_FILES.slice(0, 1))).toBe(true);
   });
 
   it("fails coverage on a remainder line the diff never changed", () => {
-    const property = findPartitionProperty(
-      "every-line-attributed-or-remainder",
-    );
     const brief = makeCoveredBrief({
       unattributed: [
         {
@@ -139,13 +129,10 @@ describe("buildPartitionProperties", () => {
       diffTotals: { added: 3, deleted: 2 },
     });
 
-    expect(property.check(brief, CHANGED_FILES)).toBe(false);
+    expect(coverage.check(brief, CHANGED_FILES)).toBe(false);
   });
 
   it("fails coverage on a remainder line a chunk also claims", () => {
-    const property = findPartitionProperty(
-      "every-line-attributed-or-remainder",
-    );
     const brief = makeCoveredBrief({
       unattributed: [
         {
@@ -158,24 +145,17 @@ describe("buildPartitionProperties", () => {
       diffTotals: { added: 3, deleted: 2 },
     });
 
-    expect(property.check(brief, CHANGED_FILES)).toBe(false);
+    expect(coverage.check(brief, CHANGED_FILES)).toBe(false);
   });
 
   it("fails coverage without the case's changed lines", () => {
-    const property = findPartitionProperty(
-      "every-line-attributed-or-remainder",
-    );
-
-    expect(property.check(makeCoveredBrief())).toBe(false);
+    expect(coverage.check(makeCoveredBrief())).toBe(false);
   });
 
   it("fails coverage on a brief without diff totals", () => {
-    const property = findPartitionProperty(
-      "every-line-attributed-or-remainder",
-    );
     const { diffTotals: _dropped, ...brief } = makeCoveredBrief();
 
-    expect(property.check(brief, CHANGED_FILES)).toBe(false);
+    expect(coverage.check(brief, CHANGED_FILES)).toBe(false);
   });
 });
 
