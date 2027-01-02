@@ -319,8 +319,28 @@ export function reviewCommentSubmitLabel(
     : t("review.comment.addReviewComment");
 }
 
-function getSignForSide(side: DiffSide): string {
+export function getSignForSide(side: DiffSide): "+" | "-" {
   return side === DiffSides.NEW ? "+" : "-";
+}
+
+export interface CommentLineSpan {
+  side: DiffSide;
+  startSide?: DiffSide | undefined;
+  startLine: number;
+  endLine: number;
+}
+
+/** `file:+start[-end]`, each end with its own sign when the range crosses sides. */
+export function formatLineLocation(
+  file: string,
+  { side, startSide, startLine, endLine }: CommentLineSpan,
+): string {
+  const sign = getSignForSide(side);
+  if (startSide !== undefined && startSide !== side) {
+    return `${file}:${getSignForSide(startSide)}${startLine}→${sign}${endLine}`;
+  }
+  const end = startLine === endLine ? "" : `-${endLine}`;
+  return `${file}:${sign}${startLine}${end}`;
 }
 
 export function commentLineRange(

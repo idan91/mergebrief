@@ -277,6 +277,31 @@ describe("CommentThread", () => {
     },
   );
 
+  it.each([
+    ["old side", { side: DiffSides.OLD }, "Draft comment on -3"],
+    [
+      "side a crossing range starts on",
+      { side: DiffSides.OLD, startSide: DiffSides.NEW },
+      "Draft comment on +3",
+    ],
+  ])("signs a collapsed comment with the %s", (_case, sides, toggleText) => {
+    const draft = comment(DraftCommentStatuses.DRAFT);
+    render(
+      <CommentThread
+        comment={{
+          ...draft,
+          anchor: { ...draft.anchor, ...sides },
+          collapsed: true,
+        }}
+        deleteComment={vi.fn()}
+        toggle={vi.fn()}
+        update={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button").textContent).toBe(toggleText);
+  });
+
   it("is read-only once submitted with a posted label", () => {
     renderThread(DraftCommentStatuses.SUBMITTED);
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();

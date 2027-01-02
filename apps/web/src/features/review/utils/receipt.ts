@@ -15,12 +15,15 @@ import type {
 import {
   CommentAnchorKinds,
   type DiffSide,
-  DiffSides,
   DraftCommentStatuses,
   type DraftCommentStatus,
 } from "types";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { isFileCommentAnchor, type ReviewComment } from "./comments";
+import {
+  formatLineLocation,
+  isFileCommentAnchor,
+  type ReviewComment,
+} from "./comments";
 import type { SessionSnapshot } from "../session";
 import { DispositionKinds, type DispositionKind } from "../session/types";
 import { getChunkRegion, riskEvidenceLabel } from "./state";
@@ -338,18 +341,7 @@ export function receiptCommentLabel(comment: ReceiptComment): string {
   if (comment.kind === CommentAnchorKinds.FILE) {
     return file;
   }
-  const sign = comment.side === DiffSides.NEW ? "+" : "-";
-  if (comment.startSide !== undefined && comment.startSide !== comment.side) {
-    const startSign = comment.startSide === DiffSides.NEW ? "+" : "-";
-    const crossSideLabel = `${file}:${startSign}${comment.startLine}→${sign}${comment.endLine}`;
-    return crossSideLabel;
-  }
-  const range =
-    comment.startLine === comment.endLine
-      ? `${sign}${comment.startLine}`
-      : `${sign}${comment.startLine}-${comment.endLine}`;
-  const label = `${file}:${range}`;
-  return label;
+  return formatLineLocation(file, comment);
 }
 
 export interface ReceiptRiskRow {
