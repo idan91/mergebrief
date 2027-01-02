@@ -59,9 +59,8 @@ export function makeRead(fetch: JiraFetch, timeoutMs?: number): PrimaryRead {
 export async function readThrough(
   api: AnswerSource,
   reference: TicketReference = makeReference("ACME-2"),
-  tenantInfo?: AnswerSource,
 ): Promise<ReadOutcome> {
-  const { fetch, calls } = stubSiteFetch(api, tenantInfo);
+  const { fetch, calls } = stubSiteFetch(api);
   const logs: string[] = [];
   const result = await makeRead(fetch).readPrimary(reference, {
     log: (message) => logs.push(message),

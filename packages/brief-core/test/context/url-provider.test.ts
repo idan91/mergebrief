@@ -57,10 +57,7 @@ vi.mock(
 
 function makeQuery(body: string): ContextQuery {
   return {
-    title: "t",
     body,
-    headRef: "",
-    repo: { owner: "o", repo: "r" },
     trackers: [],
     references: [],
   };

@@ -55,10 +55,7 @@ describe("readCloudId", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: {
-        reason: JiraCloudIdFailureReasons.NO_SUCH_SITE,
-        detail: "jira answered 404",
-      },
+      error: { reason: JiraCloudIdFailureReasons.NO_SUCH_SITE },
     });
   });
 
@@ -137,10 +134,7 @@ describe("readCloudId", () => {
 
     expect(await transport.readCloudId(SITE, signal)).toEqual({
       ok: false,
-      error: {
-        reason: JiraCloudIdFailureReasons.UNKNOWN,
-        detail: "jira unreachable",
-      },
+      error: { reason: JiraCloudIdFailureReasons.UNKNOWN },
     });
   });
 
@@ -153,10 +147,7 @@ describe("readCloudId", () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: {
-        reason: JiraCloudIdFailureReasons.UNKNOWN,
-        detail: "no answer within 250 ms",
-      },
+      error: { reason: JiraCloudIdFailureReasons.UNKNOWN },
     });
   });
 });

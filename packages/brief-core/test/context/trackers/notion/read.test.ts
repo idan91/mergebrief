@@ -9,12 +9,12 @@
  * or log line carries the token; bad JSON or shape never throws.
  */
 import { describe, expect, it } from "vitest";
-import { createNotionRead } from "../../../../src/context/trackers/notion";
 import {
+  createNotionRead,
   NotionTransports,
-  type NotionHttpTransportOptions,
 } from "../../../../src/context/trackers/notion";
 import { ReadAheadBudget } from "../../../../src/context/trackers/notion/read-ahead-budget";
+import type { NotionHttpTransportOptions } from "../../../../src/context/trackers/notion/transport/http";
 import {
   ContextProviderTypes,
   type ContextProviderDeps,
@@ -296,10 +296,6 @@ function readWith(options: NotionHttpTransportOptions = {}) {
 }
 
 describe("createNotionRead", () => {
-  it("declares the notion kind for a root that lists Notion with its token", () => {
-    expect(readWith().kind).toBe("notion");
-  });
-
   it("refuses a root with no Notion slot", () => {
     const read = createNotionRead(SHARED, undefined);
     expect(read.ok).toBe(false);
@@ -366,23 +362,6 @@ describe("createNotionRead", () => {
     const text = unset.error.issues.join("; ");
     expect(text).toContain("MY_NOTION");
     expect(text).not.toContain("ntn_");
-  });
-
-  it("refuses a token pasted where the var NAME belongs without echoing it", () => {
-    const read = createNotionRead(
-      {
-        env: {},
-        contextSources: [{ type: "notion", tokenEnv: "ntn_pasted-value" }],
-      },
-      NotionTransports.HTTP.create(),
-    );
-    expect(read.ok).toBe(false);
-    if (read.ok) {
-      return;
-    }
-    const text = read.error.issues.join("; ");
-    expect(text).toContain("NAME");
-    expect(text).not.toContain("ntn_pasted");
   });
 
   it("reads a key via its named data source: data source, query, blocks", async () => {

@@ -30,6 +30,7 @@ import {
   makeRepoId,
   makeTarget,
   makeTask,
+  PR_REF,
   pushHeadAfterFirstRead,
   seedViewerGrant,
   setUpHarness,
@@ -232,7 +233,12 @@ describe("generate task, url-box world", () => {
         return { ok: true, value: [] };
       },
     };
-    const task = makeTask({ buildContextProviders: () => [provider] });
+    const github = makeGitHub(HEAD_1);
+    github.updatePullRequest(PR_REF, {
+      title: "Closes #41",
+      headRef: "42-stub",
+    });
+    const task = makeTask({ github, buildContextProviders: () => [provider] });
 
     await task({
       owner_user_id: "555",
@@ -242,11 +248,10 @@ describe("generate task, url-box world", () => {
     });
 
     expect(queries).toHaveLength(1);
-    expect(queries[0]).toMatchObject({
-      title: "stub PR",
-      headRef: "feature/stub",
-      repo: { owner: "acme", repo: "widget" },
-    });
+    expect(queries[0]?.references).toMatchObject([
+      { url: "https://github.com/acme/widget/issues/41", foundIn: "title" },
+      { url: "https://github.com/acme/widget/issues/42", foundIn: "branch" },
+    ]);
   });
 
   it("requeues the observed head when a url-box PR moves before draining", async () => {

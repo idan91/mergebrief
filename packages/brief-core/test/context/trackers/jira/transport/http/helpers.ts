@@ -32,7 +32,6 @@ export interface RecordedAnswer {
 
 export interface FetchCall {
   readonly url: string;
-  readonly method: string;
   readonly headers: Record<string, string>;
   readonly redirect: string;
 }
@@ -76,7 +75,6 @@ function recordFetch(fetch: JiraFetch): StubbedFetch {
   const recorded: JiraFetch = (url, init) => {
     calls.push({
       url,
-      method: init.method,
       headers: init.headers,
       redirect: init.redirect,
     });

@@ -134,11 +134,6 @@ describe("createJiraRead", () => {
     expect(text).toContain("BOT_EMAIL");
     expect(text).not.toContain(EMAIL);
   });
-
-  it("builds a read of the jira kind", () => {
-    const read = createJiraRead(SHARED, JiraTransports.HTTP.create());
-    expect(read.ok && read.value.kind).toBe("jira");
-  });
 });
 
 describe("resolveJiraAccount", () => {

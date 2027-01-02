@@ -13,27 +13,6 @@ export const TRACKERS: readonly Tracker[] = [
   jiraTracker,
 ];
 
-const TRACKER_BY_KIND: { readonly [Kind in TicketTracker]: Tracker<Kind> } = {
-  [TicketTrackers.GITHUB]: githubTracker,
-  [TicketTrackers.NOTION]: notionTracker,
-  [TicketTrackers.JIRA]: jiraTracker,
-};
-
-/** The tracker module behind a `tracker:` kind or a reference's `tracker`. */
-export function getTracker<Kind extends TicketTracker>(
-  kind: Kind,
-): Tracker<Kind> {
-  return TRACKER_BY_KIND[kind];
-}
-
-/** One tracker's read for one root: its own slot handed over, the same way for every kind. */
-function createTrackerRead(
-  kind: TicketTracker,
-  root: TrackerRootDeps,
-): Result<PrimaryRead, ConfigError> {
-  return getTracker(kind).createRead(root, root.transports[kind]);
-}
-
 /** The reads a root runs, one per tracker it can read; a primary dispatches to its own tracker's. */
 export type TrackerReads = {
   readonly [Kind in TicketTracker]?: PrimaryRead | undefined;
@@ -65,11 +44,13 @@ export function resolveTrackerReads(
   }
   const reads: { [Kind in TicketTracker]?: PrimaryRead | undefined } = {};
 
-  for (const { kind } of TRACKERS) {
-    if (root.transports[kind] === undefined) {
+  for (const tracker of TRACKERS) {
+    const { kind } = tracker;
+    const transport = root.transports[kind];
+    if (transport === undefined) {
       continue;
     }
-    const read = createTrackerRead(kind, root);
+    const read = tracker.createRead(root, transport);
     if (read.ok) {
       reads[kind] = read.value;
     } else if (configured.has(kind)) {

@@ -612,7 +612,6 @@ function resolveNotionToken(
   }
   return resolveCredentialByName(shared.env, {
     owner: "notion",
-    field: "tokenEnv",
     name: tokenEnv ?? DEFAULT_NOTION_TOKEN_ENV,
     holds: "integration token",
   });
@@ -648,7 +647,6 @@ export function createNotionRead(
   return {
     ok: true,
     value: {
-      kind: TicketTrackers.NOTION,
       readPrimary: (reference, deps) =>
         readNotionPrimary(transport, token.value, reference, deps, budget),
     },

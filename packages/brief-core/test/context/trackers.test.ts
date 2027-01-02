@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TicketTrackers } from "types/trackers";
-import {
-  TRACKERS,
-  getTracker,
-  resolveTrackerReads,
-} from "../../src/context/trackers";
+import { TRACKERS, resolveTrackerReads } from "../../src/context/trackers";
 import { NotionTransports } from "../../src/context/trackers/notion";
 
 const GITHUB_STUB = {
@@ -15,12 +11,9 @@ const GITHUB_STUB = {
 };
 
 describe("trackers", () => {
-  it("lists one module per tracker kind, each answering to its own kind", () => {
+  it("lists one module per tracker kind", () => {
     const kinds = TRACKERS.map((tracker) => tracker.kind);
     expect(kinds.toSorted()).toEqual(Object.values(TicketTrackers).toSorted());
-    for (const kind of Object.values(TicketTrackers)) {
-      expect(getTracker(kind).kind).toBe(kind);
-    }
   });
 
   it("resolveTrackerReads builds one read per bound slot: no slot, no read", () => {

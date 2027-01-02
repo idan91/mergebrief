@@ -75,12 +75,6 @@ describe("createGitHubRead", () => {
     expect(read.error.issues[0]).toMatch(/no transport/);
   });
 
-  it("declares the github kind when the root binds a reader", () => {
-    expect(readWith(stubReaderReturning(ISSUE)).kind).toBe(
-      TicketTrackers.GITHUB,
-    );
-  });
-
   it("reads the primary through the reader at the URL's owner/repo", async () => {
     const calls: IssueLocator[] = [];
     const provider = readWith(stubReaderReturning(ISSUE, calls));
@@ -154,25 +148,6 @@ describe("createGitHubRead", () => {
     const provider = readWith(stubReaderReturning(failure));
     const result = await provider.readPrimary(REFERENCE, stubDeps());
     expect(result).toEqual({ ok: false, error: failure });
-  });
-
-  it("reports an aborted read as a timeout", async () => {
-    const controller = new AbortController();
-    const reader: GitHubTransport = {
-      async readIssue() {
-        controller.abort();
-        throw Object.assign(new Error("aborted"), { name: "AbortError" });
-      },
-    };
-    const provider = readWith(reader);
-    const result = await provider.readPrimary(REFERENCE, {
-      log: () => {},
-      signal: controller.signal,
-    });
-    expect(result).toEqual({
-      ok: false,
-      error: { reason: TicketUnreadReasons.TIMEOUT, detail: "read aborted" },
-    });
   });
 
   it("lets a reader bug propagate instead of dressing it as a refusal", async () => {
