@@ -70,25 +70,7 @@ export const reviewerIdSchema = brandedIdSchema(isReviewerId, "reviewer id");
  * A positive `bigint` from a JSON number, UNbranded, for actor ids that have
  * no dedicated branded family in `persistence`.
  */
-export const positiveBigIntSchema = z
-  .number({ error: "id must be a number" })
-  .int("id must be an integer")
-  .transform((value, ctx) => {
-    // See `brandedIdSchema`: an integer past 2^53 is already lossy post-parse.
-    if (!Number.isSafeInteger(value)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "id exceeds the safe integer range",
-      });
-      return z.NEVER;
-    }
-    const asBigInt = BigInt(value);
-    if (asBigInt <= 0n) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "id must be a positive integer",
-      });
-      return z.NEVER;
-    }
-    return asBigInt;
-  });
+export const positiveBigIntSchema = brandedIdSchema(
+  (value): value is bigint => isPositiveBigInt(value),
+  "id",
+);

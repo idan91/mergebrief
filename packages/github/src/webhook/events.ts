@@ -112,14 +112,19 @@ const HANDLED_EVENT_NAMES = {
   STATUS: "status",
 } as const satisfies Record<string, WebhookEventName>;
 
-export interface ParsedPullRequestEvent {
-  readonly kind: typeof ParsedWebhookEventKinds.PULL_REQUEST;
-  readonly action: PullRequestAction;
+/** One commit of a repository, which every delivery but an installation's or a revocation's is about. */
+interface ParsedRepositoryDelivery {
   readonly installationId: InstallationId;
   readonly repoId: RepoId;
   /** The account holding the repository, which `allowed.accounts` matches. */
   readonly repoOwnerId?: bigint;
   readonly repoFullName: string;
+  /** The pull request's head, or the commit a run or status reports on. */
+  readonly headSha: string;
+}
+
+/** The author fields are the pull request author's, never the reviewer's. */
+interface ParsedPullRequestDelivery extends ParsedRepositoryDelivery {
   /**
    * Private and not internal, so only invited people see it. A missing or
    * malformed `private` or `visibility` reads not private.
@@ -128,19 +133,23 @@ export interface ParsedPullRequestEvent {
   readonly prNumber: number;
   /** The PR title, a purgeable display label, refreshed on every event. */
   readonly title: string;
-  readonly headSha: string;
-  readonly baseSha: string;
-  readonly draft: boolean;
   /**
    * Absent when GitHub omits the author (a deleted account sends
    * `pull_request.user: null`); an omitted value preserves the stored one
    * instead of nulling it.
    */
   readonly authorLogin?: string;
-  /** The PR author's `author_association`; absent when GitHub omits it or sends a value we do not know. */
+  /** The author's `author_association`; absent when GitHub omits it or sends a value we do not know. */
   readonly authorAssociation?: AuthorAssociation;
-  /** The PR author's account is a `Bot`; false when the author is gone or untyped. */
+  /** The author's account is a `Bot`; false when the author is gone or untyped. */
   readonly authorIsBot: boolean;
+}
+
+export interface ParsedPullRequestEvent extends ParsedPullRequestDelivery {
+  readonly kind: typeof ParsedWebhookEventKinds.PULL_REQUEST;
+  readonly action: PullRequestAction;
+  readonly baseSha: string;
+  readonly draft: boolean;
   /** Present on `closed`, whether the PR was merged vs. just closed. */
   readonly merged?: boolean;
   /** GitHub's `pull_request.updated_at`; orders late deliveries at ingest. */
@@ -157,28 +166,8 @@ export interface ParsedPullRequestEvent {
   readonly requestedReviewerIsBot?: boolean;
 }
 
-export interface ParsedPullRequestReviewEvent {
+export interface ParsedPullRequestReviewEvent extends ParsedPullRequestDelivery {
   readonly kind: typeof ParsedWebhookEventKinds.PULL_REQUEST_REVIEW;
-  readonly installationId: InstallationId;
-  readonly repoId: RepoId;
-  /** The account holding the repository, which `allowed.accounts` matches. */
-  readonly repoOwnerId?: bigint;
-  readonly repoFullName: string;
-  /**
-   * Private and not internal, so only invited people see it. A missing or
-   * malformed `private` or `visibility` reads not private.
-   */
-  readonly repoPrivate: boolean;
-  readonly prNumber: number;
-  /** The PR title, a purgeable display label, refreshed on every event. */
-  readonly title: string;
-  readonly headSha: string;
-  /** The PR author's login, not the reviewer's; absent for a gone or loginless author. */
-  readonly authorLogin?: string;
-  /** The PR author's `author_association`, not the reviewer's; absent when omitted or unknown. */
-  readonly authorAssociation?: AuthorAssociation;
-  /** The PR author's account is a `Bot`, not the reviewer's. */
-  readonly authorIsBot: boolean;
   readonly reviewerId: ReviewerId;
   readonly reviewerLogin: string;
   /** The reviewer's GitHub account type, the checkpoint bot filter key; absent when GitHub sends a type we do not know. */
@@ -204,17 +193,6 @@ export interface ParsedInstallationRepositoriesEvent {
   readonly repoIdsRemoved: readonly RepoId[];
 }
 
-/** What a status check names: a commit in a repository, never a PR a fork opened. */
-interface ParsedStatusCheck {
-  readonly installationId: InstallationId;
-  readonly repoId: RepoId;
-  /** The account holding the repository, which `allowed.accounts` matches. */
-  readonly repoOwnerId?: bigint;
-  readonly repoFullName: string;
-  /** The commit the run or status reports on. */
-  readonly headSha: string;
-}
-
 /** What a delivery says of its run. Deliveries come late and out of order, so it is a hint, never proof. */
 export type ReportedCheckRun = Pick<
   CheckRun,
@@ -227,7 +205,8 @@ export type ReportedCommitStatus = Pick<
   "context" | "state" | "creatorId"
 >;
 
-export interface ParsedCheckRunEvent extends ParsedStatusCheck {
+/** A run names a commit, never a PR a fork opened. */
+export interface ParsedCheckRunEvent extends ParsedRepositoryDelivery {
   readonly kind: typeof ParsedWebhookEventKinds.CHECK_RUN;
   readonly action: CheckRunAction;
   /** Absent when the delivery names no run. */
@@ -235,7 +214,7 @@ export interface ParsedCheckRunEvent extends ParsedStatusCheck {
 }
 
 /** A commit status in any state; a status names no PR. */
-export interface ParsedStatusEvent extends ParsedStatusCheck {
+export interface ParsedStatusEvent extends ParsedRepositoryDelivery {
   readonly kind: typeof ParsedWebhookEventKinds.STATUS;
   /** Absent when the delivery names no context, or a state we do not know. */
   readonly status?: ReportedCommitStatus;
@@ -446,6 +425,23 @@ function ignored(
     : { kind: ParsedWebhookEventKinds.IGNORED, eventName, action };
 }
 
+function shapeRepositoryDelivery(
+  installationId: InstallationId,
+  repository: z.infer<typeof repositoryRefSchema>,
+  headSha: string,
+): Mutable<ParsedRepositoryDelivery> {
+  const delivery: Mutable<ParsedRepositoryDelivery> = {
+    installationId,
+    repoId: repository.id,
+    repoFullName: repository.full_name,
+    headSha,
+  };
+  if (repository.owner !== undefined) {
+    delivery.repoOwnerId = BigInt(repository.owner.id);
+  }
+  return delivery;
+}
+
 function parsePullRequest(
   payload: unknown,
   action: PullRequestAction,
@@ -456,22 +452,20 @@ function parsePullRequest(
   }
   const data = parsed.data;
   const event: Mutable<ParsedPullRequestEvent> = {
+    ...shapeRepositoryDelivery(
+      data.installation.id,
+      data.repository,
+      data.pull_request.head.sha,
+    ),
     kind: ParsedWebhookEventKinds.PULL_REQUEST,
     action,
-    installationId: data.installation.id,
-    repoId: data.repository.id,
-    repoFullName: data.repository.full_name,
     repoPrivate: isPrivateRepository(data.repository),
     prNumber: data.number,
     title: data.pull_request.title,
-    headSha: data.pull_request.head.sha,
     baseSha: data.pull_request.base.sha,
     draft: data.pull_request.draft,
     authorIsBot: isBotAccount(data.pull_request.user),
   };
-  if (data.repository.owner !== undefined) {
-    event.repoOwnerId = BigInt(data.repository.owner.id);
-  }
 
   const author = data.pull_request.user;
   if (author !== null && author !== undefined) {
@@ -522,23 +516,21 @@ function parsePullRequestReview(
   }
   const data = parsed.data;
   const event: Mutable<ParsedPullRequestReviewEvent> = {
+    ...shapeRepositoryDelivery(
+      data.installation.id,
+      data.repository,
+      data.pull_request.head.sha,
+    ),
     kind: ParsedWebhookEventKinds.PULL_REQUEST_REVIEW,
-    installationId: data.installation.id,
-    repoId: data.repository.id,
-    repoFullName: data.repository.full_name,
     repoPrivate: isPrivateRepository(data.repository),
     prNumber: data.pull_request.number,
     title: data.pull_request.title,
-    headSha: data.pull_request.head.sha,
     authorIsBot: isBotAccount(data.pull_request.user),
     reviewerId: data.review.user.id,
     reviewerLogin: data.review.user.login,
     commitId: data.review.commit_id,
     submittedAt: data.review.submitted_at,
   };
-  if (data.repository.owner !== undefined) {
-    event.repoOwnerId = BigInt(data.repository.owner.id);
-  }
 
   const reviewerType = data.review.user.type;
   if (reviewerType !== undefined) {
@@ -621,23 +613,6 @@ function parseGitHubAppAuthorization(
   };
 }
 
-function shapeStatusCheck(
-  installationId: InstallationId,
-  repository: z.infer<typeof repositoryRefSchema>,
-  headSha: string,
-): Mutable<ParsedStatusCheck> {
-  const statusCheck: Mutable<ParsedStatusCheck> = {
-    installationId,
-    repoId: repository.id,
-    repoFullName: repository.full_name,
-    headSha,
-  };
-  if (repository.owner !== undefined) {
-    statusCheck.repoOwnerId = BigInt(repository.owner.id);
-  }
-  return statusCheck;
-}
-
 function shapeReportedRun(
   checkRun: z.infer<typeof checkRunEventSchema>["check_run"],
 ): ReportedCheckRun | undefined {
@@ -686,13 +661,13 @@ function parseCheckRun(
   if (startedUnfinished) {
     return { ok: true, value: ignored(HANDLED_EVENT_NAMES.CHECK_RUN, action) };
   }
-  const statusCheck = shapeStatusCheck(
+  const delivery = shapeRepositoryDelivery(
     installation.id,
     repository,
     checkRun.head_sha,
   );
   const event: Mutable<ParsedCheckRunEvent> = {
-    ...statusCheck,
+    ...delivery,
     kind: ParsedWebhookEventKinds.CHECK_RUN,
     action,
   };
@@ -712,7 +687,7 @@ function parseStatus(
   }
   const { installation, repository, sha } = parsed.data;
   const event: Mutable<ParsedStatusEvent> = {
-    ...shapeStatusCheck(installation.id, repository, sha),
+    ...shapeRepositoryDelivery(installation.id, repository, sha),
     kind: ParsedWebhookEventKinds.STATUS,
   };
   const status = shapeReportedStatus(parsed.data);

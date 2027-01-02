@@ -11,6 +11,7 @@ import { z } from "zod/v4";
 import {
   GitHubApiErrorCodes,
   mapGraphqlError,
+  pullRequestNotFoundError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
@@ -130,13 +131,6 @@ mutation UnresolveReviewThread($threadId: ID!) {
  */
 const MAX_THREAD_PAGES = 20;
 
-function pullRequestNotFoundError(): GitHubApiError {
-  return {
-    code: GitHubApiErrorCodes.NOT_FOUND,
-    message: `failed to ${CONTEXT}: pull request not found`,
-  };
-}
-
 function threadNotFoundError(): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.NOT_FOUND,
@@ -211,7 +205,7 @@ export async function setReviewThreadResolution(
     const pullRequest = parsed.data.repository?.pullRequest;
     if (pullRequest === null || pullRequest === undefined) {
       // Also covers the PR vanishing mid-walk (deleted / access revoked).
-      return { ok: false, error: pullRequestNotFoundError() };
+      return { ok: false, error: pullRequestNotFoundError(CONTEXT) };
     }
 
     const connection = pullRequest.reviewThreads;

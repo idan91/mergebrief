@@ -4,14 +4,14 @@
 // `Pull requests: write`, so comments need no `Issues` scope. Every failure
 // funnels through `mapRequestError`.
 import type { Octokit } from "octokit";
-import { RequestError } from "octokit";
 import {
+  isNotFoundResponse,
   mapRequestError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
 import type { Mutable, Result } from "types/utils";
-import { HttpStatuses } from "types/http";
+import type { PullRequestRef } from "./pull-request/types";
 
 export interface PostEntryCommentInput {
   readonly owner: string;
@@ -20,9 +20,10 @@ export interface PostEntryCommentInput {
   readonly body: string;
 }
 
-export interface DeleteCommentInput {
+interface CommentRef {
   readonly owner: string;
   readonly repo: string;
+  /** The id a prior `postEntryComment` returned. */
   readonly commentId: bigint;
 }
 
@@ -44,26 +45,10 @@ export interface IssueComment {
   readonly body: string;
 }
 
-export interface ListIssueCommentsInput {
-  readonly owner: string;
-  readonly repo: string;
-  readonly prNumber: number;
-}
-
 const COMMENTS_PER_PAGE = 100;
 
-export interface EditCommentInput {
-  readonly owner: string;
-  readonly repo: string;
-  readonly commentId: bigint;
+export interface EditCommentInput extends CommentRef {
   readonly body: string;
-}
-
-export interface FetchCommentInput {
-  readonly owner: string;
-  readonly repo: string;
-  /** The comment id returned by a prior `postEntryComment`. */
-  readonly commentId: bigint;
 }
 
 /**
@@ -72,7 +57,7 @@ export interface FetchCommentInput {
  */
 export async function fetchComment(
   octokit: Octokit,
-  input: FetchCommentInput,
+  input: CommentRef,
 ): Promise<Result<FetchedComment | undefined, GitHubApiError>> {
   try {
     const response = await octokit.rest.issues.getComment({
@@ -82,10 +67,7 @@ export async function fetchComment(
     });
     return { ok: true, value: { body: response.data.body ?? "" } };
   } catch (error) {
-    if (
-      error instanceof RequestError &&
-      error.status === HttpStatuses.NOT_FOUND
-    ) {
+    if (isNotFoundResponse(error)) {
       return { ok: true, value: undefined };
     }
     return { ok: false, error: mapRequestError(error, "fetch comment") };
@@ -99,7 +81,7 @@ export async function fetchComment(
  */
 export async function listIssueComments(
   octokit: Octokit,
-  input: ListIssueCommentsInput,
+  input: PullRequestRef,
 ): Promise<Result<IssueComment[], GitHubApiError>> {
   try {
     const listed = await octokit.paginate(octokit.rest.issues.listComments, {
@@ -168,7 +150,7 @@ export async function postEntryComment(
  */
 export async function deleteComment(
   octokit: Octokit,
-  input: DeleteCommentInput,
+  input: CommentRef,
 ): Promise<Result<void, GitHubApiError>> {
   try {
     await octokit.rest.issues.deleteComment({
@@ -178,10 +160,7 @@ export async function deleteComment(
     });
     return { ok: true, value: undefined };
   } catch (error) {
-    if (
-      error instanceof RequestError &&
-      error.status === HttpStatuses.NOT_FOUND
-    ) {
+    if (isNotFoundResponse(error)) {
       return { ok: true, value: undefined };
     }
     return { ok: false, error: mapRequestError(error, "delete comment") };
@@ -205,10 +184,7 @@ export async function editComment(
     });
     return { ok: true, value: true };
   } catch (error) {
-    if (
-      error instanceof RequestError &&
-      error.status === HttpStatuses.NOT_FOUND
-    ) {
+    if (isNotFoundResponse(error)) {
       return { ok: true, value: false };
     }
     return { ok: false, error: mapRequestError(error, "edit comment") };

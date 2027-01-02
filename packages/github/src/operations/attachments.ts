@@ -7,17 +7,12 @@ import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
   mapGraphqlError,
+  pullRequestNotFoundError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
 import type { Result } from "types/utils";
-import { HttpStatuses } from "types/http";
-
-export interface FetchRenderedMediaSourcesInput {
-  readonly owner: string;
-  readonly repo: string;
-  readonly prNumber: number;
-}
+import type { PullRequestRef } from "./pull-request/types";
 
 /** Every image and video source GitHub rendered for a pull request, each in document order. */
 export interface RenderedMediaSources {
@@ -138,7 +133,7 @@ export function extractVideoSources(html: string): string[] {
  */
 export async function fetchRenderedMediaSources(
   octokit: Octokit,
-  input: FetchRenderedMediaSourcesInput,
+  input: PullRequestRef,
 ): Promise<Result<RenderedMediaSources, GitHubApiError>> {
   let response: unknown;
   try {
@@ -157,19 +152,11 @@ export async function fetchRenderedMediaSources(
   }
   const pullRequest = parsed.data.repository?.pullRequest;
   if (pullRequest === null || pullRequest === undefined) {
-    return { ok: false, error: resourceNotFoundError() };
+    return { ok: false, error: pullRequestNotFoundError(FETCH_CONTEXT) };
   }
 
   const bodies = collectBodies(pullRequest);
   const imageSources = bodies.flatMap(extractImageSources);
   const videoSources = bodies.flatMap(extractVideoSources);
   return { ok: true, value: { imageSources, videoSources } };
-}
-
-function resourceNotFoundError(): GitHubApiError {
-  return {
-    code: "not-found",
-    status: HttpStatuses.NOT_FOUND,
-    message: `${FETCH_CONTEXT}: pull request not found`,
-  };
 }

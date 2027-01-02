@@ -4,9 +4,9 @@
 import type { Octokit } from "octokit";
 import { z } from "zod/v4";
 import {
-  GitHubApiErrorCodes,
   mapGraphqlError,
   mapRequestError,
+  pullRequestNotFoundError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
@@ -19,6 +19,7 @@ import {
   type ReviewVerdictState,
   type ThreadSubjectType,
 } from "types";
+import type { PullRequestRef } from "./pull-request/types";
 import { PullRequestReviewStates } from "./review";
 
 export interface ConversationAuthor {
@@ -97,12 +98,6 @@ export interface PrConversation {
   readonly hasMoreThreads: boolean;
   readonly hasMoreReviews: boolean;
   readonly hasMorePrComments: boolean;
-}
-
-export interface FetchPullRequestConversationInput {
-  readonly owner: string;
-  readonly repo: string;
-  readonly prNumber: number;
 }
 
 // `avatarUrl` is `URI!` on Actor, so github.com cannot omit it, but it is
@@ -293,13 +288,6 @@ const MAX_THREAD_PAGES = 20;
 
 const FETCH_CONTEXT = "fetch pull request conversation";
 
-function resourceNotFoundError(): GitHubApiError {
-  return {
-    code: GitHubApiErrorCodes.NOT_FOUND,
-    message: `failed to ${FETCH_CONTEXT}: pull request not found`,
-  };
-}
-
 /**
  * Parse a wire `fullDatabaseId` (BigInt-as-string) into the domain's number id.
  * `undefined` for null/unparseable/unsafe values, node-level defects drop the
@@ -451,7 +439,7 @@ function mapReviews(
  */
 export async function fetchPullRequestConversation(
   octokit: Octokit,
-  input: FetchPullRequestConversationInput,
+  input: PullRequestRef,
 ): Promise<Result<PrConversation, GitHubApiError>> {
   const variables = {
     owner: input.owner,
@@ -472,7 +460,7 @@ export async function fetchPullRequestConversation(
   }
   const pullRequest = parsed.data.repository?.pullRequest;
   if (pullRequest === null || pullRequest === undefined) {
-    return { ok: false, error: resourceNotFoundError() };
+    return { ok: false, error: pullRequestNotFoundError(FETCH_CONTEXT) };
   }
 
   const wireThreads = [...(pullRequest.reviewThreads.nodes ?? [])];
@@ -499,7 +487,7 @@ export async function fetchPullRequestConversation(
     const pagePullRequest = parsedPage.data.repository?.pullRequest;
     if (pagePullRequest === null || pagePullRequest === undefined) {
       // The PR vanished mid-pagination (deleted / access revoked).
-      return { ok: false, error: resourceNotFoundError() };
+      return { ok: false, error: pullRequestNotFoundError(FETCH_CONTEXT) };
     }
     const connection = pagePullRequest.reviewThreads;
     wireThreads.push(...(connection.nodes ?? []));
