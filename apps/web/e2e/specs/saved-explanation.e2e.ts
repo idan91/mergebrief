@@ -197,9 +197,6 @@ test("a reviewer saves a change for later from a current explanation", async ({
       await expect(
         page.getByRole("switch", { name: "Show snippets" }),
       ).toBeVisible();
-      await page.screenshot({
-        path: testInfo.outputPath(`reader-${width}.png`),
-      });
       // A smooth scroll would still be running at the next click.
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.getByRole("button", { name: "Go to it" }).click();
@@ -211,20 +208,6 @@ test("a reviewer saves a change for later from a current explanation", async ({
         .filter({ hasText: TITLE_TERM.meaning });
       await page.getByRole("button", { name: TITLE_TERM.term }).click();
       await expect(meaning).toHaveCSS("opacity", "1");
-      await page.screenshot({
-        path: testInfo.outputPath(`term-${width}.png`),
-      });
-      await page
-        .getByRole("heading", { name: "Code review", exact: true })
-        .evaluate((el) =>
-          el.scrollIntoView({ block: "center", behavior: "instant" }),
-        );
-      await page.screenshot({
-        path: testInfo.outputPath(`review-${width}.png`),
-      });
-      await page.evaluate(() =>
-        window.scrollTo({ top: 0, behavior: "instant" }),
-      );
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     const listButton = getListButton(page);
@@ -258,7 +241,6 @@ test("a reviewer saves a change for later from a current explanation", async ({
       list.getByRole("button", { name: TITLE_OUTCOME.title, exact: true }),
     ).toBeVisible();
     await expect(list.getByText(NOTE)).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("saved-list-390.png") });
     await expectNoSeriousAxeViolations(page, testInfo, "Phone saved list");
 
     await turnExplanationsOff(page.request);

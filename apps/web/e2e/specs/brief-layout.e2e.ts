@@ -52,8 +52,7 @@ const QUOTE = {
   maxOutputTokens: 500,
 };
 const READY = buildCurrentView(STARTED_AT);
-const { answer, id: resultId, ...details } = READY.result;
-const OLDER = { ...details, current: false };
+const { answer } = READY.result;
 
 const MEDIA_SOURCE = "https://github.com/acme/widgets/raw/main";
 const IMAGE_COUNT = 30;
@@ -96,17 +95,9 @@ async function mockExplanation(page: Page, answers: Answers): Promise<void> {
     ({ pathname }) => pathname.startsWith(EXPLANATION_PATH),
     (route) => {
       const { pathname } = new URL(route.request().url());
-      if (pathname === EXPLANATION_PATH) {
-        return route.fulfill({ json: answers.view });
-      }
-      if (pathname.endsWith("/history")) {
-        const results = [{ ...OLDER, id: resultId }];
-        return route.fulfill({ json: { results } });
-      }
-      if (pathname.endsWith("/evidence")) {
-        return route.fulfill({ json: { ...OLDER, answer, resultId } });
-      }
-      return route.fulfill({ json: answers.attempt });
+      const json =
+        pathname === EXPLANATION_PATH ? answers.view : answers.attempt;
+      return route.fulfill({ json });
     },
   );
 }

@@ -10,7 +10,6 @@ import {
   createTenantRepository,
   GenerationKinds,
   isConnectionId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   MAX_GENERATION_ATTEMPTS,
@@ -1271,9 +1270,6 @@ export function makeTarget(
   pr: PullRequestRow,
   headSha: string,
 ): GenerationTarget {
-  if (!isPullRequestRowId(pr.id)) {
-    throw new Error("bad pr id");
-  }
   return {
     pullRequestId: pr.id,
     kind: GenerationKinds.BRIEF,
