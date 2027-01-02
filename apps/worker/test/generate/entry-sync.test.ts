@@ -149,7 +149,6 @@ async function drainEntrySyncJobs(
     return 0;
   }
   for (const job of jobs) {
-    // oxlint-disable-next-line no-await-in-loop -- one key's syncs run one at a time, as graphile runs them
     await runEntrySyncJob(job, overrides);
   }
   const later = await drainEntrySyncJobs(overrides, roundsLeft - 1);

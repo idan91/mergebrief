@@ -2,7 +2,6 @@ import {
   GeneratorError,
   GeneratorErrorKinds,
   type GenerateRequest,
-  type Generator,
   type Logger,
 } from "generators";
 import type { z } from "zod/v4";
@@ -73,7 +72,6 @@ import {
 } from "./anchor";
 import { buildGroupingRequest } from "./grouping";
 import { resolveHunkMap } from "./hunk-map";
-import { mapStoredGroupIds, renameChunkGroupIds } from "./renumber";
 import { GenerationWarningKinds } from "../warnings/types";
 import { clampToShownLines } from "./shown-lines";
 import type {
@@ -85,7 +83,6 @@ import type {
   MultiCallOptions,
   PartKey,
   ResolvedHunkMap,
-  StoredGroupIds,
 } from "./types";
 
 const DETAIL_BATCH_CHECK = "detail batch";
@@ -301,7 +298,6 @@ interface GroupingStep {
   primaryText: string;
   /** The stored grouping part was reused, so the stored detail parts still name this run's batches. */
   groupingReused: boolean;
-  storedGroupIds: StoredGroupIds;
 }
 
 async function generateGrouping(
@@ -389,7 +385,6 @@ async function runGroupingCall(
     prompt: request.user,
     primaryText: request.primaryText,
     groupingReused: stored !== undefined,
-    storedGroupIds: mapStoredGroupIds(stored ?? grouping, grouping),
   };
 }
 
@@ -444,12 +439,11 @@ interface DetailOutcome {
 
 interface DetailStep {
   options: MultiCallOptions;
-  generator: Generator;
   schema: z.ZodType<DetailGeneration>;
   buildRequest: (batch: DetailBatch) => DetailRequest;
   /** False after a fresh grouping call: a stored detail part was planned by an earlier grouping and names batches this run never made. */
   reusesStoredParts: boolean;
-  storedGroupIds: StoredGroupIds;
+  groups: readonly ChangeGroup[];
 }
 
 /** The one generator failure the engine recovers from: an answer cut at its output cap. */
@@ -481,7 +475,6 @@ async function runSplitDetailCall(
   step.options.warnings.report({
     kind: GenerationWarningKinds.DETAIL_CALL_CUT,
     message: `${key}: the answer reached the output cap; the batch ran as two halves`,
-    partKey: key,
   });
   const [head, tail] = halves;
   const first = await runDetailCall(head, step);
@@ -517,11 +510,7 @@ async function runDetailCall(
     : undefined;
   if (stored !== undefined) {
     log(`${key}: reusing the stored part`);
-    const chunks = renameChunkGroupIds(
-      stored.chunks,
-      step.storedGroupIds.toRun,
-    );
-    return { batch, chunks };
+    return { batch, chunks: stored.chunks };
   }
   const halves = readHalves(batch);
   const resumesSplit =
@@ -564,12 +553,14 @@ async function runFreshDetailCall(
   if (onResponseStart !== undefined) {
     generateRequest.onResponseStart = onResponseStart;
   }
-  const output = await step.generator.generate(generateRequest);
+  const output = await step.options.generator.generate(generateRequest);
   const shown = restoreRawGroupIds(output.chunks, listBatchGroupIds(batch));
-  await hooks?.onPartDone?.(key, {
-    ...output,
-    chunks: renameChunkGroupIds(shown, step.storedGroupIds.toStored),
-  });
+  const restored = restoreRawGroupIds(
+    shown,
+    step.groups.map((group) => group.id),
+  );
+  const { chunks } = dropUnknownGroupChunks(step.groups, restored);
+  await hooks?.onPartDone?.(key, { ...output, chunks });
   return { batch, chunks: output.chunks };
 }
 
@@ -595,7 +586,6 @@ async function runDetailCalls(
   });
   const detail: DetailStep = {
     options,
-    generator: options.generator,
     schema: buildDetailSchema(inputs),
     buildRequest: (batch) =>
       buildDetailRequest({
@@ -607,7 +597,7 @@ async function runDetailCalls(
         attributesBlock: accepted.attributesBlock,
       }),
     reusesStoredParts: step.groupingReused,
-    storedGroupIds: step.storedGroupIds,
+    groups: step.groups,
   };
 
   const [first, ...rest] = step.batches;

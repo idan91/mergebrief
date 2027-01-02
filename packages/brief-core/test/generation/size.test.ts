@@ -65,7 +65,6 @@ describe("decideCallPlan", () => {
       kind: "single",
       estimatedDiffTokens: 1104,
       hunkCount: 120,
-      forced: false,
     });
   });
 
@@ -85,7 +84,6 @@ describe("decideCallPlan", () => {
     const plan = decideCallPlan({ diff: makeDiff(1), forceMultiCall: true });
 
     expect(plan.kind).toBe("multi");
-    expect(plan.forced).toBe(true);
   });
 });
 

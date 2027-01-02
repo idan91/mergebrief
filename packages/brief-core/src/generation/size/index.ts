@@ -34,17 +34,15 @@ export function countHunks(diff: string): number {
 export function decideCallPlan(input: CallPlanInput): CallPlan {
   const estimatedDiffTokens = estimateTokens(input.diff, BYTES_PER_TOKEN.DIFF);
   const hunkCount = countHunks(input.diff);
-  const forced = input.forceMultiCall === true;
 
   const overInput = estimatedDiffTokens > SINGLE_CALL_MAX_DIFF_TOKENS;
   const overHunks = hunkCount > SINGLE_CALL_MAX_HUNKS;
-  const multiCall = forced || overInput || overHunks;
+  const multiCall = input.forceMultiCall === true || overInput || overHunks;
 
   return {
     kind: multiCall ? CallPlanKinds.MULTI : CallPlanKinds.SINGLE,
     estimatedDiffTokens,
     hunkCount,
-    forced,
   };
 }
 

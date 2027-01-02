@@ -22,12 +22,6 @@ export const KNOWN_FENCE_TAGS = [
   "brief_context",
 ] as const;
 
-/** The two tags a PR could forge to impersonate default-branch config. */
-export const REPO_FENCE_TAGS = [
-  "repo_instructions",
-  "repo_custom_attributes",
-] as const;
-
 /** Tags whose text an earlier call of ours wrote, so a URL inside is no proof a person showed it. */
 const MODEL_AUTHORED_FENCE_TAGS = [
   "anchor_brief",
@@ -80,13 +74,6 @@ const KNOWN_PROSE_FENCE_PATTERN = buildFencePattern(
 );
 
 /** Keeps the line count, so it is safe on a diff. */
-export function stripFenceTags(text: string, tags: readonly string[]): string {
-  return text.replace(
-    buildFencePattern(tags, LINE_GAP_CHARS),
-    REMOVED_TAG_MARK,
-  );
-}
-
 export function stripKnownFences(text: string): string {
   return text.replace(KNOWN_FENCE_PATTERN, REMOVED_TAG_MARK);
 }

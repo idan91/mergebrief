@@ -159,34 +159,14 @@ export function findRevisionCallers(input: CallerInputs): RevisionCaller[] {
   }
   const callers: RevisionCaller[] = [];
   const files = splitDiffByFile(input.fullDiff);
-  const directory = changed.source.slice(
-    0,
-    changed.source.lastIndexOf("/") + 1,
-  );
-  const moduleName = changed.source.slice(directory.length);
-  const prefix = "\n+import { " + changed.name + " } from ";
-  const imports = ['"', "'"].map(
-    (quote) => prefix + quote + "./" + moduleName + quote + ";\n",
-  );
   const counts = new Map<string, number>();
   for (const { file } of files) {
     counts.set(file, (counts.get(file) ?? 0) + 1);
   }
-  const candidates = files.filter(({ file, patch }) => {
-    const sameDirectory =
-      file.slice(0, file.lastIndexOf("/") + 1) === directory;
-    const eligible =
-      counts.get(file) === 1 &&
-      file !== changed.source &&
-      sameDirectory &&
-      !EXCLUDED.test(file) &&
-      patch.length <= MAX_PATCH_BYTES &&
-      imports.some((line) => patch.includes(line));
-    return eligible;
-  });
-  for (const file of candidates) {
+  for (const file of files) {
     const caller = readCaller(file, changed);
     if (
+      counts.get(file.file) !== 1 ||
       !caller ||
       [caller.source, caller.name, caller.file, caller.binding].some(
         (text) => redactProseSecrets(text).hits.length > 0,

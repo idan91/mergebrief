@@ -276,11 +276,10 @@ function resolvePath(
   let vendored: boolean | undefined;
   for (const candidate of lastRuleFirst) {
     const { rule } = candidate;
-    const settled = generated !== undefined && vendored !== undefined;
     const setsOpenAttribute =
       (generated === undefined && rule.generated !== undefined) ||
       (vendored === undefined && rule.vendored !== undefined);
-    if (settled || !setsOpenAttribute) {
+    if (!setsOpenAttribute) {
       continue;
     }
     const matched = matchRule(candidate, path, budget);

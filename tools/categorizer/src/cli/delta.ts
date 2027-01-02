@@ -6,7 +6,7 @@ import {
   buildContextQuery,
   categorizeDelta,
   DeltaSkipReasons,
-  exceedsDeltaCallLimits,
+  readDeltaLimit,
   fetchContextSnippets,
   listReadableTrackers,
   parsePrUrl,
@@ -213,7 +213,7 @@ export async function generateAndWriteDelta(
     primaryTicket,
     comments,
   };
-  if (exceedsDeltaCallLimits(deltaInput)) {
+  if (readDeltaLimit(deltaInput)) {
     return writeSkippedDelta(
       outDir,
       spanRef,

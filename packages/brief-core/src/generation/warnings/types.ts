@@ -1,7 +1,6 @@
 import { GeneratorWarningKinds, type GeneratorWarning } from "generators";
 import type { ValueOf } from "types/utils";
 import type { FileId, HunkId } from "../../diff/hunk-index/types";
-import type { PartKey } from "../multi-call/types";
 
 export const GenerationWarningKinds = {
   ...GeneratorWarningKinds,
@@ -69,7 +68,6 @@ export type HunkMapWarning =
 export interface DetailCallCutWarning {
   kind: typeof GenerationWarningKinds.DETAIL_CALL_CUT;
   message: string;
-  partKey: PartKey;
 }
 
 export interface SingleCallCutWarning {

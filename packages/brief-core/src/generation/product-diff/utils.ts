@@ -20,15 +20,13 @@ import type {
   WrittenProductDiff,
 } from "./types";
 
-const UNAVAILABLE_PRODUCT_DIFF: ProductDiff = {
-  availability: ProductDiffAvailabilities.UNAVAILABLE,
-  changes: [],
-  hasMore: false,
-};
-
 /** The section of a brief whose diff no call read whole: it states no before and no after. */
 export function buildUnavailableProductDiff(): ProductDiff {
-  return structuredClone(UNAVAILABLE_PRODUCT_DIFF);
+  return {
+    availability: ProductDiffAvailabilities.UNAVAILABLE,
+    changes: [],
+    hasMore: false,
+  };
 }
 
 function shapeProductChange(

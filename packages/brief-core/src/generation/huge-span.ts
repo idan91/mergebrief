@@ -26,20 +26,13 @@ function exceedsInputLimit(text: string): boolean {
   return tokens > SINGLE_CALL_MAX_DIFF_TOKENS;
 }
 
+export type ComparisonLimit = "hunks" | "diff" | "request";
+
 /**
- * A span whose one call would exceed the single-call hunk or input limit. The
+ * The single-call limit a span's one call would exceed first, if any. The
  * whole request reads at the diff rate; the span diff is checked alone first
  * so an oversized span is never rendered into a prompt.
  */
-export function exceedsCallLimits(
-  spanDiff: string,
-  renderRequest: () => string,
-): boolean {
-  return readCallLimit(spanDiff, renderRequest) !== undefined;
-}
-
-export type ComparisonLimit = "hunks" | "diff" | "request";
-
 export function readCallLimit(
   spanDiff: string,
   renderRequest: () => string,
@@ -62,11 +55,10 @@ export function readRatioProbe(
   diff: string,
   lines: number,
   defaultPolicy: boolean | undefined,
-  fitsRequest: boolean | undefined | (() => boolean | undefined),
+  fitsRequest: () => boolean | undefined,
 ): "input-fits" | "excluded" | "unknown" {
   const excluded =
     defaultPolicy === false ||
-    fitsRequest === false ||
     lines > PROBE_LINES ||
     countHunks(diff) > PROBE_HUNKS ||
     exceedsInputLimit(diff);
@@ -77,8 +69,7 @@ export function readRatioProbe(
     return "unknown";
   }
   try {
-    const fits =
-      typeof fitsRequest === "function" ? fitsRequest() : fitsRequest;
+    const fits = fitsRequest();
     if (fits === undefined) {
       return "unknown";
     }

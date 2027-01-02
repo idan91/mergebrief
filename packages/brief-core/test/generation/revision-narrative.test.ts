@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   categorizeDelta,
   categorizeRevisionNarrative,
-  exceedsDeltaCallLimits,
-  exceedsNarrativeCallLimits,
+  readDeltaLimit,
+  readNarrativeLimit,
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
 } from "../../src/generation/categorize";
@@ -1382,7 +1382,7 @@ new file mode 100644
       revisionContext,
       incrementalDiff: incrementalDiff + " ".repeat(room),
     };
-    expect(exceedsDeltaCallLimits(padded)).toBe(false);
+    expect(readDeltaLimit(padded)).toBeUndefined();
     const generator = makeLabelRoutedGenerator({
       delta: {
         ...deltaGen,
@@ -1572,16 +1572,16 @@ describe("span call limits, delta + narrative", () => {
   const oversizedMeta = { ...makeMeta(HEAD_2), body: OVERSIZED_DESCRIPTION };
 
   it("passes a small span on both calls", () => {
-    expect(exceedsDeltaCallLimits(deltaInput)).toBe(false);
-    expect(exceedsNarrativeCallLimits(narrativeInput)).toBe(false);
+    expect(readDeltaLimit(deltaInput)).toBeUndefined();
+    expect(readNarrativeLimit(narrativeInput)).toBeUndefined();
   });
 
   it("counts the prompt around the diff toward the input limit", () => {
     const delta = { ...deltaInput, meta: oversizedMeta };
     const narrative = { ...narrativeInput, meta: oversizedMeta };
 
-    expect(exceedsDeltaCallLimits(delta)).toBe(true);
-    expect(exceedsNarrativeCallLimits(narrative)).toBe(true);
+    expect(readDeltaLimit(delta)).toBe("request");
+    expect(readNarrativeLimit(narrative)).toBe("request");
   });
 
   /** The fixture brief with `count` copies of its chunk, the nth in `fileOf(n)`. */
@@ -1612,9 +1612,7 @@ describe("span call limits, delta + narrative", () => {
     );
 
     expect(untrimmedPathBytes).toBeGreaterThan(INPUT_LIMIT_BYTES);
-    expect(exceedsNarrativeCallLimits({ ...narrativeInput, brief })).toBe(
-      false,
-    );
+    expect(readNarrativeLimit({ ...narrativeInput, brief })).toBeUndefined();
   });
 
   it("skips a narrative whose span-file chunks exceed the input limit", () => {
@@ -1622,7 +1620,7 @@ describe("span call limits, delta + narrative", () => {
     const longSpanDiff = incrementalDiff.replaceAll("src/a.ts", LONG_SPAN_FILE);
     const input = { ...narrativeInput, brief, incrementalDiff: longSpanDiff };
 
-    expect(exceedsNarrativeCallLimits(input)).toBe(true);
+    expect(readNarrativeLimit(input)).toBe("request");
   });
 
   it("shapes the skip record from the delta's own span", () => {

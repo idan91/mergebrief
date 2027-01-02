@@ -9,19 +9,9 @@ import {
   CUSTOM_ATTRIBUTE_NAME_PATTERN,
   RiskSurfaceAttributes,
 } from "../types";
-import {
-  REPO_FENCE_TAGS,
-  attributeSafe,
-  stripFenceTags,
-  stripKnownFences,
-} from "./fences";
+import { attributeSafe, stripKnownFences } from "./fences";
 import { redactProseSecrets } from "./redaction";
 import { removeHiddenCharacters } from "./untrusted-text";
-
-/** UTF-8 byte length used for every budget decision in this module. */
-function byteLength(text: string): number {
-  return Buffer.byteLength(text, "utf8");
-}
 
 /**
  * The instruction classes, the ONE operative source of truth for what repo
@@ -82,24 +72,11 @@ export interface RepoContext {
   readonly customAttributes: readonly CustomRiskAttributeInput[];
 }
 
-/** Injected repo content is stripped of every known fence tag. */
-function stripFences(text: string): string {
-  return stripKnownFences(text);
-}
-
-/**
- * Neutralize forged repo-config fences in OTHER prompt sections: a PR must not
- * be able to smuggle a `<repo_instructions>` block the model could mistake for
- * default-branch config. Model input only, marks/ranges are computed from the
- * original diff elsewhere.
- */
-export function stripForgedRepoFences(text: string): string {
-  return stripFenceTags(text, REPO_FENCE_TAGS);
-}
-
 /** Default-branch text bound for the prompt: hidden chars out, so none splits a credential, then redaction and the fence strip. */
 function redactRepoText(text: string): string {
-  return stripFences(redactProseSecrets(text, removeHiddenCharacters).text);
+  return stripKnownFences(
+    redactProseSecrets(text, removeHiddenCharacters).text,
+  );
 }
 
 export type RenderedInstructions =
@@ -114,7 +91,7 @@ export type RenderedInstructions =
 export function renderRepoInstructions(
   instructions: RepoInstructionsInput,
 ): RenderedInstructions {
-  const bytes = byteLength(instructions.content);
+  const bytes = Buffer.byteLength(instructions.content, "utf8");
   if (bytes > INSTRUCTIONS_INJECTION_BUDGET_BYTES) {
     return {
       warning: `⚠ repo instructions (${instructions.path} @ ${instructions.blobSha}) over the ${INSTRUCTIONS_INJECTION_BUDGET_BYTES}-byte budget at assembly (${bytes} bytes) — omitted whole`,
@@ -144,7 +121,7 @@ export function renderCustomAttributes(
       const lines = [
         // Names are gated by `sanitizeCustomAttributes` upstream; the strip
         // here is belt-and-braces for any future caller that skips the gate.
-        `- \`${stripFences(attr.name)}\`: ${redactRepoText(attr.criteria)}`,
+        `- \`${stripKnownFences(attr.name)}\`: ${redactRepoText(attr.criteria)}`,
         ...(attr.implication === undefined
           ? []
           : [`  implication: ${redactRepoText(attr.implication)}`]),
