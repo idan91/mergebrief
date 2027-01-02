@@ -12,8 +12,8 @@ import {
   attachmentLimitsFormSchema,
   listAttachmentLimitRows,
 } from "../../instance-settings/attachment-limits";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
-import { NO_STORE } from "./consts";
 import { chooseStaleCheckRevision } from "./logic/save-effect";
 import { readBody } from "./save-value";
 import type { RouteContext } from "./types";

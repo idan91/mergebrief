@@ -8,6 +8,7 @@ import {
   type ApiErrorCode,
 } from "contract";
 import type { Context } from "hono";
+import { NO_STORE } from "./response-headers";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -16,8 +17,6 @@ declare module "hono" {
     apiErrorCode?: string;
   }
 }
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 /** The seam `app.onError` calls; an `ApiError` class already proved the code's status. */
 export function buildErrorResponse(c: Context, code: ApiErrorCode): Response {

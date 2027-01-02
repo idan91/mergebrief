@@ -22,6 +22,7 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE, SERIALIZED_JSON } from "../../../../response-headers";
 import { NotFound } from "../../../../shared-errors/api-error";
 import { AuthChannels, type AuthRouteDeps } from "../../../auth/session/types";
 import type { LiveFactsReader } from "../../../live-read/types";
@@ -78,20 +79,12 @@ import type {
 } from "./types";
 import { parseQuery } from "./utils";
 
-const NO_STORE = { "cache-control": "no-store" } as const;
-
 const PLAIN_TEXT = {
   "content-type": "text/plain; charset=utf-8",
   "cache-control": "no-store",
 } as const;
 
 const FILE_RANGE_KEYS = ["ref", "path", "from", "to"] as const;
-
-/** A stored body is ALREADY JSON: served verbatim, never re-serialized. */
-const STORED_JSON = {
-  "content-type": "application/json; charset=utf-8",
-  "cache-control": "no-store",
-} as const;
 
 type ArtifactOperation<Query> = (
   handle: AppDatabase,
@@ -113,7 +106,7 @@ function createArtifactHandler<Schema extends z.ZodType>(
       throw new NotFound();
     }
 
-    return c.body(read.value, HttpStatuses.OK, STORED_JSON);
+    return c.body(read.value, HttpStatuses.OK, SERIALIZED_JSON);
   };
 }
 
@@ -141,7 +134,7 @@ function createReadBriefHandler(
     if (warmRequested && diffQuery.success) {
       void warmDiff(diffReads, access, diffQuery.data, c.get("logger"));
     }
-    return c.body(read.value, HttpStatuses.OK, STORED_JSON);
+    return c.body(read.value, HttpStatuses.OK, SERIALIZED_JSON);
   };
 }
 

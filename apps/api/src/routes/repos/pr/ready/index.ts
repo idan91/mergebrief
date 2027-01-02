@@ -11,11 +11,10 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../../../product-operations/product-router";
+import { NO_STORE } from "../../../../response-headers";
 import type { AuthRouteDeps } from "../../../auth/session/types";
 import { throwMarkReadyFailure } from "./logic/wire-failures";
 import { markPullRequestReady } from "./mark-ready";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 function createMarkReadyHandler(deps: AuthRouteDeps): Handler<PullRequestEnv> {
   return async (c) => {

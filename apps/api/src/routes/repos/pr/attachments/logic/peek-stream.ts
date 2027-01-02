@@ -4,17 +4,6 @@ export interface StreamHead {
   readonly body: ReadableStream<Uint8Array>;
 }
 
-function joinChunks(chunks: readonly Uint8Array[]): Uint8Array {
-  const length = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
-  const joined = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    joined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return joined;
-}
-
 /** Reads whole chunks until at least `minBytes` arrived or the stream ended; the rest stays unread. */
 export async function readStreamHead(
   source: ReadableStream<Uint8Array>,
@@ -55,5 +44,5 @@ export async function readStreamHead(
       return reader.cancel(reason);
     },
   });
-  return { head: joinChunks(chunks), body };
+  return { head: Buffer.concat(chunks), body };
 }

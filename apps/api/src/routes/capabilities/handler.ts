@@ -2,10 +2,9 @@ import type { ReadCapabilitiesResponse } from "contract";
 import type { Context } from "hono";
 import type { ProductOperationRegistry } from "../../product-operations/registry";
 import type { AuthzEnv } from "../../access/types";
+import { NO_STORE } from "../../response-headers";
 import { capabilitiesController } from "./controller";
 import { HttpStatuses } from "types/http";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 export interface CapabilitiesHandlers {
   readonly readCapabilities: (c: Context<AuthzEnv>) => Response;

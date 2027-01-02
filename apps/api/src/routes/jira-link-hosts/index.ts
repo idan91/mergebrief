@@ -14,11 +14,7 @@ import {
   readStoredJiraLinkHosts,
 } from "generators/tracker-connections";
 import type { Context, Handler } from "hono";
-import {
-  SettingChangeKinds,
-  createInstanceSettingsStore,
-  type InstanceSettingsStore,
-} from "persistence";
+import { SettingChangeKinds } from "persistence";
 import { HttpStatuses } from "types/http";
 import { InstanceConfigKeys } from "types/instance-config";
 import { SaveEffects } from "types/instance-settings";
@@ -26,14 +22,16 @@ import { z } from "zod/v4";
 import { accessStampLayer, sessionLayer } from "../../access/session-layer";
 import type { AuthzEnv } from "../../access/types";
 import { saveSettingForRequest } from "../../instance-settings";
-import type { SaveSettingDeps } from "../../instance-settings/types";
+import { buildSettingSaveContext } from "../../instance-settings/save-context";
+import type { SettingSaveContext } from "../../instance-settings/types";
 import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
 import { wireRevisionSchema } from "../wire-bounds";
-import { NO_STORE, OPERATOR_POLICY } from "../setting-values/consts";
+import { OPERATOR_POLICY } from "../setting-values/consts";
 import { chooseStaleCheckRevision } from "../setting-values/logic/save-effect";
 import type { SettingValuesRouteDeps } from "../setting-values/types";
 
@@ -47,11 +45,6 @@ const saveBodySchema = z.strictObject({
   readRevision: wireRevisionSchema,
 });
 
-interface RouteContext {
-  readonly store: InstanceSettingsStore;
-  readonly saveDeps: SaveSettingDeps;
-}
-
 async function readSaveBody(c: Context<AuthzEnv>) {
   const raw: unknown = await c.req.json().catch(() => undefined);
   const parsed = saveBodySchema.safeParse(raw);
@@ -61,7 +54,7 @@ async function readSaveBody(c: Context<AuthzEnv>) {
   return parsed.data;
 }
 
-function createSaveHandler(route: RouteContext): Handler<AuthzEnv> {
+function createSaveHandler(route: SettingSaveContext): Handler<AuthzEnv> {
   return async (c) => {
     const body = await readSaveBody(c);
     const checked = checkJiraLinkHosts(body.hosts);
@@ -104,15 +97,7 @@ export function jiraLinkHostsRoute(
   deps: SettingValuesRouteDeps,
 ): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const store = createInstanceSettingsStore(deps.handle);
-  const route: RouteContext = {
-    store,
-    saveDeps: {
-      store,
-      now: deps.now ?? (() => new Date()),
-      passphrase: deps.settingsPassphrase,
-    },
-  };
+  const route = buildSettingSaveContext(deps);
 
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.action(

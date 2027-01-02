@@ -144,7 +144,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
       repo: "hello",
       branch: "mergebrief/attachments",
       path: fileName,
-      bytes: PNG_BYTES,
+      bytes: Buffer.from(PNG_BYTES),
     });
     expect(lookups.count()).toBe(0);
     const rows = await harness.raw(

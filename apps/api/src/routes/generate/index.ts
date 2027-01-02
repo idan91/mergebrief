@@ -27,13 +27,12 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import { BadRequest } from "../../shared-errors/api-error";
 import type { AuthRouteDeps } from "../auth/session/types";
 import { generateBrief } from "./generate-brief";
 import { throwGenerateFailure } from "./logic/wire-failures";
 import { bodySchema } from "./schemas";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 function parseLocator(url: string): PrLocator {
   try {

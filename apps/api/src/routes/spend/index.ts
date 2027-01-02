@@ -11,10 +11,9 @@ import {
   productRouter,
   type ProductRouter,
 } from "../../product-operations/product-router";
+import { NO_STORE } from "../../response-headers";
 import type { AuthRouteDeps } from "../auth/session/types";
 import { readSpend, type ReadSpendDeps } from "./read-spend";
-
-const NO_STORE = { "cache-control": "no-store" } as const;
 
 export interface SpendRouteDeps extends AuthRouteDeps {
   /** The daily cap the read reports, read before each request. */

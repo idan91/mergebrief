@@ -39,10 +39,3 @@ const LONGEST_ID_SUFFIX_LENGTH = Math.max(
 /** Past this, the longest suffixed filename overflows and the read throws. */
 export const MAX_BRIEF_ID_LENGTH =
   FILENAME_MAX_BYTES - LONGEST_ID_SUFFIX_LENGTH;
-
-export const NO_STORE = { "cache-control": "no-store" } as const;
-
-export const ARTIFACT_HEADERS = {
-  "content-type": "application/json; charset=utf-8",
-  ...NO_STORE,
-} as const;
