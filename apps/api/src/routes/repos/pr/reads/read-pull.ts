@@ -20,9 +20,7 @@ import { buildPrView } from "../../../pr-view";
 import {
   comparisonSpanSet,
   spanKey,
-  buildDeltaSpanSets,
   isBriefGenerationPending,
-  buildNarrativeSpanSets,
 } from "./logic/revision-comparisons";
 import { buildRevisionViews } from "./logic/revision-views";
 import { readRunProgress } from "./logic/run-progress";
@@ -104,17 +102,19 @@ async function readRevisions(
     generated.map((row) => [row.headSha, row.createdAt]),
   );
   const certified = comparisonSpanSet(markRows);
-  const unmarkedDeltas = deltaRows.filter(
-    (row) => !certified.has(spanKey(row.baselineSha, row.headSha)),
-  );
-  const unmarkedNarratives = narrativeRows.filter(
-    (row) => !certified.has(spanKey(row.prevHeadSha, row.headSha)),
-  );
+  const skippedDeltas = deltaRows
+    .filter((row) => row.skipped)
+    .map((row) => spanKey(row.baselineSha, row.headSha))
+    .filter((span) => !certified.has(span));
+  const skippedNarratives = narrativeRows
+    .filter((row) => row.skipped)
+    .map((row) => spanKey(row.prevHeadSha, row.headSha))
+    .filter((span) => !certified.has(span));
   const context = {
     briefs,
     certificates: Map.groupBy(markRows, (row) => row.headSha),
-    deltaSpans: buildDeltaSpanSets(unmarkedDeltas),
-    narrativeSpans: buildNarrativeSpanSets(unmarkedNarratives),
+    skippedDeltas: new Set(skippedDeltas),
+    skippedNarratives: new Set(skippedNarratives),
     checkpoint,
     generatedAtByHead,
     currentHeadSha: headSha,

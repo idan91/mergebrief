@@ -227,13 +227,11 @@ describe("batched span listings and per-revision joins", () => {
           baselineSha: "cp-1",
           headSha: "head-2",
           skipped: false,
-          unchanged: false,
         },
         {
           baselineSha: "cp-0",
           headSha: "head-2",
           skipped: true,
-          unchanged: false,
         },
       ]),
     );
@@ -241,7 +239,6 @@ describe("batched span listings and per-revision joins", () => {
       {
         prevHeadSha: "head-1",
         headSha: "head-2",
-        unchanged: false,
         skipped: false,
       },
     ]);
@@ -279,7 +276,6 @@ describe("deltas skip record", () => {
         baselineSha: "cp-1",
         headSha: "head-2",
         skipped: false,
-        unchanged: false,
       },
     ]);
   });
@@ -316,19 +312,17 @@ describe("the no-change stamp", () => {
           baselineSha: "cp-1",
           headSha: "head-2",
           skipped: false,
-          unchanged: true,
         },
         {
           baselineSha: "cp-1",
           headSha: "head-3",
           skipped: false,
-          unchanged: false,
         },
       ]),
     );
   });
 
-  it("stamps narrative no-change and skip records and lists the flags", async () => {
+  it("stamps narrative no-change and skip records and lists the skips", async () => {
     const handle = shared.handle;
     const store = createArtifactStore(handle, CTX_A);
     const pr = await seedOpenPullRequest(handle, CTX_A, REPO_1, 1);
@@ -377,19 +371,16 @@ describe("the no-change stamp", () => {
         {
           prevHeadSha: "head-1",
           headSha: "head-2",
-          unchanged: true,
           skipped: false,
         },
         {
           prevHeadSha: "head-0",
           headSha: "head-2",
-          unchanged: false,
           skipped: false,
         },
         {
           prevHeadSha: "head-x",
           headSha: "head-2",
-          unchanged: false,
           skipped: true,
         },
       ]),

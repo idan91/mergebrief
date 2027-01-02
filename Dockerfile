@@ -86,7 +86,7 @@ RUN ! find apps/*/dist/node_modules -type l ! -exec test -e {} \; -print | grep 
 FROM ${NODE_IMAGE}
 
 WORKDIR /app
-COPY --from=runtime-deps --chown=node:node /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=runtime-deps --chown=node:node /app/package.json /app/pnpm-workspace.yaml /app/tsconfig.base.json ./
 COPY --from=runtime-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=runtime-deps --chown=node:node /app/packages ./packages
 COPY --from=runtime-deps --chown=node:node /app/apps/api ./apps/api

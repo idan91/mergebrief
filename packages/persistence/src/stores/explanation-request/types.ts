@@ -8,7 +8,6 @@ import type {
   ReviewerId,
 } from "../../types";
 import type {
-  CheckSource,
   HistoryTarget,
   ObservationIdentity,
 } from "../explanation-history/types";
@@ -106,7 +105,6 @@ export interface ExplanationRequests {
   status(
     target: HistoryTarget,
     id: bigint | { briefDigest: string; merged?: boolean },
-    check: CheckSource,
   ): Promise<ExplanationStatus | undefined>;
   request(input: ExplanationRequestInput): Promise<ExplanationRequestResult>;
 }

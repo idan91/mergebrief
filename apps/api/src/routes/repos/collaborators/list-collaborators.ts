@@ -5,11 +5,9 @@ import { bindRepoInstallationGitHub } from "../../../access/installation-binding
 import { readInstallationId } from "../../../access/installation-scope";
 import type { RepoAccess } from "../../../access/types";
 import { FailureKinds } from "../../../shared-errors/failures";
-import { parseOwnerAndName } from "../utils";
+import { requireOwnerAndName } from "../utils";
 import { COLLABORATORS_CACHE_TTL_MS } from "./consts";
 import type { CollaboratorsDeps, ListCollaboratorsFailure } from "./types";
-
-const NOT_FOUND = { ok: false, error: { kind: "not-found" } } as const;
 
 function buildCollaboratorsCacheKey(
   installationId: InstallationId,
@@ -35,10 +33,7 @@ export async function listCollaborators(
     return { ok: true, value: cached };
   }
 
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return NOT_FOUND;
-  }
+  const repo = requireOwnerAndName(access.repoFullName);
   const github = bindRepoInstallationGitHub(deps, access);
   const listed = await github.forRepo(repo).listRepoCollaborators();
   if (!listed.ok) {

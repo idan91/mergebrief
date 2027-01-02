@@ -372,13 +372,12 @@ describe("owner-scoped span artifacts", () => {
     }
 
     expect(await storeA.deltas.listForPullRequest(pr.id)).toEqual([
-      { baselineSha: "chk", headSha: "head", skipped: false, unchanged: false },
+      { baselineSha: "chk", headSha: "head", skipped: false },
     ]);
     expect(await storeA.revisionNarratives.listForPullRequest(pr.id)).toEqual([
       {
         prevHeadSha: "prev",
         headSha: "head",
-        unchanged: false,
         skipped: false,
       },
     ]);

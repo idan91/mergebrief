@@ -1,3 +1,5 @@
+import { NotFound } from "../../shared-errors/api-error";
+
 export interface RepoOwnerAndName {
   readonly owner: string;
   readonly repo: string;
@@ -5,8 +7,7 @@ export interface RepoOwnerAndName {
 
 /**
  * Split a GitHub-verified `owner/repo` full name. Defensive only: a
- * malformed shape must never reach a GitHub call. Shared by every consumer
- * of the gate's verified slug and the mutating routes' fresh re-resolve.
+ * malformed shape must never reach a GitHub call.
  */
 export function parseOwnerAndName(slug: string): RepoOwnerAndName | undefined {
   const parts = slug.split("/");
@@ -21,4 +22,13 @@ export function parseOwnerAndName(slug: string): RepoOwnerAndName | undefined {
     return undefined;
   }
   return { owner, repo };
+}
+
+/** The pair a request cannot go on without: a name that will not split answers 404. */
+export function requireOwnerAndName(slug: string): RepoOwnerAndName {
+  const ownerAndName = parseOwnerAndName(slug);
+  if (ownerAndName === undefined) {
+    throw new NotFound();
+  }
+  return ownerAndName;
 }

@@ -18,7 +18,7 @@ export function createExplanationHistory(
   const db = internal(handle);
   const scope = resolveScope(ctx);
   const history: ExplanationHistory = {
-    async results(target, check) {
+    async results(target) {
       const scoped = scope.matchesChild(
         explanationResult.installationId,
         explanationResult.pullRequestId,
@@ -42,30 +42,19 @@ export function createExplanationHistory(
         )
         .orderBy(desc(explanationResult.id))
         .limit(RESULT_LIMIT);
-      const answers = await Promise.all(
-        rows.map(
-          async ({
-            row,
-            ...revision
-          }): Promise<StoredExplanationResult | undefined> => {
-            const parsed = StoredResultSchema.safeParse(JSON.parse(row.body));
-            if (!parsed.success) {
-              return undefined;
-            }
-            const decisions = await Promise.all(parsed.data.sources.map(check));
-            if (!decisions.every(Boolean)) {
-              return undefined;
-            }
-            return {
-              id: String(row.id),
-              generatedAt: row.createdAt.toISOString(),
-              ...revision,
-              ...parsed.data,
-            };
-          },
-        ),
-      );
-      return answers.filter((answer) => answer !== undefined);
+      return rows.flatMap(({ row, ...revision }) => {
+        const parsed = StoredResultSchema.safeParse(JSON.parse(row.body));
+        if (!parsed.success) {
+          return [];
+        }
+        const answer: StoredExplanationResult = {
+          id: String(row.id),
+          generatedAt: row.createdAt.toISOString(),
+          ...revision,
+          ...parsed.data,
+        };
+        return [answer];
+      });
     },
   };
   return traceStore("explanationHistory", history);

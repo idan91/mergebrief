@@ -323,7 +323,6 @@ export function createArtifactStore(
             baselineSha: delta.baselineSha,
             headSha: delta.headSha,
             skipped: delta.skipped,
-            unchanged: delta.unchanged,
           })
           .from(delta)
           .$dynamic(),
@@ -368,7 +367,6 @@ export function createArtifactStore(
           .select({
             prevHeadSha: revisionNarrative.prevHeadSha,
             headSha: revisionNarrative.headSha,
-            unchanged: revisionNarrative.unchanged,
             skipped: revisionNarrative.skipped,
           })
           .from(revisionNarrative)

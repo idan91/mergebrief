@@ -67,19 +67,6 @@ it("queues one versioned id for a request", async () => {
   ]);
 });
 
-it.each([
-  [272_000, "explanation"],
-  [272_001, "explanation-large"],
-])(
-  "queues a request stored at %i for a worker that can send it",
-  async (inputTokens, task) => {
-    const { request, requests } = await seedExplanationRequest(shared.handle);
-    const inputs = { ...request.inputs, inputTokens };
-    requireReceipt(await requests.request({ ...request, inputs }));
-    expect(await readJobs()).toMatchObject([{ task_identifier: task }]);
-  },
-);
-
 it("joins reviewers while the attempt waits or runs", async () => {
   const { request, requests } = await seedExplanationRequest(shared.handle);
   const reviewerId = makeFixtureReviewer();
@@ -217,7 +204,7 @@ it("refuses erased sources and raw packet material", async () => {
   expect(await readJobs()).toEqual([]);
 });
 
-it("resolves a job by id and limits status to permitted readers", async () => {
+it("resolves a job by id and limits status to its own scope", async () => {
   const ctx = { ownerUserId: GATE_REVIEWER };
   const { request, requests, target } = await seedExplanationRequest(
     shared.handle,
@@ -245,17 +232,15 @@ it("resolves a job by id and limits status to permitted readers", async () => {
   const other = createExplanationRequests(shared.handle, {
     ownerUserId: makeFixtureReviewer(),
   });
-  const allow = async () => true;
   expect(await other.read(id)).toBeUndefined();
-  expect(await other.status(target, id, allow)).toBeUndefined();
-  expect(await requests.status(target, id, async () => false)).toBeUndefined();
-  expect(await requests.status(target, id, allow)).toEqual({
+  expect(await other.status(target, id)).toBeUndefined();
+  expect(await requests.status(target, id)).toEqual({
     id,
     startedAt,
     state: "waiting",
   });
   await shared.harness.raw("delete from explanation_observation");
-  expect(await requests.status(target, id, allow)).toBeUndefined();
+  expect(await requests.status(target, id)).toBeUndefined();
 });
 
 it("locks the sources for a new request but not for a status read", async () => {
@@ -267,9 +252,7 @@ it("locks the sources for a new request but not for a status read", async () => 
     "select id from explanation_attempt",
   );
   const id = BigInt(String(attempt?.["id"]));
-  const polled = await recordStatements(log, () =>
-    requests.status(target, id, async () => true),
-  );
+  const polled = await recordStatements(log, () => requests.status(target, id));
   expect(polled.outcome).toMatchObject({ value: { state: "waiting" } });
 
   const isSourceRead = (sql: string) =>
@@ -290,8 +273,7 @@ it("reports a request that expired in the queue as failed", async () => {
     `update explanation_attempt set
       inputs=jsonb_set(inputs::jsonb,'{expiresAt}','"2001-01-01T00:00:00.000Z"')::text`,
   );
-  const allow = async () => true;
-  expect(await requests.status(target, id, allow)).toMatchObject({
+  expect(await requests.status(target, id)).toMatchObject({
     state: "failed",
     reason: "timeout",
   });
@@ -315,54 +297,25 @@ it("skips unknown stored versions and dispatched jobs", async () => {
   expect(await requests.read(id)).toBeUndefined();
 });
 
-it("keeps a claimed merged job on the same attempt", async () => {
-  const { request, requests } = await seedExplanationRequest(shared.handle);
-  const merged = { ...request, confirmedMerge: buildConfirmedMerge() };
-  const first = requireReceipt(await requests.request(merged));
-  await shared.harness.raw(
-    "update graphile_worker.jobs set locked_at=now(), attempts=1",
-  );
-  expect(requireReceipt(await requests.request(request))).toMatchObject({
-    id: first.id,
-    disposition: "joined",
-  });
-  expect(await readJobs()).toMatchObject([
-    { task_identifier: "explanation-large" },
-  ]);
-});
-
-it("transfers an unclaimed job under the same attempt after merge", async () => {
-  const { request, requests } = await seedExplanationRequest(shared.handle);
-  const first = requireReceipt(await requests.request(request));
-  const merged = { ...request, confirmedMerge: buildConfirmedMerge() };
-  expect(requireReceipt(await requests.request(merged))).toMatchObject({
-    id: first.id,
-    disposition: "joined",
-  });
-  expect(await readJobs()).toMatchObject([
-    { task_identifier: "explanation-large" },
-  ]);
-});
-
-it("fences a worker that claims the job during the transfer", async () => {
-  const own = await createPgliteHarness();
-  onTestFinished(() => own.close());
-  const { request, requests } = await seedExplanationRequest(own.handle);
-  const first = requireReceipt(await requests.request(request));
-  await own.raw(`
-    create or replace function graphile_worker.remove_job(job_key text)
-    returns graphile_worker.jobs language sql as $$
-      update graphile_worker.jobs set locked_at=now(), key=null, attempts=max_attempts
-      where key=job_key returning *;
-    $$`);
-  const merged = { ...request, confirmedMerge: buildConfirmedMerge() };
-  const next = requireReceipt(await requests.request(merged));
-  expect(next.id).not.toBe(first.id);
-  expect(await readExplanationJob(own.handle, first.id)).toBeUndefined();
-  expect(await readExplanationJob(own.handle, next.id)).toMatchObject({
-    state: "waiting",
-  });
-});
+it.each([
+  ["waits", "set locked_at=null"],
+  ["is claimed", "set locked_at=now(), attempts=1"],
+])(
+  "keeps the attempt when the merge is confirmed while it %s",
+  async (_name, change) => {
+    const { request, requests } = await seedExplanationRequest(shared.handle);
+    const first = requireReceipt(await requests.request(request));
+    await shared.harness.raw(`update graphile_worker.jobs ${change}`);
+    const merged = { ...request, confirmedMerge: buildConfirmedMerge() };
+    expect(requireReceipt(await requests.request(merged))).toMatchObject({
+      id: first.id,
+      disposition: "joined",
+    });
+    expect(await readJobs()).toMatchObject([
+      { task_identifier: "explanation" },
+    ]);
+  },
+);
 
 it("rolls back the attempt when the queue is unavailable", async () => {
   const own = await createPgliteHarness({ graphileStub: false });
@@ -410,10 +363,6 @@ it("replaces a stranded count only on fresh confirmation after expiry", async ()
 const AGED =
   "update explanation_attempt set created_at=now()-interval '11 minutes'";
 
-function allowReader() {
-  return Promise.resolve(true);
-}
-
 it.each([
   ["held by a dead worker", "set locked_at=now()-interval '11 minutes'"],
   ["spent", "set attempts=max_attempts"],
@@ -425,7 +374,7 @@ it.each([
   await shared.harness.raw(AGED);
   await shared.harness.raw(`update graphile_worker.jobs ${change}`);
 
-  expect(await requests.status(target, first.id, allowReader)).toMatchObject({
+  expect(await requests.status(target, first.id)).toMatchObject({
     state: "failed",
     reason: "timeout",
   });
@@ -446,7 +395,7 @@ it.each([
   await shared.harness.raw(age);
   await shared.harness.raw(`update graphile_worker.jobs ${change}`);
 
-  expect(await requests.status(target, first.id, allowReader)).toMatchObject({
+  expect(await requests.status(target, first.id)).toMatchObject({
     state: "waiting",
   });
   expect(requireReceipt(await requests.request(request))).toMatchObject({

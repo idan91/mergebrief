@@ -1,13 +1,12 @@
 import type { AttachmentAssetId } from "contract";
 import type { Result } from "types/utils";
 import type { RepoAccess } from "../../../../access/types";
-import { parseOwnerAndName } from "../../utils";
+import { requireOwnerAndName } from "../../utils";
 import {
   buildRenderedSourcesRequest,
   listRenderedVideoAssetIds,
 } from "./logic/rendered-sources";
 import {
-  ReadAttachmentFailureKinds,
   type ListVideoAssetsDeps,
   type ListVideoAssetsInput,
   type ReadAttachmentWireFailure,
@@ -23,13 +22,7 @@ export async function listVideoAssets(
   access: RepoAccess,
   input: ListVideoAssetsInput,
 ): Promise<Result<readonly AttachmentAssetId[], ReadAttachmentWireFailure>> {
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return {
-      ok: false,
-      error: { kind: ReadAttachmentFailureKinds.ASSET_ABSENT },
-    };
-  }
+  const repo = requireOwnerAndName(access.repoFullName);
   const request = buildRenderedSourcesRequest(access, repo, input.prNumber);
   return listRenderedVideoAssetIds(deps.sources, request, input.missingAssetId);
 }

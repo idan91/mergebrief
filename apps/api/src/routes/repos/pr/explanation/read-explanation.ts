@@ -11,8 +11,6 @@ import {
   createExplanationHistory,
   GenerationKinds,
   type HistoryTarget,
-  ObservationKinds,
-  type ObservationIdentity,
 } from "persistence";
 import { PrStates } from "types/pull-requests";
 import { GenerationStatuses } from "types/generations";
@@ -27,11 +25,6 @@ import type {
 /** The worker has its initial explanation budget to read GitHub and prepare the parts before queueing. */
 const QUEUE_GRACE_MS = EXPLANATION_TIMEOUT_MS;
 
-/** An explanation rests on the stored request alone; any other source withholds it. */
-async function checkSource({ kind }: ObservationIdentity): Promise<boolean> {
-  return kind === ObservationKinds.REQUEST;
-}
-
 export async function readResults(
   ctx: ExplanationContext,
   access: PullRequestAccess,
@@ -41,7 +34,7 @@ export async function readResults(
     return [];
   }
   const history = createExplanationHistory(ctx.handle, access.rowScope);
-  const results = await history.results(reading.target, checkSource);
+  const results = await history.results(reading.target);
   const digest = sha256Hex(reading.brief.body);
   return results.map((item, index) => {
     const current =
@@ -87,7 +80,7 @@ export async function readAttempt(
     briefDigest: sha256Hex(reading.brief.body),
     merged: access.row.state === PrStates.MERGED,
   };
-  return requests.status(reading.target, selection, checkSource);
+  return requests.status(reading.target, selection);
 }
 
 export function readRequestStatus(
@@ -97,7 +90,7 @@ export function readRequestStatus(
   id: bigint,
 ): Promise<ExplanationStatus | undefined> {
   const requests = createExplanationRequests(ctx.handle, access.rowScope);
-  return requests.status(target, id, checkSource);
+  return requests.status(target, id);
 }
 
 /** Whether the worker may still queue the automatic explanation of this Brief. */

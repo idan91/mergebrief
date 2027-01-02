@@ -15,16 +15,10 @@ import type {
   DiffFailure,
   FileRangeFailure,
   GitHubReadFailure,
-  RepoNameFailure,
 } from "../types";
 
 /** Every live read runs on the viewer's credential: a refusal reads as absence. */
-export function resolveLiveReadError(
-  failure: RepoNameFailure | GitHubReadFailure,
-): ApiError {
-  if (failure.kind === "not-found") {
-    return new NotFound();
-  }
+export function resolveLiveReadError(failure: GitHubReadFailure): ApiError {
   return resolveGitHubDenialError(failure.error, DenialPostures.COLLAPSE);
 }
 

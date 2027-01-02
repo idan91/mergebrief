@@ -2,13 +2,12 @@ import type { MentionTargetsResponse } from "contract";
 import { MentionTargetKinds, type MentionTarget } from "github";
 import type { Result } from "types/utils";
 import type { RepoAccess } from "../../../access/types";
-import { parseOwnerAndName } from "../utils";
+import { requireOwnerAndName } from "../utils";
 import { MENTIONS_CACHE_TTL_MS } from "./consts";
 import { FailureKinds } from "../../../shared-errors/failures";
 import { isDeadCredential } from "../logic/dead-credential";
 import type { MentionsDeps, MentionsFailure } from "./types";
 
-const NOT_FOUND = { ok: false, error: { kind: "not-found" } } as const;
 const NOTHING_RESOLVED: MentionTargetsResponse = { users: [], teams: [] };
 const NOTHING_RESOLVED_BODY = JSON.stringify(NOTHING_RESOLVED);
 
@@ -55,10 +54,7 @@ export async function resolveMentionTargets(
     return { ok: true, value: cached };
   }
 
-  const repo = parseOwnerAndName(access.repoFullName);
-  if (repo === undefined) {
-    return NOT_FOUND;
-  }
+  const repo = requireOwnerAndName(access.repoFullName);
   const resolved = await access.github
     .forRepo(repo)
     .resolveMentionTargets(targets);
