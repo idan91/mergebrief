@@ -251,6 +251,23 @@ describe("runHarnessProcess", () => {
     expect(result.exitSignal).toBe("SIGKILL");
   });
 
+  it.each([
+    { first: "inactivity" as const, hardMs: 2000, inactivityMs: 1500 },
+    { first: "hard" as const, hardMs: 1500, inactivityMs: 2000 },
+  ])(
+    "runs one kill ladder when $first wins and the other timer follows",
+    async ({ first, hardMs, inactivityMs }) => {
+      const markerFile = join(dir, "one-ladder-marker");
+      const result = await run("ignores-sigint", {
+        env: { SHIM_MARKER_FILE: markerFile },
+        timeouts: { hardMs, inactivityMs, killGraceMs: 1000 },
+      });
+      expect(result.timedOut).toBe(first);
+      expect(result.exitSignal).toBe("SIGKILL");
+      expect(readFileSync(markerFile, "utf8")).toBe("SIGINT\n");
+    },
+  );
+
   it("lets an abort during the spawn gap beat an ENOENT rejection", async () => {
     const controller = new AbortController();
     const reason = new Error("aborted before spawn settled");

@@ -145,12 +145,13 @@ export async function runHarnessProcess(
     let stderrTail = "";
     let timedOut: HarnessRunResult["timedOut"] = null;
     let aborted = false;
-    let spawnFailure: GeneratorError | null = null;
     let overflowed = false;
     let stdoutCapped = false;
     const maxStdoutUnits = args.maxStdoutUnits ?? DEFAULT_MAX_STDOUT_UNITS;
     // ONE first-terminal-cause-wins guard for every trigger site: whichever
-    // of timer/abort/overflow lands first owns the outcome.
+    // of timer/abort/overflow lands first owns the outcome and the one kill
+    // ladder. A second ladder would orphan the pending SIGKILL timer, which
+    // could then signal a reused process group.
     const terminalCause = (): boolean =>
       timedOut !== null || aborted || overflowed;
 
@@ -170,16 +171,8 @@ export async function runHarnessProcess(
         child.kill(sig);
       }
     };
-    // Idempotent: the FIRST terminal trigger (timer or abort) owns the one
-    // escalation timer; later triggers must not start a second ladder or
-    // orphan a pending SIGKILL (a stale timer could signal a reused pgid).
     let killTimer: NodeJS.Timeout | null = null;
-    let ladderStarted = false;
     const killLadder = (): void => {
-      if (ladderStarted) {
-        return;
-      }
-      ladderStarted = true;
       signalTree("SIGINT");
       killTimer = setTimeout(() => {
         // Mark the escalation as done BEFORE signalling: cleanup() treats a
@@ -296,15 +289,11 @@ export async function runHarnessProcess(
         reject(args.signal?.reason);
         return;
       }
-      spawnFailure = spawnFailureError(args.command, error);
-      reject(spawnFailure);
+      reject(spawnFailureError(args.command, error));
     });
 
     child.on("close", (exitCode, exitSignal) => {
       cleanup();
-      if (spawnFailure) {
-        return;
-      } // already rejected
       if (aborted) {
         reject(args.signal?.reason);
         return;
