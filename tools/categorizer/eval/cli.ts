@@ -24,10 +24,9 @@ import {
 } from "types/generator-config";
 import { extractConfigFlag } from "../src/cli/config";
 import {
+  applyBaseline,
   BaselineModes,
-  loadBaseline,
   preflightBaselineKeys,
-  saveBaseline,
   type BaselineMode,
 } from "./baseline";
 import { checkBaseBriefsRecorded, recordBaseBrief } from "./base-brief";
@@ -522,36 +521,22 @@ async function evaluateCase(
     result.runNumbers,
     parseChangedRanges(fixture.pr.diff),
   );
-  const baselinePath = join(evalCase.dir, "baseline.json");
-  let baseline: CaseOutcome["baseline"] = null;
-  let rebaselined = false;
-  if (baselineMode === BaselineModes.COMPARE) {
-    const loaded = loadBaseline(baselinePath, key);
-    if (!loaded.ok) {
-      return loaded;
-    }
-    baseline = loaded.value;
-  } else if (baselineMode === BaselineModes.REBASELINE) {
-    if (result.generationFailures > 0) {
-      progress(
-        `  ${evalCase.id}: NOT rebaselining — ${result.generationFailures} generation failures`,
-      );
-      for (const message of result.failureMessages) {
-        progress(`    ${message}`);
-      }
-    } else {
-      saveBaseline(baselinePath, {
-        key,
-        runs: result.briefs.length,
-        properties: Object.fromEntries(
-          [...scored.scores.entries()].map(([id, score]) => [id, score.passes]),
-        ),
-      });
-      rebaselined = true;
-      progress(`  ${evalCase.id}: baseline written (${key})`);
-    }
+  const applied = applyBaseline(
+    baselineMode,
+    evalCase,
+    {
+      key,
+      runs: result.briefs.length,
+      failureMessages: result.failureMessages,
+      scores: scored.scores,
+    },
+    progress,
+  );
+  if (!applied.ok) {
+    return applied;
   }
-  // NONE: characterization, scores report with no comparison.
+
+  const { baseline, rebaselined } = applied.value;
   return {
     ok: true,
     value: {

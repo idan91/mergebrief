@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod/v4";
@@ -28,20 +28,25 @@ import {
 import type { Generator } from "generators";
 import { textLengthNotes } from "./length";
 import {
-  BaselineModes,
-  loadBaseline,
-  saveBaseline,
+  applyBaseline,
   type BaselineMode,
   type CaseBaseline,
 } from "./baseline";
 import {
   FixtureSchema,
+  loadCaseDirs,
   readCaseJson,
-  toRepoContext,
-  toFetchedPr,
+  readExport,
+  toEvalFixture,
   type EvalFixture,
 } from "./loadCase";
-import { findDuplicateId } from "./properties";
+import {
+  findDuplicateId,
+  isScoredProperty,
+  scoreRuns,
+  type ScoredProperty,
+  type ScoredRuns,
+} from "./properties";
 import type { CaseOutcome } from "./report";
 import {
   BASE_BRIEF_INDEX,
@@ -204,24 +209,6 @@ export interface PairCase {
   requiresBaseBrief: boolean;
 }
 
-/** The shape every property list shares; the check's argument differs per list. */
-interface ScoredProperty<Run> {
-  id: string;
-  description: string;
-  check(run: Run): boolean;
-}
-
-/** The run argument cannot be checked at runtime; a case's expected.ts owns that. */
-function isProperty<Run>(value: unknown): value is ScoredProperty<Run> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "id") === "string" &&
-    typeof Reflect.get(value, "description") === "string" &&
-    typeof Reflect.get(value, "check") === "function"
-  );
-}
-
 /**
  * Load every `pair-cases/<id>/` (pair.json + expected.ts exporting
  * `pairProperties`). A missing directory is an empty source, not an error,
@@ -234,28 +221,7 @@ export async function loadPairCases(
   if (!existsSync(pairsDir)) {
     return { ok: true, value: [] };
   }
-  const ids = readdirSync(pairsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .toSorted((a, b) => a.localeCompare(b));
-  const selected =
-    onlyCase === undefined ? ids : ids.filter((id) => id === onlyCase);
-  if (onlyCase !== undefined && selected.length === 0) {
-    return {
-      ok: false,
-      error: `unknown pair case "${onlyCase}" — available: ${ids.join(", ") || "(none)"}`,
-    };
-  }
-  const cases: PairCase[] = [];
-  for (const id of selected) {
-    // oxlint-disable-next-line no-await-in-loop -- sequential: first bad case aborts the load
-    const loaded = await loadOnePair(id, join(pairsDir, id));
-    if (!loaded.ok) {
-      return loaded;
-    }
-    cases.push(loaded.value);
-  }
-  return { ok: true, value: cases };
+  return loadCaseDirs(pairsDir, onlyCase, "pair case", loadOnePair);
 }
 
 async function loadOnePair(
@@ -337,12 +303,6 @@ interface TwinOptions {
   /** Where the case's pair.json lives: its own dir, or its base case's. */
   readonly fixtureDir: string;
   readonly forceMultiCall: boolean;
-}
-
-function readExport(module: unknown, name: string): unknown {
-  return typeof module === "object" && module !== null
-    ? Reflect.get(module, name)
-    : undefined;
 }
 
 /**
@@ -450,14 +410,11 @@ function readPropertyExport<Run>(
   module: unknown,
   name: string,
 ): ScoredProperty<Run>[] | "invalid" | undefined {
-  const exported =
-    typeof module === "object" && module !== null
-      ? Reflect.get(module, name)
-      : undefined;
+  const exported = readExport(module, name);
   if (exported === undefined) {
     return undefined;
   }
-  if (!Array.isArray(exported) || !exported.every(isProperty<Run>)) {
+  if (!Array.isArray(exported) || !exported.every(isScoredProperty<Run>)) {
     return "invalid";
   }
   return exported;
@@ -485,10 +442,7 @@ function readCommentOptIn(
   fixture: PairFixture,
   properties: CaseProperties,
 ): Result<boolean, string> {
-  const exported =
-    typeof module === "object" && module !== null
-      ? Reflect.get(module, "deltaReadsReviewComments")
-      : undefined;
+  const exported = readExport(module, "deltaReadsReviewComments");
   if (exported === undefined || exported === false) {
     return { ok: true, value: false };
   }
@@ -592,24 +546,6 @@ function shapePairFixture(
   if (data.reviewComments !== undefined) {
     fixture.reviewComments = data.reviewComments;
   }
-  return fixture;
-}
-
-/** Zod optionals infer `| undefined`; EvalFixture is exact-optional. */
-function toEvalFixture(value: z.infer<typeof FixtureSchema>): EvalFixture {
-  const repoContext = toRepoContext(value.repoContext);
-  const fixture: EvalFixture = {
-    pr: toFetchedPr(value.pr),
-    commitRange: value.commitRange,
-  };
-
-  if (repoContext !== undefined) {
-    fixture.repoContext = repoContext;
-  }
-  if (value.gitAttributes !== undefined) {
-    fixture.gitAttributes = value.gitAttributes;
-  }
-
   return fixture;
 }
 
@@ -991,65 +927,13 @@ function collectPairRun(
   }
 }
 
-export interface PairScoredRuns {
-  scores: Map<string, { passes: number; runs: number }>;
-  notes: string[];
-}
-
-/** Score one property list against every run, mirror of `scoreRuns`. */
-export function scorePairRuns<Run>(
-  properties: readonly ScoredProperty<Run>[],
-  runs: readonly Run[],
-  runNumbers: readonly number[],
-): PairScoredRuns {
-  const duplicate = findDuplicateId(properties);
-  if (duplicate !== undefined) {
-    throw new Error(`duplicate property id "${duplicate}"`);
-  }
-  const scores = new Map<string, { passes: number; runs: number }>();
-  const notes: string[] = [];
-  for (const property of properties) {
-    const scored = scorePairProperty(property, runs, runNumbers);
-    notes.push(...scored.notes);
-    scores.set(property.id, { passes: scored.passes, runs: runs.length });
-  }
-  return { scores, notes };
-}
-
-/** One property over every run: a throwing check is a fail plus a note. */
-function scorePairProperty<Run>(
-  property: ScoredProperty<Run>,
-  runs: readonly Run[],
-  runNumbers: readonly number[],
-): { passes: number; notes: string[] } {
-  let passes = 0;
-  const notes: string[] = [];
-  for (const [index, run] of runs.entries()) {
-    try {
-      if (property.check(run)) {
-        passes += 1;
-      }
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      notes.push(
-        `property "${property.id}" threw on run ${runNumbers[index]}: ${reason} (counted as fail)`,
-      );
-    }
-  }
-
-  return { passes, notes };
-}
-
 /** The pair, narrative and delta lists scored into one map, in that order. */
-function scorePairCase(
-  pairCase: PairCase,
-  result: PairRunResult,
-): PairScoredRuns {
+function scorePairCase(pairCase: PairCase, result: PairRunResult): ScoredRuns {
   const { runNumbers } = result;
   const parts = [
-    scorePairRuns(pairCase.properties, result.pairs, runNumbers),
-    scorePairRuns(pairCase.narrativeProperties, result.narratives, runNumbers),
-    scorePairRuns(pairCase.deltaProperties, result.deltas, runNumbers),
+    scoreRuns(pairCase.properties, result.pairs, runNumbers),
+    scoreRuns(pairCase.narrativeProperties, result.narratives, runNumbers),
+    scoreRuns(pairCase.deltaProperties, result.deltas, runNumbers),
   ];
   return {
     scores: new Map(parts.flatMap((part) => [...part.scores])),
@@ -1166,35 +1050,27 @@ export async function evaluatePairCase(
   );
   persistPairSpecimens(pairCase, outDir, result);
   const scored = scorePairCase(pairCase, result);
-  const baselinePath = join(pairCase.dir, "baseline.json");
-  let baseline: CaseOutcome["baseline"] = null;
-  let rebaselined = false;
-  if (baselineMode === BaselineModes.COMPARE) {
-    const loaded = loadBaseline(baselinePath, key);
-    if (!loaded.ok) {
-      return loaded;
-    }
-    baseline = scopeBaselineToCase(loaded.value, unscopedCase, pairCase);
-  } else if (baselineMode === BaselineModes.REBASELINE) {
-    if (result.generationFailures > 0) {
-      progress(
-        `  ${pairCase.id}: NOT rebaselining — ${result.generationFailures} run failures`,
-      );
-      for (const message of result.failureMessages) {
-        progress(`    ${message}`);
-      }
-    } else {
-      saveBaseline(baselinePath, {
-        key,
-        runs: result.pairs.length,
-        properties: Object.fromEntries(
-          [...scored.scores.entries()].map(([id, score]) => [id, score.passes]),
-        ),
-      });
-      rebaselined = true;
-      progress(`  ${pairCase.id}: baseline written (${key})`);
-    }
+  const applied = applyBaseline(
+    baselineMode,
+    pairCase,
+    {
+      key,
+      runs: result.pairs.length,
+      failureMessages: result.failureMessages,
+      scores: scored.scores,
+    },
+    progress,
+  );
+  if (!applied.ok) {
+    return applied;
   }
+
+  const { rebaselined } = applied.value;
+  const baseline = scopeBaselineToCase(
+    applied.value.baseline,
+    unscopedCase,
+    pairCase,
+  );
   return {
     ok: true,
     value: {

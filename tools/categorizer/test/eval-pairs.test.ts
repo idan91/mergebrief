@@ -8,9 +8,7 @@ import {
   evaluatePairCase,
   loadPairCases,
   runPairCase,
-  scorePairRuns,
   selectCases,
-  type PairEvalProperty,
   type RevisionPair,
 } from "../eval/pairs";
 import { BaselineModes } from "../eval/baseline";
@@ -394,47 +392,6 @@ describe("parseEvalArgs --pair-fresh", () => {
     expect(parsed.ok && parsed.value.pairFresh).toBe(true);
     const refused = parseEvalArgs(["--pair-fresh", "--rebaseline"]);
     expect(refused.ok).toBe(false);
-  });
-});
-
-describe("scorePairRuns", () => {
-  const passingPair = {
-    base: { changeGroups: [{ id: "g1" }] },
-    revised: { changeGroups: [{ id: "g1" }] },
-  } as unknown as RevisionPair;
-  const failingPair = {
-    base: { changeGroups: [{ id: "g1" }] },
-    revised: { changeGroups: [{ id: "gX" }] },
-  } as unknown as RevisionPair;
-  const property: PairEvalProperty = {
-    id: "id-carried",
-    description: "the base group id survives",
-    check: (pair) =>
-      pair.revised.changeGroups.some(
-        (g) => g.id === pair.base.changeGroups[0]?.id,
-      ),
-  };
-
-  it("scores pass counts per property over the pairs", () => {
-    const scored = scorePairRuns(
-      [property],
-      [passingPair, failingPair],
-      [1, 2],
-    );
-    expect(scored.scores.get("id-carried")).toEqual({ passes: 1, runs: 2 });
-  });
-
-  it("a throwing predicate is a fail with a note, never a crash", () => {
-    const bomb: PairEvalProperty = {
-      id: "bomb",
-      description: "throws",
-      check: () => {
-        throw new Error("boom");
-      },
-    };
-    const scored = scorePairRuns([bomb], [passingPair], [1]);
-    expect(scored.scores.get("bomb")).toEqual({ passes: 0, runs: 1 });
-    expect(scored.notes[0]).toContain("boom");
   });
 });
 
