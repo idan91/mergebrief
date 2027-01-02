@@ -1,13 +1,3 @@
-/**
- * Key path: databases → data source schema → query by unique_id number, page
- * prefix equal to the tracker's case-insensitively; a prefix miss, an empty
- * query and a 404 are all `not-found`. URL path: one page read, counted only
- * when the page sits in a board the repo lists. Body: one line per block,
- * nested indented, pages of 100, capped at 20,000 chars. Header: title, Status,
- * Type, Priority, assignees, key. 401/403 `no-credential`, 429 `rate-limited`,
- * abort `timeout`. Every request carries the bearer and API version; no detail
- * or log line carries the token; bad JSON or shape never throws.
- */
 import { describe, expect, it } from "vitest";
 import {
   createNotionRead,

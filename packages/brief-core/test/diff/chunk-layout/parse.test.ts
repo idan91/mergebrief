@@ -19,7 +19,6 @@ describe("parseUnifiedDiffPatch", () => {
   it("parses hunks, adds, dels, context and no-newline notes with numbers", () => {
     const rows = parseUnifiedDiffPatch(PATCH);
 
-    // File headers are dropped entirely.
     expect(rows.some((row) => row.content.startsWith("diff --git"))).toBe(
       false,
     );

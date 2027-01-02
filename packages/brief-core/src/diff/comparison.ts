@@ -1,10 +1,3 @@
-/**
- * Comparison marks: the mechanical baseline→head changed-line ranges per file,
- * parsed straight from a unified diff, with no model call. Covers both the
- * previous-brief and the per-reviewer checkpoint span, keyed by
- * `(baselineSha, headSha)`, so both baselines share one artifact shape. Wraps
- * `revchanges.ts`'s parser rather than duplicating it.
- */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FileDiff } from "./file-diff";

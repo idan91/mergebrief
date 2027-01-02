@@ -13,13 +13,6 @@ import {
   RemapOutcomes,
 } from "../../src/diff/remap";
 
-/**
- * The line-offset remapper: hunk-header offsets from an
- * incremental diff → new-side ranges for carried (frozen) chunk ranges.
- * Ambiguity, a hunk overlapping a carried range, returns a demotion
- * verdict, never a guessed range.
- */
-
 describe("parseHunkSpans", () => {
   it("parses full and short @@ headers", () => {
     const patch = [
@@ -166,7 +159,6 @@ describe("remapRanges", () => {
   });
 });
 
-/** The remapped ranges, or undefined for a demotion; keeps assertions flat. */
 function getRanges(result: RemapResult): readonly LineRange[] | undefined {
   if (result.outcome === RemapOutcomes.REMAPPED) {
     return result.ranges;

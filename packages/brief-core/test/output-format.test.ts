@@ -191,7 +191,6 @@ describe("parseStructuredText", () => {
     }
     expect(message).toContain("Validation issues:");
     expect(message).toMatch(/\.\.\. and 2 more issue\(s\)/);
-    // Exactly 5 issue bullets before the truncation suffix.
     expect(message.match(/^ {2}- /gm)?.length).toBe(5);
   });
 });

@@ -501,10 +501,6 @@ describe("anchored system prompt", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// generateBrief threading.
-// ---------------------------------------------------------------------------
-
 const pr: FetchedPr = {
   locator: { owner: "o", repo: "r", number: 1 },
   meta: {
@@ -602,7 +598,6 @@ describe("generateBrief anchored threading", () => {
     });
     // Reading order survives, frozen id included, g1 descended onto gB.
     expect(brief.readingOrder?.map((s) => s.groupId)).toEqual(["gA", "gB"]);
-    // The frozen-anchored accomplished item keeps its anchor.
     expect(brief.intentCheck?.accomplished[0]?.groupIds).toEqual(["gA"]);
     expect((brief.generationWarnings ?? []).join(" ")).not.toContain(
       'unknown group "gA"',

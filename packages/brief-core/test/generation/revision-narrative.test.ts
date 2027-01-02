@@ -176,8 +176,6 @@ function makeLabelRoutedGenerator(
   });
 }
 
-// --- categorizeRevisionNarrative ---------------------------------------------
-
 describe("categorizeRevisionNarrative", () => {
   const input = {
     locator: { owner: "o", repo: "r", number: 1 },
@@ -577,8 +575,6 @@ describe("categorizeRevisionNarrative", () => {
     expect("generationWarnings" in narrative).toBe(false);
   });
 });
-
-// --- effort threading ------------------------------------------------------
 
 describe("effort threading, delta + narrative", () => {
   const deltaInput = {
@@ -1432,8 +1428,6 @@ new file mode 100644
   });
 });
 
-// --- text length floor, delta + narrative pipelines -----------------------
-
 describe("text length floor, delta + narrative pipelines", () => {
   const deltaInput = {
     locator: { owner: "o", repo: "r", number: 1 },
@@ -1523,8 +1517,6 @@ describe("text length floor, delta + narrative pipelines", () => {
     expect("lengthViolations" in narrative).toBe(false);
   });
 });
-
-// --- Span call limits and the delta skip record ------------------------------
 
 /** Past 400k tokens at two bytes per token, in prompt text outside the diff. */
 const OVERSIZED_DESCRIPTION = "d".repeat(800_002);

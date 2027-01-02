@@ -1869,10 +1869,8 @@ describe("fanOutIntentCheck within the grammar budget", () => {
     expect(out.doneButUnstated.map((i) => i.intent)).toEqual(["extra thing"]);
     expect(out.deviations.map((i) => i.intent)).toEqual(["opposed the thing"]);
     expect(out.maskedFixes.map((i) => i.intent)).toEqual(["masked the thing"]);
-    // The bucket tag is wire framing, it never reaches the stored artifact.
     expect(out.accomplished[0]).not.toHaveProperty("bucket");
     expect(out.deviations[0]?.acknowledged).toBe(true);
-    // Scalars ride through untouched.
     expect(out.ticketUrls).toEqual(["https://tracker.example/T-1"]);
     expect(out.ticketTitles).toEqual(["Stop the retry loop"]);
     expect(out.specificity).toBe("precise");

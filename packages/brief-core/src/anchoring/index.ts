@@ -631,7 +631,6 @@ export function stitchBrief(args: StitchArgs): StitchResult {
     activeFrozen.flatMap((carry) => carry.chunks.map((chunk) => chunk.file)),
   );
 
-  // ---- split the generated output around the (still-)frozen file set ------
   const keptChunks = generated.chunks.filter(
     (chunk) => !activeFrozenFiles.has(chunk.file),
   );
@@ -650,7 +649,6 @@ export function stitchBrief(args: StitchArgs): StitchResult {
     (group) => !keptFilesByGroup.has(group.id),
   );
 
-  // ---- id descent for surviving groups ------------------------------------
   // Claimed groups keep their claimed id by construction and stay OUT of
   // descent (their id is already final); everything they claimed stays
   // reserved via previousGroupIds.
@@ -692,7 +690,6 @@ export function stitchBrief(args: StitchArgs): StitchResult {
     }
   }
 
-  // ---- rebuild groups + chunks --------------------------------------------
   const mergedGroups: ChangeGroup[] = [
     ...activeFrozen.map((carry) => carry.group),
     ...keptGroups.map((group) => {

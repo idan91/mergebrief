@@ -85,7 +85,6 @@ function readRefusal(shared: SharedRootDeps): string {
   return read.error.issues.join("; ");
 }
 
-/** The recorded issue with no description, given one holding `blocks`. */
 function makeDescribedIssue(blocks: unknown[]): AnswerSource {
   const body = makeIssueBody("issue-empty-description.json", (fields) => {
     fields["description"] = { type: "doc", version: 1, content: blocks };

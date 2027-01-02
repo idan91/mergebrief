@@ -188,7 +188,6 @@ function listShortenedFiles(
   return shortened;
 }
 
-/** Reading order first, then every group it left out, in list order. */
 function orderGroups(grouping: StoredGrouping): ChangeGroup[] {
   const byId = new Map(grouping.changeGroups.map((group) => [group.id, group]));
   const ordered: ChangeGroup[] = [];

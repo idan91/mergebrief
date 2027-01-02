@@ -214,7 +214,6 @@ export function readMermaidFenceCode(node: Element): string | undefined {
   return readNonBlank(code) === undefined ? undefined : code;
 }
 
-/** A `pre` holding a `language-mermaid` code element. */
 export function readDiagramItem(
   node: Element,
   place: MediaPlace,

@@ -22,12 +22,6 @@ import {
 } from "./sections";
 import type { BriefPromptOptions } from "./types";
 
-/**
- * System prompt builder. Generation surface: any edit here is eval-gated.
- * Closed vocabularies are interpolated from `types.ts` so the prompt can never
- * drift from the schema; descriptions mirror the vocabulary docs.
- */
-
 /** The repo-context sections actually in play for this generation, if any. */
 function renderRepoContextSections(
   repoContext: RepoContext | undefined,

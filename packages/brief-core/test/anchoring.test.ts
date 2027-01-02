@@ -1,6 +1,3 @@
-// Unit tests for the pure anchored-generation helpers:
-// planAnchoredGeneration (partition + remap-as-invariant + shared-file
-// exclusivity) and stitchBrief (carry + drop + id descent + references).
 import { describe, expect, it } from "vitest";
 import { planAnchoredGeneration, stitchBrief } from "../src/anchoring";
 import type { AnchorPlan } from "../src/anchoring/types";
@@ -589,15 +586,12 @@ describe("stitchBrief", () => {
     });
     const { brief: merged, carriedGroupIds, regeneratedGroupIds } = result;
 
-    // Frozen g1 carried VERBATIM; the model's rewrite is discarded.
     const g1 = merged.changeGroups.find((g) => g.id === "g1");
     expect(g1?.title).toBe("alpha");
-    // The re-looked region survives under its descended id (g2).
     const g2 = merged.changeGroups.find((g) => g.id === "g2");
     expect(g2?.title).toBe("beta v2");
     expect(merged.changeGroups).toHaveLength(2);
 
-    // Carried chunk untouched; generated chunk re-pointed at g2, id unique.
     const carried = merged.chunks.find((c) => c.file === "a.ts");
     expect(carried?.changeGroupId).toBe("g1");
     expect(carried?.addedRanges).toEqual([{ start: 5, end: 8 }]);
@@ -702,7 +696,6 @@ describe("stitchBrief", () => {
       plan: planFor(),
       prFiles: ["a.ts", "b.ts"],
     });
-    // tmpA maps to frozen g1 and tmpB to g2, a valid permutation, SURVIVES.
     expect(result.brief.readingOrder).toEqual([
       { groupId: "g1", why: "first" },
       { groupId: "g2", why: "second" },
@@ -782,10 +775,8 @@ describe("stitchBrief", () => {
       prFiles: ["a.ts", "b.ts", "new.ts"],
     });
     const merged = result.brief;
-    // The carried g1 (alpha, a.ts) survives untouched.
     const g1 = merged.changeGroups.find((g) => g.id === "g1");
     expect(g1?.title).toBe("alpha");
-    // The slip group lives on under a fresh minted id.
     const renamed = merged.changeGroups.find(
       (g) => g.title === "unrelated new work",
     );

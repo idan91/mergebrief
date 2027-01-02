@@ -40,9 +40,6 @@ function readStarToken(pattern: string, index: number): StarToken {
     return { token: { kind: GlobTokenKinds.STAR }, width: 1 };
   }
 
-  // `**/` = zero or more COMPLETE directory segments, it must stop at
-  // a segment boundary, so `src/**/fixtures` never matches
-  // `src/notfixtures`.
   if (pattern[index + 2] === "/") {
     return { token: { kind: GlobTokenKinds.GLOBSTAR_SLASH }, width: 3 };
   }

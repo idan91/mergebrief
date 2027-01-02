@@ -134,7 +134,6 @@ async function addProductDiff(
   return { ...brief, productDiff };
 }
 
-/** The sections written after the brief, each in a call of its own. */
 async function addLateSections(
   brief: Brief,
   run: BriefRun,
@@ -247,13 +246,11 @@ function readMultiCallAnchor(
   return { previousBrief: previous.brief, plan };
 }
 
-/** An anchored run's brief: the draft and the plan stitched and validated once. */
 interface AnchoredBrief {
   readonly brief: Brief;
   readonly anchoring: BriefAnchoring;
 }
 
-/** The plan's warnings stored on the Brief; a Brief that lost nothing holds none. */
 function stampAnchorWarnings(
   brief: Brief,
   anchorWarnings: readonly AnchorWarning[],
@@ -264,7 +261,6 @@ function stampAnchorWarnings(
   return { ...brief, anchorWarnings: [...anchorWarnings] };
 }
 
-/** The draft and the plan stitched and validated once, as one anchored run. */
 function stitchAnchoredBrief(
   run: BriefRun,
   plan: AnchorPlan,
@@ -343,7 +339,6 @@ async function carryUnchangedSpan(
   );
 }
 
-/** Fresh without `previous`, else plan the carry, generate against the anchor view and stitch. */
 async function runSingleCall(run: BriefRun): Promise<GenerateBriefOutput> {
   const { options, lockfileSummaries, warnings } = run;
   const { previous } = options;
@@ -385,7 +380,6 @@ async function runSingleCall(run: BriefRun): Promise<GenerateBriefOutput> {
   );
 }
 
-/** The single or multi-call run the call plan and hooks pick. */
 async function routeBrief(
   run: BriefRun,
   callPlan: CallPlan,

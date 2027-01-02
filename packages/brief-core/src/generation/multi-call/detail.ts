@@ -245,7 +245,6 @@ export function indexDetailHunks(
   return shownHunks;
 }
 
-/** Each indexed hunk's estimated tokens, as the batch planner weighs them. */
 export function readHunkTokens(
   shownHunks: ReadonlyMap<HunkId, ShownHunk>,
 ): Map<HunkId, number> {

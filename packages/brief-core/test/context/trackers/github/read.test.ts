@@ -56,7 +56,6 @@ function stubReaderReturning(
 
 const SHARED = { env: {}, contextSources: [] };
 
-/** The read for a root whose GitHub slot holds this transport; the test's one way in. */
 function readWith(transport: GitHubTransport) {
   const read = createGitHubRead(SHARED, transport);
   if (!read.ok) {

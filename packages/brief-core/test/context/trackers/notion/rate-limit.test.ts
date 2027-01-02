@@ -1,9 +1,3 @@
-/**
- * A refusal for the rate limit is waited out only when Notion names a wait
- * that ends inside the read's own time. A list refused while it was read
- * ahead is asked for again when the walk needs it, and stops every other read
- * ahead until the wait is over.
- */
 import { describe, expect, it } from "vitest";
 import { ReadAheadBudget } from "../../../../src/context/trackers/notion/read-ahead-budget";
 import { waitOutRateLimits } from "../../../../src/context/trackers/notion/rate-limit";
