@@ -185,9 +185,7 @@ export async function seedAttempt(
   grantId: GrantRowId,
 ): Promise<string> {
   const sources = await readRequestSources(handle, target.briefId);
-  const requests = createExplanationRequests(handle, CTX, {
-    consumerAvailable: true,
-  });
+  const requests = createExplanationRequests(handle, CTX);
   const receipt = await requests.request({
     ...target,
     reviewerId: REVIEWER,

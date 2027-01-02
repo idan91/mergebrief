@@ -16,7 +16,7 @@ import type { Logger } from "logging";
 import { Pool } from "pg";
 import { Runtimes } from "types/runtime";
 import { z } from "zod/v4";
-import type { Result, ValueOf } from "types/utils";
+import type { Result } from "types/utils";
 import { recordInstanceVersion } from "./instance-version";
 import { runUnderMigrationLock } from "./migration-lock";
 
@@ -83,11 +83,6 @@ const JournalSchema = z.object({
   entries: z.array(z.object({ when: z.number(), tag: z.string() })),
 });
 
-export const SchemaCheckErrorCodes = {
-  PENDING_MIGRATIONS: "pending-migrations",
-} as const;
-export type SchemaCheckErrorCode = ValueOf<typeof SchemaCheckErrorCodes>;
-
 /** The manual migrate command a refusal names: the api's migrate entry, in
  * its checkout form for a source run and its image form inside the shipped
  * container. Both take the same lock and write the same version row as
@@ -110,11 +105,9 @@ export function resolveMigrateCommand(
 }
 
 export interface SchemaCheckError {
-  readonly code: SchemaCheckErrorCode;
   /** Operator-facing refusal: pending count + the manual command. Never
    * carries the connection string. */
   readonly message: string;
-  readonly pendingCount: number;
 }
 
 /** One read-only query round-trip: rows out, driver-agnostic (pg in
@@ -151,7 +144,7 @@ async function latestAppliedMillis(
 /**
  * Read-only schema check over an injected executor. `ok` when every
  * checked-in migration is recorded as applied (or the ledger is ahead);
- * `PENDING_MIGRATIONS` with the count and the manual command when behind.
+ * a refusal with the count and the manual command when behind.
  * Infra failures (unreachable database, bad permissions on the READ) throw;
  * they are not a "behind" verdict.
  */
@@ -174,8 +167,6 @@ export async function checkAppSchemaWith(
   return {
     ok: false,
     error: {
-      code: SchemaCheckErrorCodes.PENDING_MIGRATIONS,
-      pendingCount: pending,
       message:
         `database schema is ${pending} migration(s) behind the checked-in set ` +
         "and MERGEBRIEF_AUTO_MIGRATE=false forbids applying at boot. Run " +

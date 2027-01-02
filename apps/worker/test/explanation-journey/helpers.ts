@@ -421,9 +421,7 @@ export async function seedJourney(
     throw new Error(prepared.error);
   }
   const { inputs } = prepared.value;
-  const requests = createExplanationRequests(handle, ctx, {
-    consumerAvailable: true,
-  });
+  const requests = createExplanationRequests(handle, ctx);
   const history = createExplanationHistory(handle, ctx);
   const projection = createGenerationProjection(handle, ctx);
   async function request(queued = inputs, mergedAtConfirmation = false) {

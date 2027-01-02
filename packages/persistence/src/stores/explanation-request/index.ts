@@ -44,7 +44,6 @@ import {
   type ExplanationCaller,
   type ExplanationInputs,
   type ExplanationStatus,
-  type ExplanationQueueOptions,
   type ExplanationRequestDetails,
   type ExplanationRequests,
   type ExplanationRequestResult,
@@ -385,7 +384,6 @@ async function findCompatibleAttempt(
 export function createExplanationRequests(
   handle: AppDatabase,
   ctx: ScopeContext,
-  options?: ExplanationQueueOptions,
 ): ExplanationRequests {
   const db = internal(handle);
   const scope = resolveScope(ctx);
@@ -443,9 +441,6 @@ export function createExplanationRequests(
       return status;
     },
     async request(input) {
-      if (!options?.consumerAvailable) {
-        return { ok: false, error: ExplanationRequestErrors.DISABLED };
-      }
       const { pullRequestId, briefId, inputs, expiresAt } = input;
       const { reviewerId, grantId, credential } = input;
       const origin = ExplanationOrigins.REVIEWER;

@@ -9,7 +9,6 @@ import { createPgliteHarness } from "../src/testing";
 import { seedExplanationRequest } from "./explanation-fixtures";
 import {
   createQueryLog,
-  GATE_CTX,
   GATE_HEAD_SHA,
   GATE_REVIEWER,
   GATE_REPO_ID,
@@ -20,7 +19,6 @@ import {
   registerSharedPglite,
 } from "./helpers";
 const shared = registerSharedPglite();
-const enabled = { consumerAvailable: true };
 const future = new Date("2099-01-01T00:00:00Z");
 
 function buildConfirmedMerge() {
@@ -53,15 +51,8 @@ function readJobs() {
   );
 }
 
-it("queues one versioned id only after consumer availability is confirmed", async () => {
+it("queues one versioned id for a request", async () => {
   const { request, requests } = await seedExplanationRequest(shared.handle);
-  const disabled = createExplanationRequests(shared.handle, GATE_CTX);
-  expect(await disabled.request(request)).toEqual({
-    ok: false,
-    error: "disabled",
-  });
-  expect(await readJobs()).toEqual([]);
-
   const receipt = requireReceipt(await requests.request(request));
   expect(receipt).toMatchObject({
     disposition: "queued",
@@ -176,11 +167,7 @@ it("checks grant and expiry before joining a waiting attempt", async () => {
   const { request, requests } = await seedExplanationRequest(shared.handle);
   expect(await requests.request(request)).toMatchObject({ ok: true });
   const denied = { ok: false, error: "denied" };
-  const other = createExplanationRequests(
-    shared.handle,
-    makeFixture().ctx,
-    enabled,
-  );
+  const other = createExplanationRequests(shared.handle, makeFixture().ctx);
   expect(await other.request(request)).toEqual(denied);
   const impostor = { ...request, reviewerId: makeFixtureReviewer() };
   const expired = { ...request, expiresAt: new Date(0) };

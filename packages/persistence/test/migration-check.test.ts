@@ -22,7 +22,6 @@ import {
   ensureAppSchema,
   IMAGE_MIGRATE_COMMAND,
   resolveMigrateCommand,
-  SchemaCheckErrorCodes,
   type SchemaCheckError,
   type SchemaQueryExecutor,
 } from "../src/db/migrate";
@@ -103,9 +102,7 @@ describe("migration check checkAppSchemaWith", () => {
     if (result.ok) {
       return;
     }
-    expect(result.error.code).toBe(SchemaCheckErrorCodes.PENDING_MIGRATIONS);
-    expect(result.error.pendingCount).toBe(1);
-    expect(result.error.message).toContain("1");
+    expect(result.error.message).toContain("is 1 migration(s) behind");
     expect(result.error.message).toContain("pnpm -C apps/api migrate");
     expect(result.error.message).toContain("MERGEBRIEF_AUTO_MIGRATE");
   });
@@ -135,7 +132,9 @@ describe("migration check checkAppSchemaWith", () => {
     if (result.ok) {
       return;
     }
-    expect(result.error.pendingCount).toBe(journalEntryCount());
+    expect(result.error.message).toContain(
+      `is ${journalEntryCount()} migration(s) behind`,
+    );
   });
 
   it("passes a database ahead of the checked-in journal", async () => {
@@ -165,11 +164,7 @@ describe("migration check resolveMigrateCommand", () => {
 // propagation, pinned via the injectable deps.
 describe("migration check ensureAppSchema dispatch", () => {
   const URL = "postgres://user:pass@localhost:5432/app";
-  const REFUSAL: SchemaCheckError = {
-    code: SchemaCheckErrorCodes.PENDING_MIGRATIONS,
-    message: "behind",
-    pendingCount: 3,
-  };
+  const REFUSAL: SchemaCheckError = { message: "behind" };
   const stubNeverRecord = async (): Promise<void> => {
     throw new Error("must not record");
   };
