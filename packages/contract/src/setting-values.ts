@@ -1,4 +1,3 @@
-// A revision is a decimal string, as on the `allowed` lists.
 import {
   DailyCaps,
   SaveEffects,
@@ -6,27 +5,26 @@ import {
   type SaveEffect,
 } from "types/instance-settings";
 
-/** `set-daily-cap`: a positive whole number, or `unlimited`. */
-export interface SetDailyCapBody {
-  readonly value: DailyCap;
+/** A revision is a decimal string, as on the `allowed` lists. */
+export interface SettingSaveBody<Value> {
+  readonly value: Value;
   readonly readRevision: string;
 }
+
+export interface SettingSavedResponse<Value> {
+  readonly revision: string;
+  readonly value: Value;
+}
+
+/** `set-daily-cap`: a positive whole number, or `unlimited`. */
+export type SetDailyCapBody = SettingSaveBody<DailyCap>;
 
 /** `set-draft-debounce`: a positive number of seconds, or `null` for no wait. */
-export interface SetDraftDebounceBody {
-  readonly value: number | null;
-  readonly readRevision: string;
-}
+export type SetDraftDebounceBody = SettingSaveBody<number | null>;
 
-export interface DailyCapSavedResponse {
-  readonly revision: string;
-  readonly value: DailyCap;
-}
+export type DailyCapSavedResponse = SettingSavedResponse<DailyCap>;
 
-export interface DraftDebounceSavedResponse {
-  readonly revision: string;
-  readonly value: number | null;
-}
+export type DraftDebounceSavedResponse = SettingSavedResponse<number | null>;
 
 export function decideDailyCapEffect(
   current: DailyCap,
@@ -45,26 +43,14 @@ export function decideDailyCapEffect(
 }
 
 /** `set-pull-request-retention` and `set-audit-retention`: whole days, or `null` to keep rows forever. */
-export interface SetRetentionBody {
-  readonly value: number | null;
-  readonly readRevision: string;
-}
+export type SetRetentionBody = SettingSaveBody<number | null>;
 
-export interface RetentionSavedResponse {
-  readonly revision: string;
-  readonly value: number | null;
-}
+export type RetentionSavedResponse = SettingSavedResponse<number | null>;
 
 /** `set-update-check`: whether the instance asks the update URL for new releases. */
-export interface SetUpdateCheckBody {
-  readonly value: boolean;
-  readonly readRevision: string;
-}
+export type SetUpdateCheckBody = SettingSaveBody<boolean>;
 
-export interface UpdateCheckSavedResponse {
-  readonly revision: string;
-  readonly value: boolean;
-}
+export type UpdateCheckSavedResponse = SettingSavedResponse<boolean>;
 
 /**
  * `null` is forever. A shorter window is loosening: it lets the next nightly

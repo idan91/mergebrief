@@ -7,6 +7,7 @@ import {
   type LinkFetchMode,
   type LinkFetchPolicy,
 } from "types/link-fetch";
+import type { SettingSaveBody, SettingSavedResponse } from "./setting-values";
 
 /** The most hosts one allowlist save carries, for the page to mirror. */
 export const LinkFetchBounds = {
@@ -25,16 +26,10 @@ export interface LinkFetchForm {
 }
 
 /** `set-link-fetch`: the whole form. */
-export interface SetLinkFetchBody {
-  readonly value: LinkFetchForm;
-  readonly readRevision: string;
-}
+export type SetLinkFetchBody = SettingSaveBody<LinkFetchForm>;
 
 /** The answer to a save: the form as stored, each host once. */
-export interface LinkFetchSavedResponse {
-  readonly revision: string;
-  readonly value: LinkFetchPolicy;
-}
+export type LinkFetchSavedResponse = SettingSavedResponse<LinkFetchPolicy>;
 
 /** How many links each mode lets the fetcher read, from none up. */
 const MODE_REACH: Readonly<Record<LinkFetchMode, number>> = {

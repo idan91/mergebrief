@@ -7,6 +7,7 @@ import type {
   Provider,
 } from "types/generator-config";
 import { SaveEffects, type SaveEffect } from "types/instance-settings";
+import type { SettingSaveBody, SettingSavedResponse } from "./setting-values";
 
 /** The generator form as one stored row: absent `model` or `effort` is the provider's default. */
 export interface GeneratorChoice {
@@ -16,15 +17,9 @@ export interface GeneratorChoice {
 }
 
 /** `set-generator`: the provider, its model and its effort, saved together. */
-export interface SetGeneratorBody {
-  readonly value: GeneratorChoice;
-  readonly readRevision: string;
-}
+export type SetGeneratorBody = SettingSaveBody<GeneratorChoice>;
 
-export interface GeneratorSavedResponse {
-  readonly revision: string;
-  readonly value: GeneratorChoice;
-}
+export type GeneratorSavedResponse = SettingSavedResponse<GeneratorChoice>;
 
 /**
  * A knob or a CLI timer: `fullRegeneration` (a word), `detailConcurrency`,
@@ -32,19 +27,13 @@ export interface GeneratorSavedResponse {
  * `revisionNarrative` and `forceMultiCall` (on or off). `null` is not set,
  * so the generation's own default applies.
  */
-export interface SetGeneratorKnobBody<
+export type SetGeneratorKnobBody<
   Value extends FullRegeneration | number | boolean,
-> {
-  readonly value: Value | null;
-  readonly readRevision: string;
-}
+> = SettingSaveBody<Value | null>;
 
-export interface GeneratorKnobSavedResponse<
+export type GeneratorKnobSavedResponse<
   Value extends FullRegeneration | number | boolean,
-> {
-  readonly revision: string;
-  readonly value: Value | null;
-}
+> = SettingSavedResponse<Value | null>;
 
 /** A changed provider or model is loosening: it moves the instance's spend. */
 export function decideGeneratorEffect(
