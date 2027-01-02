@@ -88,7 +88,6 @@ export interface UseReviewSubmitValue {
   submit: (preview: PreviewReviewResponse) => void;
   /** Prepares a review, asking first whether the unconfirmed one was posted. */
   previewReview: PreviewReviewAction | undefined;
-  clearError: () => void;
 }
 
 function isDeliveryUnknown({ kind }: SubmitReviewResult): boolean {
@@ -174,10 +173,7 @@ export function useReviewSubmit(
   const submit = useCallback(
     (preview: PreviewReviewResponse) => {
       const cannotStart =
-        action === undefined ||
-        outcome === undefined ||
-        preview.outcome !== outcome ||
-        inFlight.current;
+        action === undefined || preview.outcome !== outcome || inFlight.current;
       if (cannotStart) {
         return;
       }
@@ -314,11 +310,6 @@ export function useReviewSubmit(
       return result;
     });
 
-  const clearError = useCallback(
-    () => flowStore.getState().actions.setSubmitError(""),
-    [flowStore],
-  );
-
   return {
     available: action !== undefined,
     pending,
@@ -328,6 +319,5 @@ export function useReviewSubmit(
     note: submitNote === "" ? null : submitNote,
     submit,
     previewReview,
-    clearError,
   };
 }

@@ -47,10 +47,7 @@ export {
   type ChunkLayoutState,
 } from "./chunk-layout/useChunkLayout";
 export { resolveLegacyDeltaRedirect } from "./utils/legacy-redirect";
-export {
-  GroupViewKinds,
-  isUnattributedRemainderChunk,
-} from "./utils/remainder";
+export { GroupViewKinds } from "./utils/remainder";
 export type { RepoConfigContext } from "./utils/repo-config";
 export { buildRevisionTimeline } from "./utils/revision-timeline";
 export {

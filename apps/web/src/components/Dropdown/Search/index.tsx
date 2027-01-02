@@ -29,8 +29,6 @@ export interface DropdownSearchProps<Row> {
    * every row.
    */
   Label: ComponentType<DropdownSearchRowProps<Row>>;
-  /** A mark before the label. A stable component, as `Label` is. */
-  Glyph?: ComponentType<DropdownSearchRowProps<Row>> | undefined;
   /** The group a row sits under, read only while the field is empty. */
   getGroup?: ((row: Row) => string | undefined) | undefined;
   /** How long the typed text may be. */
@@ -57,7 +55,6 @@ export function DropdownSearch<Row>({
   fetchPage,
   getValue,
   Label,
-  Glyph,
   getGroup,
   maxLength,
 }: DropdownSearchProps<Row>) {
@@ -98,7 +95,6 @@ export function DropdownSearch<Row>({
           busy={facade.busy}
           entries={facade.entries}
           getRowId={facade.getRowId}
-          Glyph={Glyph}
           id={facade.listId}
           label={label}
           Label={Label}

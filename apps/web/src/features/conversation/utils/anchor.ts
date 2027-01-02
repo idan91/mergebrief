@@ -103,21 +103,15 @@ export function placeThread(
     };
   }
   const fileChunks = chunks.filter((chunk) => chunk.file === thread.path);
-  if (fileChunks.length === 0) {
+  const firstChunk = fileChunks[0];
+  if (firstChunk === undefined) {
     return {
       kind: ThreadPlacementKinds.UNANCHORED,
       reason: UnanchoredReasons.FILE_NOT_IN_BRIEF,
     };
   }
   if (thread.subjectType === ThreadSubjectTypes.FILE) {
-    const first = fileChunks[0];
-    if (first === undefined) {
-      return {
-        kind: ThreadPlacementKinds.UNANCHORED,
-        reason: UnanchoredReasons.FILE_NOT_IN_BRIEF,
-      };
-    }
-    return { kind: ThreadPlacementKinds.FILE_HEADER, chunkId: first.id };
+    return { kind: ThreadPlacementKinds.FILE_HEADER, chunkId: firstChunk.id };
   }
   if (thread.line === undefined) {
     return {

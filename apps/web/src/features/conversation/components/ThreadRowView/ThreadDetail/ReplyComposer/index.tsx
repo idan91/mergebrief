@@ -33,29 +33,19 @@ import {
 import rowStyles from "../../../../rows.module.scss";
 import styles from "./ReplyComposer.module.scss";
 
-const REPLY_KEYS = {
-  POSTED: "conversation.replyResult.posted",
-  UNAUTHORIZED: "conversation.replyResult.unauthorized",
-  NOT_FOUND: "conversation.replyResult.notFound",
-  INVALID: "conversation.replyResult.invalid",
-  NO_WRITE_ACCESS: "pulls.briefError.no-repo-write-access",
-  UPSTREAM: "conversation.replyResult.upstream",
-  // INDETERMINATE: a throw can land after the POST reached GitHub. Never
-  // claim "nothing was posted".
-  FAILED: "conversation.replyResult.failed",
-} as const satisfies Record<string, TranslationKey>;
-
 /** Failure key per non-posted result kind; every kind keeps the draft. */
 const REPLY_FAILURE_KEYS: Record<
   Exclude<ReplyResultKind, typeof ReplyResultKinds.POSTED>,
   TranslationKey
 > = {
-  [ReplyResultKinds.UNAUTHORIZED]: REPLY_KEYS.UNAUTHORIZED,
-  [ReplyResultKinds.NOT_FOUND]: REPLY_KEYS.NOT_FOUND,
-  [ReplyResultKinds.INVALID]: REPLY_KEYS.INVALID,
-  [ReplyResultKinds.NO_WRITE_ACCESS]: REPLY_KEYS.NO_WRITE_ACCESS,
-  [ReplyResultKinds.UPSTREAM]: REPLY_KEYS.UPSTREAM,
-  [ReplyResultKinds.INDETERMINATE]: REPLY_KEYS.FAILED,
+  [ReplyResultKinds.UNAUTHORIZED]: "conversation.replyResult.unauthorized",
+  [ReplyResultKinds.NOT_FOUND]: "conversation.replyResult.notFound",
+  [ReplyResultKinds.INVALID]: "conversation.replyResult.invalid",
+  [ReplyResultKinds.NO_WRITE_ACCESS]: "pulls.briefError.no-repo-write-access",
+  [ReplyResultKinds.UPSTREAM]: "conversation.replyResult.upstream",
+  // A throw can land after the POST reached GitHub: the copy never claims
+  // "nothing was posted".
+  [ReplyResultKinds.INDETERMINATE]: "conversation.replyResult.failed",
 };
 
 /**
@@ -244,7 +234,7 @@ export function ReplyComposer({
         try {
           result = await post(threadId, body);
         } catch {
-          fail(replyFailureCopy(t(REPLY_KEYS.FAILED)));
+          fail(replyFailureCopy(t("conversation.replyResult.failed")));
           return;
         }
         if (result.kind !== ReplyResultKinds.POSTED) {
@@ -258,7 +248,7 @@ export function ReplyComposer({
           edit("");
         }
         if (resolveLeg === undefined) {
-          announce(t(REPLY_KEYS.POSTED));
+          announce(t("conversation.replyResult.posted"));
           onPosted();
           return;
         }

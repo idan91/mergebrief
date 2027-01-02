@@ -23,19 +23,12 @@ import { UnknownValues } from "@web/utils/open-enum/types";
 import { isFileCommentAnchor, type ReviewComment } from "./comments";
 import type { SessionSnapshot } from "../session";
 import { DispositionKinds, type DispositionKind } from "../session/types";
-import {
-  getChunkRegion,
-  riskDispositionCounts,
-  riskEvidenceLabel,
-  type HeldRiskEvidence,
-  type RiskDispositionCounts,
-} from "./state";
+import { getChunkRegion, riskEvidenceLabel } from "./state";
 
 /**
  * The Receipt as a structured value, not a rendered string: both the in-app
- * receipt view and the static Review Summary render it their own way. Carries
- * real disposition data (evidence / reason) rather than pre-formatted text so
- * each consumer keeps its own labelling and fallbacks.
+ * receipt view and the static Review Summary render it their own way, each
+ * with its own fallbacks.
  */
 export interface ReceiptAddressedFlag {
   /** The source RiskFlag's id, the stable per-flag key. */
@@ -43,13 +36,8 @@ export interface ReceiptAddressedFlag {
   attr: string;
   file: string;
   /**
-   * @description Resolved per-flag evidence, when present.
-   * `addressed-pending-evidence` omits it.
-   */
-  evidence?: HeldRiskEvidence;
-  /**
-   * @description Shared human label for the evidence.
-   * Consumers supply their own empty fallback.
+   * @description Shared human label for the evidence, absent while the
+   * evidence is pending. Consumers supply their own empty fallback.
    */
   evidenceLabel?: string;
   /** The same label as it reads mid-line in the receipt text. */
@@ -124,7 +112,6 @@ export interface Receipt {
   subject: { repo: string; number: number; sha: string };
   readMarks: readonly { id: string; location: string }[];
   progress: { reviewedChunks: number; chunkTotal: number; flagTotal: number };
-  counts: RiskDispositionCounts;
   addressed: ReceiptAddressedFlag[];
   dismissed: ReceiptDismissedFlag[];
   open: ReceiptOpenFlag[];
@@ -230,8 +217,6 @@ export function buildReceipt(
   repoConfig?: RepoConfigContext | null,
 ): Receipt {
   const chunks = model.groups.flatMap((group) => group.chunks);
-  const flagIds = model.flags.map((flag) => flag.id);
-  const counts = riskDispositionCounts(snapshot.dispositions, flagIds);
 
   const addressed: ReceiptAddressedFlag[] = [];
   const dismissed: ReceiptDismissedFlag[] = [];
@@ -247,7 +232,6 @@ export function buildReceipt(
               id: flag.id,
               attr: flag.attr,
               file: flag.file,
-              evidence: disposition.evidence,
               evidenceLabel: riskEvidenceLabel(
                 t,
                 disposition.evidence,
@@ -329,7 +313,6 @@ export function buildReceipt(
       chunkTotal: chunks.length,
       flagTotal: model.flags.length,
     },
-    counts,
     addressed,
     dismissed,
     open,

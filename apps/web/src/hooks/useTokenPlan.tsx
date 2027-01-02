@@ -64,7 +64,5 @@ function buildTokenPlan(
   briefKey: string,
   chunkSizes: BriefChunkSize[],
 ): TokenPlan {
-  const plan = planBriefGrammars(chunkSizes);
-
-  return { briefKey, admitted: new Set(plan.admitted) };
+  return { briefKey, admitted: new Set(planBriefGrammars(chunkSizes)) };
 }

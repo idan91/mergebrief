@@ -159,7 +159,6 @@ function renderDetail(options: RenderOptions = {}) {
   const resolveOutcome = options.resolve ?? {
     kind: "done" as const,
     resolved: true,
-    alreadyInTargetState: false,
   };
   const post = vi.fn(async () => {
     calls.push("reply");
@@ -297,7 +296,7 @@ describe("ThreadDetail, standalone resolve/unresolve", () => {
     const h = renderDetail({
       canResolve: true,
       isResolved: true,
-      resolve: { kind: "done", resolved: false, alreadyInTargetState: false },
+      resolve: { kind: "done", resolved: false },
     });
     fireEvent.click(screen.getByRole("button", UNRESOLVE_BUTTON));
     await waitFor(() =>
@@ -306,17 +305,6 @@ describe("ThreadDetail, standalone resolve/unresolve", () => {
     expect(h.announce).toHaveBeenCalledWith(
       "Thread marked unresolved on GitHub.",
     );
-  });
-
-  it("uses success copy and refetches for a converged flip", async () => {
-    const h = renderDetail({
-      canResolve: true,
-      resolve: { kind: "done", resolved: true, alreadyInTargetState: true },
-    });
-    fireEvent.click(screen.getByRole("button", RESOLVE_BUTTON));
-    await waitFor(() => expect(h.refetchConversation).toHaveBeenCalled());
-    expect(h.announce).toHaveBeenCalledWith("Thread resolved on GitHub.");
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("goes busy while in flight and ignores a second click", async () => {
@@ -341,7 +329,7 @@ describe("ThreadDetail, standalone resolve/unresolve", () => {
     // aria-disabled does not block clicks, the in-flight guard must.
     fireEvent.click(busy);
     expect(h.setResolved).toHaveBeenCalledTimes(1);
-    release?.({ kind: "done", resolved: true, alreadyInTargetState: false });
+    release?.({ kind: "done", resolved: true });
     await waitFor(() =>
       expect(screen.getByRole("button", RESOLVE_BUTTON).textContent).toBe(
         "Resolve",
@@ -531,7 +519,7 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     const button = screen.getByTestId("reply-and-resolve");
     expect(button.textContent).toBe("Posting & resolving…");
     expect(button.getAttribute("aria-busy")).toBe("true");
-    release?.({ kind: "done", resolved: true, alreadyInTargetState: false });
+    release?.({ kind: "done", resolved: true });
     // Once settled with an empty draft the affordance retires as designed.
     await waitFor(() =>
       expect(screen.queryByTestId("reply-and-resolve")).toBeNull(),
@@ -671,7 +659,7 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     fireEvent.click(screen.getByRole("button", RESOLVE_BUTTON));
     fireEvent.click(screen.getByRole("button", COMBO_BUTTON));
     await waitFor(() => expect(h.calls).toEqual(["resolve", "reply"]));
-    release?.({ kind: "done", resolved: true, alreadyInTargetState: false });
+    release?.({ kind: "done", resolved: true });
 
     await waitFor(() =>
       expect(h.announce).toHaveBeenCalledWith(

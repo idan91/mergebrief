@@ -474,24 +474,26 @@ describe("warmDiffTokenWorker across briefs", () => {
 
 describe("planBriefGrammars", () => {
   it("admits the grammars a brief's own files need", () => {
-    const plan = planBriefGrammars([
+    const grammars = planBriefGrammars([
       { file: "src/a.ts", rowCount: 40 },
       { file: "src/b.scss", rowCount: 10 },
     ]);
 
-    expect(plan.admitted).toEqual([GrammarNames.TYPESCRIPT, GrammarNames.SCSS]);
+    expect(grammars).toEqual([GrammarNames.TYPESCRIPT, GrammarNames.SCSS]);
   });
 
   it("skips a file no grammar of ours claims", () => {
-    const plan = planBriefGrammars([{ file: "docs/logo.png", rowCount: 40 }]);
+    const grammars = planBriefGrammars([
+      { file: "docs/logo.png", rowCount: 40 },
+    ]);
 
-    expect(plan.admitted).toEqual([]);
+    expect(grammars).toEqual([]);
   });
 
   it("skips a file over the row ceiling", () => {
-    const plan = planBriefGrammars([{ file: "src/a.ts", rowCount: 5000 }]);
+    const grammars = planBriefGrammars([{ file: "src/a.ts", rowCount: 5000 }]);
 
-    expect(plan.admitted).toEqual([]);
+    expect(grammars).toEqual([]);
   });
 });
 

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import { Markdown } from "@web/components/Markdown";
 import { countWords } from "./utils";
 import styles from "./OriginalDescription.module.scss";
@@ -40,7 +39,6 @@ export function OriginalDescription({ description }: OriginalDescriptionProps) {
   return (
     <CollapsibleBar
       data-testid="pr-description"
-      headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={meta}
       title={

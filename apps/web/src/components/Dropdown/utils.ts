@@ -1,8 +1,4 @@
-import type {
-  DropdownMultipleSelection,
-  DropdownSelection,
-  DropdownSingleSelection,
-} from "./types";
+import type { DropdownSelection } from "./types";
 
 /** Whether the item holding `value` is ticked under this selection. */
 export function isValueSelected(
@@ -25,24 +21,6 @@ export function chooseValue(selection: DropdownSelection, value: string): void {
     ? selection.value.filter((chosen) => chosen !== value)
     : [...selection.value, value];
   selection.onValueChange(next);
-}
-
-/** The selection a root's props describe, narrowed once for the rows. */
-export function readSelection(
-  props: DropdownSingleSelection | DropdownMultipleSelection,
-): DropdownSelection {
-  if (props.multiple) {
-    return {
-      multiple: true,
-      value: props.value,
-      onValueChange: props.onValueChange,
-    };
-  }
-  return {
-    multiple: false,
-    value: props.value,
-    onValueChange: props.onValueChange,
-  };
 }
 
 /** The values a selection holds, as a list either way. */

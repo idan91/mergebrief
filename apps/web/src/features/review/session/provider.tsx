@@ -108,21 +108,6 @@ function createSessionStoreEntry(
 }
 
 /**
- * One store per Brief: a switch gets a fresh one rather than a reset, so the
- * old Brief's ids, frozen posture and failure copy never reach the new one.
- */
-function useCreateSessionStoreEntry(
-  briefId: string,
-  model: BriefViewModel,
-  session: ReviewSessionPayload | undefined,
-  getGateway: () => SessionWriteGateway | null,
-): SessionStoreEntry {
-  return useKeyedStore(briefId, () =>
-    createSessionStoreEntry(model, session, getGateway),
-  );
-}
-
-/**
  * Forwards the store's read requests to the source a tick later: a request
  * can come from inside the query cache's own notification, which must not
  * refetch re-entrantly. Unsubscribing also cancels a request not yet sent.
@@ -185,11 +170,10 @@ export function ReviewSessionProvider({
     [model, writes],
   );
   const gatewayRef = useCommittedRef(gateway);
-  const entry = useCreateSessionStoreEntry(
-    briefId,
-    model,
-    session,
-    () => gatewayRef.current,
+  // One store per Brief: a switch gets a fresh one rather than a reset, so the
+  // old Brief's ids, frozen posture and failure copy never reach the new one.
+  const entry = useKeyedStore(briefId, () =>
+    createSessionStoreEntry(model, session, () => gatewayRef.current),
   );
   useSessionReads(entry, model, reads);
 

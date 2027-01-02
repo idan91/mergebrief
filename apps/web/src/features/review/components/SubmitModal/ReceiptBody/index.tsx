@@ -30,7 +30,7 @@ export function ReceiptBody({ receipt, outcome, rawLines }: ReceiptBodyProps) {
     : undefined;
   const hasOrigin = generationOrigin !== undefined;
   const [section, setSection] = useState<ReceiptSection>(() =>
-    pickFirstSection(receipt.counts.open, hasOrigin),
+    pickFirstSection(receipt.open.length, hasOrigin),
   );
   const selectSection = (value: string) => {
     if (isReceiptSection(value)) {
@@ -53,7 +53,7 @@ export function ReceiptBody({ receipt, outcome, rawLines }: ReceiptBodyProps) {
           ) : null}
           <Tabs.Tab value={ReceiptSections.RISKS}>
             {t("review.submit.receiptTabRisks")}{" "}
-            <span className={styles["count"]}>{receipt.counts.open}</span>
+            <span className={styles["count"]}>{receipt.open.length}</span>
           </Tabs.Tab>
           <Tabs.Tab value={ReceiptSections.READ_MARKS}>
             {t("review.submit.readMarks")}

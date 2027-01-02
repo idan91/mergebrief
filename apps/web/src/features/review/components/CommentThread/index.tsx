@@ -227,7 +227,7 @@ export function CommentThread({
           {postBlocked}
         </p>
       ) : null}
-      <div className={styles["footer"]} data-thread-footer="">
+      <div className={styles["footer"]}>
         <div className={styles["threadActions"]}>
           {readOnly ? null : (
             <Button
@@ -292,7 +292,6 @@ export function CommentThread({
               aria-describedby={
                 postDescribed === undefined ? undefined : postReasonId
               }
-              data-post-cta=""
               disabled={posting || postBlocked !== undefined}
               loading={posting}
               variant="secondary"

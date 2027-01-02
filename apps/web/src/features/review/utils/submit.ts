@@ -108,9 +108,6 @@ function shapeEveryFoldedPreamble(count: number): string {
   return `These ${String(count)} comments could not be anchored to the diff, so they are included here:`;
 }
 
-/** The folded review body, measured against `RequestBounds.BODY_LENGTH`. */
-export type FoldedReviewBody = string;
-
 /**
  * The review body the route builds when GitHub rejects every anchor, the
  * worst case it measures against `RequestBounds.BODY_LENGTH` before posting anything.
@@ -122,7 +119,7 @@ export function foldDraftsIntoBody(
   reviewBody: string,
   drafts: readonly ReviewComment[],
   unplacedDrafts: readonly SessionDraftComment[],
-): FoldedReviewBody {
+): string {
   const folded = [
     ...drafts.map(shapeFoldedDraft),
     ...unplacedDrafts.map(shapeUnplacedFoldedDraft),

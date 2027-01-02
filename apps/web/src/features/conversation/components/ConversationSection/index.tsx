@@ -11,7 +11,6 @@ import { Button } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import rowStyles from "../../rows.module.scss";
 import { DigestGroupView } from "./DigestGroupView";
 import { HeadSummary } from "./HeadSummary";
@@ -104,8 +103,6 @@ export function ConversationSection(props: ConversationSectionProps) {
 
   return (
     <CollapsibleBar
-      data-conversation-section=""
-      headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={summary}
       title={

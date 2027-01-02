@@ -61,7 +61,6 @@ export interface SearchRowShared<Row> {
   /** How many options the list holds; -1 while more pages may follow. */
   readonly setSize: number;
   readonly Label: ComponentType<DropdownSearchRowProps<Row>>;
-  readonly Glyph: ComponentType<DropdownSearchRowProps<Row>> | undefined;
   readonly getRowId: (index: number) => string;
   readonly measureRow: (node: Element | null) => void;
   readonly onPointAtRow: (index: number) => void;

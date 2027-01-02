@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, MouseEvent } from "react";
+import type { ComponentPropsWithRef } from "react";
 import type { ValueOf } from "types/utils";
 import clsx from "clsx";
 
@@ -37,8 +37,6 @@ export type ChipAsButtonProps = {
   as?: typeof ChipElements.BUTTON;
   /** Controlled toggle state → aria-pressed; never inferred from clicks. */
   pressed?: boolean;
-  /** aria-disabled + interaction guard; never the native attribute. */
-  disabled?: boolean;
 } & ChipBaseProps &
   Omit<ComponentPropsWithRef<"button">, "disabled" | "aria-pressed">;
 
@@ -73,32 +71,20 @@ export function Chip(props: ChipProps) {
     tone = ChipTones.NEUTRAL,
     variant = ChipVariants.FILTER,
     pressed,
-    disabled = false,
-    "aria-disabled": ariaDisabled,
     className,
     children,
-    onClick,
     type = "button",
     ...rest
   } = props;
   const Tag = element;
-  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
-    if (disabled) {
-      event.preventDefault();
-      return;
-    }
-    onClick?.(event);
-  };
   return (
     <Tag
       {...rest}
-      aria-disabled={disabled ? true : ariaDisabled}
       aria-pressed={pressed}
       className={clsx(styles["chip"], className)}
       data-tone={tone}
       data-variant={variant}
       type={type}
-      onClick={handleClick}
     >
       {pressed ? <Icon name={IconNames.CHECK} size={IconSizes.SM} /> : null}
       {children}

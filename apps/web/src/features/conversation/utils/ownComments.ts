@@ -24,12 +24,6 @@ export interface OwnCommentReconciliation {
   /** The recorded submit ids themselves, the per-comment "yours" join. */
   readonly ownReviewIds: ReadonlySet<number>;
   /**
-   * Local comment id → own thread root id. The local record demotes to this
-   * pointer after the first refetch: the server thread renders, the pointer
-   * keeps disposition/evidence links working.
-   */
-  readonly pointers: ReadonlyMap<string, number>;
-  /**
    * Local DRAFTS that matched an own server thread, posted on GitHub but
    * never flipped locally (navigate-away mid-submit). The caller flips them
    * to `submitted` so they never re-ship.
@@ -81,25 +75,24 @@ export function reconcileOwnComments(
     ownThreads.map((thread) => thread.rootCommentId),
   );
 
-  const pointers = matchLocalsToOwnThreads(localComments, ownThreads);
+  const matchedIds = matchLocalsToOwnThreads(localComments, ownThreads);
   const resurrectedDraftIds = localComments
     .filter(
       (comment) =>
         comment.status === DraftCommentStatuses.DRAFT &&
-        pointers.has(comment.id),
+        matchedIds.has(comment.id),
     )
     .map((comment) => comment.id);
 
   return {
     ownThreadIds,
     ownReviewIds: recorded,
-    pointers,
     resurrectedDraftIds,
   };
 }
 
 /**
- * The two-pass claim shared by reconciliation and display demotion.
+ * The ids of the locals an own thread claims, in the two passes shared by reconciliation and display demotion.
  * PASS 1, exact (anchor AND body) matches claim first, globally: an earlier
  * local's anchor-only fallback must never steal a thread whose body exactly
  * matches a later local, or the stolen draft never flips and can re-ship.
@@ -108,8 +101,8 @@ export function reconcileOwnComments(
 function matchLocalsToOwnThreads(
   localComments: readonly ReviewComment[],
   ownThreads: readonly ConversationThread[],
-): Map<string, number> {
-  const pointers = new Map<string, number>();
+): Set<string> {
+  const matchedIds = new Set<string>();
   const claimedThreads = new Set<number>();
 
   for (const comment of localComments) {
@@ -121,12 +114,12 @@ function matchLocalsToOwnThreads(
     );
     if (exact !== undefined) {
       claimedThreads.add(exact.rootCommentId);
-      pointers.set(comment.id, exact.rootCommentId);
+      matchedIds.add(comment.id);
     }
   }
 
   for (const comment of localComments) {
-    if (pointers.has(comment.id)) {
+    if (matchedIds.has(comment.id)) {
       continue;
     }
     const fallback = ownThreads.find(
@@ -136,11 +129,11 @@ function matchLocalsToOwnThreads(
     );
     if (fallback !== undefined) {
       claimedThreads.add(fallback.rootCommentId);
-      pointers.set(comment.id, fallback.rootCommentId);
+      matchedIds.add(comment.id);
     }
   }
 
-  return pointers;
+  return matchedIds;
 }
 
 /**
@@ -157,5 +150,5 @@ export function demotedSubmittedCommentIds(
   const submitted = localComments.filter(
     (comment) => comment.status === DraftCommentStatuses.SUBMITTED,
   );
-  return new Set(matchLocalsToOwnThreads(submitted, ownThreads).keys());
+  return matchLocalsToOwnThreads(submitted, ownThreads);
 }

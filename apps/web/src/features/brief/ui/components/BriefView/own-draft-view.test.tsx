@@ -62,7 +62,6 @@ function seedDrafts(drafts: ReviewSessionPayload["draftComments"]): void {
 
 function buildSessionPayload(): ReviewSessionPayload {
   return {
-    materialized: false,
     attention: [],
     reviewOutcome: "comment",
     draftComments: seededDrafts,

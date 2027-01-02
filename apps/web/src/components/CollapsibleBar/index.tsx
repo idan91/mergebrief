@@ -3,24 +3,17 @@ import clsx from "clsx";
 
 import { Icon } from "../Icon";
 import { IconNames, IconRotations, IconSizes } from "../Icon/types";
-import type { BarHeadingLevel } from "./types";
 import styles from "./CollapsibleBar.module.scss";
 
 export interface CollapsibleBarProps extends Omit<
   ComponentPropsWithoutRef<"section">,
   "title" | "children"
 > {
-  /** The level the page outline gives this bar; the bar styles every level alike. */
-  headingLevel: BarHeadingLevel;
   title: ReactNode;
   /** Quiet text after the title, shown open or closed. */
   summary?: ReactNode;
   open: boolean;
   onToggle: () => void;
-  /** Controls beside the head, outside the toggle. */
-  actions?: ReactNode;
-  /** A line under the head, shown open or closed. */
-  note?: ReactNode;
   /** The toggle's id, for a caller that moves focus to it. */
   toggleId?: string | undefined;
   /** For a caller that scrolls to the toggle and owns its scroll margin. */
@@ -35,13 +28,10 @@ export interface CollapsibleBarProps extends Omit<
  * group draws the surface and the hairlines between rows.
  */
 export function CollapsibleBar({
-  headingLevel: Heading,
   title,
   summary,
   open,
   onToggle,
-  actions,
-  note,
   toggleId,
   toggleClassName,
   children,
@@ -65,7 +55,7 @@ export function CollapsibleBar({
       data-bar-open={barOpen}
     >
       <div className={styles["head"]}>
-        <Heading className={styles["heading"]}>
+        <h2 className={styles["heading"]}>
           {/* oxlint-disable-next-line house/no-raw-button -- the bar head is a full-width heading disclosure no shared button draws */}
           <button
             aria-controls={panelId}
@@ -88,12 +78,8 @@ export function CollapsibleBar({
               <span className={styles["summary"]}>{summary}</span>
             ) : null}
           </button>
-        </Heading>
-        {actions !== undefined ? (
-          <div className={styles["actions"]}>{actions}</div>
-        ) : null}
+        </h2>
       </div>
-      {note !== undefined ? <div className={styles["note"]}>{note}</div> : null}
       <div
         className={styles["panel"]}
         data-bar-panel=""

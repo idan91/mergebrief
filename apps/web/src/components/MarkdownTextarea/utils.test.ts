@@ -20,11 +20,7 @@ import {
   parseRetryAfterSeconds,
   replacePlaceholder,
 } from "./utils";
-import {
-  MentionCandidateKinds,
-  RetryAfterRejections,
-  type MentionCandidate,
-} from "./types";
+import { MentionCandidateKinds, type MentionCandidate } from "./types";
 import { createI18n } from "i18n";
 
 const t = createI18n().t;
@@ -524,20 +520,20 @@ describe("parseRetryAfterSeconds", () => {
   });
 
   it.each([
-    ["soon", RetryAfterRejections.UNRECOGNIZED],
-    ["1.5", RetryAfterRejections.UNRECOGNIZED],
-    ["-3", RetryAfterRejections.UNRECOGNIZED],
-    ["12s", RetryAfterRejections.UNRECOGNIZED],
-    ["99999999999999999999", RetryAfterRejections.OUT_OF_RANGE],
-    ["Wed, 21 Oct 2026 07:28:00", RetryAfterRejections.UNRECOGNIZED],
-    ["Wed, 21 Oct 2026 07:28:00 PST", RetryAfterRejections.UNRECOGNIZED],
-    ["21 Oct 2026 07:28:00 GMT", RetryAfterRejections.UNRECOGNIZED],
-    ["Wednesday, 21-Oct-26 07:28:00 GMT", RetryAfterRejections.UNRECOGNIZED],
-    ["Wed, 99 Oct 2026 07:28:00 GMT", RetryAfterRejections.INVALID_DATE],
-  ])("refuses a retry-after of %s", (retryAfter, rejection) => {
+    "soon",
+    "1.5",
+    "-3",
+    "12s",
+    "99999999999999999999",
+    "Wed, 21 Oct 2026 07:28:00",
+    "Wed, 21 Oct 2026 07:28:00 PST",
+    "21 Oct 2026 07:28:00 GMT",
+    "Wednesday, 21-Oct-26 07:28:00 GMT",
+    "Wed, 99 Oct 2026 07:28:00 GMT",
+  ])("refuses a retry-after of %s", (retryAfter) => {
     expect(parseRetryAfterSeconds(retryAfter, RETRY_AT_MS)).toEqual({
       ok: false,
-      error: rejection,
+      error: undefined,
     });
   });
 });

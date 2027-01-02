@@ -1,6 +1,6 @@
 import { useInfiniteQuery, type QueryKey } from "@tanstack/react-query";
 
-import type { DropdownSearchPage, FetchDropdownSearchPage } from "../../types";
+import type { FetchDropdownSearchPage } from "../../types";
 import { buildSearchPagesQueryOptions } from "../queries";
 import { buildListRows, countOptionRows, resolveSearchStatus } from "../utils";
 import type { SearchListRow, SearchStatus } from "../types";
@@ -10,10 +10,6 @@ export interface SearchSource<Row> {
   fetchPage: FetchDropdownSearchPage<Row>;
   getValue: (row: Row) => string;
   getGroup?: ((row: Row) => string | undefined) | undefined;
-}
-
-function readPageRows<Row>(page: DropdownSearchPage<Row>): readonly Row[] {
-  return page.rows;
 }
 
 export interface SearchPages<Row> {
@@ -50,7 +46,11 @@ export function useSearchPages<Row>(
   const pages = query.data?.pages ?? [];
   const shownText = pages[0]?.text;
   const grouping = shownText === "" ? getGroup : undefined;
-  const rows = buildListRows(pages.map(readPageRows), getValue, grouping);
+  const rows = buildListRows(
+    pages.map((page) => page.rows),
+    getValue,
+    grouping,
+  );
   const optionCount = countOptionRows(rows);
   // The query answers for the text it is fetching; the rows on screen may
   // still be the text before's.

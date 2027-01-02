@@ -24,7 +24,6 @@ import {
   useReviewSession,
   useReviewSessionActions,
   type ReviewSessionActions,
-  type SessionSnapshot,
 } from "@web/features/review/session";
 import { isFocusLost, MAIN_CONTENT_ID } from "@web/utils/main-content";
 
@@ -128,7 +127,6 @@ export interface UseReadingSessionValue {
   totals: ProgressTotals;
   progress: number;
   unresolvedItems: UnresolvedItem[];
-  snapshot: SessionSnapshot;
   receipt: Receipt;
   // reading order,
   /** Chunks in the RENDERED (grouped) order, the sequence J/K walks, with their rows. */
@@ -200,7 +198,6 @@ export function useReadingSession(
   const { t } = useTranslation();
   // Session/domain state lives in the per-brief Review Session store.
   const dispositions = useReviewSession((state) => state.dispositions);
-  const dominants = useReviewSession((state) => state.dominants);
   const reclassifiedGroups = useReviewSession(
     (state) => state.reclassifiedGroups,
   );
@@ -372,28 +369,15 @@ export function useReadingSession(
     reviewComments,
     reviewedChunks,
   ]);
-  // Frozen snapshot + Receipt: the inputs the drawer renders.
   const snapshot = useMemo(
     () =>
-      serializeSnapshot(briefId, {
+      serializeSnapshot({
         dispositions,
-        dominants,
         reclassifiedGroups,
         reviewedChunks,
         reviewComments,
-        reviewOutcome,
-        submittedReviewIds,
       }),
-    [
-      briefId,
-      dispositions,
-      dominants,
-      reclassifiedGroups,
-      reviewComments,
-      reviewOutcome,
-      reviewedChunks,
-      submittedReviewIds,
-    ],
+    [dispositions, reclassifiedGroups, reviewComments, reviewedChunks],
   );
   const receipt = useMemo(
     () =>
@@ -693,7 +677,6 @@ export function useReadingSession(
     totals,
     progress,
     unresolvedItems,
-    snapshot,
     receipt,
     readingOrderedChunks,
     chunkIds,

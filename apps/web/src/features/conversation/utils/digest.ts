@@ -440,14 +440,11 @@ function selectInlineRows(rows: readonly DigestRow[]): DigestRow[] {
   const inline: DigestRow[] = [];
   for (const row of rows) {
     if (row.kind === DigestRowKinds.THREAD) {
-      if (!row.thread.isOutdated) {
-        inline.push(row);
-      }
+      inline.push(row);
       continue;
     }
     const openThreads = row.threads.filter(
-      (botThread) =>
-        !botThread.thread.isResolved && !botThread.thread.isOutdated,
+      (botThread) => !botThread.thread.isResolved,
     );
     if (openThreads.length > 0) {
       inline.push({

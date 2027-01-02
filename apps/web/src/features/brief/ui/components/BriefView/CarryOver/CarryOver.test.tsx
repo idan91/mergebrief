@@ -29,9 +29,7 @@ function buildPayload(
   over: Partial<ReviewSessionPayload>,
 ): ReviewSessionPayload {
   return {
-    materialized: true,
     carriedFrom: {
-      sessionId: "9",
       headSha: "a84c1de0000",
       revisions: 1,
       items: 4,
@@ -185,7 +183,6 @@ describe("carry-over receipt", () => {
     mountCarryOver(
       buildPayload({
         carriedFrom: {
-          sessionId: "9",
           headSha: "a84c1de0000",
           revisions: 2,
           items: 0,
@@ -199,7 +196,6 @@ describe("carry-over receipt", () => {
     mountCarryOver(
       buildPayload({
         carriedFrom: {
-          sessionId: "9",
           headSha: "a84c1de0000",
           revisions: 3,
           items: 4,

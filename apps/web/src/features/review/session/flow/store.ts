@@ -17,16 +17,14 @@ import {
   type ComposerState,
 } from "./types";
 import {
-  armReanchorState,
+  CLOSED_COMPOSER,
   cancelComposerState,
-  disarmReanchorState,
   dismissComposer,
   getComposerAnchor,
   getComposerHost,
   getReanchorDraftId,
   isComposerSaving,
   isSameComposerPlace,
-  openComposerState,
   settleComposerSave,
   startComposerSave,
 } from "./utils";
@@ -130,7 +128,6 @@ export interface ReviewFlowActions {
   setDismissTarget: (target: DismissTarget | null) => void;
   setEvidenceTarget: (target: EvidenceTarget | null) => void;
   setSavedListOpen: (open: boolean) => void;
-  toggleRiskFlag: (flagId: string) => void;
   /**
    * @description Group toggle: every open member selected → deselect all;
    * otherwise select all. An empty group is a no-op.
@@ -182,7 +179,7 @@ export type ReviewFlowSessionActions = Pick<
 function initialReviewFlowState(briefId: string | undefined): ReviewFlowState {
   return {
     briefId,
-    composer: { kind: ComposerStateKinds.CLOSED },
+    composer: CLOSED_COMPOSER,
     dismissTarget: null,
     evidenceTarget: null,
     savedListOpen: false,
@@ -287,7 +284,7 @@ export function createReviewFlowStore(
               announce(translate("review.announce.reanchorPathTooLong"));
               return;
             }
-            set({ composer: disarmReanchorState(composer) });
+            set({ composer: CLOSED_COMPOSER });
             // A draft deleted while placement was armed leaves nothing to
             // move: the gesture falls through to a fresh composer rather than
             // announcing a placement that never happened.
@@ -302,8 +299,7 @@ export function createReviewFlowStore(
           // A file comment places no draft: it ends re-anchoring, and the
           // armed draft keeps its lines.
           get().actions.cancelReanchor();
-          const current = get().composer;
-          set({ composer: openComposerState(current, anchor, host) });
+          set({ composer: { kind: ComposerStateKinds.OPEN, anchor, host } });
         },
         cancelComposer() {
           if (refuseWhileSaving()) {
@@ -347,18 +343,17 @@ export function createReviewFlowStore(
             return;
           }
           set({
-            composer: armReanchorState(composer, draftId),
+            composer: { kind: ComposerStateKinds.REANCHORING, draftId },
             lineSelection: null,
           });
           // The mode banner shows it; the hidden region only says it.
           announceQuietly(translate("review.announce.reanchorArmed"));
         },
         cancelReanchor() {
-          const { composer } = get();
-          if (getReanchorDraftId(composer) === undefined) {
+          if (getReanchorDraftId(get().composer) === undefined) {
             return;
           }
-          set({ composer: disarmReanchorState(composer) });
+          set({ composer: CLOSED_COMPOSER });
           announceQuietly(translate("review.announce.reanchorCancelled"));
         },
         async saveComment(anchor, body) {
@@ -442,11 +437,6 @@ export function createReviewFlowStore(
         },
         setSavedListOpen(open) {
           set({ savedListOpen: open });
-        },
-        toggleRiskFlag(flagId) {
-          set((state) => ({
-            selectedRiskFlags: toggleSet(state.selectedRiskFlags, flagId),
-          }));
         },
         toggleRiskGroup(flagIds) {
           if (flagIds.length === 0) {

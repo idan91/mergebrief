@@ -51,7 +51,6 @@ export function ThreadResolveAction({
       aria-busy={pending || undefined}
       aria-describedby={errorId}
       aria-disabled={pending || undefined}
-      data-state={resolved ? "resolved" : "open"}
       data-testid="thread-resolve"
       ref={exposeButton}
       variant="quiet"

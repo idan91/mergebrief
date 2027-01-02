@@ -64,9 +64,7 @@ const CONTROL_SURFACES = [
   "--color-dialog",
 ] as const;
 const SELECTED_ROW_SURFACE = "--inbox-row-selected";
-const COLOR_MIX =
-  /^color-mix\(\s*in (srgb|oklch),\s*(.+?)\s+([\d.]+)%,\s*(.+?)\s*\)$/;
-const OKLCH_PARTS = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/;
+const COLOR_MIX = /^color-mix\(\s*in srgb,\s*(.+?)\s+([\d.]+)%,\s*(.+?)\s*\)$/;
 
 // A selected diff row lifts the well by the selected tint and its number
 // cells by the gutter tint, both read from the tokens. Code and syntax
@@ -147,14 +145,6 @@ function mixSrgb(top: Rgb, bottom: Rgb, topShare: number): Rgb {
   ];
 }
 
-function parseOklchParts(value: string): [number, number, number] {
-  const parts = OKLCH_PARTS.exec(value);
-  if (parts === null) {
-    throw new Error(`not a plain oklch literal: ${value}`);
-  }
-  return [Number(parts[1]), Number(parts[2]), Number(parts[3])];
-}
-
 function resolveSurface(declarations: Declarations, name: string): Rgb {
   const value = resolveTokenValue(declarations, name);
   const mix = COLOR_MIX.exec(value);
@@ -162,19 +152,9 @@ function resolveSurface(declarations: Declarations, name: string): Rgb {
     return parseColor(value);
   }
 
-  const [, space, top = "", percent, bottom = ""] = mix;
+  const [, top = "", percent, bottom = ""] = mix;
   const share = Number(percent) / PERCENT;
-  if (space === "srgb") {
-    return mixSrgb(parseColor(top), parseColor(bottom), share);
-  }
-  const topParts = parseOklchParts(top);
-  const bottomParts = parseOklchParts(bottom);
-  const [lightness, chroma, hue] = topParts.map(
-    (part, index) => part * share + (bottomParts[index] ?? 0) * (1 - share),
-  );
-  return parseColor(
-    `oklch(${String(lightness)}% ${String(chroma)} ${String(hue)})`,
-  );
+  return mixSrgb(parseColor(top), parseColor(bottom), share);
 }
 
 function readSelectedRowFill(): string {

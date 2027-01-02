@@ -39,7 +39,6 @@ function receipt(): Receipt {
     subject: { repo: "octo/hello", number: 7, sha: "a".repeat(40) },
     readMarks: [],
     progress: { reviewedChunks: 1, chunkTotal: 1, flagTotal: 0 },
-    counts: { addressed: 0, dismissed: 0, open: 0 },
     addressed: [],
     dismissed: [],
     open: [],

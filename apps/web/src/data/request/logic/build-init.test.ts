@@ -42,20 +42,6 @@ describe("buildInit", () => {
     ).toEqual({ method: "DELETE" });
   });
 
-  it("keeps a caller's content type whatever its casing", () => {
-    expect(
-      buildInit(ProductActionIds.DISMISS_VERSION_NOTICE, {
-        params: {},
-        body: { version: "1.2.3" },
-        headers: { "Content-Type": "application/merge-patch+json" },
-      }),
-    ).toEqual({
-      method: "POST",
-      headers: { "Content-Type": "application/merge-patch+json" },
-      body: '{"version":"1.2.3"}',
-    });
-  });
-
   it("passes a Blob body through without a content type", () => {
     const image = new Blob(["png"], { type: "image/png" });
     expect(

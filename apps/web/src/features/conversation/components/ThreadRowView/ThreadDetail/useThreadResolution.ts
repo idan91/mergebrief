@@ -17,24 +17,6 @@ import {
 } from "../../../types";
 import type { ThreadResolutionWiring } from "../../../wiring";
 
-export const RESOLVE_KEYS = {
-  RESOLVED: "conversation.resolve.resolved",
-  UNRESOLVED: "conversation.resolve.unresolved",
-  UNAUTHORIZED: "conversation.resolve.unauthorized",
-  NOT_FOUND: "conversation.resolve.notFound",
-  // The route only returns 403 at the MUTATION stage, after the viewer proved
-  // repo access, so this is a real capability gap (raced revocation,
-  // read-only collaborator), not an existence miss.
-  GITHUB_PERMISSION: "conversation.resolve.githubPermission",
-  INVALID: "conversation.resolve.invalid",
-  NO_WRITE_ACCESS: "pulls.briefError.no-repo-write-access",
-  UPSTREAM: "conversation.resolve.upstream",
-  // INDETERMINATE: a throw can land after the POST reached GitHub. Both
-  // directions are idempotent, so retrying is safe, but the copy must not
-  // claim the thread is unchanged.
-  FAILED: "conversation.resolve.failed",
-} as const satisfies Record<string, TranslationKey>;
-
 const FAILURE_KEYS: Record<
   Exclude<
     ResolveThreadResultKind,
@@ -43,12 +25,17 @@ const FAILURE_KEYS: Record<
   >,
   TranslationKey
 > = {
-  [ResolveThreadResultKinds.UNAUTHORIZED]: RESOLVE_KEYS.UNAUTHORIZED,
-  [ResolveThreadResultKinds.GITHUB_PERMISSION]: RESOLVE_KEYS.GITHUB_PERMISSION,
-  [ResolveThreadResultKinds.NOT_FOUND]: RESOLVE_KEYS.NOT_FOUND,
-  [ResolveThreadResultKinds.INVALID]: RESOLVE_KEYS.INVALID,
-  [ResolveThreadResultKinds.NO_WRITE_ACCESS]: RESOLVE_KEYS.NO_WRITE_ACCESS,
-  [ResolveThreadResultKinds.UPSTREAM]: RESOLVE_KEYS.UPSTREAM,
+  [ResolveThreadResultKinds.UNAUTHORIZED]: "conversation.resolve.unauthorized",
+  // The route only returns 403 at the MUTATION stage, after the viewer proved
+  // repo access, so this is a real capability gap (raced revocation,
+  // read-only collaborator), not an existence miss.
+  [ResolveThreadResultKinds.GITHUB_PERMISSION]:
+    "conversation.resolve.githubPermission",
+  [ResolveThreadResultKinds.NOT_FOUND]: "conversation.resolve.notFound",
+  [ResolveThreadResultKinds.INVALID]: "conversation.resolve.invalid",
+  [ResolveThreadResultKinds.NO_WRITE_ACCESS]:
+    "pulls.briefError.no-repo-write-access",
+  [ResolveThreadResultKinds.UPSTREAM]: "conversation.resolve.upstream",
 };
 
 /**
@@ -123,7 +110,7 @@ export function useThreadResolution(
       // actually ended up, and say so in the (indeterminate) copy.
       const settleIndeterminate = (): ResolveAttempt => {
         resolution.refetchConversation();
-        fail(t(RESOLVE_KEYS.FAILED));
+        fail(t("conversation.resolve.failed"));
         return "indeterminate";
       };
       try {
@@ -143,7 +130,9 @@ export function useThreadResolution(
           resolution.refetchConversation();
           if (surfaceCopy) {
             announce(
-              target ? t(RESOLVE_KEYS.RESOLVED) : t(RESOLVE_KEYS.UNRESOLVED),
+              target
+                ? t("conversation.resolve.resolved")
+                : t("conversation.resolve.unresolved"),
             );
           }
           return "resolved";

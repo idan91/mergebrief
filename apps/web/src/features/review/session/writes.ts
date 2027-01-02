@@ -5,14 +5,12 @@ import {
   ProductActionIds,
   type AddressRiskBody,
   type CreateDraftCommentBody,
-  type CreateDraftCommentResponse,
   type DismissRiskBody,
   type DraftAnchorWire,
   type EvidencedFlagAnchorWire,
   type FlagAnchorWire,
   type ReclassifyGroupBody,
   type ReopenRiskBody,
-  type RiskWriteResponse,
   type SetReviewOutcomeBody,
   type UpdateDraftCommentBody,
 } from "contract";
@@ -65,7 +63,6 @@ const SessionWriteKinds: WriteKindTable<SessionWriteFailureKind> = {
   [ApiErrorCodes.DRAFT_PUBLISH_IN_DOUBT]:
     SessionWriteFailureKinds.PUBLISH_IN_DOUBT,
   [ApiErrorCodes.HUMAN_ONLY]: SessionWriteFailureKinds.HUMAN_ONLY,
-  [ApiErrorCodes.MALFORMED]: SessionWriteFailureKinds.INDETERMINATE,
   fallback: SessionWriteFailureKinds.FAILED,
 };
 
@@ -144,25 +141,6 @@ export async function settleSessionWrite<Value>(
   }
 }
 
-function readDraftId(
-  result: SessionWriteResult<CreateDraftCommentResponse>,
-): SessionWriteResult<string> {
-  if (!result.ok) {
-    return result;
-  }
-  return { ok: true, value: result.value.draftId };
-}
-
-/** The count is read so an off-shape 2xx is caught; no caller needs the number. */
-function dropCount(
-  result: SessionWriteResult<RiskWriteResponse>,
-): SessionWriteResult {
-  if (!result.ok) {
-    return result;
-  }
-  return { ok: true, value: undefined };
-}
-
 export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
   const params = { repoId: target.repoId, prNumber: target.prNumber };
   const query = { base: target.base, head: target.head };
@@ -188,13 +166,14 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       });
     },
     createDraft: (draft) =>
-      settleSessionWrite(() =>
-        request(
+      settleSessionWrite(async () => {
+        const created = await request(
           ProductActionIds.CREATE_DRAFT_COMMENT,
           { query, params, body: draft },
           createDraftResponseSchema,
-        ),
-      ).then(readDraftId),
+        );
+        return created.draftId;
+      }),
     updateDraft(draftId, text) {
       const body: UpdateDraftCommentBody = { body: text };
       return settleSessionWrite(async () => {
@@ -222,33 +201,33 @@ export function createSessionWrites(target: SessionWriteTarget): SessionWrites {
       }),
     dismissRisks(flags, reason) {
       const body: DismissRiskBody = { flags, reason };
-      return settleSessionWrite(() =>
-        request(
+      return settleSessionWrite(async () => {
+        await request(
           ProductActionIds.DISMISS_RISK,
           { query, params, body },
           riskWriteResponseSchema,
-        ),
-      ).then(dropCount);
+        );
+      });
     },
     addressRisks(flags) {
       const body: AddressRiskBody = { flags };
-      return settleSessionWrite(() =>
-        request(
+      return settleSessionWrite(async () => {
+        await request(
           ProductActionIds.ADDRESS_RISK,
           { query, params, body },
           riskWriteResponseSchema,
-        ),
-      ).then(dropCount);
+        );
+      });
     },
     reopenRisks(flags) {
       const body: ReopenRiskBody = { flags };
-      return settleSessionWrite(() =>
-        request(
+      return settleSessionWrite(async () => {
+        await request(
           ProductActionIds.REOPEN_RISK,
           { query, params, body },
           riskWriteResponseSchema,
-        ),
-      ).then(dropCount);
+        );
+      });
     },
     setOutcome(outcome) {
       const body: SetReviewOutcomeBody = { outcome };

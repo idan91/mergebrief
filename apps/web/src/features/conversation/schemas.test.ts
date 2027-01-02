@@ -149,9 +149,6 @@ describe("parseConversation", () => {
 
   it("passes an author's https avatarUrl through and drops a non-https one", () => {
     const body = wireConversation();
-    if (typeof body !== "object" || body === null) {
-      throw new Error("fixture");
-    }
     const threads = (body as { threads: Array<Record<string, unknown>> })
       .threads;
     const comments = threads[0]?.["comments"] as Array<Record<string, unknown>>;
@@ -185,9 +182,6 @@ describe("parseConversation", () => {
 
   it("rejects a body missing a thread's root id", () => {
     const body = wireConversation();
-    if (typeof body !== "object" || body === null) {
-      throw new Error("fixture");
-    }
     const threads = (body as { threads: Array<Record<string, unknown>> })
       .threads;
     delete threads[0]?.["rootCommentId"];

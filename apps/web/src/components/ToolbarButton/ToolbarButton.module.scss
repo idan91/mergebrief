@@ -27,12 +27,12 @@
     }
 
     @include mixins.hover {
-      &:where(:not([aria-disabled="true"])):hover {
+      &:hover {
         background: var(--color-surface-2);
       }
     }
 
-    &:where(:not([aria-disabled="true"])):active {
+    &:active {
       background: var(--color-surface-3);
     }
 
@@ -66,7 +66,7 @@
 
     &[data-variant="ghost"] {
       @include mixins.hover {
-        &:where(:not([aria-disabled="true"])):hover {
+        &:hover {
           color: var(--color-text-1);
         }
       }
@@ -94,7 +94,7 @@
 
     &[data-variant="outlined"] {
       @include mixins.hover {
-        &:where(:not([aria-disabled="true"])):hover {
+        &:hover {
           color: var(--color-text-1);
         }
       }
@@ -110,18 +110,6 @@
         [data-state="active"]
       ) {
         color: var(--color-text-1);
-      }
-    }
-
-    &[aria-disabled="true"] {
-      cursor: default;
-
-      @include mixins.dimmed {
-        border-color: functions.dim(var(--color-line-strong));
-      }
-
-      &[data-variant="ghost"]:focus-visible {
-        border-color: transparent;
       }
     }
   }

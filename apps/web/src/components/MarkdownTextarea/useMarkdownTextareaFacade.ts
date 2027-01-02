@@ -240,12 +240,6 @@ export function useMarkdownTextareaFacade({
     return true;
   }
 
-  function applyTextEdit(
-    edit: (text: string, start: number, end: number) => TextEdit,
-  ) {
-    applyMaybeTextEdit(edit);
-  }
-
   const upload = useAttachmentUpload({
     applyEdit: (edit) => applyMaybeTextEdit(edit, onUploadChange),
     applyValueEdit: (edit) => {
@@ -276,15 +270,17 @@ export function useMarkdownTextareaFacade({
   const canAttach = upload.disabledReason === undefined && !readOnly;
 
   const wrap = (marker: string) =>
-    applyTextEdit((text, start, end) =>
+    applyMaybeTextEdit((text, start, end) =>
       applyMarkdownWrap(text, start, end, marker),
     );
   const prefix = (linePrefix: string) =>
-    applyTextEdit((text, start, end) =>
+    applyMaybeTextEdit((text, start, end) =>
       applyLinePrefix(text, start, end, linePrefix),
     );
   const insertLink = () =>
-    applyTextEdit((text, start, end) => applyLinkTemplate(t, text, start, end));
+    applyMaybeTextEdit((text, start, end) =>
+      applyLinkTemplate(t, text, start, end),
+    );
 
   const toolbarActions: ToolbarAction[] = [
     {
@@ -321,7 +317,7 @@ export function useMarkdownTextareaFacade({
       icon: "numberedList",
       label: t("shell.markdownToolbar.numberedList"),
       title: t("shell.markdownToolbar.numberedList"),
-      run: () => applyTextEdit(applyOrderedListPrefix),
+      run: () => applyMaybeTextEdit(applyOrderedListPrefix),
     },
     {
       icon: "taskList",
@@ -354,7 +350,7 @@ export function useMarkdownTextareaFacade({
   const insertSuggestion =
     suggestionSeed !== undefined
       ? () =>
-          applyTextEdit((text, start, end) =>
+          applyMaybeTextEdit((text, start, end) =>
             replaceSelectionWithSuggestion(
               text,
               start,

@@ -158,11 +158,6 @@ export interface FileGrammarRows {
   rowCount: number;
 }
 
-export interface GrammarBudgetPlan {
-  admitted: GrammarName[];
-  spentBytes: number;
-}
-
 /**
  * The diff row fields a tokenizer reads. Line numbers ride along so the
  * worker can see where a chunk slice skipped file lines and where a side
