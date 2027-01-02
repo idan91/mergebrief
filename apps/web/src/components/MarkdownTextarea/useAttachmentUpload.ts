@@ -5,6 +5,7 @@ import {
   ATTACHMENT_MAX_BYTES,
   AttachmentMediaTypes,
   buildOperationPath,
+  parseRetryAfterSeconds,
   ProductActionIds,
   type AttachmentMediaType,
 } from "contract";
@@ -25,7 +26,6 @@ import {
   buildUploadPlaceholders,
   findUploadPlaceholders,
   insertPlaceholder,
-  parseRetryAfterSeconds,
   replacePlaceholder,
   type TextEdit,
 } from "./utils";
