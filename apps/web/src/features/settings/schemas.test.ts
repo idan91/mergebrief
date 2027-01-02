@@ -461,16 +461,12 @@ describe("connectionsSchema", () => {
 });
 
 const WIRE_MODELS = {
-  provider: "anthropic",
   refreshedAt: "2026-12-10T09:00:00.000Z",
   hasList: true,
-  total: 2,
   items: [
     {
       id: "claude-opus-5-5",
       displayName: "Claude Opus 5.5",
-      releasedAt: "2026-11-01T00:00:00.000Z",
-      lifecycle: "active",
       isLead: true,
     },
     { id: "claude-legacy", isLead: false },
@@ -479,7 +475,7 @@ const WIRE_MODELS = {
 };
 
 describe("providerModelsSchema", () => {
-  it("reads a page of stored models, keeping only what the field shows", () => {
+  it("reads a page of stored models", () => {
     const parsed = parseWithSchema(providerModelsSchema, WIRE_MODELS);
 
     expect(parsed).toEqual({
@@ -505,7 +501,6 @@ describe("providerModelsSchema", () => {
       ...WIRE_MODELS,
       refreshedAt: null,
       hasList: false,
-      total: 0,
       items: [],
       nextOffset: null,
     };

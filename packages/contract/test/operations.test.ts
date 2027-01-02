@@ -16,7 +16,7 @@ describe("operation table", () => {
       ...ProductOperations,
       // @ts-expect-error a query id takes a query row, never an action row
       [ProductQueryIds.LIST_INBOX]:
-        ProductOperations[ProductActionIds.SUBMIT_REVIEW],
+        ProductOperations[ProductActionIds.CONFIRM_REVIEW],
     } satisfies ProductOperationTable;
     expect(table[ProductQueryIds.LIST_INBOX].kind).toBe(OperationKinds.ACTION);
   });

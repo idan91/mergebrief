@@ -9,8 +9,9 @@ Start with the [self-host guide](https://github.com/idan91/mergebrief/tree/main/
 then the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md).
 Coding agents use the [`mergebrief` skill](https://github.com/idan91/mergebrief/tree/main/skills/mergebrief).
 
-Always-latest is safe: the output contract is additive within a major (see
-below). Pinning is supported but never required for compatibility.
+Always-latest is safe: a field is removed or renamed no earlier than the
+release after the one that announced it (see below). Pinning is supported but
+never required for compatibility.
 
 ## Quickstart
 
@@ -67,7 +68,7 @@ npx skills add idan91/mergebrief --skill mergebrief -a <your-agent>
 
 ## Output contract and exit codes
 
-Exit 0 means stdout is the documented JSON (the raw diff for `diff`, or empty for a command whose success has no body); any other exit means stdout is empty and stderr is one line. Within a major version fields are only added. The full contract and the exit code table, with the next move for each code, are in the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md#reference).
+Exit 0 means stdout is the documented JSON (the raw diff for `diff`, or empty for a command whose success has no body); any other exit means stdout is empty and stderr is one line. Any release can add a field. One is removed or renamed only after the [API changelog](https://github.com/idan91/mergebrief/blob/main/docs/api-changelog.md) announced it, and no earlier than the release after that one. The full contract and the exit code table, with the next move for each code, are in the [CLI guide](https://github.com/idan91/mergebrief/blob/main/docs/use/cli.md#reference).
 
 ## Commands
 
@@ -423,14 +424,13 @@ again. If the response is lost, check the original attempt before retrying
 that same confirmation. A confirmed review returns the following receipt.
 
 ```json
-{"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":2}
+{"reviewId":990012,"commentsFolded":0,"commentsTotal":2}
 ```
 
 `commentsFolded` counts the comments GitHub refused to anchor out of
 `commentsTotal`; those were folded into the review body, the rest landed
 as threads. The review **did** post (a stderr warning fires in both
-output modes when the count is above zero; do not re-submit).
-`commentsDegraded` mirrors `commentsFolded > 0` for one release. GitHub
+output modes when the count is above zero; do not re-submit). GitHub
 rejects `approve`/`request-changes` on your own PR (`comment` passes);
 that relays as a server error; don't retry-loop it.
 

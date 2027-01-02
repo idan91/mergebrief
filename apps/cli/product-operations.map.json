@@ -503,12 +503,6 @@
   "read-shared-reviews": {
     "command": "mergebrief reviews <number>"
   },
-  "submit-review": {
-    "webOnly": {
-      "reason": "Compatibility refusal for cached Submit forms. New clients use preview and confirm.",
-      "owner": "maintainer"
-    }
-  },
   "try-trigger-conditions": {
     "webOnly": {
       "reason": "The Operator's Instance tab; the CLI has no settings surface and a settings save needs a browser session",

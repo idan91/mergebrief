@@ -6,14 +6,10 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import { HttpStatuses } from "types/http";
-import { ReviewOutcomes } from "types/reviews";
 
-import { FIXTURE_BASE_SHA } from "../fixtures/ids";
 import { E2E_VIEWER_LOGIN, REVIEW_PULL, REVIEW_REPO } from "../fixtures/inbox";
 import {
   buildStorageState,
-  E2E_BASE_URL,
   REVIEW_WRITES_PATH,
   E2E_OPERATOR,
   E2E_SEED_LATEST_HEAD,
@@ -160,13 +156,6 @@ export async function submitReviews(
   const reviewer = buildStorageState(E2E_OPERATOR.cookie);
   await page.context().addCookies(reviewer.cookies);
   await gotoSettledBrief(page, REVIEWED);
-  const legacy = await page.request.post(`/api${PULL}/review`, {
-    params: { base: FIXTURE_BASE_SHA, head: E2E_SEED_LATEST_HEAD },
-    headers: { origin: E2E_BASE_URL },
-    data: { outcome: ReviewOutcomes.COMMENT, body: "Without a preview" },
-  });
-  expect(legacy.status()).toBe(HttpStatuses.CONFLICT);
-  expectReviewWrites();
 
   const first = await openVerdict(page);
   await previewReview(first, WITHOUT_COUNTS);

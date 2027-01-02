@@ -493,7 +493,7 @@ describe("answerDemoRequest writes", () => {
       {
         method: HttpMethods.POST,
         url: new URL(
-          `${buildOperationPath(ProductActionIds.SUBMIT_REVIEW, {
+          `${buildOperationPath(ProductActionIds.CONFIRM_REVIEW, {
             repoId: DEMO_PR.repoId,
             prNumber: DEMO_PR.prNumber,
           })}?${REV2_SPAN}`,

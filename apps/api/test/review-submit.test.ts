@@ -1,5 +1,5 @@
-// POST /api/repos/:repoId/pulls/:prNumber/review over the PGlite harness. The
-// route's own GitHub calls reach the `github/testing` fake through the
+// The preview and confirm routes of a review over the PGlite harness. Their
+// own GitHub calls reach the `github/testing` fake through the
 // reviewer binding; the repo gate and the OAuth refresh still answer over
 // `fetch`. Pins that the route never writes the checkpoint, the webhook is
 // its only writer. The github suite owns the wire-to-domain mapping.
@@ -356,7 +356,9 @@ async function writeDraft(
   return written.value.id;
 }
 
-const SUBMIT_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review?base=${BASE_SHA}&head=${COMMIT_ID}`;
+function buildPullPath(route: string): string {
+  return `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/${route}?base=${BASE_SHA}&head=${COMMIT_ID}`;
+}
 
 function makeValidBody(): Record<string, unknown> {
   return { outcome: "request-changes", body: "overall verdict" };
@@ -378,9 +380,9 @@ async function readDraftStatuses(harness: SharedPglite): Promise<string[]> {
   return rows.map((row) => String(row["status"]));
 }
 
-const PREVIEW_PATH = SUBMIT_PATH.replace("/review?", "/review/preview?");
-const CONFIRM_PATH = SUBMIT_PATH.replace("/review?", "/review/confirm?");
-const HISTORY_PATH = SUBMIT_PATH.replace("/review?", "/reviews/shared?");
+const PREVIEW_PATH = buildPullPath("review/preview");
+const CONFIRM_PATH = buildPullPath("review/confirm");
+const HISTORY_PATH = buildPullPath("reviews/shared");
 
 async function postSubmit(
   app: ApiApp,
@@ -399,7 +401,7 @@ async function postReview(
   app: ApiApp,
   cookie: string | undefined,
   body: unknown,
-  path = SUBMIT_PATH,
+  path: string,
   expectedViewer = String(REVIEWER_ID),
 ): Promise<Response> {
   const headers: Record<string, string> = {
@@ -531,7 +533,7 @@ async function readSubmitAuditCount(harness: SharedPglite): Promise<number> {
   return n;
 }
 
-describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
+describe("POST /api/repos/:repoId/pulls/:prNumber/review/confirm", () => {
   const harness = registerSharedPglite();
   let app: ApiApp;
   let kp: KeyProvider;
@@ -675,10 +677,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       ],
       fallbackBody: expect.stringContaining("src/c.ts:LEFT 10-RIGHT 12"),
     });
-    expect(countCalls(fake, "createPullRequestReview")).toBe(0);
-    const legacy = await postReview(app, cookie, makeValidBody());
-    expect(legacy.status).toBe(409);
-    expect(legacy.headers.get("link")).toContain("review/preview");
     expect(countCalls(fake, "createPullRequestReview")).toBe(0);
   });
 
@@ -1050,10 +1048,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     );
     expect(lost.status).toBe(502);
     expect(await readWireCode(lost)).toBe("review-delivery-unconfirmed");
-    const statusPath = SUBMIT_PATH.replace(
-      "/review?",
-      `/review/attempts/${previewId}?`,
-    );
+    const statusPath = buildPullPath(`review/attempts/${previewId}`);
     const headers = {
       [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
       cookie: `__Host-mergebrief_session=${cookie}`,
@@ -1153,10 +1148,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     await editDraft(cookie, await readFirstDraftId());
     const edited = await postReview(app, cookie, original, CONFIRM_PATH);
     expect(await readWireCode(edited)).toBe("review-preview-expired");
-    const statusPath = SUBMIT_PATH.replace(
-      "/review?",
-      `/review/attempts/${original.previewId}?`,
-    );
+    const statusPath = buildPullPath(`review/attempts/${original.previewId}`);
     const headers = {
       [EXPECTED_VIEWER_HEADER]: String(REVIEWER_ID),
       cookie: `__Host-mergebrief_session=${cookie}`,
@@ -1404,7 +1396,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     const reviewId = await readReviewId(res.clone());
     expect(await res.json()).toEqual({
       reviewId,
-      commentsDegraded: false,
       commentsFolded: 0,
       commentsTotal: 2,
     });
@@ -1477,7 +1468,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       reviewId: expect.any(Number),
-      commentsDegraded: true,
       commentsFolded: 1,
       commentsTotal: 3,
     });
@@ -2321,7 +2311,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       reviewId: expect.any(Number),
-      commentsDegraded: false,
       commentsFolded: 0,
       commentsTotal: 2,
     });
