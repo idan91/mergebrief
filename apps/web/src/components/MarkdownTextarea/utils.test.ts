@@ -7,7 +7,6 @@ import {
   applyMarkdownWrap,
   applyOrderedListPrefix,
   continueListOnEnter,
-  filterByHandlePrefix,
   fitListToAnchor,
   indentListSelection,
   insertMention,
@@ -20,7 +19,7 @@ import {
   parseRetryAfterSeconds,
   replacePlaceholder,
 } from "./utils";
-import { MentionCandidateKinds, type MentionCandidate } from "./types";
+import { MentionCandidateKinds } from "./types";
 import { createI18n } from "i18n";
 
 const t = createI18n().t;
@@ -313,35 +312,6 @@ describe("readMentionHandle", () => {
         name: "Core",
       }),
     ).toBe("acme/core");
-  });
-});
-
-describe("filterByHandlePrefix", () => {
-  const CANDIDATES: readonly MentionCandidate[] = [
-    { kind: MentionCandidateKinds.USER, login: "Alice" },
-    { kind: MentionCandidateKinds.USER, login: "malice" },
-    { kind: MentionCandidateKinds.USER, login: "albert" },
-    {
-      kind: MentionCandidateKinds.TEAM,
-      combinedSlug: "acme/core",
-      name: "Alpha core",
-    },
-  ];
-
-  it("keeps handles starting with the query, ignoring case, in pool order", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "AL")).toEqual([
-      CANDIDATES[0],
-      CANDIDATES[2],
-    ]);
-  });
-
-  it("matches a team on its combined slug, never its name", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "acme/c")).toEqual([CANDIDATES[3]]);
-    expect(filterByHandlePrefix(CANDIDATES, "alpha")).toEqual([]);
-  });
-
-  it("keeps the whole pool for an empty query", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "")).toEqual(CANDIDATES);
   });
 });
 

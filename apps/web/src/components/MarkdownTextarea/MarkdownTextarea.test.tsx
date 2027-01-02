@@ -33,7 +33,6 @@ function Harness({
   label = "Comment",
   readOnly = false,
   suggestionSeed,
-  mentionCandidates,
   mentionSuggestions,
   onMentionQueryChange,
   onEscape,
@@ -43,7 +42,6 @@ function Harness({
   label?: string;
   readOnly?: boolean;
   suggestionSeed?: string | undefined;
-  mentionCandidates?: readonly MentionCandidate[] | undefined;
   mentionSuggestions?: MentionSuggestions | undefined;
   onMentionQueryChange?: ((query: string | undefined) => void) | undefined;
   onEscape?: (() => void) | undefined;
@@ -53,7 +51,6 @@ function Harness({
   return (
     <MarkdownTextarea
       label={label}
-      mentionCandidates={mentionCandidates}
       mentionSuggestions={mentionSuggestions}
       readOnly={readOnly}
       suggestionSeed={suggestionSeed}
@@ -251,25 +248,33 @@ describe("MarkdownTextarea", () => {
   });
 
   describe("mention autocomplete", () => {
-    const CANDIDATES: readonly MentionCandidate[] = [
-      {
-        kind: MentionCandidateKinds.USER,
-        login: "alice",
-        name: "Alice Example",
-        avatarUrl: "https://avatars.example/alice.png",
-      },
-      { kind: MentionCandidateKinds.USER, login: "albert" },
-      {
-        kind: MentionCandidateKinds.USER,
-        login: "bob",
-        avatarUrl: "https://avatars.example/bob.png",
-      },
-      {
-        kind: MentionCandidateKinds.TEAM,
-        combinedSlug: "acme/core",
-        name: "Core maintainers",
-      },
-    ];
+    const ALICE: MentionCandidate = {
+      kind: MentionCandidateKinds.USER,
+      login: "alice",
+      name: "Alice Example",
+      avatarUrl: "https://avatars.example/alice.png",
+    };
+    const ALBERT: MentionCandidate = {
+      kind: MentionCandidateKinds.USER,
+      login: "albert",
+    };
+    const BOB: MentionCandidate = {
+      kind: MentionCandidateKinds.USER,
+      login: "bob",
+      avatarUrl: "https://avatars.example/bob.png",
+    };
+    const CORE: MentionCandidate = {
+      kind: MentionCandidateKinds.TEAM,
+      combinedSlug: "acme/core",
+      name: "Core maintainers",
+    };
+
+    function makeAnswer(
+      query: string,
+      ...candidates: readonly MentionCandidate[]
+    ): MentionSuggestions {
+      return { query, candidates, pending: false };
+    }
 
     function typeMention(text: string) {
       const input = textarea();
@@ -277,19 +282,8 @@ describe("MarkdownTextarea", () => {
       return input;
     }
 
-    it("opens a filtered listbox while typing a mention", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
-      typeMention("hi @al");
-      const options = screen.getAllByRole("option");
-      expect(options.map((option) => option.textContent?.trim())).toEqual([
-        "@alice Alice Example",
-        "@albert",
-      ]);
-      expect(options[0]?.getAttribute("aria-selected")).toBe("true");
-    });
-
     it("renders avatar and display name when the candidate carries them", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       typeMention("hi @al");
       const [alice, albert] = screen.getAllByRole("option");
       if (alice === undefined || albert === undefined) {
@@ -307,21 +301,21 @@ describe("MarkdownTextarea", () => {
     });
 
     it("keeps the mention list in the editor's flow by default", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       typeMention("hi @al");
       const popup = screen.getByRole("listbox").parentElement;
       expect(popup?.hasAttribute("data-variant")).toBe(false);
       expect(popup?.getAttribute("style")).toBeNull();
     });
 
-    it("stays closed with no candidate pool", () => {
+    it("stays closed when the caller gives no suggestions", () => {
       render(<Harness />);
       typeMention("hi @al");
       expect(screen.queryByRole("listbox")).toBeNull();
     });
 
     it("inserts the highlighted login on Enter and closes", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       const input = typeMention("hi @al");
       fireEvent.keyDown(input, { key: "ArrowDown" });
       fireEvent.keyDown(input, { key: "Enter" });
@@ -330,7 +324,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("inserts on mousedown selection", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("b", BOB)} />);
       const input = typeMention("@b");
       fireEvent.mouseDown(screen.getByRole("option", { name: "@bob" }));
       expect(input.value).toBe("@bob ");
@@ -338,7 +332,12 @@ describe("MarkdownTextarea", () => {
 
     it("Escape dismisses the popup without firing the consumer hook", () => {
       const onEscape = vi.fn();
-      render(<Harness mentionCandidates={CANDIDATES} onEscape={onEscape} />);
+      render(
+        <Harness
+          mentionSuggestions={makeAnswer("al", ALICE, ALBERT)}
+          onEscape={onEscape}
+        />,
+      );
       const input = typeMention("@al");
       fireEvent.keyDown(input, { key: "Escape" });
       expect(screen.queryByRole("listbox")).toBeNull();
@@ -349,7 +348,12 @@ describe("MarkdownTextarea", () => {
 
     it("Cmd+Enter belongs to the editor and submits what the user sees", () => {
       const onSubmit = vi.fn();
-      render(<Harness mentionCandidates={CANDIDATES} onSubmit={onSubmit} />);
+      render(
+        <Harness
+          mentionSuggestions={makeAnswer("al", ALICE, ALBERT)}
+          onSubmit={onSubmit}
+        />,
+      );
       const input = typeMention("hi @al");
       fireEvent.keyDown(input, { key: "Enter", metaKey: true });
       // No insertion: the submit captures the body exactly as displayed.
@@ -358,14 +362,14 @@ describe("MarkdownTextarea", () => {
     });
 
     it("accepts with Tab too", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("b", BOB)} />);
       const input = typeMention("@b");
       fireEvent.keyDown(input, { key: "Tab" });
       expect(input.value).toBe("@bob ");
     });
 
     it("ignores keydowns from an IME composition", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       const input = typeMention("@al");
       fireEvent.keyDown(input, { key: "ArrowDown", isComposing: true });
       expect(
@@ -376,7 +380,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("closes on blur and reopens on the next caret activity", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("al", ALICE, ALBERT)} />);
       const input = typeMention("@al");
       expect(screen.getByRole("listbox")).toBeTruthy();
       fireEvent.blur(input);
@@ -386,7 +390,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("an Escape dismissal dies with the mention: retyping reopens", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("a", ALICE, ALBERT)} />);
       const input = typeMention("@a");
       fireEvent.keyDown(input, { key: "Escape" });
       expect(screen.queryByRole("listbox")).toBeNull();
@@ -396,7 +400,7 @@ describe("MarkdownTextarea", () => {
     });
 
     it("a team row names itself a team with the slug first", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("ac", CORE)} />);
       typeMention("@ac");
       const team = screen.getByRole("option", {
         name: "Team @acme/core Core maintainers",
@@ -406,14 +410,14 @@ describe("MarkdownTextarea", () => {
     });
 
     it("selecting a team inserts its combined slug", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("acme/co", CORE)} />);
       const input = typeMention("cc @acme/co");
       fireEvent.keyDown(input, { key: "Enter" });
       expect(input.value).toBe("cc @acme/core ");
     });
 
     it("Enter falls through to list continuation when the popup is closed", () => {
-      render(<Harness mentionCandidates={CANDIDATES} />);
+      render(<Harness mentionSuggestions={makeAnswer("", BOB)} />);
       const input = typeMention("- item");
       input.setSelectionRange(6, 6);
       fireEvent.keyDown(input, { key: "Enter" });
