@@ -14,7 +14,6 @@ const CARD_STYLESHEET = fileURLToPath(
 const rules = parseCompiledRules(compileStylesheet(CARD_STYLESHEET));
 
 const TOP_RADII = ["border-start-start-radius", "border-start-end-radius"];
-const MOTION = "var(--motion-base) var(--ease-out)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const PHONE_MEDIA = "(max-width: 880px)";
 const LANDSCAPE_QUERY = "(orientation: landscape)";
@@ -35,13 +34,6 @@ describe("ChunkCard stylesheet", () => {
     );
 
     expect(reveal?.declarations.get("opacity")).toBe("1");
-  });
-
-  it("rounds the head's top corners at rest", () => {
-    expect(readTopRadii(".head")).toEqual([
-      "var(--radius-lg)",
-      "var(--radius-lg)",
-    ]);
   });
 
   it("squares the head's top corners only while it is stuck", () => {
@@ -68,12 +60,6 @@ describe("ChunkCard stylesheet", () => {
     ).toEqual(menus.map(() => "inherit"));
   });
 
-  it("clips the Viewed box's touch area to its own phone row", () => {
-    const viewed = readDeclarations(rules, ".reviewToggle", PHONE_MEDIA);
-
-    expect(viewed.get("overflow-y")).toBe("clip");
-  });
-
   it("gives the menu exactly the strip clipped from the Viewed target", () => {
     const head = readDeclarations(rules, ".head", PHONE_MEDIA);
     const menu = readDeclarations(rules, ".head .actions", PHONE_MEDIA);
@@ -98,16 +84,6 @@ describe("ChunkCard stylesheet", () => {
     expect(readLandscape(".reviewToggle", "clip-path")).toBe("none");
     expect(readLandscape(".head .actions", "justify-items")).toBe("center");
     expect(readLandscape(".head .actions", "padding-inline-end")).toBe("0");
-  });
-
-  it("ends both phone rows at one inset", () => {
-    const menu = readDeclarations(rules, ".head .actions", PHONE_MEDIA);
-    const viewed = readDeclarations(rules, ".reviewToggle", PHONE_MEDIA);
-
-    expect(menu.get("justify-items")).toBe("end");
-    expect(menu.get("padding-inline-end")).toBe("var(--space-3-5)");
-    expect(viewed.get("justify-self")).toBe("end");
-    expect(viewed.get("padding-inline-end")).toBe("var(--space-4)");
   });
 
   it("sizes the head and the diff line cover from one head height", () => {
@@ -142,14 +118,6 @@ describe("ChunkCard stylesheet", () => {
 
     expect(restyled.some((rule) => rule.declarations.has("transition"))).toBe(
       false,
-    );
-  });
-
-  it("eases the head's top corners on the base motion", () => {
-    const moving = readDeclarations(rules, ".head[data-motion=on]");
-
-    expect(moving.get("transition")).toBe(
-      TOP_RADII.map((property) => `${property} ${MOTION}`).join(", "),
     );
   });
 

@@ -639,18 +639,6 @@ describe("Your last review cards show code", () => {
   const { diff: _rows, ...deltaCore } = DELTA_CHUNK;
   const rowless: Brief = { ...DELTA, chunks: [deltaCore] };
 
-  it("shows the summary alone while the span diff loads", () => {
-    const { view } = renderChanges({
-      compare: "last-review",
-      delta: rowless,
-      deltaSpan: DeltaSpanStatuses.LOADING,
-    });
-
-    expect(screen.getByText("Delta chunk: adds the guard.")).toBeTruthy();
-    expect(view.container.querySelector("[data-line-kind]")).toBeNull();
-    expect(screen.queryByRole("note")).toBeNull();
-  });
-
   it("keeps the summary and says the diff is not viewable when it fails", () => {
     renderChanges({
       compare: "last-review",
@@ -670,7 +658,9 @@ describe("Your last review cards show code", () => {
       delta: rowless,
       deltaSpan: DeltaSpanStatuses.LOADING,
     });
+    expect(screen.getByText("Delta chunk: adds the guard.")).toBeTruthy();
     expect(view.container.querySelector("[data-line-kind]")).toBeNull();
+    expect(screen.queryByRole("note")).toBeNull();
 
     rerender({ compare: "last-review", deltaSpan: DeltaSpanStatuses.READY });
 

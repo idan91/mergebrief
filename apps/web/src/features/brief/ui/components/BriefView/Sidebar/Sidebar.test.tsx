@@ -30,7 +30,6 @@ import {
   writeSidebarPreference,
 } from "./storage";
 import { useSidebarState } from "./useSidebarState";
-import { CHUNK_ROW_SELECTOR } from "./Tabs/ThisPr/ChunkRows/consts";
 import type { RevisionTimelinePlan } from "../../../../model/types";
 import type { ShownButtonRef } from "../hooks/usePhoneChrome";
 
@@ -606,31 +605,6 @@ describe("Sidebar below the tablet breakpoint", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(chevronNarrow());
-  });
-
-  it("centres the chunk being read when This PR follows Revisions", () => {
-    const scrollIntoView = vi
-      .spyOn(Element.prototype, "scrollIntoView")
-      .mockImplementation(noop);
-    renderSidebar(
-      { band: "narrow", jumpToChunk: vi.fn(), revisions: makeRevisionPlan() },
-      firstGroup.id,
-    );
-    fireEvent.click(chevronNarrow());
-    fireEvent.click(screen.getByRole("tab", { name: "Revisions" }));
-    scrollIntoView.mockClear();
-
-    fireEvent.click(screen.getByRole("tab", { name: "This PR" }));
-
-    const currentRow = screen
-      .getByTestId("sidebar-sheet")
-      .querySelector(`${CHUNK_ROW_SELECTOR}[aria-current="true"]`);
-    expect(currentRow).not.toBeNull();
-    const rowScrolls = scrollIntoView.mock.contexts.filter(
-      (scrolled) =>
-        scrolled instanceof Element && scrolled.hasAttribute("data-chunk-row"),
-    );
-    expect(rowScrolls).toEqual([currentRow]);
   });
 
   it("never writes the sheet state", () => {

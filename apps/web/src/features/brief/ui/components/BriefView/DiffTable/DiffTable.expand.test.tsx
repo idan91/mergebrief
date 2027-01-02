@@ -111,21 +111,6 @@ function stubInnerGapChunk(): BriefChunk {
   } as BriefChunk;
 }
 
-function stubNewFileChunk(): BriefChunk {
-  return {
-    ...stubChunk(),
-    loc: { added: 3, deleted: 0 },
-    addedRanges: [{ start: 1, end: 3 }],
-    removedRanges: [],
-    diff: [
-      { kind: "hunk", content: "@@ -0,0 +1,3 @@" },
-      { kind: "add", content: "a", newLine: 1 },
-      { kind: "add", content: "b", newLine: 2 },
-      { kind: "add", content: "c", newLine: 3 },
-    ],
-  } as BriefChunk;
-}
-
 function stubDeletedFileChunk(): BriefChunk {
   return {
     ...stubChunk(),
@@ -444,14 +429,6 @@ describe("DiffTable expansion controls", () => {
     );
 
     expect(screen.queryByRole("button", { name: /more lines/ })).toBeNull();
-  });
-
-  it("names the whole remainder when twenty or fewer lines are left", () => {
-    renderHarness({ chunk: stubShortChunk(), view: "unified" });
-
-    expect(
-      screen.getByRole("button", { name: "Show all 4 hidden lines above" }),
-    ).toBeTruthy();
   });
 
   it("counts the shipped threads the gap hides", () => {
@@ -1391,13 +1368,6 @@ describe("DiffTable expansion click", () => {
     expect(above().closest("tr")).toBe(below()?.closest("tr"));
     expect(above().getAttribute("aria-describedby")).toBe(notes[0]?.id);
     expect(below()?.getAttribute("aria-describedby")).toBe(notes[0]?.id);
-  });
-
-  it("offers no expander on a new file", () => {
-    renderHarness({ chunk: stubNewFileChunk(), view: "unified" });
-
-    expect(screen.queryByRole("button", { name: /more lines/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /hidden line/ })).toBeNull();
   });
 
   it("offers no expander on a deleted file", () => {

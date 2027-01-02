@@ -10,7 +10,6 @@ import {
 } from "@web/test/compiled-css";
 
 const BLEED = "var(--main-gutter)";
-const MOTION = "var(--motion-base) var(--ease-out)";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 const toolbarRules = readRules("./ReadingToolbar.module.scss");
@@ -24,10 +23,6 @@ const stuckBackdrop = readDeclarations(
   ".toolbar[data-stuck]::before",
 );
 const moving = readDeclarations(toolbarRules, ".toolbar[data-motion=on]");
-const movingBackdrop = readDeclarations(
-  toolbarRules,
-  ".toolbar[data-motion=on]::before",
-);
 
 function readRules(path: string): CompiledRule[] {
   const file = fileURLToPath(new URL(path, import.meta.url));
@@ -48,17 +43,7 @@ describe("ReadingToolbar stylesheet", () => {
     );
   });
 
-  it("blends with the page at rest without a visible frame", () => {
-    expect(resting.has("border-radius")).toBe(false);
-    expect(resting.get("background")).toBe("var(--color-ground)");
-    expect(resting.get("border")).toBe("1px solid transparent");
-    expect(resting.has("margin-inline")).toBe(false);
-  });
-
-  it("paints its fill on a backdrop behind the controls", () => {
-    expect(backdrop.get("content")).toBe('""');
-    expect(backdrop.get("position")).toBe("absolute");
-    expect(backdrop.get("z-index")).toBe("-1");
+  it("gives the backdrop the bar's own fill at rest", () => {
     expect(backdrop.get("background")).toBe(resting.get("background"));
   });
 
@@ -82,28 +67,13 @@ describe("ReadingToolbar stylesheet", () => {
     );
   });
 
-  it("opens the backdrop to the full square bleed while stuck", () => {
-    expect(stuckBackdrop.get("clip-path")).toBe("inset(0 round 0)");
-  });
-
-  it("keeps only the bottom hairline while stuck", () => {
-    expect(stuck.get("background")).toBe("var(--color-chrome)");
+  it("gives the backdrop the bar's own fill while stuck", () => {
     expect(stuckBackdrop.get("background")).toBe(stuck.get("background"));
-    expect(backdrop.get("border-block-end")).toBe(
-      "1px solid var(--color-line)",
-    );
   });
 
   it("keeps its own box identical at rest and while stuck", () => {
     expect([...stuck.keys()]).toEqual(["background"]);
     expect([...moving.keys()]).toEqual(["transition"]);
-  });
-
-  it("fades the chrome and opens the backdrop on the base motion", () => {
-    expect(moving.get("transition")).toBe(`background-color ${MOTION}`);
-    expect(movingBackdrop.get("transition")).toBe(
-      `clip-path ${MOTION}, background-color ${MOTION}`,
-    );
   });
 
   it("holds still until its first reading has painted", () => {

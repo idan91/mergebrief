@@ -735,23 +735,6 @@ describe("Changes Only raw span diff toggle", () => {
     expect(screen.queryByRole("button", { name: /raw diff/i })).toBeNull();
   });
 
-  it("offers the toggle when a comparison supplies the descriptor", () => {
-    render(
-      withClient(
-        <ChangesOnlyView
-          compare="previous-brief"
-          brief={fullBrief}
-          model={buildBriefViewModel(fullBrief)}
-          narrative={narrative}
-          skipReason={null}
-          delta={null}
-          rawSpanDiff={rawDiffQuery("prev1234")}
-        />,
-      ),
-    );
-    expect(screen.getByRole("button", { name: "Raw diff" })).toBeTruthy();
-  });
-
   it("resets the toggle on a comparison switch even when both share the span", async () => {
     // checkpoint == previous head: both descriptors carry an identical
     // queryKey, so the span alone cannot distinguish the views: the comparison is

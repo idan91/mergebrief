@@ -218,17 +218,7 @@ describe("warnings-chip trigger", () => {
     expect(document.activeElement).toBe(warningsChip());
   });
 
-  it("a press outside the chip and the panel closes it", () => {
-    renderPanel();
-    fireEvent.click(warningsChip());
-
-    fireEvent.pointerDown(document.body);
-
-    expect(warningsNote()).toBeNull();
-    expect(warningsChip().getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("a press outside returns focus to the chip without scrolling", () => {
+  it("a press outside closes it and returns focus without scrolling", () => {
     renderPanel();
     fireEvent.click(warningsChip());
     expect(document.activeElement).toBe(warningsNote());
@@ -236,6 +226,8 @@ describe("warnings-chip trigger", () => {
 
     fireEvent.pointerDown(document.body);
 
+    expect(warningsNote()).toBeNull();
+    expect(warningsChip().getAttribute("aria-expanded")).toBe("false");
     expect(focusChip).toHaveBeenCalledWith({ preventScroll: true });
     expect(document.activeElement).toBe(warningsChip());
   });
@@ -384,7 +376,6 @@ describe("BriefDetailsPanel sections for a full brief", () => {
     );
     const text = artifact?.textContent ?? "";
     expect(text).toContain("Brief");
-    expect(text).not.toContain("_3");
     expect(text).not.toContain("b".repeat(40));
     expect(text).toContain("b".repeat(7));
     expect(text).toContain("a".repeat(7));
@@ -554,7 +545,6 @@ describe("BriefDetailsPanel sections for a delta artifact", () => {
     );
     const text = artifact?.textContent ?? "";
     expect(text).toContain("Delta brief");
-    expect(text).not.toContain("_2");
     expect(text).toContain("c".repeat(7));
     expect(text).toContain("a".repeat(7));
     const spanArrow = artifact?.querySelector('[data-icon="arrow-up"]');

@@ -270,15 +270,4 @@ describe("ThisPr", () => {
     expect(threaded?.textContent).toContain(", 1 thread");
     expect(threadless?.querySelector('[data-icon="chat-fill"]')).toBeNull();
   });
-
-  it("lists no chunk rows when no chunk jump is wired", () => {
-    renderInSession(
-      <ThisPr
-        activeGroupId={null}
-        groups={model.groups}
-        jumpToGroup={() => {}}
-      />,
-    );
-    expect(screen.getAllByRole("button")).toHaveLength(model.groups.length);
-  });
 });

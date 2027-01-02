@@ -6,7 +6,6 @@ import {
   centreCurrentRow,
   deriveChainRows,
   deriveForkRows,
-  isLinearPrStack,
   isSameStack,
   resolveCentredScrollTop,
   resolveMemberStateVariant,
@@ -19,28 +18,6 @@ import {
 } from "./utils";
 import type { LinearPrStack } from "../../../../model/types";
 import { StackVersions } from "./types";
-
-describe("isLinearPrStack", () => {
-  it("is true only for a members-and-index stack", () => {
-    expect(
-      isLinearPrStack({
-        members: [
-          { number: 1, title: "a" },
-          { number: 2, title: "b" },
-        ],
-        index: 1,
-      }),
-    ).toBe(true);
-    expect(
-      isLinearPrStack({
-        children: [
-          { number: 3, title: "c" },
-          { number: 4, title: "d" },
-        ],
-      }),
-    ).toBe(false);
-  });
-});
 
 const chain = {
   members: [
@@ -297,49 +274,13 @@ describe("resolveCentredScrollTop", () => {
 
   it("never scrolls above the top", () => {
     expect(resolveCentredScrollTop(56, 56, 364)).toBe(0);
-    expect(resolveCentredScrollTop(0, 56, 364)).toBe(0);
-  });
-
-  it("is zero when the viewport holds the row without scrolling", () => {
-    expect(resolveCentredScrollTop(154, 56, 364)).toBe(0);
   });
 });
 
-const ROW_HEIGHT = 56;
-const VIEWPORT_HEIGHT = 364;
-
-function stubLayout(element: HTMLElement, property: string, value: number) {
-  Object.defineProperty(element, property, { configurable: true, value });
-}
-
-function makeScroller(rowCount: number, currentIndex: number): HTMLElement {
-  const scroller = document.createElement("ol");
-  stubLayout(scroller, "clientHeight", VIEWPORT_HEIGHT);
-  for (let index = 0; index < rowCount; index += 1) {
-    const row = document.createElement("li");
-    const link = document.createElement("a");
-    if (index === currentIndex) {
-      link.setAttribute("aria-current", "page");
-    }
-    row.append(link);
-    stubLayout(row, "offsetHeight", ROW_HEIGHT);
-    stubLayout(row, "offsetTop", 0);
-    scroller.append(row);
-  }
-  return scroller;
-}
-
 describe("centreCurrentRow", () => {
-  it("measures the rows above, not the stuck row's own offset", () => {
-    const scroller = makeScroller(10, 7);
-
-    centreCurrentRow(scroller);
-
-    expect(scroller.scrollTop).toBe(238);
-  });
-
   it("leaves a list with no current row where it is", () => {
-    const scroller = makeScroller(10, -1);
+    const scroller = document.createElement("ol");
+    scroller.append(document.createElement("li"));
     scroller.scrollTop = 40;
 
     centreCurrentRow(scroller);

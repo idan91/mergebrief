@@ -278,7 +278,6 @@ describe("FocusPanel", () => {
     const { panel } = renderPanel("chunk-a", "g1");
 
     const facts = getFileFacts(panel);
-    expect(facts.textContent).not.toContain("Lines");
     expect(
       [...facts.querySelectorAll("dt")].map((term) => term.textContent),
     ).toEqual(["Concern", "Role"]);

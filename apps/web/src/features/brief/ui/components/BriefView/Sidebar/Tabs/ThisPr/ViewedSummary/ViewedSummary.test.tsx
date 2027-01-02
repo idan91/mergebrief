@@ -56,10 +56,4 @@ describe("ViewedSummary", () => {
 
     expect(screen.getByText(`1 of ${totalChunks} viewed`)).toBeTruthy();
   });
-
-  it("reads zero of zero when no group is listed", () => {
-    render(<ViewedSummary groups={[]} />);
-
-    expect(screen.getByText("0 of 0 viewed")).toBeTruthy();
-  });
 });

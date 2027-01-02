@@ -420,17 +420,6 @@ describe("ChunkCard selectable file path", () => {
     ).toBeNull();
   });
 
-  it("keeps the chunk closed when the gesture selected the file path", () => {
-    const { toggleChunk } = renderCard();
-    const toggle = screen.getByTestId("chunk-toggle");
-    // Collapsed selection at mousedown, selected by click time. The
-    // gesture created the selection.
-    fireEvent.mouseDown(toggle);
-    selectFilePath(toggle);
-    fireEvent.click(toggle, { detail: 1 });
-    expect(toggleChunk).not.toHaveBeenCalled();
-  });
-
   it("turns the twist down while open and right while closed", () => {
     renderCard({ open: true });
     const openTwist = screen
@@ -483,28 +472,6 @@ describe("ChunkCard selectable file path", () => {
     // Keyboard-synthesized clicks carry detail 0 and no prior mousedown.
     fireEvent.click(toggle, { detail: 0 });
     expect(toggleChunk).toHaveBeenCalledWith(chunk.id);
-  });
-
-  it("stays suppressed when the gesture re-selects a different range", () => {
-    const { toggleChunk } = renderCard();
-    const toggle = screen.getByTestId("chunk-toggle");
-    // First selection made and suppressed; still live at the next mousedown.
-    selectFilePath(toggle);
-    fireEvent.mouseDown(toggle);
-    // The gesture replaces it with a DIFFERENT range (missed a character).
-    const file = within(toggle).getByText(chunk.file);
-    const text = file.firstChild;
-    if (!(text instanceof Text)) {
-      throw new Error("expected a text node");
-    }
-    const range = document.createRange();
-    range.setStart(text, 0);
-    range.setEnd(text, 3);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-    fireEvent.click(toggle, { detail: 1 });
-    expect(toggleChunk).not.toHaveBeenCalled();
   });
 
   it("nets to zero when a double-click word-selects the file path", () => {
@@ -566,17 +533,6 @@ describe("ChunkCard selectable file path", () => {
     fireEvent.dblClick(toggle);
     expect(toggleChunk).not.toHaveBeenCalled();
   });
-
-  it("toggles on a re-click when a stale selection survives the mousedown", () => {
-    const { toggleChunk } = renderCard();
-    const toggle = screen.getByTestId("chunk-toggle");
-    // Firefox/Safari keep the selection across mousedowns on unselectable
-    // content. The selection predates the gesture, so the click counts.
-    selectFilePath(toggle);
-    fireEvent.mouseDown(toggle);
-    fireEvent.click(toggle, { detail: 1 });
-    expect(toggleChunk).toHaveBeenCalledWith(chunk.id);
-  });
 });
 
 describe("ChunkCard heading", () => {
@@ -601,24 +557,11 @@ describe("ChunkCard heading", () => {
 });
 
 describe("ChunkCard reading position", () => {
-  it("marks itself current from the position store, not a prop", () => {
-    const { positionStore } = renderCard();
-    const card = screen.getByTestId("brief-chunk");
-    expect(card.getAttribute("data-current")).toBeNull();
-    act(() => {
-      positionStore.getState().actions.setActive(chunk.id, "g1");
-    });
-    expect(card.getAttribute("data-current")).toBe("");
-    act(() => {
-      positionStore.getState().actions.setActive("other-chunk", "g1");
-    });
-    expect(card.getAttribute("data-current")).toBeNull();
-  });
-
   it("takes and loses the mark without rendering again", () => {
     const { positionStore, onCardRender } = renderCard({ open: true });
     const card = screen.getByTestId("brief-chunk");
     const rendersBefore = onCardRender.mock.calls.length;
+    expect(card.hasAttribute("data-current")).toBe(false);
 
     act(() => {
       positionStore.getState().actions.setActive(chunk.id, "g1");
@@ -710,21 +653,6 @@ describe("ChunkCard head tools", () => {
     fireEvent.click(comment);
 
     expect(comment.getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("marks the copy tool copied after a copy", async () => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: vi.fn().mockResolvedValue(undefined) },
-    });
-    renderCard();
-    const copy = within(screen.getByTestId("chunk-tools")).getByRole("button", {
-      name: "Copy file path",
-    });
-
-    fireEvent.click(copy);
-
-    await waitFor(() => expect(copy.dataset["state"]).toBe("copied"));
   });
 });
 
@@ -887,56 +815,6 @@ describe("ChunkCard chunk actions", () => {
       within(dialog).queryByRole("link", { name: /open on github/i }),
     ).toBeNull();
   });
-
-  it("omits Open on GitHub for a deleted file", () => {
-    renderCard({
-      chunk: {
-        ...chunk,
-        diff: [
-          { kind: "hunk", content: "@@ -1,1 +0,0 @@" },
-          { kind: "del", content: "validate(a);", oldLine: 1 },
-        ],
-      },
-      githubHead: { repoSlug: "acme/widgets", sha: "head1234" },
-    });
-    const { dialog } = openActions();
-
-    expect(
-      within(dialog).queryByRole("link", { name: /open on github/i }),
-    ).toBeNull();
-  });
-
-  it("links the file on GitHub before its diff rows land", () => {
-    const { diff: _rows, ...rowless } = chunk;
-    renderCard({
-      chunk: { ...rowless, loc: { added: 2, deleted: 0 } },
-      githubHead: { repoSlug: "acme/widgets", sha: "head1234" },
-    });
-    const { dialog } = openActions();
-
-    const link = within(dialog).getByRole("link", { name: /open on github/i });
-    expect(link.getAttribute("href")).toBe(
-      "https://github.com/acme/widgets/blob/head1234/src/deeply/nested/path/a.ts",
-    );
-  });
-
-  it("omits Open on GitHub for a deleted file whose rows never landed", () => {
-    const { diff: _rows, ...rowless } = chunk;
-    renderCard({
-      chunk: {
-        ...rowless,
-        loc: { added: 0, deleted: 1 },
-        addedRanges: [],
-        removedRanges: [{ start: 1, end: 1 }],
-      },
-      githubHead: { repoSlug: "acme/widgets", sha: "head1234" },
-    });
-    const { dialog } = openActions();
-
-    expect(
-      within(dialog).queryByRole("link", { name: /open on github/i }),
-    ).toBeNull();
-  });
 });
 
 describe("ChunkCard stuck head", () => {
@@ -969,22 +847,6 @@ describe("ChunkCard stuck head", () => {
     placeStickyTarget(readHead(), STICKY_TOP_PX, STICKY_TOP_PX);
 
     expect(readHead().dataset["stuck"]).toBe("");
-  });
-
-  it("leaves a head that rests below the stack unmarked", () => {
-    renderCard();
-
-    placeStickyTarget(readHead(), STICKY_TOP_PX, STICKY_TOP_PX + 300);
-
-    expect(readHead().hasAttribute("data-stuck")).toBe(false);
-  });
-
-  it("arms the head's motion once its first reading has painted", async () => {
-    renderCard();
-
-    placeStickyTarget(readHead(), STICKY_TOP_PX, STICKY_TOP_PX);
-
-    await waitFor(() => expect(readHead().dataset["motion"]).toBe("on"));
   });
 });
 

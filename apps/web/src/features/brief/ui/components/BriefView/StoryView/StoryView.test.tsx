@@ -427,20 +427,11 @@ describe("StoryView card failure", () => {
     );
   });
 
-  it("shows the failed card again when another brief opens in place", () => {
-    const { switchBrief } = renderStoryInBrief(false, "brief-a");
-    expect(screen.getByRole("alert")).toBeTruthy();
-    const shownCards = screen.getAllByTestId("brief-chunk").length;
-
-    cardFault.file = "";
-    switchBrief("brief-b");
-
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getAllByTestId("brief-chunk")).toHaveLength(shownCards + 1);
-  });
-
-  it("shows the failed focus card again when another brief opens", () => {
-    const { switchBrief } = renderStoryInBrief(true, "brief-a");
+  it.each([
+    ["story", false],
+    ["focus", true],
+  ])("shows the failed %s card again in another brief", (_view, focusMode) => {
+    const { switchBrief } = renderStoryInBrief(focusMode, "brief-a");
     expect(screen.getByRole("alert")).toBeTruthy();
     const shownCards = screen.getAllByTestId("brief-chunk").length;
 

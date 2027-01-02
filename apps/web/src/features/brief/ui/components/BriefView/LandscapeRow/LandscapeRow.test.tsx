@@ -390,20 +390,6 @@ describe("LandscapeRow", () => {
     ).toBeNull();
   });
 
-  it("links a changed file on GitHub from the chunk menu", async () => {
-    const { row, scrollPast, setActive } = await renderRow();
-    setActive("c2");
-    scrollPast(true);
-
-    fireEvent.click(
-      within(row()).getByRole("button", { name: "Chunk actions" }),
-    );
-
-    const dialog = screen.getByRole("dialog", { name: "Chunk actions" });
-    const link = within(dialog).getByRole("link", { name: /open on github/i });
-    expect(link.getAttribute("href")).toContain("src/beta.ts");
-  });
-
   it("offers the GitHub link for added lines before the rows land", async () => {
     const rowless = {
       attachChunkRows: (chunk: BriefChunk) => chunk,

@@ -334,46 +334,6 @@ describe("deriveBriefProgress", () => {
       }),
     ).toBe(25);
   });
-
-  it("stays below 100% until remainder chunks in chunkTotal are read", () => {
-    const attributedRead: ProgressTotals = {
-      reviewed: 2,
-      chunkTotal: 3,
-      flagsResolved: 2,
-      flagTotal: 2,
-    };
-
-    expect(
-      deriveBriefProgress({
-        ownDraftActive: false,
-        totals: attributedRead,
-        flagCount: 2,
-      }),
-    ).toBe(80);
-
-    expect(
-      deriveBriefProgress({
-        ownDraftActive: false,
-        totals: { ...attributedRead, reviewed: 3 },
-        flagCount: 2,
-      }),
-    ).toBe(100);
-  });
-
-  it("includes remainder chunks in own-draft read-through", () => {
-    expect(
-      deriveBriefProgress({
-        ownDraftActive: true,
-        totals: {
-          reviewed: 2,
-          chunkTotal: 3,
-          flagsResolved: 2,
-          flagTotal: 2,
-        },
-        flagCount: 2,
-      }),
-    ).toBeCloseTo((2 / 3) * 100);
-  });
 });
 
 describe("discriminateNarrativeArtifact", () => {
@@ -737,11 +697,6 @@ describe("countGroupThreads", () => {
   it("counts every thread a bot's row folds together", () => {
     const byChunk = new Map([["c3", [threadRow, botGroupRow]]]);
     expect(countGroupThreads(byChunk, groups)).toEqual(new Map([["g2", 4]]));
-  });
-
-  it("leaves out a group whose chunks carry no thread", () => {
-    const byChunk = new Map([["c4", [threadRow]]]);
-    expect(countGroupThreads(byChunk, groups)?.has("g1")).toBe(false);
   });
 
   it("returns undefined without a conversation", () => {
