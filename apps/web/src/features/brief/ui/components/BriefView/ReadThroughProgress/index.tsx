@@ -14,7 +14,6 @@ export interface ReadThroughSegment {
   /** 0–100; within-group chunk position, not review completion. */
   fillPercent: number;
   isCurrent: boolean;
-  isPast: boolean;
 }
 
 /**
@@ -50,7 +49,6 @@ export function buildReadThroughSegments(
       firstChunkId: group.chunks[0]?.id,
       fillPercent,
       isCurrent,
-      isPast,
     };
   });
 }
@@ -91,10 +89,7 @@ export function ReadThroughProgress({
   if (segments.length === 0) {
     return null;
   }
-  const complete =
-    segments.length > 0 && segments[segments.length - 1]?.isCurrent
-      ? segments[segments.length - 1]?.fillPercent === 100
-      : false;
+  const complete = segments.at(-1)?.fillPercent === 100;
   return (
     <nav
       aria-label={t("brief.progress.ariaLabel")}
@@ -122,7 +117,6 @@ export function ReadThroughProgress({
             aria-label={label}
             className={styles["segment"]}
             data-current={segment.isCurrent ? "" : undefined}
-            data-past={segment.isPast ? "" : undefined}
             key={segment.groupId}
             type="button"
             onClick={jump}

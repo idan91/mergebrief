@@ -268,7 +268,7 @@ export function makeExplanationResult(
     ],
     answer: {
       headline: "Polling changes.",
-      summary: "Answers arrive sooner.",
+      summary: "",
       outcomes: [
         {
           id: "1",

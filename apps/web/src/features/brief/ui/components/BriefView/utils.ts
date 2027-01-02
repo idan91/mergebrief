@@ -36,7 +36,7 @@ import { DIFF_VIEW_NOTICES } from "@web/components/DiffRows/consts";
 import { DiffViews, type DiffView } from "@web/components/DiffRows/types";
 import { flipDiffView } from "@web/components/DiffRows/utils";
 import { resolveGroupName } from "../../../model/utils/resolve-group-name";
-import type { ComparisonQuery } from "../../../model/comparison/comparison-query";
+import type { UseQueryOptions } from "@tanstack/react-query";
 import {
   buildChunkComparisonView,
   type ComparisonMarkFiles,
@@ -92,7 +92,7 @@ import {
 } from "./types";
 
 /** Typed placeholder for a plan slot that is absent, always `enabled: false`. */
-export function disabledComparisonQuery<T>(slot: string): ComparisonQuery<T> {
+export function disabledComparisonQuery<T>(slot: string): UseQueryOptions<T> {
   return {
     queryKey: ["comparison-plan-disabled", slot],
     queryFn: () => Promise.reject(new Error("comparison query disabled")),
@@ -119,17 +119,13 @@ export function countComparisonRuns(
 
 /**
  * Per-group changed-since counts: DISTINCT member files with a nonempty entry
- * in the last-review marks. `undefined` without marks, no checkpoint means no
- * marker, distinct from a checkpoint with zero changes. Mechanical marks only:
- * narrative/Delta text never decides the count.
+ * in the last-review marks. Mechanical marks only: narrative/Delta text never
+ * decides the count.
  */
 export function groupSinceMarkers(
   groups: { id: string; chunks: { file: string }[] }[],
-  marks: ComparisonMarkFiles | null,
-): Map<string, number> | undefined {
-  if (marks === null) {
-    return undefined;
-  }
+  marks: ComparisonMarkFiles,
+): Map<string, number> {
   const changedFiles = new Set(
     marks.files
       .filter(
@@ -149,17 +145,22 @@ export function groupSinceMarkers(
   );
 }
 
+/**
+ * `undefined` without marks: no checkpoint means no marker, distinct from a
+ * checkpoint with zero changes.
+ */
 export function deriveSinceMarkers(
   groups: { id: string; chunks: { file: string }[] }[],
   marks: Pick<ComparisonMarks, "baselineSha" | "files"> | null,
 ): SinceMarkers | undefined {
-  const counts = groupSinceMarkers(groups, marks);
-  const nothingToMark = counts === undefined || marks === null;
-  if (nothingToMark) {
+  if (marks === null) {
     return undefined;
   }
 
-  return { counts, baselineShortSha: getShortSha(marks.baselineSha) };
+  return {
+    counts: groupSinceMarkers(groups, marks),
+    baselineShortSha: getShortSha(marks.baselineSha),
+  };
 }
 
 /**
@@ -301,15 +302,14 @@ export interface DeriveBriefProgressInput {
   /** Own-draft state: flag dispositions are unreachable (read-only mirror), so progress is chunk read-through only. */
   ownDraftActive: boolean;
   totals: ProgressTotals;
-  flagCount: number;
 }
 
 /** Overall review progress in percent (0–100); 0 when there is no work. */
 export function deriveBriefProgress(input: DeriveBriefProgressInput): number {
-  const { ownDraftActive, totals, flagCount } = input;
+  const { ownDraftActive, totals } = input;
   const totalWork = ownDraftActive
     ? totals.chunkTotal
-    : flagCount + totals.chunkTotal;
+    : totals.flagTotal + totals.chunkTotal;
   const done = ownDraftActive
     ? totals.reviewed
     : totals.reviewed + totals.flagsResolved;
@@ -585,9 +585,6 @@ export function deriveShareUrl(
   location: Pick<Location, "href">,
   link: string,
 ): string {
-  if (!URL.canParse(location.href)) {
-    return location.href;
-  }
   const url = new URL(location.href);
   url.searchParams.set(LINK_PARAM, link);
   url.searchParams.delete(THREAD_PARAM);

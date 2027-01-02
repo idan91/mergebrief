@@ -21,21 +21,16 @@ import { MOBILE_QUERY } from "@web/hooks/useMobileViewport";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { appI18n } from "../../../../../i18n/I18nProvider";
 
-const MARK_READY_COPY = {
-  UPSTREAM: appI18n.t("pulls.markReady.upstream"),
-};
 import {
   ANNOUNCE_CLEAR_MS,
   type ReviewSessionPayload,
   type SessionReadSource,
 } from "../../../../review/session";
 import { makeSessionReadDriver } from "../../../../review/utils";
-import {
-  markReadyBatchFailureCopy,
-  OWN_DRAFT_STALE_COMPOSER_REASON_KEY,
-  POST_COMMENT_COPY_KEYS,
-  type OwnDraftPlan,
-} from ".";
+import { OWN_DRAFT_STALE_COMPOSER_REASON_KEY } from "./consts";
+import { POST_COMMENT_COPY_KEYS } from "./drafts/useOwnDraftFlow";
+import type { OwnDraftPlan } from "./types";
+import { markReadyBatchFailureCopy } from "./utils";
 import type {
   Brief,
   MarkReadyResult,
@@ -584,7 +579,9 @@ describe("own-draft Brief view", () => {
       screen.getByRole("button", { name: "Mark ready for review" }),
     );
     await waitFor(() =>
-      expect(screen.getByText(MARK_READY_COPY.UPSTREAM)).toBeTruthy(),
+      expect(
+        screen.getByText(appI18n.t("pulls.markReady.upstream")),
+      ).toBeTruthy(),
     );
     // Stay in-state: the chip is still up and the CTA is re-enabled (the CTA
     // is never hard-disabled, aria-disabled is the pending signal).

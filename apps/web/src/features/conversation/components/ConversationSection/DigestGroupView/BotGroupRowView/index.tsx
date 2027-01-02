@@ -16,10 +16,7 @@ export interface BotGroupRowViewProps {
   toggleGroup: (key: string) => void;
   expandedThreads: ReadonlySet<number>;
   toggleThread: (threadId: number) => void;
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: (chunkId: string, target?: { threadId: number }) => void;
   composer: ThreadComposerWiring;
 }
 

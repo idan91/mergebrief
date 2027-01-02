@@ -8,7 +8,6 @@ export interface FileFlagRow {
   displayFile: string;
   flags: RiskFlag[];
   openFlags: RiskFlag[];
-  resolvedFlags: RiskFlag[];
 }
 
 export function getFlagDispositionKind(
@@ -47,15 +46,11 @@ export function groupFlagsByFile(
     const openFlags = fileFlags.filter(
       (flag) => getFlagDispositionKind(dispositions, flag.id) === "open",
     );
-    const resolvedFlags = fileFlags.filter(
-      (flag) => getFlagDispositionKind(dispositions, flag.id) !== "open",
-    );
     rows.push({
       file,
       displayFile: formatDisplayPath(file),
       flags: fileFlags,
       openFlags,
-      resolvedFlags,
     });
   }
   return rows;

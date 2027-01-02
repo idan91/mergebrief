@@ -99,7 +99,6 @@ function renderCard(writes: SessionWrites) {
             <StoreTap />
             <GroupCard
               group={group}
-              brief={briefFixture}
               model={model}
               jumpToChunk={() => undefined}
             />

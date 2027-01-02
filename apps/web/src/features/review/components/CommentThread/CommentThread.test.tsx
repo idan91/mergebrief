@@ -17,7 +17,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ButtonVariants } from "@web/components/Button";
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { type ReviewComment } from "../../utils/comments";
 import { createReviewFlowStore, ReviewFlowProvider } from "../../session";
 import { appI18n } from "../../../../i18n/I18nProvider";
@@ -129,13 +129,13 @@ describe("CommentThread", () => {
   it("registers a diverged edit with the navigation guard; Cancel releases", () => {
     renderThread(DraftCommentStatuses.DRAFT);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
     fireEvent.change(screen.getByLabelText("Edit comment"), {
       target: { value: "note, amended" },
     });
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 
   it("Delete asks for confirmation; Keep aborts, Delete draft proceeds", () => {

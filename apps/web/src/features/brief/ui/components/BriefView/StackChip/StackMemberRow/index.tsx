@@ -89,13 +89,6 @@ export function StackMemberRow({ row, repoSlug, repoId }: StackMemberRowProps) {
     );
   }
 
-  if (target.kind === NeighbourTargetKinds.NONE) {
-    return (
-      <span aria-label={label} className={styles["row"]} title={label}>
-        {content}
-      </span>
-    );
-  }
   const githubLabel = `${label}${t("a11y.opensInNewTab")}`;
   return (
     <AccessibleLink

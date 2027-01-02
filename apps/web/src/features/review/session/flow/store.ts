@@ -130,7 +130,6 @@ export interface ReviewFlowActions {
   setDismissTarget: (target: DismissTarget | null) => void;
   setEvidenceTarget: (target: EvidenceTarget | null) => void;
   setSavedListOpen: (open: boolean) => void;
-  toggleRiskFlag: (flagId: string) => void;
   /**
    * @description Group toggle: every open member selected → deselect all;
    * otherwise select all. An empty group is a no-op.
@@ -442,11 +441,6 @@ export function createReviewFlowStore(
         },
         setSavedListOpen(open) {
           set({ savedListOpen: open });
-        },
-        toggleRiskFlag(flagId) {
-          set((state) => ({
-            selectedRiskFlags: toggleSet(state.selectedRiskFlags, flagId),
-          }));
         },
         toggleRiskGroup(flagIds) {
           if (flagIds.length === 0) {

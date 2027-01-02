@@ -78,11 +78,6 @@ import styles from "./BriefView.module.scss";
 import { useBriefViewFacade } from "./useBriefViewFacade";
 import type { BriefViewProps, ScopePaneProps, StoryMainStyle } from "./types";
 
-export { markReadyBatchFailureCopy } from "./utils";
-export { POST_COMMENT_COPY_KEYS } from "./drafts/useOwnDraftFlow";
-export { OWN_DRAFT_STALE_COMPOSER_REASON_KEY } from "./consts";
-export type { BriefViewProps, OwnDraftPlan } from "./types";
-
 const ScopePane = memo(
   function ScopePane({ children }: ScopePaneProps) {
     return children;
@@ -166,7 +161,6 @@ function BriefViewContent(props: BriefViewProps) {
     conversationWiring,
     revisionNav,
     submitFlow,
-    liveSubmit,
     markReady,
     intentBarRef,
     showIntentBar,
@@ -243,18 +237,11 @@ function BriefViewContent(props: BriefViewProps) {
     () => buildLineOwnersByFile(model, t),
     [model, t],
   );
-  const changesReview = useMemo<ChangesReviewWiring>(
-    () => ({
-      lineOwnersByFile,
-      lineThreadsByFile: conversationWiring.lineThreadsByFile,
-      conversationComposer: conversationWiring.conversationComposer,
-    }),
-    [
-      lineOwnersByFile,
-      conversationWiring.lineThreadsByFile,
-      conversationWiring.conversationComposer,
-    ],
-  );
+  const changesReview: ChangesReviewWiring = {
+    lineOwnersByFile,
+    lineThreadsByFile: conversationWiring.lineThreadsByFile,
+    conversationComposer: conversationWiring.conversationComposer,
+  };
   const groupTitles = Object.fromEntries(
     brief.changeGroups.map((group) => [group.id, group.title]),
   );
@@ -305,9 +292,7 @@ function BriefViewContent(props: BriefViewProps) {
           focusThreadId={conversation?.focusThreadId}
           jumpToChunk={conversationWiring.jumpToChunkFromConversation}
           localComments={session.reviewComments}
-          markCommentsSubmitted={(ids) =>
-            session.actions.markCommentsSubmitted(ids)
-          }
+          markCommentsSubmitted={session.actions.markCommentsSubmitted}
           open={conversationWiring.open}
           onToggle={conversationWiring.toggleOpen}
           plan={conversationPlan}
@@ -803,23 +788,19 @@ function BriefViewContent(props: BriefViewProps) {
                           unresolvedItems={session.unresolvedItems}
                           jumpToItem={jumpToSubmitItem}
                           submitPending={
-                            liveSubmit && postingDisabledReason === undefined
+                            postingDisabledReason === undefined
                               ? submitFlow.pending
                               : false
                           }
                           blockedReasonOverride={postingDisabledReason}
-                          blockedReasonWith={
-                            liveSubmit
-                              ? submitFlow.blockedReasonWith
-                              : undefined
-                          }
+                          blockedReasonWith={submitFlow.blockedReasonWith}
                           submitError={
-                            liveSubmit && postingDisabledReason === undefined
+                            postingDisabledReason === undefined
                               ? submitFlow.error
                               : null
                           }
                           unconfirmedPreviewId={submitFlow.unconfirmedPreviewId}
-                          submitNote={liveSubmit ? submitFlow.note : null}
+                          submitNote={submitFlow.note}
                           staleHead={staleHead}
                           mentionSource={
                             conversationWiring.conversationComposer

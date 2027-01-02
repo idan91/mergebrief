@@ -5,15 +5,20 @@ import { getConcernLabel } from "../../../../model/utils/view-model";
 import { MIN_SPLIT_CONCERNS } from "./consts";
 import {
   SplitSegmentKinds,
+  type AttributedConcernShare,
   type ConcernSegment,
   type ConcernShare,
-  type SplitSegmentKind,
+  type UnattributedRemainderShare,
 } from "./types";
 
 interface RemainderLines {
   added: number;
   deleted: number;
 }
+
+type ShareSegment =
+  | Pick<AttributedConcernShare, "kind" | "concern">
+  | Pick<UnattributedRemainderShare, "kind">;
 
 interface WorkingShare {
   share: ConcernShare;
@@ -36,11 +41,7 @@ export function computeConcernShares(
     (sum, entry) => sum + entry.added + entry.deleted,
     0,
   );
-  const remainderTotal =
-    remainderLines === undefined
-      ? 0
-      : remainderLines.added + remainderLines.deleted;
-  const total = attributedTotal + remainderTotal;
+  const total = attributedTotal + leftoverCount;
 
   const byConcern = new Map<Concern, { added: number; deleted: number }>();
   for (const entry of rollup) {
@@ -55,85 +56,36 @@ export function computeConcernShares(
     if (entry === undefined || (entry.added === 0 && entry.deleted === 0)) {
       return [];
     }
-    return [
-      buildWorkingShare(SplitSegmentKinds.CONCERN, entry, total, concern),
-    ];
+    const segment = { kind: SplitSegmentKinds.CONCERN, concern };
+    return [buildWorkingShare(segment, entry, total)];
   });
 
   if (remainderLines !== undefined) {
-    working.push(
-      buildWorkingShare(
-        SplitSegmentKinds.UNATTRIBUTED_REMAINDER,
-        remainderLines,
-        total,
-      ),
-    );
+    const segment = { kind: SplitSegmentKinds.UNATTRIBUTED_REMAINDER };
+    working.push(buildWorkingShare(segment, remainderLines, total));
   }
 
-  if (total > 0) {
-    let leftover =
-      100 - working.reduce((sum, item) => sum + item.share.percent, 0);
-    const byRemainder = working
-      .map((item, index) => ({ remainder: item.remainder, index }))
-      .toSorted((a, b) => b.remainder - a.remainder);
-    for (const { index } of byRemainder) {
-      if (leftover === 0) {
-        break;
-      }
-      const item = working[index];
-      if (item === undefined) {
-        continue;
-      }
-      item.share.percent += 1;
-      leftover -= 1;
-    }
+  const leftover =
+    100 - working.reduce((sum, item) => sum + item.share.percent, 0);
+  const byRemainder = working.toSorted((a, b) => b.remainder - a.remainder);
+  for (const { share } of byRemainder.slice(0, leftover)) {
+    share.percent += 1;
   }
 
   return working.map((item) => item.share);
 }
 
 function buildWorkingShare(
-  kind: typeof SplitSegmentKinds.CONCERN,
-  lines: RemainderLines,
+  segment: ShareSegment,
+  { added, deleted }: RemainderLines,
   total: number,
-  concern: Concern,
-): WorkingShare;
-function buildWorkingShare(
-  kind: typeof SplitSegmentKinds.UNATTRIBUTED_REMAINDER,
-  lines: RemainderLines,
-  total: number,
-): WorkingShare;
-function buildWorkingShare(
-  kind: SplitSegmentKind,
-  lines: RemainderLines,
-  total: number,
-  concern?: Concern,
 ): WorkingShare {
-  const exact = total === 0 ? 0 : ((lines.added + lines.deleted) / total) * 100;
+  const exact = ((added + deleted) / total) * 100;
   const percent = Math.floor(exact);
-  const leftover = exact - percent;
-
-  if (kind === SplitSegmentKinds.CONCERN && concern !== undefined) {
-    return {
-      share: {
-        kind: SplitSegmentKinds.CONCERN,
-        concern,
-        added: lines.added,
-        deleted: lines.deleted,
-        percent,
-      },
-      remainder: leftover,
-    };
-  }
 
   return {
-    share: {
-      kind: SplitSegmentKinds.UNATTRIBUTED_REMAINDER,
-      added: lines.added,
-      deleted: lines.deleted,
-      percent,
-    },
-    remainder: leftover,
+    share: { ...segment, added, deleted, percent },
+    remainder: exact - percent,
   };
 }
 

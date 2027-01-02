@@ -9,10 +9,10 @@ import { renderInRouter } from "../../../../../test/router";
 import { buildLocalBriefsQueryOptions } from "../../../queries";
 import { LocalBriefsSection } from ".";
 
-function renderSection(enabled: boolean, queryClient: QueryClient) {
+function renderSection(queryClient: QueryClient) {
   return renderInRouter(
     <I18nProvider>
-      <LocalBriefsSection enabled={enabled} />
+      <LocalBriefsSection />
     </I18nProvider>,
     queryClient,
   );
@@ -40,20 +40,10 @@ const BRIEFS: LocalBriefSummary[] = [
 ];
 
 describe("LocalBriefsSection", () => {
-  it("renders nothing and never queries without a session", async () => {
-    const queryClient = new QueryClient();
-    await renderSection(false, queryClient);
-    expect(screen.queryByRole("region")).toBeNull();
-    const state = queryClient.getQueryState(
-      buildLocalBriefsQueryOptions().queryKey,
-    );
-    expect(state?.fetchStatus ?? "idle").toBe("idle");
-  });
-
   it("lists each artifact as a row linking to its brief", async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(buildLocalBriefsQueryOptions().queryKey, BRIEFS);
-    await renderSection(true, queryClient);
+    await renderSection(queryClient);
 
     expect(screen.getByRole("region", { name: "Local briefs" })).toBeTruthy();
     const rows = screen.getAllByTestId("local-brief-row");
@@ -68,7 +58,7 @@ describe("LocalBriefsSection", () => {
   it("renders nothing for an empty directory", async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(buildLocalBriefsQueryOptions().queryKey, []);
-    await renderSection(true, queryClient);
+    await renderSection(queryClient);
     expect(screen.queryByRole("region")).toBeNull();
   });
 });

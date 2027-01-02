@@ -47,7 +47,7 @@ import {
   CompareParams,
   type CompareParam,
 } from "../../../../model/comparison/types";
-import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
+import type { UseQueryOptions } from "@tanstack/react-query";
 import type { FileRowsCache } from "../../../../model/file-rows/cache";
 import { useFileRows } from "../../../../model/file-rows/useFileRows";
 import { DiffTimeoutNotice } from "../../DiffTimeoutNotice";
@@ -105,7 +105,7 @@ export interface ChangesOnlyViewProps {
    * head. Present only on the DB timeline path while a comparison is active,
    * it drives the "Show raw diff" toggle. Absent → just the summary.
    */
-  rawSpanDiff?: ComparisonQuery<string> | undefined;
+  rawSpanDiff?: UseQueryOptions<string> | undefined;
   /** What the guest tables need to take a comment; absent leaves them inert. */
   review?: ChangesReviewWiring | undefined;
   /** Where the delta's rows stand; a card shows its summary first, rows when they land. */

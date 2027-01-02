@@ -27,7 +27,6 @@ import {
   readEntryWidth,
   readServerStacked,
   readStacked,
-  releaseCapture,
   resolveStackedQuery,
   resolveTextDirection,
   restoreTrack,
@@ -146,11 +145,6 @@ export function useStorySplitterFacade({
   const floor = STORY_CARD_FLOOR_PX;
   const ceiling = deriveCardCeiling(measure.column, gap);
 
-  const clamp = useCallback(
-    (px: number) => Math.min(ceiling, Math.max(floor, Math.round(px))),
-    [ceiling, floor],
-  );
-
   const endDrag = useCallback((): StoryDrag | undefined => {
     const drag = dragRef.current;
     if (drag === undefined) {
@@ -248,7 +242,6 @@ export function useStorySplitterFacade({
       return;
     }
     const drag = endDrag();
-    releaseCapture(event.currentTarget, event.pointerId);
     if (drag === undefined || !drag.moved) {
       return;
     }
@@ -260,7 +253,8 @@ export function useStorySplitterFacade({
       event.clientX,
       direction,
     );
-    const committed = clamp(raw);
+    const atLeastFloor = Math.max(floor, Math.round(raw));
+    const committed = Math.min(ceiling, atLeastFloor);
     drag.main.style.setProperty(STORY_CARD_TRACK_PROPERTY, `${committed}px`);
     setTrack(committed);
   };
@@ -270,7 +264,6 @@ export function useStorySplitterFacade({
       return;
     }
     const drag = endDrag();
-    releaseCapture(event.currentTarget, event.pointerId);
     if (drag !== undefined) {
       restoreTrack(drag);
     }

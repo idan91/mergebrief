@@ -59,14 +59,12 @@ export function FileRow({
   const selectedCount = openIds.filter((flagId) =>
     selectedFlagSet.has(flagId),
   ).length;
-  const allSelected = openIds.length > 0 && selectedCount === openIds.length;
-  const nothingOpen = openIds.length === 0;
+  const allSelected = selectedCount === openIds.length;
   const notes = row.flags.filter((flag) => flag.note !== undefined);
-  const mixed = row.resolvedFlags.length > 0 && row.openFlags.length > 0;
   const jumpChunkId = pickPathJumpChunkId(row);
   const flagChips = row.flags.map((flag) => {
     const kind = getFlagDispositionKind(dispositions, flag.id);
-    const dim = mixed && kind !== "open";
+    const dim = kind !== "open";
     const showReopen = kind === "dismissed" && !flagsReadOnly;
     const reopenLabel = t("brief.group.ariaLabelReopen", {
       attr: getRiskAttributeInlineLabel(t, flag.attr),
@@ -87,7 +85,6 @@ export function FileRow({
       aria-current={current ? "true" : undefined}
       className={styles["file"]}
       data-selected={allSelected ? "" : undefined}
-      data-notes-open={notesOpen ? "" : undefined}
       data-state={current ? "current" : undefined}
     >
       <span className={styles["check"]}>
@@ -95,7 +92,7 @@ export function FileRow({
           className={styles["hit"]}
           ariaLabel={t("brief.group.selectFile", { file: row.displayFile })}
           checked={allSelected}
-          disabled={nothingOpen || flagsReadOnly}
+          disabled={flagsReadOnly}
           onChange={() => toggleRiskGroup(openIds)}
         />
       </span>

@@ -181,7 +181,6 @@ export function StoryView(props: StoryViewProps) {
               <GroupCard
                 id={cardId}
                 group={group}
-                brief={props.brief}
                 model={props.model}
                 jumpToChunk={props.jumpToChunk}
                 sinceBaselineShortSha={props.sinceMarkers?.baselineShortSha}

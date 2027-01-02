@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 
@@ -36,28 +35,21 @@ export function useFlagSurface(flags: RiskFlag[]): FlagSurface {
   const flagDispositions = useReviewSession(
     useShallow((state) => flags.map((flag) => state.dispositions[flag.id])),
   );
-  const dispositions = useMemo(() => {
-    const byId: Record<string, Disposition | undefined> = {};
-    flags.forEach((flag, index) => {
-      byId[flag.id] = flagDispositions[index];
-    });
-    return byId;
-  }, [flagDispositions, flags]);
+  const dispositions = Object.fromEntries(
+    flags.map((flag, index) => [flag.id, flagDispositions[index]]),
+  );
   const actions = useReviewSessionActions();
   const { announce, setDismissTarget, setEvidenceTarget, toggleRiskGroup } =
     useReviewActions();
   const { flagsReadOnly, flagsReadOnlyReason } = useReviewPosture();
 
-  const flagIds = useMemo(() => flags.map((flag) => flag.id), [flags]);
+  const flagIds = flags.map((flag) => flag.id);
   const selectedRiskFlags = useReviewFlow(
     useShallow((state) =>
       flagIds.filter((id) => state.selectedRiskFlags.has(id)),
     ),
   );
-  const selectedFlagSet = useMemo(
-    () => new Set(selectedRiskFlags),
-    [selectedRiskFlags],
-  );
+  const selectedFlagSet = new Set(selectedRiskFlags);
 
   function reopenFlag(flag: RiskFlag) {
     actions.disposeFlag([flag.id], { kind: "open" });

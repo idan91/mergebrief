@@ -151,7 +151,7 @@ export function getDiffRowView({
     return strandedRowIds.get(comment.id) === id;
   });
   const rowAddressedComments = addressedComments.filter((comment) =>
-    reviewCommentMatchesDiffLine(comment, chunk.file, line, chunk.diff),
+    reviewCommentMatchesDiffLine(comment, chunk.file, line),
   );
   const isSelected = dragIndexes.has(index) || activeRowIds.has(id);
   const showComposer =

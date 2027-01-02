@@ -6,7 +6,11 @@ import {
 } from "types/conversation";
 import { Concerns, Roles } from "brief-core/types";
 import { appI18n } from "../../../../../../../i18n/I18nProvider";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +31,6 @@ import {
 } from "@web/features/conversation/utils";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import { type ReactNode, useEffect, useState } from "react";
-import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import { FileRowsProvider } from "../../../../../model/file-rows/useFileRows";
 import { type Brief, type BriefChunk } from "../../../../../model/types";
 import type { FileRowsCache } from "../../../../../model/file-rows/cache";
@@ -107,7 +110,7 @@ function diffQuery(
   base: string,
   head: string,
   body = DIFF,
-): ComparisonQuery<string> {
+): UseQueryOptions<string> {
   return {
     queryKey: ["pr-diff", "424242", 7, base, head],
     queryFn: async (): Promise<string> => body,
@@ -189,7 +192,7 @@ interface RenderOptions {
 }
 
 function renderRaw(
-  query: ComparisonQuery<string>,
+  query: UseQueryOptions<string>,
   options: RenderOptions = {},
 ) {
   const client =

@@ -9,7 +9,7 @@ import type {
 import type { ExplanationHighlights } from "../../Explanation/highlights";
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
 import type { StoredRevisionNarrative } from "brief-core/artifact";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { useMemo, useRef } from "react";
 
 import type {
@@ -29,7 +29,6 @@ import {
 } from "../../../../model/comparison/types";
 import type { ComparisonSource } from "../../../../model/comparison/runs";
 import type { ComparisonOverlayState } from "../../../../model/comparison/comparison-overlay";
-import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
 import { attachSpanDiffs } from "../../../../model/utils/diff-slicing";
 import {
   attachChunkListRows,
@@ -94,7 +93,7 @@ export interface UseComparisonOverlayValue {
   /** The PR's own change did not move since the checkpoint: no Delta Brief is owed. */
   deltaUnchanged: boolean;
   /** The ACTIVE baseline's raw span-diff descriptor (Changes Only toggle). */
-  activeRawSpanDiff: ComparisonQuery<string> | undefined;
+  activeRawSpanDiff: UseQueryOptions<string> | undefined;
   /** Where the delta's span rows stand; `absent` without a raw diff to slice. */
   deltaSpanStatus: DeltaSpanStatus;
   /** The delta span's retry while its read timed out with no rows landed. */
@@ -124,17 +123,11 @@ export function useComparisonOverlay(
   const { brief, comparisonPlan, fileRows, searchParams } = input;
   const planPrevious = comparisonPlan?.previousBrief;
   const planLastReview = comparisonPlan?.lastReview;
-  const availability = useMemo(
-    () => ({
-      previousBrief: planPrevious !== undefined,
-      lastReview: planLastReview !== undefined,
-    }),
-    [planLastReview, planPrevious],
-  );
-  const compareState = useMemo(
-    () => resolveBriefSearch(searchParams, availability),
-    [availability, searchParams],
-  );
+  const availability = {
+    previousBrief: planPrevious !== undefined,
+    lastReview: planLastReview !== undefined,
+  };
+  const compareState = resolveBriefSearch(searchParams, availability);
 
   // Marks follow the ACTIVE baseline; narrative stays previous-brief-only,
   // delta last-review-only.
@@ -328,7 +321,6 @@ export function useComparisonOverlay(
       span &&
       comparison.available &&
       !failed &&
-      span.comparison === (review ? "review" : "previous") &&
       span.baseline === marks?.baselineSha &&
       span.head === marks.headSha &&
       revision?.highlights &&
@@ -338,7 +330,7 @@ export function useComparisonOverlay(
       span.baseline === baselineSha
         ? { span, effects: revision.effects, stored: revision.highlights }
         : undefined,
-    [span, comparison.available, failed, review, marks, revision, baselineSha],
+    [span, comparison.available, failed, marks, revision, baselineSha],
   );
   return {
     highlights,

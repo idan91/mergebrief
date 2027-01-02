@@ -2,7 +2,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { RevisionEffect } from "brief-core/types";
 import { Markdown } from "@web/components/Markdown";
-import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
+import type { UseQueryOptions } from "@tanstack/react-query";
 import type { RevisionPresentation } from "../../../../model/comparison/revision-explanation";
 import { useSnippets } from "../../../hooks/useSnippets";
 import { SnippetSwitch } from "../../SnippetSwitch";
@@ -18,7 +18,7 @@ export interface RevisionExplanationProps {
   view: RevisionPresentation | undefined;
   review?: EvidenceReview | undefined;
   collapsed?: boolean;
-  query?: ComparisonQuery<string> | undefined;
+  query?: UseQueryOptions<string> | undefined;
 }
 
 export function RevisionExplanation({

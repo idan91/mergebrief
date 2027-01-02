@@ -7,6 +7,7 @@ export const SplitSegmentKinds = {
   CONCERN: "concern",
   UNATTRIBUTED_REMAINDER: "unattributed-remainder",
 } as const;
+/** @public */
 export type SplitSegmentKind = ValueOf<typeof SplitSegmentKinds>;
 
 interface SplitShareBase {

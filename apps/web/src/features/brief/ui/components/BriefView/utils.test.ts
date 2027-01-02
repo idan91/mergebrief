@@ -310,7 +310,6 @@ describe("deriveBriefProgress", () => {
       deriveBriefProgress({
         ownDraftActive: false,
         totals: { reviewed: 0, chunkTotal: 0, flagsResolved: 0, flagTotal: 0 },
-        flagCount: 0,
       }),
     ).toBe(0);
   });
@@ -320,7 +319,6 @@ describe("deriveBriefProgress", () => {
       deriveBriefProgress({
         ownDraftActive: false,
         totals,
-        flagCount: 2,
       }),
     ).toBe(50);
   });
@@ -330,7 +328,6 @@ describe("deriveBriefProgress", () => {
       deriveBriefProgress({
         ownDraftActive: true,
         totals,
-        flagCount: 2,
       }),
     ).toBe(25);
   });
@@ -753,11 +750,7 @@ describe("groupSinceMarkers", () => {
     const sinceMarks = {
       files: [{ file: "src/c.ts", addedRanges: [], removedRanges: [] }],
     };
-    expect(groupSinceMarkers(groups, sinceMarks)?.get("g2")).toBe(0);
-  });
-
-  it("returns undefined without marks, so no checkpoint and no marker", () => {
-    expect(groupSinceMarkers(groups, null)).toBeUndefined();
+    expect(groupSinceMarkers(groups, sinceMarks).get("g2")).toBe(0);
   });
 });
 

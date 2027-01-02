@@ -129,11 +129,10 @@ export function resolveNeighbourTarget(
       search: STACK_LANDING_SEARCH,
     };
   }
-  const href = buildGithubPullUrl(repoSlug, member.number);
-  if (href === undefined) {
-    return { kind: NeighbourTargetKinds.NONE };
-  }
-  return { kind: NeighbourTargetKinds.GITHUB, href };
+  return {
+    kind: NeighbourTargetKinds.GITHUB,
+    href: buildGithubPullUrl(repoSlug, member.number),
+  };
 }
 
 /** A fork, or a stack this PR is not in, has no previous and next. */
@@ -165,7 +164,7 @@ export function resolveStackNeighbours(
 
 /**
  * The arrow toward `member`, named for AT with its number and title; an end
- * of the stack, or a member with nowhere to go, reads as having none.
+ * of the stack reads as having none.
  */
 export function resolveStackArrow(
   t: TFunction,
@@ -179,11 +178,7 @@ export function resolveStackArrow(
     const none = previous
       ? t("brief.header.stackPreviousNone")
       : t("brief.header.stackNextNone");
-    return {
-      label: none,
-      target: { kind: NeighbourTargetKinds.NONE },
-      disabled: true,
-    };
+    return { label: none };
   }
 
   const values = { number: member.number, title: member.title };
@@ -191,11 +186,10 @@ export function resolveStackArrow(
     ? t("brief.header.stackPrevious", values)
     : t("brief.header.stackNext", values);
   const target = resolveNeighbourTarget(member, repoId, repoSlug);
-  const disabled = target.kind === NeighbourTargetKinds.NONE;
   if (target.kind === NeighbourTargetKinds.GITHUB) {
-    return { label: `${named}${t("a11y.opensInNewTab")}`, target, disabled };
+    return { label: `${named}${t("a11y.opensInNewTab")}`, target };
   }
-  return { label: named, target, disabled };
+  return { label: named, target };
 }
 
 const MEMBER_STATE_VARIANTS: Record<PrStackMemberState, PrStateBadgeVariant> = {

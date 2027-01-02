@@ -1,12 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { DiffView } from "@web/components/DiffRows/types";
-import {
-  migrateLegacyDiffView,
-  readDiffView,
-  resolveDiffView,
-  writeDiffView,
-} from "./diff-view-storage";
+import { readDiffView, writeDiffView } from "./diff-view-storage";
 
 export interface UseDiffViewPreferenceInput {
   /** The `diff` URL param: a deep link, absent once the viewer chooses. */
@@ -34,19 +29,12 @@ export function useDiffViewPreference({
   // viewer's own choice; dismissal holds until the link itself changes.
   const [dismissed, setDismissed] = useState(false);
 
-  useEffect(() => {
-    const migrated = migrateLegacyDiffView();
-    if (migrated !== undefined) {
-      setStored(migrated);
-    }
-  }, []);
-
   if (lastSearch !== search) {
     setLastSearch(search);
     setDismissed(false);
   }
 
-  const view = resolveDiffView(dismissed ? undefined : search, stored);
+  const view = (dismissed ? undefined : search) ?? stored;
 
   const setView = useCallback(
     (next: DiffView) => {
