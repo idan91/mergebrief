@@ -114,7 +114,7 @@ function makeBodyFor(
           prNumber={meta.prNumber}
           repoId={meta.repoId}
           searchParams={{}}
-          state={deriveBriefRouteState(meta, undefined)}
+          state={deriveBriefRouteState(meta)}
           timeline={timeline}
         />
       </I18nProvider>

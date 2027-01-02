@@ -15,7 +15,6 @@ import {
   parseRevisionSpansKey,
   readPinnedRev,
   selectBriefHandOff,
-  shouldPinRev,
 } from "./utils";
 
 function makePoint(
@@ -130,17 +129,6 @@ describe("readPinnedRev", () => {
       undefined,
     );
     expect(readPinnedRev(undefined)).toBeUndefined();
-  });
-});
-
-describe("shouldPinRev", () => {
-  it("writes when the rev differs or a legacy span key remains", () => {
-    expect(shouldPinRev({ rev: 2 }, 2)).toBe(false);
-    expect(shouldPinRev({}, 2)).toBe(true);
-    expect(shouldPinRev({ rev: 1 }, 2)).toBe(true);
-    expect(shouldPinRev({ rev: 2, head: "head-2" }, 2)).toBe(true);
-    expect(shouldPinRev({ rev: 2, base: "base-1" }, 2)).toBe(true);
-    expect(shouldPinRev({ head: "head-2" }, undefined)).toBe(false);
   });
 });
 

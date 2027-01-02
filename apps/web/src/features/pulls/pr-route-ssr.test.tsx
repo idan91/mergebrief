@@ -36,8 +36,6 @@ const HOSTILE_TITLE = "</title><script>alert(1)</script>";
 const PR_PATH = `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`;
 const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
-/** The base the generating link carried before the PR's base moved. */
-const LINKED_BASE = "c".repeat(40);
 /** A read the document asks the browser to start; a font preload is not one. */
 const FETCH_PRELOAD_LINK = /<link[^>]*rel="preload"[^>]*as="fetch"[^>]*>/g;
 
@@ -134,21 +132,6 @@ describe("PR brief tab title on the server render", () => {
 describe("the diff preload link on the server render of a wait page", () => {
   it("names the diff a generating pull request's wait page reads", async () => {
     const html = await renderPrRouteToString(generatingPr);
-
-    expect(readPreloadHrefs(html)).toEqual([
-      `/api/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}/diff?base=${BASE}&amp;head=${HEAD}`,
-    ]);
-  });
-
-  it("names the wait page's span when the link carried an older base", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(
-      Response.json({ error: "Not found", code: "not-found" }, { status: 404 }),
-    );
-
-    const html = await renderPrRouteToString(
-      generatingPr,
-      `${PR_PATH}?base=${LINKED_BASE}&head=${HEAD}`,
-    );
 
     expect(readPreloadHrefs(html)).toEqual([
       `/api/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}/diff?base=${BASE}&amp;head=${HEAD}`,
