@@ -7,11 +7,7 @@ import {
 } from "persistence";
 import { GenerationStatuses, type GenerationStatus } from "types/generations";
 import { DailyCaps } from "types/instance-settings";
-import type { z } from "zod/v4";
-import type { GenerateRequest, Generator } from "generators";
-import { RepoConfigPaths } from "repo-config";
 import { FakeFailures } from "github/testing";
-import type { Effort } from "types/generator-config";
 import {
   BASE,
   captureLogger,
@@ -35,6 +31,9 @@ import {
   readRow,
   readRowStatus,
   readBriefRow,
+  addSettings,
+  stubGeneratorFailingOn,
+  trackEntryBody,
 } from "./helpers";
 
 setUpHarness();
@@ -126,18 +125,7 @@ describe("generate task, daily generation cap", () => {
       lastSubmittedSha: BASE,
       submittedAt: new Date(),
     });
-    const inner = stubGenerator();
-    const failingDelta: Generator = {
-      async generate<S extends z.ZodType>(
-        req: GenerateRequest<S>,
-      ): Promise<z.infer<S>> {
-        if (req.label === "delta") {
-          throw makeConnectionError();
-        }
-        return inner.generate(req);
-      },
-      origin: (effort: Effort) => inner.origin(effort),
-    };
+    const failingDelta = stubGeneratorFailingOn("delta", makeConnectionError());
     await expect(
       makeTask({ generator: failingDelta, dailyCap: CAP })(first.payload),
     ).rejects.toThrow("Connection error");
@@ -243,16 +231,7 @@ describe("generate task, daily generation cap", () => {
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
     const optOut = "version: 1\nentryCommentOnDrafts: false\n";
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: optOut,
-        blobSha: "sha-s",
-        size: optOut.length,
-      },
-    );
+    addSettings(github, optOut);
     await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(payload);
     expect(github.readComments(REPO).size).toBe(0);
 
@@ -421,17 +400,7 @@ describe("generate task, daily generation cap", () => {
     await burnOneRun();
     const { pr, payload } = await trigger(HEAD_2);
     const github = makeGitHub(HEAD_2);
-    const prRow = await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).pullRequests.getById(pr.id);
-    // Re-seed the live comment the first run posted into this run's stub.
-    const liveId = prRow?.entryCommentId;
-    expect(liveId).not.toBeNull();
-    if (liveId === null || liveId === undefined) {
-      throw new Error("no entry comment to update");
-    }
-    github.addComment(REPO, liveId, "the ready body from the previous run");
+    await trackEntryBody(github, pr.id, "the ready body from the previous run");
 
     await makeTask({ github, dailyCap: 1 })(payload);
 
@@ -446,15 +415,7 @@ describe("generate task, daily generation cap", () => {
     await burnOneRun();
     const { pr, payload } = await trigger(HEAD_2);
     const github = makeGitHub(HEAD_2);
-    const prRow = await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).pullRequests.getById(pr.id);
-    const liveId = prRow?.entryCommentId;
-    if (liveId === null || liveId === undefined) {
-      throw new Error("no entry comment to update");
-    }
-    github.addComment(REPO, liveId, "the ready body from the previous run");
+    await trackEntryBody(github, pr.id, "the ready body from the previous run");
     let reads = 0;
     interceptInstallationRepo(github, (client) => ({
       ...client,

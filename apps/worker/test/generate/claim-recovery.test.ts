@@ -45,6 +45,7 @@ import {
   countStartedRuns,
   readRow,
   readRowStatus,
+  interceptInstallationRepo,
 } from "./helpers";
 
 setUpHarness();
@@ -111,27 +112,20 @@ async function leaveDeadHolder(): Promise<void> {
 function failFirstPullRequestRead(github: FakeGitHub): void {
   const refusing = makeGitHub(HEAD_1);
   refusing.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
-  const bindLive = github.bindInstallationGitHub.bind(github);
   let reads = 0;
-  github.bindInstallationGitHub = (installationId) => {
-    const live = bindLive(installationId);
-    const refused = refusing.bindInstallationGitHub(installationId);
+  interceptInstallationRepo(github, (client, repo, installationId) => {
+    const refusedClient = refusing
+      .bindInstallationGitHub(installationId)
+      .forRepo(repo);
     return {
-      ...live,
-      forRepo(repo) {
-        const client = live.forRepo(repo);
-        const refusedClient = refused.forRepo(repo);
-        return {
-          ...client,
-          async fetchPullRequest(prNumber: number) {
-            reads += 1;
-            const answering = reads === 1 ? refusedClient : client;
-            return answering.fetchPullRequest(prNumber);
-          },
-        };
+      ...client,
+      async fetchPullRequest(prNumber) {
+        reads += 1;
+        const answering = reads === 1 ? refusedClient : client;
+        return answering.fetchPullRequest(prNumber);
       },
     };
-  };
+  });
 }
 
 /** A holder posted its generating Entry, claimed the row and died. */

@@ -50,6 +50,7 @@ import {
   type StubGenerator,
   type TaskOverrides,
   readBriefRow,
+  stubGeneratorFailingOn,
 } from "./helpers";
 
 setUpHarness();
@@ -190,21 +191,6 @@ function stubHookedGenerator(
         afterCall();
       }
       return output;
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
-}
-
-/** The stub's answers, with every delta call failing on a dropped connection. */
-function stubFailingDeltaGenerator(inner: StubGenerator): Generator {
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === "delta") {
-        throw makeConnectionError();
-      }
-      return inner.generate(req);
     },
     origin: (effort: Effort) => inner.origin(effort),
   };
@@ -688,7 +674,11 @@ describe("generate task, the refs a span's marks row certifies", () => {
     await makeTask({ github })(second.payload);
     const retargeted = await retargetSecondHead(github, OTHER_BASE);
     const inner = stubGenerator();
-    const generator = stubFailingDeltaGenerator(inner);
+    const generator = stubGeneratorFailingOn(
+      "delta",
+      makeConnectionError(),
+      inner,
+    );
 
     const failed = makeTask({ github, generator })(retargeted.payload, {
       job: FIRST_ATTEMPT,
@@ -939,7 +929,7 @@ describe("generate task, the revision marks beside a delta that stops", () => {
     const github = makeGitHub(HEAD_1);
     arrangePrDiffs(github, A_PR_DIFF, `${A_PR_DIFF}${C_PR_DIFF}`);
     const second = await pushSecondHead(github);
-    const generator = stubFailingDeltaGenerator(stubGenerator());
+    const generator = stubGeneratorFailingOn("delta", makeConnectionError());
 
     const failed = makeTask({ github, generator })(second.payload, {
       job: FIRST_ATTEMPT,

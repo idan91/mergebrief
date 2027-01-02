@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type PullRequestRow } from "persistence";
+import type { PullRequestRow } from "persistence";
 import { GenerationStatuses } from "types/generations";
 import { RepoConfigPaths, repoConfigArtifactSchema } from "repo-config";
 import { FakeFailures } from "github/testing";

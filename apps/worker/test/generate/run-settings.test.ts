@@ -1,6 +1,6 @@
 // One settings reading per run: taken at the claim, kept to the run's end,
 // its revision recorded on the run's attempt row and on the brief it writes.
-import type { GenerateRequest, Generator, GeneratorConfig } from "generators";
+import type { Generator, GeneratorConfig } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
@@ -13,7 +13,6 @@ import {
 import { setTestSettingValue } from "persistence/testing";
 import type { Effort } from "types/generator-config";
 import { describe, expect, it } from "vitest";
-import type { z } from "zod/v4";
 import {
   BASE,
   captureLogger,
@@ -75,22 +74,6 @@ async function submitCheckpoint(
     lastSubmittedSha,
     submittedAt: new Date(),
   });
-}
-
-/** `inner`, running `onCall` as each labelled call arrives. */
-function interceptCalls(
-  inner: Generator,
-  onCall: (label: string) => void,
-): Generator {
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      onCall(req.label);
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
 }
 
 /** `source`, its settings moving to `later` as soon as a run has taken its reading. */
@@ -225,9 +208,8 @@ describe("a run's settings reading", () => {
   it("is taken again by a retry", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const retried = stubGenerator();
-    const failing = interceptCalls(stubGenerator(), () => {
-      throw makeConnectionError();
-    });
+    const failing = stubGenerator();
+    failing.failNextWith = makeConnectionError();
     const runSettings = stubRunSettingsSource({
       revision: READ_REVISION,
       generator: failing,

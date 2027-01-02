@@ -9,12 +9,12 @@ import {
   HEAD_1,
   makeGitHub,
   makeTask,
-  REPO,
   setUpHarness,
   stubGenerator,
   trigger,
   readRow,
   readBriefRow,
+  addSettings,
 } from "./helpers";
 
 setUpHarness();
@@ -26,16 +26,7 @@ describe("generate task, repo-config origin on the generation record", () => {
     // Deterministic (permanent) generation failure AFTER acquisition.
     generator.failNextWith = new Error("model refused");
     const github = makeGitHub(HEAD_1);
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: "version: 2\n",
-        blobSha: "sha-bad",
-        size: 11,
-      },
-    );
+    addSettings(github, "version: 2\n");
     const task = makeTask({ generator, github });
 
     await task(payload);

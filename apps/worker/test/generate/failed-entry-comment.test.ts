@@ -1,10 +1,8 @@
 import { createI18n } from "i18n";
 import { describe, expect, it } from "vitest";
-import type { z } from "zod/v4";
 import {
   GeneratorError,
   GeneratorErrorKinds,
-  type GenerateRequest,
   type Generator,
 } from "generators";
 import {
@@ -19,7 +17,6 @@ import {
   GenerationFailureCodes,
   GenerationStatuses,
   PrStates,
-  type Effort,
   type GenerationFailureCode,
 } from "types";
 import {
@@ -66,6 +63,8 @@ import {
   trackEntryBody,
   trigger,
   readRow,
+  stubGeneratorFailingOn,
+  interceptGeneratorCall,
 } from "./helpers";
 
 setUpHarness();
@@ -86,56 +85,23 @@ function buildFailedBody(
 
 const HOLDER_RUN_ID = "00000000-0000-4000-8000-000000000000";
 
-function stubGeneratorFailingOn(label: string, error: unknown): Generator {
-  const inner = stubGenerator();
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === label) {
-        throw error;
-      }
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
-}
-
 const NEWEST_HEAD = "d".repeat(40);
 
 type TriggeredPullRequest = Awaited<ReturnType<typeof trigger>>["pr"];
 
 /** A brief call that lets another run take the Entry comment over, then fails for good. */
 function stubGeneratorFailingAfter(interleave: () => Promise<void>): Generator {
-  const inner = stubGenerator();
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === "brief") {
-        await interleave();
-        throw new GeneratorError(GeneratorErrorKinds.REFUSAL, "declined");
-      }
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
+  return interceptGeneratorCall("brief", async () => {
+    await interleave();
+    throw new GeneratorError(GeneratorErrorKinds.REFUSAL, "declined");
+  });
 }
 
 /** The stub generator, except GitHub fails every head read once the brief call starts. */
 function stubGeneratorUnreadingHeadAfterBrief(github: FakeGitHub): Generator {
-  const inner = stubGenerator();
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      if (req.label === "brief") {
-        github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
-      }
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
+  return interceptGeneratorCall("brief", () =>
+    github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR),
+  );
 }
 
 /** What a newer head's generating refresh does: delete the tracked comment, post and store its own. */

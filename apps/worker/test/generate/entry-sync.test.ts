@@ -56,6 +56,7 @@ import {
   trigger,
   type TaskOverrides,
   type TriggerOptions,
+  addSettings,
 } from "./helpers";
 
 setUpHarness();
@@ -1252,16 +1253,7 @@ describe("generate task, Entry sync over an older head's Entry", () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await moveHeadPastReadyEntry(github);
     github.updatePullRequest(PR_REF, { draft: true });
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: DRAFTS_OFF_SETTINGS,
-        blobSha: "sha-s",
-        size: DRAFTS_OFF_SETTINGS.length,
-      },
-    );
+    addSettings(github, DRAFTS_OFF_SETTINGS);
     const outage = failEntryDeletesDuring(github);
     await makeTask({ github })(payload);
     expect(readLiveBodies(github)).toHaveLength(1);

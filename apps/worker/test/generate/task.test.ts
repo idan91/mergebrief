@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   createArtifactStore,
   createTenantRepository,
@@ -17,7 +17,6 @@ import {
 } from "generators";
 import { createI18n } from "i18n";
 import { createLogger } from "logging";
-import { RepoConfigPaths } from "repo-config";
 import {
   ContextProviderTypes,
   createBuiltInContextProviders,
@@ -72,6 +71,7 @@ import {
   readRow,
   readRowStatus,
   readBriefRow,
+  addSettings,
 } from "./helpers";
 import {
   JIRA_CLOUD_ID,
@@ -166,10 +166,7 @@ function recordContextQueries(): {
 }
 
 /** Notion's API over global fetch: one private page with one paragraph, or `refusal`, when set, as the status every call answers. */
-function stubNotionFetch(refusal?: number): {
-  calls: string[];
-  restore: () => void;
-} {
+function stubNotionFetch(refusal?: number): { calls: string[] } {
   const calls: string[] = [];
   const routes: Record<string, unknown> = {
     [`/v1/pages/${NOTION_PAGE_ID}`]: {
@@ -207,23 +204,15 @@ function stubNotionFetch(refusal?: number): {
     }
     return new Response(JSON.stringify(body), { status: 200 });
   });
-  return { calls, restore: () => vi.unstubAllGlobals() };
+  onTestFinished(() => void vi.unstubAllGlobals());
+  return { calls };
 }
 
 function pointAtNotionPage(github: FakeGitHub): void {
   github.updatePullRequest(PR_REF, {
     body: `see https://www.notion.so/Roadmap-${NOTION_PAGE_ID}`,
   });
-  github.addRepoFile(
-    REPO,
-    { path: RepoConfigPaths.SETTINGS },
-    {
-      kind: "file",
-      content: NOTION_SETTINGS,
-      blobSha: "sha-s",
-      size: NOTION_SETTINGS.length,
-    },
-  );
+  addSettings(github, NOTION_SETTINGS);
 }
 
 /** `generator`, except the PR's head moves to HEAD_2 once the brief call returns. */
@@ -558,11 +547,7 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     pointAtNotionPage(github);
     const notion = stubNotionFetch();
-    try {
-      await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
-    } finally {
-      notion.restore();
-    }
+    await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
 
     const brief = await readBriefRow(pr, HEAD_1, ownerCtx);
     expect(brief).toBeDefined();
@@ -735,19 +720,15 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { body: "Fixes ACME-1" });
     const requestConnectionCheck = vi.fn();
-    const notion = stubNotionFetch(401);
-    try {
-      await makeTask({
-        github,
-        trackerAccess: NOTION_ACCESS,
-        trackers: [
-          { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
-        ],
-        requestConnectionCheck,
-      })(payload);
-    } finally {
-      notion.restore();
-    }
+    stubNotionFetch(401);
+    await makeTask({
+      github,
+      trackerAccess: NOTION_ACCESS,
+      trackers: [
+        { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
+      ],
+      requestConnectionCheck,
+    })(payload);
 
     expect(requestConnectionCheck).toHaveBeenCalledWith(ConnectionTypes.NOTION);
   });
@@ -757,17 +738,13 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { body: "Fixes ACME-1" });
     const notion = stubNotionFetch();
-    try {
-      await makeTask({
-        github,
-        trackerAccess: NOTION_ACCESS,
-        trackers: [
-          { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
-        ],
-      })(payload);
-    } finally {
-      notion.restore();
-    }
+    await makeTask({
+      github,
+      trackerAccess: NOTION_ACCESS,
+      trackers: [
+        { kind: "notion", keyPrefix: "ACME", databaseId: "a".repeat(32) },
+      ],
+    })(payload);
 
     const brief = await readBriefRow(pr, HEAD_1);
     expect(notion.calls[0]).toContain(`/v1/data_sources/${"a".repeat(32)}`);
@@ -783,11 +760,7 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     pointAtNotionPage(github);
     const notion = stubNotionFetch();
-    try {
-      await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
-    } finally {
-      notion.restore();
-    }
+    await makeTask({ github, trackerAccess: NOTION_ACCESS })(payload);
 
     const brief = await readBriefRow(pr, HEAD_1);
     expect(notion.calls).toEqual([
@@ -1035,68 +1008,52 @@ describe("generate task", () => {
     );
   });
 
-  it("a rerun with a stuck generating comment still flips it to ready", async () => {
-    const github = makeGitHub(HEAD_1);
-    const commentCalls = recordCommentCalls(github);
-    const task = makeTask({ github });
+  it.each([
+    {
+      // A prior attempt died before the ready flip.
+      tracked: "stuck on generating",
+      disturb: (github: FakeGitHub, commentId: bigint) =>
+        github.addComment(
+          REPO,
+          commentId,
+          "Brief is generating for this push…",
+        ),
+    },
+    {
+      // The fetch finds nothing, and deleting the dangling id tolerates the 404.
+      tracked: "deleted on GitHub",
+      disturb: (github: FakeGitHub, commentId: bigint) =>
+        github.removeComment(REPO, commentId),
+    },
+  ])(
+    "a rerun reposts the ready Entry over a comment $tracked",
+    async ({ disturb }) => {
+      const github = makeGitHub(HEAD_1);
+      const commentCalls = recordCommentCalls(github);
+      const task = makeTask({ github });
 
-    const first = await trigger(HEAD_1);
-    await task(first.payload);
-    const [readyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    // Simulate a prior attempt that died before the ready flip: the live
-    // comment still says "generating" for this head.
-    if (readyId === undefined) {
-      throw new Error("expected a live comment");
-    }
-    github.addComment(REPO, readyId, "Brief is generating for this push…");
-    const afterFirstRun = commentCalls.length;
+      const first = await trigger(HEAD_1);
+      await task(first.payload);
+      const [readyId] = [...github.readComments(REPO).keys()];
+      expect.assert(readyId !== undefined, "no live comment");
+      disturb(github, readyId);
+      const afterFirstRun = commentCalls.length;
 
-    const second = await trigger(HEAD_1);
-    await task(second.payload);
+      const second = await trigger(HEAD_1);
+      await task(second.payload);
 
-    const rerunCalls = commentCalls.slice(afterFirstRun);
-    const [newReadyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    expect(rerunCalls).toEqual([
-      `fetch:${readyId}`,
-      `delete:${readyId}`,
-      `post:${newReadyId}`,
-    ]);
-    expect([...github.readComments(REPO).values()][0]).toContain(
-      "Read the brief",
-    );
-  });
-
-  it("a rerun whose tracked comment was manually deleted reposts it", async () => {
-    const github = makeGitHub(HEAD_1);
-    const commentCalls = recordCommentCalls(github);
-    const task = makeTask({ github });
-
-    const first = await trigger(HEAD_1);
-    await task(first.payload);
-    const [readyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    if (readyId === undefined) {
-      throw new Error("expected a live comment");
-    }
-    // Someone deleted the Entry comment on GitHub; the stored id dangles.
-    github.removeComment(REPO, readyId);
-    const afterFirstRun = commentCalls.length;
-
-    const second = await trigger(HEAD_1);
-    await task(second.payload);
-
-    // Gone (fetch → ok undefined) → the self-heal reposts; the 404-tolerant
-    // delete of the dangling id precedes the post.
-    const rerunCalls = commentCalls.slice(afterFirstRun);
-    const [newReadyId] = [...github.readComments(REPO).entries()][0] ?? [];
-    expect(rerunCalls).toEqual([
-      `fetch:${readyId}`,
-      `delete:${readyId}`,
-      `post:${newReadyId}`,
-    ]);
-    expect([...github.readComments(REPO).values()][0]).toContain(
-      "Read the brief",
-    );
-  });
+      const rerunCalls = commentCalls.slice(afterFirstRun);
+      const [newReadyId] = [...github.readComments(REPO).keys()];
+      expect(rerunCalls).toEqual([
+        `fetch:${readyId}`,
+        `delete:${readyId}`,
+        `post:${newReadyId}`,
+      ]);
+      expect([...github.readComments(REPO).values()][0]).toContain(
+        "Read the brief",
+      );
+    },
+  );
 
   it("a rerun whose comment-body fetch fails falls back to the repost cycle", async () => {
     const github = makeGitHub(HEAD_1);
@@ -1626,11 +1583,7 @@ describe("generate task", () => {
     pointAtNotionPage(github);
     const task = makeTask({ generator, github, trackerAccess: NOTION_ACCESS });
     const firstNotion = stubNotionFetch();
-    try {
-      await task(first.payload);
-    } finally {
-      firstNotion.restore();
-    }
+    await task(first.payload);
     expect(firstNotion.calls).toHaveLength(2);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
@@ -1643,12 +1596,8 @@ describe("generate task", () => {
       }
       return originalGenerate(req);
     };
-    const secondNotion = stubNotionFetch();
-    try {
-      await task(second.payload);
-    } finally {
-      secondNotion.restore();
-    }
+    stubNotionFetch();
+    await task(second.payload);
     const store = createArtifactStore(harness.handle, ctx);
     expect(
       await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
@@ -1658,11 +1607,7 @@ describe("generate task", () => {
     // the Notion page again for the narrative, instead of GitHub's default.
     const retryNotion = stubNotionFetch();
     const fetchesBefore = listRepoFilePaths(github).length;
-    try {
-      await task(second.payload);
-    } finally {
-      retryNotion.restore();
-    }
+    await task(second.payload);
     expect(retryNotion.calls).toEqual([
       `/v1/pages/${NOTION_PAGE_ID}`,
       `/v1/blocks/${NOTION_PAGE_ID}/children`,
@@ -1681,11 +1626,7 @@ describe("generate task", () => {
     const settled = listConfigPaths(github).length;
     const settledCalls = [...generator.calls];
     const idleNotion = stubNotionFetch();
-    try {
-      await task(second.payload);
-    } finally {
-      idleNotion.restore();
-    }
+    await task(second.payload);
     expect(idleNotion.calls).toEqual([]);
     expect(listConfigPaths(github).length).toBe(settled);
     expect(generator.calls).toEqual(settledCalls);

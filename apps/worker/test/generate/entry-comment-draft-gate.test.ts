@@ -23,6 +23,7 @@ import {
   trigger,
   readRowStatus,
   readBriefRow,
+  addSettings,
 } from "./helpers";
 
 setUpHarness();
@@ -32,16 +33,7 @@ describe("generate task, entry-comment draft gate", () => {
   const OPT_OUT_SETTINGS = "version: 1\nentryCommentOnDrafts: false\n";
 
   function optOut(github: FakeGitHub): void {
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_OUT_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_OUT_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_OUT_SETTINGS);
   }
 
   it("posts draft Entries without settings, the default is on", async () => {
@@ -80,16 +72,7 @@ describe("generate task, entry-comment draft gate", () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_IN_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_IN_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_IN_SETTINGS);
     const task = makeTask({ github });
 
     await task(payload);
@@ -154,16 +137,7 @@ describe("generate task, entry-comment draft gate", () => {
     expect(github.readComments(REPO).size).toBe(0);
     expect(listRepoFilePaths(github).length).toBeGreaterThan(fetchesAfterFirst);
 
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_IN_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_IN_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_IN_SETTINGS);
     const third = await trigger(HEAD_1);
     await task(third.payload);
     expect(github.readComments(REPO).size).toBe(1);
@@ -224,16 +198,7 @@ describe("generate task, entry-comment draft gate", () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_IN_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_IN_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_IN_SETTINGS);
     const task = makeTask({ github });
     await task(payload); // opt-in draft: comment live
     expect(github.readComments(REPO).size).toBe(1);
