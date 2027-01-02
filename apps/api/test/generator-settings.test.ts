@@ -1,7 +1,5 @@
 import {
   ApiErrorCodes,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type GeneratorKnobSavedResponse,
   type GeneratorSavedResponse,
 } from "contract";
@@ -10,12 +8,7 @@ import {
   readGeneratorSettings,
   refuseUnreadableGeneratorRow,
 } from "generators/generator-settings";
-import { makeFakeGitHub } from "github/testing";
-import {
-  createInstanceSettingsStore,
-  type KeyProvider,
-  type StoredModel,
-} from "persistence";
+import { createInstanceSettingsStore, type StoredModel } from "persistence";
 import {
   seedConnection,
   seedProviderModels,
@@ -31,30 +24,20 @@ import { FullRegenerations } from "types/generator-config";
 import { InstanceConfigKeys } from "types/instance-config";
 import { Runtimes } from "types/runtime";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
-import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
-import { testLogger } from "./logging";
-import {
-  KEY_REF,
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import type { ApiApp } from "../src/index";
+import { KEY_REF } from "./fixtures";
 import { registerSharedPglite } from "./shared-pglite";
 import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings";
 const GENERATOR_PATH = `${ROOT}/generator`;
 const GENERATOR_KEY = "generator";
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
 const LIVE_SECRET = "sk-ant-test-0123456789abcdefWXYZ";
 const OPUS = { provider: "anthropic", model: "claude-opus-5-5" } as const;
 const IMAGE_PROVIDERS = listRunnableProviders(Runtimes.COMPOSE_WORKER);
@@ -72,51 +55,22 @@ interface Save {
 
 describe("the generator settings", () => {
   const harness = registerSharedPglite();
-  let kp: KeyProvider;
-
-  beforeEach(() => {
-    kp = createKeyProvider();
-  });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
+  const {
+    kp,
+    buildApp,
+    buildGuardedApp,
+    signInOperator,
+    readRevision,
+    readStored,
+    readWrongTries,
+  } = createInstanceSettingsWorld(harness);
 
   function buildImageApp(): ApiApp {
     return buildApp({ generatorProviders: IMAGE_PROVIDERS });
   }
 
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
   function save(app: ApiApp, path: string, options: Save) {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
+    const headers = buildSettingsHeaders(options.cookie, options.passphrase);
     return app.request(path, {
       method: "PUT",
       headers,
@@ -140,25 +94,6 @@ describe("the generator settings", () => {
     provider: ProviderConnectionType = ConnectionTypes.ANTHROPIC,
   ): Promise<void> {
     return seedProviderModels(harness.handle, provider, models);
-  }
-
-  async function readRevision(): Promise<string> {
-    const revision = await createInstanceSettingsStore(
-      harness.handle,
-    ).readRevision();
-    return String(revision);
-  }
-
-  async function readStored(key: string): Promise<unknown> {
-    const reading = await createInstanceSettingsStore(harness.handle).read();
-    return reading.settings.get(key);
-  }
-
-  async function readWrongTries(): Promise<unknown[]> {
-    const rows = await harness.raw(
-      "select wrong_tries from settings_passphrase_lock",
-    );
-    return rows.map((row) => row["wrong_tries"]);
   }
 
   async function readAuditRows(): Promise<Record<string, unknown>[]> {

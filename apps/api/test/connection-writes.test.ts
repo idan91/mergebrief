@@ -7,8 +7,6 @@ import { join } from "node:path";
 import {
   ApiErrorCodes,
   ConnectionSecretBounds,
-  SETTINGS_PASSPHRASE_HEADER,
-  encodeSettingsPassphrase,
   type ConnectionView,
   type ConnectionsView,
 } from "contract";
@@ -16,8 +14,7 @@ import {
   loadInstanceConfig,
   type LoadedInstanceConfig,
 } from "generators/instance-config";
-import { makeFakeGitHub } from "github/testing";
-import { DEFAULT_SETTINGS_KEY_REF, type KeyProvider } from "persistence";
+import { DEFAULT_SETTINGS_KEY_REF } from "persistence";
 import { seedConnection, type SeedConnectionInput } from "persistence/testing";
 import {
   ConnectionStates,
@@ -26,28 +23,20 @@ import {
   type ConnectionType,
 } from "types";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp, type ApiApp, type AppDeps } from "../src/index";
+import type { ApiApp } from "../src/index";
 import { createSettingsPassphrase } from "../src/instance-settings/settings-passphrase";
 import { testLogging, type TestLogging } from "./logging";
-import {
-  KEY_REF,
-  REVIEWER_ID,
-  SAME_ORIGIN_HEADERS,
-  SECRET,
-  createKeyProvider,
-} from "./fixtures";
-import {
-  buildFakeAuthDeps,
-  buildFakeInstallationDeps,
-} from "./reviewer-github";
-import { seedSignIn } from "./sign-in";
+import { KEY_REF, REVIEWER_ID } from "./fixtures";
 import { registerSharedPglite } from "./shared-pglite";
 import { readWireCode } from "./wire-code";
+import {
+  createInstanceSettingsWorld,
+  PASSPHRASE,
+  buildSettingsHeaders,
+} from "./instance-settings-world";
 
 const ROOT = "/api/instance-settings/connections";
-const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
 const SIXTEEN_MINUTES_MS = 16 * 60_000;
-const PASSPHRASE = "correct horse battery";
 const NEW_SECRET = "sk-ant-new-0123456789abcdefNEWK";
 const OLD_SECRET = "sk-ant-old-0123456789abcdefOLDK";
 const ANTHROPIC_ORIGIN = "https://api.anthropic.com";
@@ -78,11 +67,16 @@ interface Save extends Write {
 describe("saving and removing a Connection", () => {
   const harness = registerSharedPglite();
   const tempDirs: string[] = [];
-  let kp: KeyProvider;
   let logging: TestLogging;
+  const { kp, buildApp, buildGuardedApp, signInOperator } =
+    createInstanceSettingsWorld(harness, () => ({
+      logger: logging.logger,
+      // The suite's key provider resolves one name, so Connections seal
+      // under it; a suite that leaves this out has no settings key.
+      settingsKeyRef: KEY_REF,
+    }));
 
   beforeEach(() => {
-    kp = createKeyProvider();
     logging = testLogging();
   });
 
@@ -91,28 +85,6 @@ describe("saving and removing a Connection", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-
-  function buildApp(overrides: Partial<AppDeps> = {}): ApiApp {
-    const fake = makeFakeGitHub();
-    return createApp({
-      logger: logging.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildFakeAuthDeps(kp, fake),
-      operatorIds: OPERATOR_IDS,
-      // The suite's key provider resolves one name, so Connections seal
-      // under it; a suite that leaves this out has no settings key.
-      settingsKeyRef: KEY_REF,
-      ...buildFakeInstallationDeps(fake),
-      ...overrides,
-    });
-  }
-
-  function buildGuardedApp(): ApiApp {
-    return buildApp({
-      settingsPassphrase: createSettingsPassphrase(PASSPHRASE),
-    });
-  }
 
   function loadFile(contents: string): LoadedInstanceConfig {
     const dir = mkdtempSync(join(tmpdir(), "mergebrief-api-connections-"));
@@ -126,23 +98,8 @@ describe("saving and removing a Connection", () => {
     return loaded.value;
   }
 
-  async function signInOperator(): Promise<string> {
-    const { cookie } = await seedSignIn(harness.handle, kp);
-    return cookie;
-  }
-
   function buildHeaders(options: Write): Record<string, string> {
-    const headers: Record<string, string> = {
-      ...SAME_ORIGIN_HEADERS,
-      Cookie: `__Host-mergebrief_session=${options.cookie}`,
-      "content-type": "application/json",
-    };
-    if (options.passphrase !== undefined) {
-      headers[SETTINGS_PASSPHRASE_HEADER] = encodeSettingsPassphrase(
-        options.passphrase,
-      );
-    }
-    return headers;
+    return buildSettingsHeaders(options.cookie, options.passphrase);
   }
 
   function save(app: ApiApp, options: Save) {
