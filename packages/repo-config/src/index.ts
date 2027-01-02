@@ -12,19 +12,14 @@
 
 // --- consts.ts: fixed paths, caps, vocabulary, outcome map ------------------
 export {
-  ATTRIBUTE_NAME_MAX_CHARS,
-  ATTRIBUTE_NAME_PATTERN,
   BUDGET_WARN_FRACTION,
   CRITERIA_MAX_CHARS,
   IMPLICATION_MAX_CHARS,
-  INSTRUCTIONS_BUDGET_BYTES,
   MAX_CUSTOM_ATTRIBUTES,
-  PARKED_ATTRIBUTE_CANDIDATES,
   POLICY_MAX_BYTES,
   REPO_CONFIG_DIR,
   RepoConfigOutcomes,
   RepoConfigPaths,
-  RESERVED_ATTRIBUTE_WORDS,
   SETTINGS_MAX_BYTES,
 } from "./consts";
 export type { RepoConfigOutcome } from "./consts";

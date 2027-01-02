@@ -1,3 +1,4 @@
+import { RepoInstructionsLimits } from "types/repo-config";
 import { describe, expect, it, vi } from "vitest";
 import type { GenerateRequest, Generation, Generator } from "generators";
 import type { z } from "zod/v4";
@@ -13,7 +14,6 @@ import type {
   PartKey,
   PlannedDetailCalls,
 } from "../../src/generation/multi-call/types";
-import { INSTRUCTIONS_INJECTION_BUDGET_BYTES } from "../../src/generation/repo-context";
 import { DETAIL_BATCH_MAX_DIFF_TOKENS } from "../../src/generation/multi-call/consts";
 import { BYTES_PER_TOKEN } from "../../src/generation/size/consts";
 import { SUMMARY_MEDIA_LABEL } from "../../src/generation/summary-media/consts";
@@ -482,7 +482,7 @@ describe("generateBrief on the multi-call path", () => {
       instructions: {
         path: ".mergebrief/instructions.md",
         blobSha: "abc123",
-        content: "x".repeat(INSTRUCTIONS_INJECTION_BUDGET_BYTES + 1),
+        content: "x".repeat(RepoInstructionsLimits.MAX_BYTES + 1),
       },
     };
 

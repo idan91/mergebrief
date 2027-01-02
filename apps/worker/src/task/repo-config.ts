@@ -1,10 +1,10 @@
 // Read the three fixed default-branch paths fresh and validate for injection and snapshots.
 // Failures must never reject acquisition: degrade to no config with explicit per-file outcomes.
 import type { CustomRiskAttributeInput, RepoContext } from "brief-core";
+import { RepoInstructionsLimits } from "types/repo-config";
 import type { Mutable } from "types/utils";
 import { RepoFileKinds, type GitHubCallFailure } from "github";
 import {
-  INSTRUCTIONS_BUDGET_BYTES,
   repoConfigArtifactSchema,
   repoConfigOriginSchema,
   POLICY_MAX_BYTES,
@@ -32,7 +32,7 @@ const SLOTS = [
   {
     key: "instructions",
     path: RepoConfigPaths.INSTRUCTIONS,
-    cap: INSTRUCTIONS_BUDGET_BYTES,
+    cap: RepoInstructionsLimits.MAX_BYTES,
   },
   { key: "settings", path: RepoConfigPaths.SETTINGS, cap: SETTINGS_MAX_BYTES },
   { key: "policy", path: RepoConfigPaths.POLICY, cap: POLICY_MAX_BYTES },

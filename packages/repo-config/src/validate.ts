@@ -5,14 +5,15 @@
 import { parse as parseYaml } from "yaml";
 import { FLOOR_ATTRIBUTES, RiskSurfaceAttributes } from "brief-core/types";
 import { ANY_KEY, CONFIG_KEYS } from "generators/trigger-conditions";
+import {
+  CustomAttributeNameRules,
+  RepoInstructionsLimits,
+} from "types/repo-config";
 import type { Mutable, Result } from "types/utils";
 import type { z } from "zod/v4";
 import {
   BUDGET_WARN_FRACTION,
-  INSTRUCTIONS_BUDGET_BYTES,
-  PARKED_ATTRIBUTE_CANDIDATES,
   POLICY_MAX_BYTES,
-  RESERVED_ATTRIBUTE_WORDS,
   RepoConfigOutcomes,
   RepoConfigPaths,
   SETTINGS_MAX_BYTES,
@@ -88,8 +89,8 @@ const FLOOR_SET: ReadonlySet<string> = new Set(FLOOR_ATTRIBUTES);
 /** Custom names that collide (built-in wins + chip): real built-ins ∪ parked ∪ reserved. */
 const COLLISION_VOCABULARY: ReadonlySet<string> = new Set<string>([
   ...Object.values(RiskSurfaceAttributes),
-  ...PARKED_ATTRIBUTE_CANDIDATES,
-  ...RESERVED_ATTRIBUTE_WORDS,
+  ...CustomAttributeNameRules.PARKED,
+  ...CustomAttributeNameRules.RESERVED,
 ]);
 
 /** Valid de-emphasis targets among built-ins: every real built-in except the floor. */
@@ -247,7 +248,7 @@ function validateInstructions(
     return { outcome: makeOutcome(path, null, RepoConfigOutcomes.ABSENT) };
   }
   const bytes = utf8Bytes(file.content);
-  const budget = INSTRUCTIONS_BUDGET_BYTES;
+  const budget = RepoInstructionsLimits.MAX_BYTES;
   if (bytes > budget) {
     return {
       outcome: makeOutcome(path, file.blobSha, RepoConfigOutcomes.OVER_BUDGET, {

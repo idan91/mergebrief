@@ -138,6 +138,10 @@ export {
   TrackerEntryRules,
   type TicketTracker,
 } from "./trackers";
+export {
+  CustomAttributeNameRules,
+  RepoInstructionsLimits,
+} from "./repo-config";
 export { SettingsPassphraseLimits } from "./settings-passphrase";
 export {
   ConnectionLimits,

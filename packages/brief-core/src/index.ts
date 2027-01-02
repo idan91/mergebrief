@@ -62,12 +62,9 @@ export {
   readRatioProbe,
   type ComparisonLimit,
 } from "./generation/huge-span";
-export {
-  INSTRUCTIONS_INJECTION_BUDGET_BYTES,
-  PARKED_ATTRIBUTE_CANDIDATES,
-  RESERVED_ATTRIBUTE_WORDS,
-  type CustomRiskAttributeInput,
-  type RepoContext,
+export type {
+  CustomRiskAttributeInput,
+  RepoContext,
 } from "./generation/repo-context";
 export {
   DEFAULT_REVISION_NARRATIVE_ENABLED,
@@ -108,7 +105,6 @@ export type {
 export { planAnchoredGeneration } from "./anchoring";
 export type { AnchorPlan } from "./anchoring/types";
 export {
-  CUSTOM_ATTRIBUTE_NAME_PATTERN,
   DeltaSkipReasons,
   TextSurfaces,
   TicketUnreadReasons,
