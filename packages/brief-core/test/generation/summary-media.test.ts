@@ -4,8 +4,6 @@ import {
   resolveSummaryMedia,
 } from "../../src/generation/summary-media";
 import { cleanPointerLabel } from "../../src/generation/summary-media/utils";
-import { enumPreservingJsonSchema } from "generators";
-import type { z } from "zod/v4";
 import {
   SummaryMediaAnswerSchema,
   SummaryMediaPositions,
@@ -451,13 +449,6 @@ describe("summaryMedia parse on an adapter without schema enforcement", () => {
     });
   });
 
-  it("reads a missing pointer as the empty pointer", () => {
-    expect(field.parse({ shown: [] })).toEqual({
-      shown: [],
-      pointer: NO_POINTER,
-    });
-  });
-
   it("reads an answer that is no object as the empty answer", () => {
     const emptyAnswer = { shown: [], pointer: NO_POINTER };
 
@@ -494,23 +485,6 @@ describe("resolveSummaryMedia on a malformed answer", () => {
     expect(resolved.issues).toEqual([
       "summaryMedia: dropped 2 item number(s) that name no Media item",
       "summaryMedia: dropped the pointer, which had no items or no label left",
-    ]);
-  });
-});
-
-interface WireObject {
-  required?: string[];
-}
-
-function readWire(schema: z.ZodType): WireObject {
-  return enumPreservingJsonSchema(schema) as unknown as WireObject;
-}
-
-describe("Summary Media wire schema", () => {
-  it("requires shown and the pointer", () => {
-    expect(readWire(SummaryMediaAnswerSchema).required).toEqual([
-      "shown",
-      "pointer",
     ]);
   });
 });

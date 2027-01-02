@@ -123,7 +123,6 @@ export interface UnreadableTriggerConditions {
   readonly unreadable: true;
 }
 
-/** The stored block in one of three states: a block, none, or unreadable. */
 export type StoredTriggerConditionsReading =
   | ReadableTriggerConditions
   | UnreadableTriggerConditions;

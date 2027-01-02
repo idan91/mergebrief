@@ -31,16 +31,13 @@ import {
 
 /**
  * One repo-local file as handed to validation. `undefined` at the input = absent
- * (404). `path` is advisory (caller bookkeeping), origin outcomes always
- * report the canonical fixed slot path, never this field.
+ * (404).
  */
 export interface RepoConfigFileInput {
-  readonly path: string;
   readonly content: string;
   readonly blobSha: string;
 }
 
-/** The three fixed files; any omitted field is treated as absent. */
 export interface RepoConfigInput {
   readonly instructions?: RepoConfigFileInput;
   readonly settings?: RepoConfigFileInput;
@@ -58,11 +55,9 @@ export interface RepoConfigFileOutcome {
   readonly warning?: string;
 }
 
-/** Instructions text carried whole once within budget. */
 export interface ValidatedInstructions {
   readonly content: string;
   readonly blobSha: string;
-  readonly bytes: number;
 }
 
 /** Policy after collision resolution + de-emphasis warn-and-drop. */
@@ -71,7 +66,6 @@ export interface ValidatedRepoPolicy {
   readonly deEmphasize: readonly DeEmphasisRule[];
 }
 
-/** The validated config the generator consumes, plus the full outcome table. */
 export interface ValidatedRepoConfig {
   readonly settings?: RepoSettingsV1;
   readonly policy?: ValidatedRepoPolicy;
@@ -129,6 +123,13 @@ const SAFE_PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "triggerConditions",
   ...Object.keys(CONFIG_KEYS),
   ANY_KEY,
+  "tracker",
+  "trackers",
+  "kind",
+  "issuesRepo",
+  "keyPrefix",
+  "databaseId",
+  "projectKeys",
 ]);
 
 /**
@@ -181,35 +182,13 @@ function shapeAppliedFields(
   return fields;
 }
 
-/** Build an outcome, omitting optional keys entirely (exactOptionalPropertyTypes). */
 function makeOutcome(
   path: string,
   blobSha: string | null,
   outcome: RepoConfigOutcome,
   fields: OutcomeFields = {},
 ): RepoConfigFileOutcome {
-  const result: {
-    path: string;
-    blobSha: string | null;
-    outcome: RepoConfigOutcome;
-    detail?: string;
-    bytesUsed?: number;
-    bytesBudget?: number;
-    warning?: string;
-  } = { path, blobSha, outcome };
-  if (fields.detail !== undefined) {
-    result.detail = fields.detail;
-  }
-  if (fields.bytesUsed !== undefined) {
-    result.bytesUsed = fields.bytesUsed;
-  }
-  if (fields.bytesBudget !== undefined) {
-    result.bytesBudget = fields.bytesBudget;
-  }
-  if (fields.warning !== undefined) {
-    result.warning = fields.warning;
-  }
-  return result;
+  return { path, blobSha, outcome, ...fields };
 }
 
 /** Sanitized error token for an unparseable YAML file, carries no source. */
@@ -241,8 +220,6 @@ interface InstructionsResult {
 function validateInstructions(
   file: RepoConfigFileInput | undefined,
 ): InstructionsResult {
-  // Origin path is the canonical fixed slot, never the caller-supplied
-  // `file.path`, the three paths are structural, not data.
   const path = RepoConfigPaths.INSTRUCTIONS;
   if (file === undefined) {
     return { outcome: makeOutcome(path, null, RepoConfigOutcomes.ABSENT) };
@@ -260,7 +237,7 @@ function validateInstructions(
   }
   const warning = nearingCapWarning(bytes, budget);
   return {
-    value: { content: file.content, blobSha: file.blobSha, bytes },
+    value: { content: file.content, blobSha: file.blobSha },
     outcome: makeOutcome(
       path,
       file.blobSha,

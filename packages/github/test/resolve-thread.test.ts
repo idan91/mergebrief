@@ -340,8 +340,11 @@ describe("setReviewThreadResolution", () => {
     expect(graphql).toHaveBeenCalledTimes(1);
   });
 
-  it("not-found when the repository field is null", async () => {
-    const graphql = vi.fn().mockResolvedValueOnce({ repository: null });
+  it.each([
+    ["repository", { repository: null }],
+    ["pullRequest", { repository: { pullRequest: null } }],
+  ])("not-found when the %s field is null", async (_field, page) => {
+    const graphql = vi.fn().mockResolvedValueOnce(page);
     const result = await setReviewThreadResolution(
       mockGraphqlOctokit(graphql),
       RESOLVE_INPUT,

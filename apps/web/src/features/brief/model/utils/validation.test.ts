@@ -60,6 +60,7 @@ const intentItem = {
 
 const intentCheck = {
   ticketUrls: ["https://tracker.example/T-1"],
+  ticketTitles: [],
   specificity: "precise",
   scopeNote: "",
   accomplished: [intentItem],

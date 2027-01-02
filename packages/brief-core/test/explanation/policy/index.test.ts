@@ -80,7 +80,6 @@ describe("reading the policy for a repository", () => {
   it("follows the brief generator when it names no route", () => {
     const { route: _route, ...following } = onDemand;
     expect(read(following)?.route).toEqual(generator);
-    expect(read(onDemand)?.route).toEqual(route);
   });
 
   it("keeps saved answers readable while the generator cannot be read", () => {
@@ -101,7 +100,6 @@ describe("the stored shape", () => {
     { ...onDemand, mode: "always" },
     { ...onDemand, allRepositories: undefined },
     { ...onDemand, route: { ...route, model: "--flag" } },
-    { ...onDemand, daily: {} },
     {
       ...onDemand,
       repositories: Array.from({ length: MAX_REPOSITORIES + 1 }, (_, index) =>

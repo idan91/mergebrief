@@ -8,7 +8,7 @@ const OPEN_INSTALLED: EmptyCopyFacts = {
   appInstalled: true,
   prState: PrStates.OPEN,
 };
-const NOT_OPEN = t("pulls.empty.notOpenCopy");
+const NOT_OPEN = t("pulls.notOpenCopy");
 
 interface OverrideCase {
   readonly name: string;

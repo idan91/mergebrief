@@ -17,13 +17,13 @@ import type {
   Logger,
   TokenUsage,
 } from "../contract/generator";
-import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import {
   stripInjectedNulls,
   withAllRequired,
 } from "../validation/openaiStrict";
 import type { Generation } from "../contract/generation";
 import {
+  buildWireSchema,
   isRefusedRedirect,
   joinUserText,
   QUOTA_SPENT_ERROR_CODE,
@@ -32,13 +32,6 @@ import {
   sanitizeProviderCause,
   sendRequest,
 } from "./utils";
-
-/**
- * Every response passes the shared schema floor; native strict schema is an extra layer.
- * Propagate aborts unchanged. Discover absent effort support on a parameter-naming 400,
- * retry once without it, then cache the gap and stamp effort null.
- * Never interpolate request bodies, headers or credentials into errors.
- */
 
 /** One streamed chunk, the narrow shape the core reads. */
 export interface OpenAiStreamChunk {
@@ -146,10 +139,10 @@ export class OpenAiCompatibleCore implements Generator {
   private readonly model: string;
   private readonly failureDir: string;
   /**
-   * Instance-lifetime effort-knob cache: null = unknown, true/false once
-   * discovered. Discovered-absent surfaces in the origin stamp as effort null.
+   * Instance-lifetime effort-knob cache: true until the provider rejects the
+   * knob. Discovered-absent surfaces in the origin stamp as effort null.
    */
-  private effortSupported: boolean | null;
+  private effortSupported: boolean;
   private readonly knobRejectionMarker: string;
   /** False once the provider rejected `stream_options`: usage goes unreported. */
   private usageSupported = true;
@@ -159,7 +152,7 @@ export class OpenAiCompatibleCore implements Generator {
     this.provider = options.provider;
     this.model = options.model;
     this.failureDir = options.failureDir;
-    this.effortSupported = options.initialEffortSupported ?? null;
+    this.effortSupported = options.initialEffortSupported ?? true;
     this.knobRejectionMarker =
       options.knobRejectionMarker ?? "reasoning_effort";
   }
@@ -168,7 +161,7 @@ export class OpenAiCompatibleCore implements Generator {
     return {
       provider: this.provider,
       model: this.model,
-      effort: this.effortSupported === false ? null : effort,
+      effort: this.effortSupported ? effort : null,
     };
   }
 
@@ -177,23 +170,11 @@ export class OpenAiCompatibleCore implements Generator {
   ): Promise<z.infer<S>> {
     const log = req.log ?? (() => {});
 
-    let wireSchema: Record<string, unknown>;
-    let openAiWireSchema: Record<string, unknown>;
-    try {
-      wireSchema = enumPreservingJsonSchema(req.schema);
-      // OpenAI-lineage strict mode rejects optional properties ("'required'
-      // ... must include every key in properties"), send the all-required
-      // null-union variant, and strip the stand-in nulls back out below.
-      openAiWireSchema = withAllRequired(wireSchema);
-    } catch (error) {
-      throw new GeneratorError(
-        GeneratorErrorKinds.CONFIG,
-        `schema for ${req.label} is not representable as a strict JSON schema: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`,
-        { cause: error },
-      );
-    }
+    const wireSchema = buildWireSchema(req);
+    // OpenAI-lineage strict mode rejects optional properties ("'required'
+    // ... must include every key in properties"), send the all-required
+    // null-union variant, and strip the stand-in nulls back out below.
+    const openAiWireSchema = withAllRequired(wireSchema);
 
     const baseMessages: OpenAiChatRequest["messages"] = [
       { role: "system", content: req.system },
@@ -201,8 +182,7 @@ export class OpenAiCompatibleCore implements Generator {
     ];
 
     const floor: RunWithSchemaFloorArgs<S> = {
-      schema: req.schema,
-      label: req.label,
+      ...req,
       failureDir: this.failureDir,
       log,
       attempt: async (feedback) => {
@@ -263,25 +243,9 @@ export class OpenAiCompatibleCore implements Generator {
       },
     };
 
-    if (req.salvageFields) {
-      floor.salvageFields = req.salvageFields;
-    }
-    if (req.onWarning) {
-      floor.onWarning = req.onWarning;
-    }
-    if (req.redact) {
-      floor.redact = req.redact;
-    }
-    if (req.screenAttempt) {
-      floor.screenAttempt = req.screenAttempt;
-    }
-
     return runWithSchemaFloor(floor);
   }
 
-  /** One streamed request; retries without reasoning_effort or
-   * stream_options on a 400 that names the parameter (then remembers it is
-   * absent), each at most once. */
   private async request<S extends z.ZodType>(
     req: GenerateRequest<S>,
     wireSchema: Record<string, unknown>,
@@ -306,7 +270,7 @@ export class OpenAiCompatibleCore implements Generator {
       stream: true,
     };
 
-    if (this.effortSupported !== false) {
+    if (this.effortSupported) {
       body.reasoning_effort = req.effort;
     }
     const requestsUsage = req.onUsage !== undefined && this.usageSupported;
@@ -382,7 +346,6 @@ export class OpenAiCompatibleCore implements Generator {
     return undefined;
   }
 
-  /** Drive one stream to completion with heartbeat progress logging. */
   private async consume<S extends z.ZodType>(
     req: GenerateRequest<S>,
     body: OpenAiChatRequest,
@@ -444,14 +407,6 @@ export class OpenAiCompatibleCore implements Generator {
       // must never masquerade as a completed generation.
       if (req.signal?.aborted) {
         throw new APIUserAbortError();
-      }
-      // A mark-effort-supported discovery: the request carried the knob and
-      // the provider accepted it.
-      if (
-        this.effortSupported === null &&
-        body.reasoning_effort !== undefined
-      ) {
-        this.effortSupported = true;
       }
     } finally {
       clearInterval(heartbeat);
@@ -550,9 +505,6 @@ export function classifyOpenAiError(error: unknown): unknown {
   if (typeof error !== "object" || error === null) {
     return error;
   }
-  if (Reflect.get(error, "name") === "APIUserAbortError") {
-    return error;
-  }
   const status = Reflect.get(error, "status");
   if (typeof status !== "number") {
     if (error instanceof OpenAIError) {
@@ -600,11 +552,8 @@ export function classifyOpenAiError(error: unknown): unknown {
  * and may enter messages only through redactProviderMessage.
  */
 function extractedProviderRaw(
-  error: unknown,
+  error: object,
 ): { raw: string; providerName: string | null } | null {
-  if (typeof error !== "object" || error === null) {
-    return null;
-  }
   const body = Reflect.get(error, "error");
   if (typeof body !== "object" || body === null) {
     return null;
@@ -626,7 +575,7 @@ function extractedProviderRaw(
 }
 
 /** `, <provider>: <raw>` suffix for classified messages, or "". */
-function providerErrorDetail(error: unknown): string {
+function providerErrorDetail(error: object): string {
   const extracted = extractedProviderRaw(error);
   if (extracted === null) {
     return "";

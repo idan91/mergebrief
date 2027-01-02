@@ -76,14 +76,12 @@ export interface ExplanationPacketInput
   readonly shortened?: readonly ShortenedPatch[] | undefined;
 }
 
-/** Only supply a meter for an enforceable route. Both bounds include uncached tokens. */
 export interface ExplanationInputMeter {
-  readonly enforcesInputLimit: boolean;
   /** Every input token outside the packet, including provider instructions. */
   readonly framingTokens: number;
   /** The wire size before rounding. A meter without it already counts single bytes. */
   measureBytes?(packet: string): number;
-  measurePacket(packet: string): number | undefined;
+  measurePacket(packet: string): number;
 }
 
 export interface PacketSourceRow extends Readonly<Omit<PatchRow, "patchLine">> {
@@ -133,12 +131,10 @@ export interface ExplanationPackets {
 
 export const PacketFailures = {
   PROMPT_MISMATCH: "prompt-mismatch",
-  UNSAFE_INPUT: "unsafe-input",
   TOO_LARGE: "too-large",
   INVALID_COMPARISON: "invalid-comparison",
   /** Nothing in the comparison is a line of a file: only renames, modes, binaries or links. */
   NO_SOURCE_ROWS: "no-source-rows",
-  UNMEASURABLE: "unmeasurable",
 } as const;
 export type PacketFailure = ValueOf<typeof PacketFailures>;
 export type ExplanationPacketResult = Result<ExplanationPacket, PacketFailure>;

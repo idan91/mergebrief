@@ -15,13 +15,12 @@ import {
   type HarnessRunResult,
   type HarnessTimeouts,
 } from "./run";
+import type { CliVersionPolicy } from "./version-floor";
 import {
   createHarnessWorkDir,
   removeHarnessWorkDir,
   type HarnessCwdFile,
 } from "./work-dir";
-
-// Refuse misconfigured boots: version probes prove the CLI runs and auth preflight proves credentials.
 
 /**
  * A probe that ended with no verdict (a timeout, a signal, a spawn the system
@@ -74,6 +73,17 @@ export interface HarnessProbeArgs {
     stdout: string,
     stderr: string,
   ) => Result<string | null, ConfigError>;
+}
+
+/** What checking one CLI takes, whoever asks: the startup check or the explanation preflight. */
+export interface HarnessProbeProfile extends Pick<
+  HarnessProbeArgs,
+  "versionArgv" | "authArgv" | "authFailureHint" | "cliEnv" | "cwdFiles"
+> {
+  readonly versionPolicy: CliVersionPolicy;
+  readonly interpretAuthOutput: NonNullable<
+    HarnessProbeArgs["interpretAuthOutput"]
+  >;
 }
 
 /** Both probe steps share a cwd shaped like generation's, so they read the same CLI config. */

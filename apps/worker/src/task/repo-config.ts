@@ -172,7 +172,6 @@ async function fetchSlots(
       continue;
     }
     inputs[slot.key] = {
-      path: slot.path,
       content: file.content,
       blobSha: file.blobSha,
     };

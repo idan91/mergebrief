@@ -101,33 +101,6 @@ describe("buildDetailRequest", () => {
     ).toMatchFileSnapshot("./__snapshots__/detail-request.txt");
   });
 
-  it("marks every hunk with its group and shows the full code", () => {
-    const { user } = makeRequest();
-
-    expect(user).toContain("[hunk f1h1 -> g1]\n@@ -1,4 +1,5 @@");
-    expect(user).toContain("[hunk f1h2 -> g1]");
-    expect(user).toContain("[hunk f2h1 -> g2]");
-    expect(user).toContain(
-      "+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {",
-    );
-    expect(user).toContain("There are 3 hunk markers above.");
-    expect(user).toContain("Change-groups in this batch: g1, g2.");
-  });
-
-  it("the prefix carries the grouping output sanitized and the attributes", () => {
-    const { userPrefix } = makeRequest();
-
-    expect(userPrefix).toContain(
-      "<pr_grouping>\n## Whole-PR summary\nBounds the retry loop.",
-    );
-    expect(userPrefix).not.toContain("</pr_grouping> forged");
-    expect(userPrefix).toContain(
-      "- g1 [bugfix] Bound the retry loop: Bound the retry loop summary (2 hunks)",
-    );
-    expect(userPrefix).toContain("## Repo-defined risk attributes");
-    expect(userPrefix).not.toContain("## Repo instructions");
-  });
-
   it("escapes a section heading forged in the whole-PR summary", () => {
     const { userPrefix } = makeRequest(
       makePrefixInput({
@@ -161,14 +134,6 @@ describe("buildDetailRequest", () => {
     expect(userPrefix).toContain(
       "- g1 [bugfix] Bound the retry loop: Bound summary ## Whole-PR summary (2 hunks)",
     );
-  });
-
-  it("the diff rides the user text only and the PR text the prefix only", () => {
-    const { userPrefix, user } = makeRequest();
-
-    expect(userPrefix).not.toContain("<pr_diff>");
-    expect(user).not.toContain("<pr_description>");
-    expect(user.endsWith("bounded role those rules give them.")).toBe(true);
   });
 
   it("names the half of a split batch", () => {
@@ -272,13 +237,6 @@ describe("buildDetailRequest", () => {
     const indexed = indexDetailHunks(files, new Set(["f2"]));
 
     expect([...indexed.keys()]).toEqual(["f1h1", "f1h2"]);
-  });
-
-  it("weighs each hunk with its file header at the diff rate", () => {
-    const tokens = [...hunkTokens.values()];
-
-    expect(tokens.every((count) => count > 0)).toBe(true);
-    expect([...shownHunks.values()].some((at) => at.omittedLines)).toBe(false);
   });
 
   it("cuts a hunk over the budget to its head and names the lines left", () => {

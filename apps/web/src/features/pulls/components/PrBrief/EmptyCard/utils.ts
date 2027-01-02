@@ -22,7 +22,7 @@ export function buildEmptyCopyOverride(
     return undefined;
   }
   if (isNoLongerOpen(facts.prState)) {
-    return t("pulls.empty.notOpenCopy");
+    return t("pulls.notOpenCopy");
   }
   return undefined;
 }

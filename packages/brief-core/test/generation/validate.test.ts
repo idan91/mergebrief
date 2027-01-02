@@ -63,34 +63,6 @@ describe("validatePartition", () => {
   });
 });
 
-describe("validateReadingOrder with frozen ids on anchored runs", () => {
-  const emitted = [{ id: "tmp1" }];
-
-  it("accepts an order spanning emitted + carried ids and demands BOTH", () => {
-    expect(
-      validateReadingOrder(
-        [{ groupId: "gFrozen" }, { groupId: "tmp1" }],
-        emitted,
-        ["gFrozen"],
-      ),
-    ).toEqual([]);
-    // Missing the carried id is an issue, the anchored contract demands the
-    // whole ordering, frozen ids included.
-    expect(
-      validateReadingOrder([{ groupId: "tmp1" }], emitted, ["gFrozen"]).length,
-    ).toBeGreaterThan(0);
-  });
-
-  it("keeps rejecting genuinely unknown ids alongside carried ones", () => {
-    const issues = validateReadingOrder(
-      [{ groupId: "gFrozen" }, { groupId: "tmp1" }, { groupId: "ghost" }],
-      emitted,
-      ["gFrozen"],
-    );
-    expect(issues.join(" ")).toContain("ghost");
-  });
-});
-
 describe("validateNarrativeGroups", () => {
   it("returns no issues when every briefChangeGroupId exists", () => {
     const chunks = [
@@ -246,12 +218,15 @@ describe("validateRiskAttributes", () => {
     expect(result.issues.some((i) => i.includes("new-dependency"))).toBe(true);
   });
 
-  it("drops new-dependency on a non-manifest file", () => {
-    const chunks = [
-      trioChunk({ file: "src/a.ts", riskSurface: ["new-dependency"] }),
-    ];
+  it.each([
+    "src/a.ts",
+    "requirements/readme.md",
+    "requirementslist.txt",
+    "settings.gradle.kts",
+  ])("drops new-dependency on a non-manifest file: %s", (file) => {
+    const chunks = [trioChunk({ file, riskSurface: ["new-dependency"] })];
     const result = validateRiskAttributes(chunks, [
-      { file: "src/a.ts", patch: '+import leftPad from "left-pad";' },
+      { file, patch: '+import leftPad from "left-pad";' },
     ]);
     expect(result.chunks[0]?.riskSurface).toEqual([]);
     expect(
@@ -265,6 +240,24 @@ describe("validateRiskAttributes", () => {
         file: "requirements.txt",
         patch: "@@ -0,0 +1 @@\n+left-pad==1.3.0",
         range: { start: 1, end: 1 },
+      },
+      ...[
+        "requirements-dev.txt",
+        "requirements_test.txt",
+        "requirements.in",
+        "dev-requirements.txt",
+        "requirements/base.txt",
+        "api/requirements/base.in",
+      ].map((file) => ({
+        file,
+        patch: "@@ -0,0 +1 @@\n+pytest==8.0.0",
+        range: { start: 1, end: 1 },
+      })),
+      {
+        file: "app/build.gradle.kts",
+        patch:
+          '@@ -3,0 +4 @@\n+    implementation("com.squareup.okhttp3:okhttp:4.12.0")',
+        range: { start: 4, end: 4 },
       },
       {
         file: "go.mod",
@@ -630,6 +623,221 @@ describe("validateRiskAttributes", () => {
   });
 
   it.each([
+    [
+      "confirms a new requirement in the project's dependencies array",
+      {
+        patch: [
+          "@@ -4,3 +4,4 @@",
+          " [project]",
+          " dependencies = [",
+          '   "requests>=2.31",',
+          '+  "httpx",',
+        ],
+        line: 7,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a version bump in a dependencies array",
+      {
+        patch: [
+          "@@ -4,3 +4,3 @@",
+          " [project]",
+          " dependencies = [",
+          '-  "Typing_Extensions>=4.1",',
+          '+  "typing-extensions>=4.2",',
+        ],
+        line: 6,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a name added to a one-line dependencies array",
+      {
+        patch: [
+          "@@ -4,2 +4,2 @@",
+          " [project]",
+          '-dependencies = ["requests>=2.31"]',
+          '+dependencies = ["requests>=2.31", "httpx[http2]>=0.27"]',
+        ],
+        line: 5,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "confirms a new member of an optional-dependencies group",
+      {
+        patch: [
+          "@@ -9,2 +9,2 @@",
+          " [project.optional-dependencies]",
+          "-dev = ['pytest']",
+          "+dev = ['pytest', 'ruff']",
+        ],
+        line: 10,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a new optional group holding only a known package",
+      {
+        patch: [
+          "@@ -9,2 +9,2 @@",
+          " [project.optional-dependencies]",
+          '-dev = ["pytest"]',
+          '+test = ["pytest"]',
+        ],
+        line: 10,
+        expected: [],
+      },
+    ],
+    [
+      "drops a dependency group that only includes another",
+      {
+        patch: [
+          "@@ -9,1 +9,2 @@",
+          " [dependency-groups]",
+          '+ci = [{include-group = "test"}]',
+        ],
+        line: 10,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a development dependency listed for uv",
+      {
+        patch: [
+          "@@ -9,2 +9,3 @@",
+          " [tool.uv]",
+          " dev-dependencies = [",
+          '+  "mypy>=1.11",',
+        ],
+        line: 11,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "confirms a versioned item when the hunk starts inside the array",
+      {
+        patch: [
+          "@@ -14,1 +14,2 @@",
+          '   "requests>=2.31",',
+          '+  "httpx>=0.27",',
+        ],
+        line: 15,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a first pin when the hunk starts inside the array",
+      {
+        patch: ["@@ -14,1 +14,1 @@", '-  "httpx",', '+  "httpx>=0.27",'],
+        line: 14,
+        expected: [],
+      },
+    ],
+    [
+      "drops a bare word when the hunk starts inside the array",
+      {
+        patch: ["@@ -14,1 +14,2 @@", '   "http",', '+  "client",'],
+        line: 15,
+        expected: [],
+      },
+    ],
+    [
+      "drops keywords and classifiers listed beside dependencies",
+      {
+        patch: [
+          "@@ -4,4 +4,6 @@",
+          " [project]",
+          ' dependencies = ["requests"]',
+          ' keywords = ["http"]',
+          "+classifiers = [",
+          '+  "Programming Language :: Python :: 3",',
+          " ]",
+        ],
+        line: 8,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a requirement in a file with CRLF line ends",
+      {
+        patch: [
+          "@@ -4,2 +4,3 @@\r",
+          " [project]\r",
+          " dependencies = [\r",
+          '+  "httpx",\r',
+        ],
+        line: 6,
+        expected: ["new-dependency"],
+      },
+    ],
+    [
+      "drops a commented-out requirement",
+      {
+        patch: [
+          "@@ -4,2 +4,3 @@",
+          " [project]",
+          " dependencies = [",
+          '+  # "httpx>=0.27",',
+        ],
+        line: 6,
+        expected: [],
+      },
+    ],
+    [
+      "confirms a new Poetry dependency in its table",
+      {
+        patch: [
+          "@@ -4,2 +4,3 @@",
+          " [tool.poetry.dependencies]",
+          ' requests = "^2.31"',
+          '+httpx = { version = "^0.27", extras = ["http2"] }',
+        ],
+        line: 6,
+        expected: ["new-dependency"],
+      },
+    ],
+  ])("%s", (_title, { patch, line, expected }) => {
+    const chunks = [
+      trioChunk({
+        file: "pyproject.toml",
+        riskSurface: ["new-dependency"],
+        addedRanges: [{ start: line, end: line }],
+      }),
+    ];
+
+    const result = validateRiskAttributes(chunks, [
+      { file: "pyproject.toml", patch: patch.join("\n") },
+    ]);
+
+    expect(result.chunks[0]?.riskSurface).toEqual(expected);
+  });
+
+  const LONG = 400_000;
+  it.each([
+    ["unclosed inline tables", "pyproject.toml", "{".repeat(LONG)],
+    ["spaces after an extra", "pyproject.toml", `"a[x]${" ".repeat(LONG)}z"`],
+    ["a broken-up value", "pyproject.toml", `a =${" ".repeat(LONG)}x\ry`],
+    ["open brackets", "Cargo.toml", "[".repeat(LONG)],
+    ["a broken-up crate value", "Cargo.toml", `a=${" ".repeat(LONG)}x\ry`],
+  ])("reads a very long line of %s in one pass", (_what, file, line) => {
+    const chunks = [
+      trioChunk({
+        file,
+        riskSurface: ["new-dependency"],
+        addedRanges: [{ start: 1, end: 1 }],
+      }),
+    ];
+
+    const result = validateRiskAttributes(chunks, [
+      { file, patch: `@@ -0,0 +1 @@\n+${line}` },
+    ]);
+
+    expect(result.chunks[0]?.riskSurface).toEqual([]);
+  });
+
+  it.each([
     ["catalog", "catalog:"],
     ["github", "github:sindresorhus/left-pad"],
     ["gitlab", "gitlab:acme/left-pad"],
@@ -707,7 +915,7 @@ describe("validateRiskAttributes", () => {
       acceptsRevisionDroppedChecks: true,
     });
     expect(result.issues).toEqual([]);
-    expect(result.chunks[0]?.riskSurface).toEqual(["removes-validation"]);
+    expect(result.chunks).toEqual(chunks);
   });
 
   it("drops an uncited removes-validation on an additive revision chunk", () => {
@@ -1005,6 +1213,9 @@ describe("validateIntentCheck", () => {
     },
   ];
 
+  const checkIntent = (input: IntentCheck) =>
+    validateIntentCheck(input, emittedGroups, injected, sources);
+
   const preciseCheck = () => ({
     ticketUrls: [ticketUrl],
     ticketTitles: ["Stop the retry loop"],
@@ -1057,26 +1268,28 @@ describe("validateIntentCheck", () => {
     acknowledged: false,
   });
 
+  it("keeps a group an item names twice once", () => {
+    const check = preciseCheck();
+    check.accomplished[0]!.groupIds = ["g1", "g1"];
+
+    const { intentCheck } = checkIntent(check);
+
+    expect(intentCheck.accomplished[0]?.groupIds).toEqual(["g1"]);
+  });
+
   it("passes a clean precise check through untouched with no issues", () => {
     const input = preciseCheck();
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(issues).toEqual([]);
     expect(intentCheck).toEqual(input);
   });
 
   it("empties all non-empty buckets for broad or absent specificity", () => {
     for (const specificity of ["broad", "none"] as const) {
-      const { intentCheck, issues } = validateIntentCheck(
-        { ...preciseCheck(), specificity },
-        groups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent({
+        ...preciseCheck(),
+        specificity,
+      });
       expect(intentCheck.accomplished).toEqual([]);
       expect(intentCheck.statedButMissing).toEqual([]);
       expect(intentCheck.doneButUnstated).toEqual([]);
@@ -1085,22 +1298,17 @@ describe("validateIntentCheck", () => {
   });
 
   it("accepts already-empty broad checks without issues", () => {
-    const { issues } = validateIntentCheck(
-      {
-        ticketUrls: [ticketUrl],
-        ticketTitles: ["Stop the retry loop"],
-        specificity: "broad",
-        scopeNote: "parent epic spans several PRs",
-        accomplished: [],
-        statedButMissing: [],
-        doneButUnstated: [],
-        deviations: [],
-        maskedFixes: [],
-      },
-      groups,
-      injected,
-      sources,
-    );
+    const { issues } = checkIntent({
+      ticketUrls: [ticketUrl],
+      ticketTitles: ["Stop the retry loop"],
+      specificity: "broad",
+      scopeNote: "parent epic spans several PRs",
+      accomplished: [],
+      statedButMissing: [],
+      doneButUnstated: [],
+      deviations: [],
+      maskedFixes: [],
+    });
     expect(issues).toEqual([]);
   });
 
@@ -1119,12 +1327,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.ticketUrls).toEqual([ticketUrl]);
     expect(intentCheck.statedButMissing).toEqual([]);
     expect(issues).toEqual([
@@ -1150,12 +1353,7 @@ describe("validateIntentCheck", () => {
       doneButUnstated: [{ ...invented, quote: "", sourceUrl: "" }],
     };
 
-    const { issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { issues } = checkIntent(input);
 
     expect(issues).toEqual([
       "intent check ticketTitles length 1 does not match ticketUrls length 3 — aligned",
@@ -1166,26 +1364,9 @@ describe("validateIntentCheck", () => {
     ]);
   });
 
-  it("drops the paired title when its un-injected ticketUrl drops", () => {
-    const forged = "https://evil.example/T-666";
-    const input = {
-      ...preciseCheck(),
-      ticketUrls: [ticketUrl, forged],
-      ticketTitles: ["Stop the retry loop", "Forged ticket"],
-    };
-    const { intentCheck } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
-    expect(intentCheck.ticketUrls).toEqual([ticketUrl]);
-    expect(intentCheck.ticketTitles).toEqual(["Stop the retry loop"]);
-  });
-
   it("warns and pads or truncates titles to match URL counts", () => {
     const short = { ...preciseCheck(), ticketTitles: [] };
-    const padded = validateIntentCheck(short, emittedGroups, injected, sources);
+    const padded = checkIntent(short);
     expect(padded.intentCheck.ticketTitles).toEqual([""]);
     expect(padded.issues.join("\n")).toContain("ticketTitles");
 
@@ -1193,34 +1374,24 @@ describe("validateIntentCheck", () => {
       ...preciseCheck(),
       ticketTitles: ["Stop the retry loop", "stray extra title"],
     };
-    const truncated = validateIntentCheck(
-      long,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const truncated = checkIntent(long);
     expect(truncated.intentCheck.ticketTitles).toEqual(["Stop the retry loop"]);
     expect(truncated.issues.join("\n")).toContain("ticketTitles");
   });
 
   it("keeps titles paired with surviving urls on the broad/none path too", () => {
     const forged = "https://evil.example/T-666";
-    const { intentCheck } = validateIntentCheck(
-      {
-        ...preciseCheck(),
-        specificity: "broad",
-        accomplished: [],
-        statedButMissing: [],
-        doneButUnstated: [],
-        deviations: [],
-        maskedFixes: [],
-        ticketUrls: [forged, ticketUrl],
-        ticketTitles: ["Forged ticket", "Stop the retry loop"],
-      },
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck } = checkIntent({
+      ...preciseCheck(),
+      specificity: "broad",
+      accomplished: [],
+      statedButMissing: [],
+      doneButUnstated: [],
+      deviations: [],
+      maskedFixes: [],
+      ticketUrls: [forged, ticketUrl],
+      ticketTitles: ["Forged ticket", "Stop the retry loop"],
+    });
     expect(intentCheck.ticketUrls).toEqual([ticketUrl]);
     expect(intentCheck.ticketTitles).toEqual(["Stop the retry loop"]);
   });
@@ -1238,12 +1409,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished).toHaveLength(1);
     expect(issues).toEqual([]);
   });
@@ -1255,12 +1421,7 @@ describe("validateIntentCheck", () => {
         { ...preciseCheck().accomplished[0]!, groupIds: ["g1", "g9"] },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished[0]?.groupIds).toEqual(["g1"]);
     expect(issues.join("\n")).toContain("references an unknown group");
   });
@@ -1270,12 +1431,7 @@ describe("validateIntentCheck", () => {
       ...preciseCheck(),
       accomplished: [{ ...preciseCheck().accomplished[0]!, groupIds: ["g9"] }],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished).toHaveLength(1);
     expect(intentCheck.accomplished[0]?.groupIds).toEqual([]);
     expect(issues.join("\n")).toContain(
@@ -1288,12 +1444,7 @@ describe("validateIntentCheck", () => {
       ...preciseCheck(),
       accomplished: [{ ...preciseCheck().accomplished[0]!, groupIds: [] }],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.accomplished).toHaveLength(1);
     expect(issues.join("\n")).toContain("no valid group anchor — kept");
   });
@@ -1318,12 +1469,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.doneButUnstated).toHaveLength(1);
     expect(intentCheck.doneButUnstated[0]?.intent).toBe("grounded claim");
     expect(intentCheck.doneButUnstated[0]?.groupIds).toEqual(["g2"]);
@@ -1343,12 +1489,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.statedButMissing[0]?.groupIds).toEqual([]);
     expect(issues.join("\n")).toContain("no diff anchor");
   });
@@ -1366,12 +1507,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.statedButMissing).toHaveLength(1);
     expect(issues.join("\n")).toContain("quote");
   });
@@ -1389,12 +1525,7 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { issues } = checkIntent(input);
     expect(issues).toEqual([]);
   });
 
@@ -1411,19 +1542,14 @@ describe("validateIntentCheck", () => {
         },
       ],
     };
-    const { intentCheck, issues } = validateIntentCheck(
-      input,
-      emittedGroups,
-      injected,
-      sources,
-    );
+    const { intentCheck, issues } = checkIntent(input);
     expect(intentCheck.statedButMissing).toHaveLength(1);
     expect(issues.join("\n")).toContain("empty quote");
   });
 
   it("is pure, the input intent check is not mutated", () => {
     const input = { ...preciseCheck(), specificity: "broad" as const };
-    validateIntentCheck(input, emittedGroups, injected, sources);
+    checkIntent(input);
     expect(input.accomplished).toHaveLength(1);
   });
 
@@ -1431,12 +1557,7 @@ describe("validateIntentCheck", () => {
     for (const bucket of ["deviations", "maskedFixes"] as const) {
       it(`keeps a fully grounded ${bucket} item untouched`, () => {
         const input = { ...preciseCheck(), [bucket]: [makeAlarmItem(bucket)] };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(issues).toEqual([]);
         expect(intentCheck[bucket]).toEqual([makeAlarmItem(bucket)]);
       });
@@ -1446,12 +1567,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), quote: "" }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("empty quote");
         expect(issues.join("\n")).toContain("dropped");
@@ -1468,12 +1584,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), quote: "must stop" }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("too short to verify");
       });
@@ -1488,12 +1599,7 @@ describe("validateIntentCheck", () => {
             },
           ],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("possible fabrication");
       });
@@ -1516,12 +1622,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), groupIds: ["g9"] }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("both-sides grounding required");
       });
@@ -1531,12 +1632,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), groupIds: ["g1", "g9"] }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toHaveLength(1);
         expect(intentCheck[bucket][0]?.groupIds).toEqual(["g1"]);
         expect(issues.join("\n")).toContain("references an unknown group");
@@ -1548,12 +1644,7 @@ describe("validateIntentCheck", () => {
           ...preciseCheck(),
           [bucket]: [{ ...makeAlarmItem(bucket), sourceUrl: forged }],
         };
-        const { intentCheck, issues } = validateIntentCheck(
-          input,
-          emittedGroups,
-          injected,
-          sources,
-        );
+        const { intentCheck, issues } = checkIntent(input);
         expect(intentCheck[bucket]).toEqual([]);
         expect(issues.join("\n")).toContain("cites an unknown source");
       });
@@ -1564,12 +1655,7 @@ describe("validateIntentCheck", () => {
         ...preciseCheck(),
         deviations: [{ ...makeAlarmItem(), acknowledged: true }],
       };
-      const { intentCheck, issues } = validateIntentCheck(
-        input,
-        emittedGroups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent(input);
       expect(issues).toEqual([]);
       expect(intentCheck.deviations[0]?.acknowledged).toBe(true);
     });
@@ -1588,12 +1674,7 @@ describe("validateIntentCheck", () => {
         ],
         maskedFixes: [{ ...makeAlarmItem("maskedFixes"), acknowledged: true }],
       };
-      const { intentCheck, issues } = validateIntentCheck(
-        input,
-        emittedGroups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent(input);
       expect(intentCheck.accomplished[0]?.acknowledged).toBe(false);
       expect(intentCheck.statedButMissing[0]?.acknowledged).toBe(false);
       expect(intentCheck.doneButUnstated[0]?.acknowledged).toBe(false);
@@ -1611,12 +1692,7 @@ describe("validateIntentCheck", () => {
         deviations: [makeAlarmItem()],
         maskedFixes: [makeAlarmItem("maskedFixes")],
       };
-      const { intentCheck, issues } = validateIntentCheck(
-        input,
-        emittedGroups,
-        injected,
-        sources,
-      );
+      const { intentCheck, issues } = checkIntent(input);
       expect(intentCheck.deviations).toEqual([]);
       expect(intentCheck.maskedFixes).toEqual([]);
       expect(issues.join("\n")).toContain("never a guessed gap");
@@ -1664,10 +1740,8 @@ describe("fanOutIntentCheck within the grammar budget", () => {
     expect(out.doneButUnstated.map((i) => i.intent)).toEqual(["extra thing"]);
     expect(out.deviations.map((i) => i.intent)).toEqual(["opposed the thing"]);
     expect(out.maskedFixes.map((i) => i.intent)).toEqual(["masked the thing"]);
-    // The bucket tag is wire framing, it never reaches the stored artifact.
     expect(out.accomplished[0]).not.toHaveProperty("bucket");
     expect(out.deviations[0]?.acknowledged).toBe(true);
-    // Scalars ride through untouched.
     expect(out.ticketUrls).toEqual(["https://tracker.example/T-1"]);
     expect(out.ticketTitles).toEqual(["Stop the retry loop"]);
     expect(out.specificity).toBe("precise");
@@ -1689,30 +1763,6 @@ describe("fanOutIntentCheck within the grammar budget", () => {
     });
     expect(out.accomplished.map((i) => i.intent)).toEqual(["first", "second"]);
     expect(out.deviations).toHaveLength(1);
-  });
-
-  it("validates dispatched tagged items like native bucket arrays", () => {
-    const fanned = fanOutIntentCheck({
-      ticketUrls: [],
-      ticketTitles: [],
-      specificity: "precise",
-      scopeNote: "",
-      items: [
-        // Alarm item with an unverifiable quote, the validator must still drop it.
-        makeWireItem("deviations", "ungrounded alarm", {
-          quote: "this ask appears nowhere in the sources",
-        }),
-      ],
-      alignment: { read: "", goal: "", response: "" },
-    });
-    const { intentCheck, issues } = validateIntentCheck(
-      fanned,
-      [{ id: "g1" }],
-      [],
-      [{ url: "", content: "the source text" }],
-    );
-    expect(intentCheck.deviations).toEqual([]);
-    expect(issues.join("\n")).toContain("possible fabrication");
   });
 });
 
@@ -1853,34 +1903,31 @@ describe("validateIntentCheck, the alignment read", () => {
     ...overrides,
   });
   const readPrimary = { url: primaryUrl, read: true };
+  const checkAlignment = (
+    overrides: Partial<IntentCheck>,
+    primary: typeof readPrimary | undefined,
+  ) =>
+    validateIntentCheck(
+      makeIntentCheck(overrides),
+      anchorGroups,
+      [primaryUrl],
+      sources,
+      primary,
+    );
 
   it("keeps reads with goals verified against normalized primary text", () => {
     const spaced = {
       ...alignment,
       goal: "The retry loop   must stop after three\nattempts and surface the last error.",
     };
-    const result = validateIntentCheck(
-      makeIntentCheck({ alignment: spaced }),
-      anchorGroups,
-      [primaryUrl],
-      sources,
-      [],
-      readPrimary,
-    );
+    const result = checkAlignment({ alignment: spaced }, readPrimary);
     expect(result.intentCheck.alignment).toEqual(spaced);
     expect(result.issues).toEqual([]);
   });
 
   it("keeps a three-word goal, ticket goals run shorter than alarm quotes", () => {
     const short = { ...alignment, goal: "The retry loop" };
-    const result = validateIntentCheck(
-      makeIntentCheck({ alignment: short }),
-      anchorGroups,
-      [primaryUrl],
-      sources,
-      [],
-      readPrimary,
-    );
+    const result = checkAlignment({ alignment: short }, readPrimary);
     expect(result.intentCheck.alignment).toEqual(short);
     expect(result.issues).toEqual([]);
   });
@@ -1902,14 +1949,7 @@ describe("validateIntentCheck, the alignment read", () => {
   ])(
     "drops the read whole for %s, with one warning",
     (_label, value, primary) => {
-      const result = validateIntentCheck(
-        makeIntentCheck({ alignment: value }),
-        groups,
-        [primaryUrl],
-        sources,
-        [],
-        primary,
-      );
+      const result = checkAlignment({ alignment: value }, primary);
       expect(result.intentCheck.alignment).toBeUndefined();
       expect(result.issues.filter((i) => i.includes("alignment"))).toHaveLength(
         1,
@@ -1919,28 +1959,14 @@ describe("validateIntentCheck, the alignment read", () => {
 
   it("omits reads when specificity is broad or absent", () => {
     for (const specificity of ["broad", "none"] as const) {
-      const result = validateIntentCheck(
-        makeIntentCheck({ specificity }),
-        groups,
-        [primaryUrl],
-        sources,
-        [],
-        readPrimary,
-      );
+      const result = checkAlignment({ specificity }, readPrimary);
       expect(result.intentCheck.alignment).toBeUndefined();
       expect(result.issues.some((i) => i.includes("alignment"))).toBe(true);
     }
   });
 
   it("is silent when the model emitted no read", () => {
-    const result = validateIntentCheck(
-      makeIntentCheck({ alignment: undefined }),
-      anchorGroups,
-      [primaryUrl],
-      sources,
-      [],
-      readPrimary,
-    );
+    const result = checkAlignment({ alignment: undefined }, readPrimary);
     expect(result.intentCheck.alignment).toBeUndefined();
     expect(result.issues).toEqual([]);
   });

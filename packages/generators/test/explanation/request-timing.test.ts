@@ -13,7 +13,6 @@ const request = {
   timeoutMs: TIMEOUT_MS,
 };
 const connection = {
-  verified: true,
   host: "https://api.openai.com",
   apiKey: "synthetic-key",
 };

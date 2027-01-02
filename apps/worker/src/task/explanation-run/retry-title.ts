@@ -132,14 +132,9 @@ function renderSecondPacket({ packet }: TitleRetry): string {
 function fitsSecondPacket(retry: TitleRetry): boolean {
   const { packet, request } = retry;
   const { maxInputTokens, maxOutputTokens, route } = request;
-  const framing = { enforcesInputLimit: true, framingTokens: 0 };
-  const meter = createWireMeter(maxOutputTokens, framing, route);
+  const meter = createWireMeter(maxOutputTokens, 0, route);
   const first = meter.measurePacket(packet.packet);
   const second = meter.measurePacket(renderSecondPacket(retry));
-  const isUnmeasured = first === undefined || second === undefined;
-  if (isUnmeasured) {
-    return false;
-  }
   const longerTokens = packet.inputTokens + second - first;
   return longerTokens <= maxInputTokens;
 }

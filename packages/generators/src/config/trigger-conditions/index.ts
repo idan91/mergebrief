@@ -96,12 +96,10 @@ export function resolveStoredTriggerConditions(
 }
 
 export type {
-  BotsSetting,
   CiSetting,
   EffectiveCondition,
   EffectiveTriggerConditions,
   NameListSetting,
-  ReadableTriggerConditions,
   SizeBounds,
   SizeSetting,
   StoredTriggerConditionsReading,
@@ -109,8 +107,6 @@ export type {
   TriggerConditionsBlock,
   TriggerConditionsIssue,
   TriggerConditionValues,
-  TriggerConditionsSeed,
-  UnreadableTriggerConditions,
 } from "./types";
 export {
   ANY_KEY,

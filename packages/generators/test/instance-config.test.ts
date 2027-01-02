@@ -1,7 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   describeLeftoverLine,
   findContextSources,
@@ -10,31 +9,13 @@ import {
   resolveCredentialVariables,
   type LoadedInstanceConfig,
 } from "../src/config/instance-config";
-
-const tempDirs: string[] = [];
-
-function writeConfigFile(contents: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "mergebrief-instance-config-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  return path;
-}
-
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+import { expectOk, writeConfigFile } from "./helpers";
 
 describe("loadInstanceConfig", () => {
   it("reads zero-config defaults with no key from a file", () => {
     const result = loadInstanceConfig(null);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.fileKeys.size).toBe(0);
     expect(result.value.config.generator).toEqual({ provider: "anthropic" });
     expect(result.value.policy.operatorIds.size).toBe(0);
@@ -63,10 +44,7 @@ describe("loadInstanceConfig", () => {
 
     const result = loadInstanceConfig(path);
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect([...result.value.fileKeys].toSorted()).toEqual([
       "contextSources",
       "contextSources.jira",

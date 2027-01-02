@@ -5,7 +5,6 @@ import {
 } from "node:child_process";
 import { isAbsolute, join, sep } from "node:path";
 import { GeneratorError, GeneratorErrorKinds } from "../contract/errors";
-import type { Logger } from "../contract/generator";
 
 /**
  * Spawn argv without a shell and deliver prompts through stdin.
@@ -77,15 +76,12 @@ export interface HarnessRunArgs {
    * the returned promise rejects with the signal's reason UNTOUCHED.
    */
   signal?: AbortSignal;
-  /** Complete stdout lines, in order, the adapters' envelope boundary. */
-  onStdoutLine?: (line: string) => void;
   /** The composition root's env; only the allowlist below reaches the child. */
   env: Record<string, string | undefined>;
   cliEnv: HarnessCliEnv;
   /** This request's own settings, by a name the CLI's `requestVars` lists. */
   requestEnv?: Readonly<Record<string, string>>;
   cwd?: string;
-  log?: Logger;
   /** Cap on accumulated stdout, UTF-16 code units. Default 16M. */
   maxStdoutUnits?: number;
 }
@@ -120,7 +116,7 @@ export async function runHarnessProcess(
   args: HarnessRunArgs,
 ): Promise<HarnessRunResult> {
   if (args.signal?.aborted) {
-    throw toAbortReason(args.signal);
+    throw args.signal.reason;
   }
   return new Promise<HarnessRunResult>((resolve, reject) => {
     // detached: the child leads its own process GROUP, so the kill ladder
@@ -147,21 +143,18 @@ export async function runHarnessProcess(
     let stdout = "";
     let stderrHead = "";
     let stderrTail = "";
-    let lineBuffer = "";
     let timedOut: HarnessRunResult["timedOut"] = null;
     let aborted = false;
-    let spawnFailure: GeneratorError | null = null;
-    let consumerFailure: unknown;
-    let consumerFailed = false;
     let overflowed = false;
     let stdoutCapped = false;
     const maxStdoutUnits = args.maxStdoutUnits ?? DEFAULT_MAX_STDOUT_UNITS;
     // ONE first-terminal-cause-wins guard for every trigger site: whichever
-    // of timer/abort/consumer-failure/overflow lands first owns the outcome.
+    // of timer/abort/overflow lands first owns the outcome and the one kill
+    // ladder. A second ladder would orphan the pending SIGKILL timer, which
+    // could then signal a reused process group.
     const terminalCause = (): boolean =>
-      timedOut !== null || aborted || consumerFailed || overflowed;
+      timedOut !== null || aborted || overflowed;
 
-    // --- kill ladder (shared by both timers and abort) ---------------------
     // Signals go to the process GROUP (negative pid) so forked grandchildren
     // die with the CLI; falls back to the direct child if the group is gone.
     const signalTree = (sig: NodeJS.Signals): void => {
@@ -178,21 +171,8 @@ export async function runHarnessProcess(
         child.kill(sig);
       }
     };
-    // Idempotent: the FIRST terminal trigger (timer or abort) owns the one
-    // escalation timer; later triggers must not start a second ladder or
-    // orphan a pending SIGKILL (a stale timer could signal a reused pgid).
     let killTimer: NodeJS.Timeout | null = null;
-    let ladderStarted = false;
-    let closed = false;
     const killLadder = (): void => {
-      // After close there is nothing we own left to signal: a clean exit
-      // never starts a ladder (descendants of a successful run are not our
-      // kill responsibility), and the pgid may already be reused. A ladder
-      // that was already pending completes via cleanup(), unaffected.
-      if (ladderStarted || closed) {
-        return;
-      }
-      ladderStarted = true;
       signalTree("SIGINT");
       killTimer = setTimeout(() => {
         // Mark the escalation as done BEFORE signalling: cleanup() treats a
@@ -204,7 +184,6 @@ export async function runHarnessProcess(
       }, args.timeouts.killGraceMs);
     };
 
-    // --- timers -------------------------------------------------------------
     const hardTimer = setTimeout(() => {
       if (terminalCause()) {
         return;
@@ -226,26 +205,6 @@ export async function runHarnessProcess(
       }, args.timeouts.inactivityMs);
     };
     resetInactivity();
-
-    // Consumer exceptions must kill and reject rather than escape the event callback.
-    // Once a terminal cause wins, suppress kill-grace output so a malformed flush cannot replace it.
-    const deliverLine = (line: string): void => {
-      if (terminalCause() || !args.onStdoutLine) {
-        return;
-      }
-      try {
-        args.onStdoutLine(line);
-      } catch (error) {
-        // Re-check: a REENTRANT callback may have aborted the signal (or a
-        // timer fired) before throwing, the earlier cause keeps the run.
-        if (terminalCause()) {
-          return;
-        }
-        consumerFailed = true;
-        consumerFailure = error;
-        killLadder();
-      }
-    };
 
     const onAbort = (): void => {
       // First terminal cause wins: an abort landing after a watchdog fired
@@ -274,7 +233,6 @@ export async function runHarnessProcess(
       args.signal?.removeEventListener("abort", onAbort);
     };
 
-    // --- stdio --------------------------------------------------------------
     // setEncoding: Node's StringDecoder holds multibyte sequences split
     // across chunks, so a UTF-8 character never decodes as replacement junk
     // mid-envelope.
@@ -301,18 +259,6 @@ export async function runHarnessProcess(
           return;
         }
         stdout = stdout.slice(0, maxStdoutUnits);
-        return;
-      }
-      if (args.onStdoutLine) {
-        // Split once per chunk; only the trailing incomplete line carries
-        // over (O(chunk) instead of O(chunk × lines)).
-        const parts = (lineBuffer + text).split("\n");
-        lineBuffer = parts.pop() ?? "";
-        for (const line of parts) {
-          if (line.trim() !== "") {
-            deliverLine(line);
-          }
-        }
       }
     });
     child.stderr.on("data", (text: string) => {
@@ -340,31 +286,16 @@ export async function runHarnessProcess(
       // An abort that landed during the async spawn gap still wins: the
       // abort rejection propagates untouched.
       if (aborted) {
-        reject(toAbortReason(args.signal));
+        reject(args.signal?.reason);
         return;
       }
-      spawnFailure = spawnFailureError(args.command, error);
-      reject(spawnFailure);
+      reject(spawnFailureError(args.command, error));
     });
 
     child.on("close", (exitCode, exitSignal) => {
-      // closed BEFORE the final flush: a consumer that throws (or
-      // reentrantly aborts) on the unterminated last line must reject the
-      // run, never start a fresh ladder against a post-close pgid.
-      closed = true;
-      if (lineBuffer.trim() !== "") {
-        deliverLine(lineBuffer);
-      }
       cleanup();
-      if (spawnFailure) {
-        return;
-      } // already rejected
-      if (consumerFailed) {
-        reject(consumerFailure);
-        return;
-      }
       if (aborted) {
-        reject(toAbortReason(args.signal));
+        reject(args.signal?.reason);
         return;
       }
       if (overflowed) {
@@ -433,15 +364,6 @@ function resolveSpawnCommand(command: string): string {
     return command;
   }
   return join(process.cwd(), command);
-}
-
-/** The abort rejection: the signal's reason, untouched. */
-function toAbortReason(signal: AbortSignal | undefined): unknown {
-  // UNTOUCHED includes falsy reasons: abort(null) sets reason to null and
-  // the caller gets null back. (abort() with no argument sets an AbortError
-  // DOMException per spec, so an aborted signal's reason is never absent.)
-  // The fallback exists only for the impossible no-signal call shape.
-  return signal !== undefined ? signal.reason : new Error("aborted");
 }
 
 /**

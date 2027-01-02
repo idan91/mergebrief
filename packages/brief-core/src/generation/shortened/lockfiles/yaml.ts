@@ -302,12 +302,11 @@ export function readYamlLockfile(
     return { ok: false, error: misshapen };
   }
 
-  const docs = parseAllDocuments(text, {
+  const parsed: Document.Parsed[] = parseAllDocuments(text, {
     schema: "failsafe",
     uniqueKeys: false,
     prettyErrors: false,
   });
-  const parsed = Array.isArray(docs) ? docs : [];
   const malformed =
     parsed.length > shape.maxDocuments ||
     parsed.some((doc) => doc.errors.length > 0);

@@ -152,7 +152,6 @@ async function openConnection(
     ok: true,
     value: {
       id,
-      verified: true,
       apiKey: active.secret,
       host: active.host,
       secrets,

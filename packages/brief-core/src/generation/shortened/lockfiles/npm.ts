@@ -53,7 +53,7 @@ const NpmLockfileSchema = z.object({
 });
 
 interface ObjectFrame {
-  keys: Set<string>;
+  keys: Set<unknown>;
   expectsKey: boolean;
 }
 
@@ -65,29 +65,18 @@ function findStringEnd(text: string, start: number): number {
   return index + 1;
 }
 
-function readObjectKey(
-  frame: ObjectFrame,
-  token: string,
-): "duplicate" | "fresh" | "malformed" {
-  try {
-    const key: unknown = JSON.parse(token);
-    if (typeof key !== "string") {
-      return "malformed";
-    }
-    if (frame.keys.has(key)) {
-      return "duplicate";
-    }
-    frame.keys.add(key);
-    frame.expectsKey = false;
-    return "fresh";
-  } catch {
-    return "malformed";
-  }
+function repeatsObjectKey(frame: ObjectFrame, token: string): boolean {
+  const key: unknown = JSON.parse(token);
+  const repeats = frame.keys.has(key);
+  frame.keys.add(key);
+  frame.expectsKey = false;
+  return repeats;
 }
 
 /**
- * Whether any JSON object repeats a key, compared after unescaping. JSON.parse
- * keeps the last value, so a repeated key could hide a second source.
+ * Whether any object of a valid JSON text repeats a key, compared after
+ * unescaping. JSON.parse keeps the last value, so a repeated key could hide a
+ * second source.
  */
 function holdsDuplicateKey(text: string): boolean {
   const frames: (ObjectFrame | undefined)[] = [];
@@ -98,7 +87,7 @@ function holdsDuplicateKey(text: string): boolean {
     if (char === '"') {
       const end = findStringEnd(text, index);
       const isKey = frame !== undefined && frame.expectsKey;
-      if (isKey && readObjectKey(frame, text.slice(index, end)) !== "fresh") {
+      if (isKey && repeatsObjectKey(frame, text.slice(index, end))) {
         return true;
       }
       index = end;
@@ -390,13 +379,13 @@ function readV1Dependencies(
 
 /** Every installed package of a package-lock or shrinkwrap, v1 through v3. */
 export function readNpmLockfile(text: string): LockfileRead {
-  if (holdsDuplicateKey(text)) {
-    return failRead(LockfileReadFailures.AMBIGUOUS);
-  }
-
   let parsed: z.infer<typeof NpmLockfileSchema>;
   try {
-    const result = NpmLockfileSchema.safeParse(JSON.parse(text));
+    const json: unknown = JSON.parse(text);
+    if (holdsDuplicateKey(text)) {
+      return failRead(LockfileReadFailures.AMBIGUOUS);
+    }
+    const result = NpmLockfileSchema.safeParse(json);
     if (!result.success) {
       return failRead(LockfileReadFailures.UNPARSEABLE);
     }
@@ -419,9 +408,5 @@ export function readNpmLockfile(text: string): LockfileRead {
   if (!installed.ok) {
     return installed;
   }
-  const entries = [...tree.value, ...installed.value];
-  if (!entries.every((entry) => isPackageName(entry.name))) {
-    return failRead(LockfileReadFailures.UNPARSEABLE);
-  }
-  return { ok: true, value: entries };
+  return { ok: true, value: [...tree.value, ...installed.value] };
 }

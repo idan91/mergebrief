@@ -34,7 +34,6 @@ index 3333333..4444444 100644
 `;
 
 export const meter = {
-  enforcesInputLimit: true,
   framingTokens: 10,
   measurePacket: (text: string) => Buffer.byteLength(text),
 };
@@ -101,7 +100,6 @@ export const inputs = {
 export const connection = {
   id: inputs.connectionId,
   host: "https://api.openai.com",
-  verified: true,
   apiKey: "synthetic-api-key",
   secrets: [{ envVar: "OTHER_KEY", value: "synthetic-guard-value" }],
 };

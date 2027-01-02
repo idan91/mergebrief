@@ -3,7 +3,6 @@ import {
   buildCommittedFileUrl,
   CommittedFileParseErrorCodes,
   isCommittedFileInRepository,
-  isServableCommittedFile,
   normalizeMediaAddress,
   parseCommittedFilePageUrl,
   parseCommittedFileUrl,
@@ -157,12 +156,12 @@ describe("parseCommittedFileUrl", () => {
     ).toEqual(UNSAFE);
   });
 
-  it("never names a file outside the repository through dot segments", () => {
-    const escaped = parseCommittedFileUrl(
-      "https://github.com/acme/app/raw/main/%2e%2e/%2e%2e/%2e%2e/evil/x/raw/main/a.png",
-    );
-
-    expect(escaped.ok && escaped.value.owner).not.toBe("acme");
+  it("names the repository that dot segments lead to", () => {
+    expect(
+      parseCommittedFileUrl(
+        "https://github.com/acme/app/raw/main/%2e%2e/%2e%2e/%2e%2e/%2e%2e/evil/x/raw/main/a.png",
+      ),
+    ).toMatchObject({ ok: true, value: { owner: "evil", repo: "x" } });
   });
 
   it("refuses an empty segment", () => {
@@ -289,28 +288,6 @@ describe("readCommittedMediaExtension", () => {
     expect(readCommittedMediaExtension(["main", "hero.avif"])).toBeUndefined();
     expect(readCommittedMediaExtension(["main", "hero"])).toBeUndefined();
     expect(readCommittedMediaExtension(["main", "png"])).toBeUndefined();
-  });
-});
-
-describe("isServableCommittedFile", () => {
-  it("serves a file whose extension the proxy allows", () => {
-    const source = {
-      owner: "acme",
-      repo: "app",
-      pathSegments: ["main", "a.gif"],
-    };
-
-    expect(isServableCommittedFile(source)).toBe(true);
-  });
-
-  it("refuses a file in any other format", () => {
-    const source = {
-      owner: "acme",
-      repo: "app",
-      pathSegments: ["main", "a.bmp"],
-    };
-
-    expect(isServableCommittedFile(source)).toBe(false);
   });
 });
 

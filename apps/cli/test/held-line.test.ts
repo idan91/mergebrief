@@ -122,7 +122,7 @@ describe("formatHeldLine", () => {
 
     expect(line).toBe(
       "held: One of these must change: " +
-        "Needs the label ready and Has the excluded label wip (this repository's setting) or " +
+        "Needs the label ready. Has the excluded label wip (this repository's setting) or " +
         "Needs a review requested from someone (this repository's setting)\n",
     );
   });

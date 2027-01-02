@@ -1,5 +1,5 @@
 import type { TextRange } from "../generation/untrusted-text";
-import { NOT_FOUND } from "./visible-text/consts";
+import { NOT_FOUND } from "./utils";
 
 /**
  * A pattern source that holds a URL pattern to where a link starts: at the
@@ -77,6 +77,47 @@ function collectUrlTokens(text: string): TextRange[] {
   );
 }
 
+/** What ends a URL written in an HTML attribute, an autolink or a table cell. */
+const MARKUP_END = /[ \t\n\v\f\r<>"|]/;
+
+/** Where the markup around a URL ends it: a link target at its own `)`, a URL that opens a label at `](`. */
+function findMarkupEnd(text: string, start: number): number {
+  const isTarget = text.startsWith(LABEL_END, start - LABEL_END.length);
+  const opensLabel = isAfterLabelOpener(text, start);
+  let depth = 0;
+
+  for (let index = start; index < text.length; index += 1) {
+    const char = text.charAt(index);
+    const closesTarget = isTarget && char === ")" && depth === 0;
+    const closesLabel = opensLabel && text.startsWith(LABEL_END, index);
+    if (closesTarget || closesLabel || MARKUP_END.test(char)) {
+      return index;
+    }
+    if (char === "(") {
+      depth += 1;
+    } else if (char === ")") {
+      depth -= 1;
+    }
+  }
+  return text.length;
+}
+
+function collectMarkedUpUrls(text: string): TextRange[] {
+  const urlStart = new RegExp(URL_SCHEME, "gi");
+  const tokens: TextRange[] = [];
+
+  for (
+    let match = urlStart.exec(text);
+    match !== null;
+    match = urlStart.exec(text)
+  ) {
+    const end = findMarkupEnd(text, match.index);
+    tokens.push({ start: match.index, end });
+    urlStart.lastIndex = Math.max(end, urlStart.lastIndex);
+  }
+  return tokens;
+}
+
 /**
  * Whether a URL at an offset starts inside an earlier one, so the reader
  * sees it as part of another link; asked in increasing order, one pass.
@@ -84,8 +125,23 @@ function collectUrlTokens(text: string): TextRange[] {
 export function createEmbeddedUrlCheck(
   text: string,
 ): (offset: number) => boolean {
-  const tokens = collectUrlTokens(text);
+  return createTokenCheck(collectUrlTokens(text));
+}
 
+/**
+ * Whether a short reference such as `#12` sits inside a URL, asked in
+ * increasing order. The URL ends where the markup around it does, so the text
+ * of a link and the next table cell stay outside it.
+ */
+export function createShortReferenceUrlCheck(
+  text: string,
+): (offset: number) => boolean {
+  return createTokenCheck(collectMarkedUpUrls(text));
+}
+
+function createTokenCheck(
+  tokens: readonly TextRange[],
+): (offset: number) => boolean {
   let next = 0;
   return (offset) => {
     while ((tokens[next]?.end ?? Infinity) <= offset) {

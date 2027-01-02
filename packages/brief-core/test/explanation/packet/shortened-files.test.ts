@@ -50,7 +50,6 @@ function buildPacket(change: Partial<ExplanationPacketInput> = {}) {
   };
   const built = buildExplanationPacket(input, PROMPT_DIGEST, {
     framingTokens: 0,
-    enforcesInputLimit: true,
     measurePacket: (packet) => packet.length,
   });
   if (!built.ok) {

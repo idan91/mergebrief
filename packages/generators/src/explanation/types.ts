@@ -26,7 +26,6 @@ export interface AnswerWindow {
 
 export interface ExplanationTransport {
   readonly connection: {
-    readonly verified: boolean;
     readonly host: string;
     readonly apiKey: string;
   };

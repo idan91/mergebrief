@@ -112,7 +112,7 @@ export function buildCappedCardDetail(
     return `${limit} ${t("pulls.capped.repasteNote")}`;
   }
   if (isNoLongerOpen(prState)) {
-    return `${limit} ${t("pulls.failed.notOpenNote")}`;
+    return `${limit} ${t("pulls.notOpenCopy")}`;
   }
   return `${limit} ${t("pulls.capped.nextPush")}`;
 }
@@ -133,7 +133,7 @@ function buildPastCapDetail(
     cap: units.cap,
   });
   if (closed) {
-    return `${need} ${t("pulls.failed.notOpenNote")}`;
+    return `${need} ${t("pulls.notOpenCopy")}`;
   }
   return `${need} ${t("pulls.capped.overCapNote")}`;
 }

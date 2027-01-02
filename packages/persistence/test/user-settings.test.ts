@@ -1,5 +1,3 @@
-// `user_settings.dismissed_version`: per user, keyed by GitHub user id across
-// installations; absent until the first dismiss, replaced by a later one.
 import { describe, expect, it } from "vitest";
 import { createUserSettingsStore } from "../src/stores/user-settings";
 import { isReviewerId } from "../src/types";

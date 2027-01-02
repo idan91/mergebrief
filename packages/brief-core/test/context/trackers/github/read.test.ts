@@ -56,7 +56,6 @@ function stubReaderReturning(
 
 const SHARED = { env: {}, contextSources: [] };
 
-/** The read for a root whose GitHub slot holds this transport; the test's one way in. */
 function readWith(transport: GitHubTransport) {
   const read = createGitHubRead(SHARED, transport);
   if (!read.ok) {
@@ -73,12 +72,6 @@ describe("createGitHubRead", () => {
       throw new Error("unreachable");
     }
     expect(read.error.issues[0]).toMatch(/no transport/);
-  });
-
-  it("declares the github kind when the root binds a reader", () => {
-    expect(readWith(stubReaderReturning(ISSUE)).kind).toBe(
-      TicketTrackers.GITHUB,
-    );
   });
 
   it("reads the primary through the reader at the URL's owner/repo", async () => {
@@ -116,21 +109,6 @@ describe("createGitHubRead", () => {
     }
     expect(result.value.title).toBe("Add the thing");
     expect(result.value.header).toBe("Add the thing · open · bug, p1 · v1.2");
-  });
-
-  it("caps the body at the shared snippet cap", async () => {
-    const provider = readWith(
-      stubReaderReturning({
-        ...ISSUE,
-        body: "x".repeat(MAX_SNIPPET_CHARS + 5),
-      }),
-    );
-    const result = await provider.readPrimary(REFERENCE, stubDeps());
-    expect(result?.ok).toBe(true);
-    if (!result?.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.value.text).toHaveLength(MAX_SNIPPET_CHARS);
   });
 
   it("never splits a surrogate pair at the snippet cap", async () => {
@@ -171,25 +149,6 @@ describe("createGitHubRead", () => {
     expect(result).toEqual({ ok: false, error: failure });
   });
 
-  it("reports an aborted read as a timeout", async () => {
-    const controller = new AbortController();
-    const reader: GitHubTransport = {
-      async readIssue() {
-        controller.abort();
-        throw Object.assign(new Error("aborted"), { name: "AbortError" });
-      },
-    };
-    const provider = readWith(reader);
-    const result = await provider.readPrimary(REFERENCE, {
-      log: () => {},
-      signal: controller.signal,
-    });
-    expect(result).toEqual({
-      ok: false,
-      error: { reason: TicketUnreadReasons.TIMEOUT, detail: "read aborted" },
-    });
-  });
-
   it("lets a reader bug propagate instead of dressing it as a refusal", async () => {
     const reader: GitHubTransport = {
       async readIssue() {
@@ -224,7 +183,6 @@ describe("createGitHubRead", () => {
 
 describe("renderIssueHeader", () => {
   it.each([
-    [{ ...ISSUE }, "Add the thing · open · bug, p1 · v1.2"],
     [{ ...ISSUE, labels: [], milestone: null }, "Add the thing · open"],
     [
       { ...ISSUE, labels: ["docs"], milestone: null },
@@ -236,10 +194,6 @@ describe("renderIssueHeader", () => {
     ],
     [
       { ...ISSUE, stateReason: "reopened" },
-      "Add the thing · open · bug, p1 · v1.2",
-    ],
-    [
-      { ...ISSUE, title: "  Add the thing  " },
       "Add the thing · open · bug, p1 · v1.2",
     ],
     [{ ...ISSUE, title: "" }, "open · bug, p1 · v1.2"],

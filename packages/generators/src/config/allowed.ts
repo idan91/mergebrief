@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
-import { renderKey } from "./render-key";
+import { describeBlockIssues } from "./render-key";
 
 /**
  * The instance `allowed` block: who besides an Operator may start a paid run
@@ -48,18 +48,7 @@ export function validateAllowedBlock(
 ): Result<AllowedAccess, ConfigError> {
   const parsed = allowedBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        // Zod's unrecognized_keys message interpolates the raw key text, and a
-        // pasted credential used as a stray key must not echo.
-        if (issue.code === "unrecognized_keys") {
-          return `allowed: unrecognized keys ${issue.keys.map(renderKey).join(", ")}`;
-        }
-        const path = issue.path.map(String).join(".");
-        const where = path.length > 0 ? `${path}: ` : "";
-        return `allowed: ${where}${issue.message}`;
-      }),
-    );
+    return configError(describeBlockIssues("allowed", parsed.error));
   }
 
   return {

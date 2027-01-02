@@ -153,10 +153,6 @@ function readNormalFindings(text: string | undefined): number | undefined {
   }
 }
 
-function isAnyRun(): boolean {
-  return true;
-}
-
 /**
  * Claude's latest run on the head decides: while it runs, the bot is running;
  * once done, its no-issues title, or no `normal` findings on its severity
@@ -170,7 +166,7 @@ function readCleanHold(
   if (facts.reports.checkRunsForbidden) {
     return { state: BotStates.PERMISSION_MISSING };
   }
-  const latest = findLatestRun(reports.runs, isAnyRun);
+  const latest = findLatestRun(reports.runs);
   if (latest?.completed === false) {
     return { state: BotStates.RUNNING };
   }

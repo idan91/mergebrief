@@ -223,6 +223,32 @@ describe("the detail calls of a multi-call run", () => {
     expect(retry.labels).toEqual(["detail:1", "detail:4", "detail:5"]);
   });
 
+  it("in flight when another fails finish and store before the run ends", async () => {
+    const generator = new ManualGenerator(true);
+    const run = startRun(generator);
+    await waitForCalls(generator, 1);
+    generator.get("detail:1").startAnswer();
+    await waitForCalls(generator, LANES);
+    const failure = new Error("detail:3 failed");
+    const onSettled = vi.fn();
+    void run.settled.then(onSettled);
+
+    generator.get("detail:3").fail(failure);
+    await settleMicrotasks();
+    expect(onSettled).not.toHaveBeenCalled();
+    generator.get("detail:1").finish();
+    generator.get("detail:2").finish();
+
+    const result = await run.settled;
+    expect(result.status === "rejected" && result.reason).toBe(failure);
+    expect([...run.stored.keys()]).toEqual([
+      "grouping",
+      "detail:1",
+      "detail:2",
+    ]);
+    expect(generator.labels).toHaveLength(LANES);
+  });
+
   it("stop with call 1 when the run is cancelled", async () => {
     const generator = new ManualGenerator(true);
     const run = startRun(generator);

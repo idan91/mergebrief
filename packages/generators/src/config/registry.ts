@@ -1,27 +1,8 @@
 import type { z } from "zod/v4";
-import { Providers, type Result } from "types";
-import {
-  ClaudeCodeGenerator,
-  CLAUDE_CLI_ENV,
-  CLAUDE_PROBE,
-  CLAUDE_VERSION_POLICY,
-  interpretClaudeAuthStatus,
-} from "../adapters/claudeCode";
-import {
-  CodexGenerator,
-  CODEX_CLI_ENV,
-  CODEX_PROBE,
-  CODEX_VERSION_POLICY,
-  interpretCodexLoginStatus,
-} from "../adapters/codex";
-import {
-  CursorGenerator,
-  CURSOR_CLI_ENV,
-  CURSOR_CWD_FILES,
-  CURSOR_PROBE,
-  CURSOR_VERSION_POLICY,
-  interpretCursorAbout,
-} from "../adapters/cursor";
+import { Providers, Runtimes, type Result } from "types";
+import { ClaudeCodeGenerator, CLAUDE_PROBE } from "../adapters/claudeCode";
+import { CodexGenerator, CODEX_PROBE } from "../adapters/codex";
+import { CursorGenerator, CURSOR_PROBE } from "../adapters/cursor";
 import { createOpenAiCore } from "../adapters/openai";
 import { CHECK_KEY_VARIABLE_ADVICE } from "../adapters/utils";
 import { createOpenRouterCore } from "../adapters/openrouter";
@@ -32,9 +13,13 @@ import {
   createAnthropicClient,
 } from "../adapters/anthropic";
 import type { Generator, Logger } from "../contract/generator";
-import { probeHarnessCli } from "../harness/probe";
+import {
+  probeHarnessCli,
+  type HarnessProbeArgs,
+  type HarnessProbeProfile,
+} from "../harness/probe";
 import { checkCliVersion } from "../harness/version-floor";
-import { COMPOSE_WORKER_RUNTIME, ENV_VAR_NAME } from "./consts";
+import { ENV_VAR_NAME } from "./consts";
 import {
   anthropicOptions,
   claudeCodeOptions,
@@ -156,6 +141,25 @@ function resolveApiKey(
   };
 }
 
+/** Passes no `requireReadable`: at startup an unreadable version warns, while the explanation preflight refuses it. */
+function probeAtStartup(
+  profile: HarnessProbeProfile,
+  command: string,
+  deps: CreateGeneratorDeps,
+): Promise<Result<void, ConfigError>> {
+  const { versionPolicy, ...probe } = profile;
+  const args: HarnessProbeArgs = {
+    ...probe,
+    command,
+    env: deps.env,
+    interpretVersionOutput: (stdout) => checkCliVersion(stdout, versionPolicy),
+  };
+  if (deps.log) {
+    args.log = deps.log;
+  }
+  return probeHarnessCli(args);
+}
+
 export const GENERATOR_REGISTRY = {
   [Providers.ANTHROPIC]: defineEntry({
     options: anthropicOptions,
@@ -189,21 +193,7 @@ export const GENERATOR_REGISTRY = {
       // Boot probe: a misconfigured instance refuses boot instead of failing
       // inside jobs. The interpreters add the billing checks: version-floor
       // warning + subscription-route assertion (API-key route = ConfigError).
-      const probeArgs: Parameters<typeof probeHarnessCli>[0] = {
-        command,
-        versionArgv: [...CLAUDE_PROBE.versionArgv],
-        authArgv: [...CLAUDE_PROBE.authArgv],
-        authFailureHint: CLAUDE_PROBE.authFailureHint,
-        env: deps.env,
-        cliEnv: CLAUDE_CLI_ENV,
-        interpretVersionOutput: (stdout) =>
-          checkCliVersion(stdout, CLAUDE_VERSION_POLICY),
-        interpretAuthOutput: interpretClaudeAuthStatus,
-      };
-      if (deps.log) {
-        probeArgs.log = deps.log;
-      }
-      const probe = await probeHarnessCli(probeArgs);
+      const probe = await probeAtStartup(CLAUDE_PROBE, command, deps);
       if (!probe.ok) {
         return probe;
       }
@@ -227,21 +217,7 @@ export const GENERATOR_REGISTRY = {
     options: codexOptions,
     create: async (options, deps) => {
       const command = options.command ?? DEFAULT_CODEX_COMMAND;
-      const probeArgs: Parameters<typeof probeHarnessCli>[0] = {
-        command,
-        versionArgv: [...CODEX_PROBE.versionArgv],
-        authArgv: [...CODEX_PROBE.authArgv],
-        authFailureHint: CODEX_PROBE.authFailureHint,
-        env: deps.env,
-        cliEnv: CODEX_CLI_ENV,
-        interpretVersionOutput: (stdout) =>
-          checkCliVersion(stdout, CODEX_VERSION_POLICY),
-        interpretAuthOutput: interpretCodexLoginStatus,
-      };
-      if (deps.log) {
-        probeArgs.log = deps.log;
-      }
-      const probe = await probeHarnessCli(probeArgs);
+      const probe = await probeAtStartup(CODEX_PROBE, command, deps);
       if (!probe.ok) {
         return probe;
       }
@@ -264,22 +240,7 @@ export const GENERATOR_REGISTRY = {
       // The interpreters carry the whole auth verdict: `about` exits 0 even
       // logged out, so the generic nonzero-exit check alone would pass an
       // unauthenticated CLI into jobs.
-      const probeArgs: Parameters<typeof probeHarnessCli>[0] = {
-        command,
-        versionArgv: [...CURSOR_PROBE.versionArgv],
-        authArgv: [...CURSOR_PROBE.authArgv],
-        authFailureHint: CURSOR_PROBE.authFailureHint,
-        env: deps.env,
-        cliEnv: CURSOR_CLI_ENV,
-        cwdFiles: CURSOR_CWD_FILES,
-        interpretVersionOutput: (stdout) =>
-          checkCliVersion(stdout, CURSOR_VERSION_POLICY),
-        interpretAuthOutput: interpretCursorAbout,
-      };
-      if (deps.log) {
-        probeArgs.log = deps.log;
-      }
-      const probe = await probeHarnessCli(probeArgs);
+      const probe = await probeAtStartup(CURSOR_PROBE, command, deps);
       if (!probe.ok) {
         return probe;
       }
@@ -312,7 +273,6 @@ export const GENERATOR_REGISTRY = {
         model: options.model,
         failureDir: deps.failureDir,
         baseUrl: options.baseUrl,
-        provider: Providers.OPENAI,
         log: deps.log,
         overloadWaits: GENERATION_OVERLOAD_WAITS,
       });
@@ -336,8 +296,6 @@ export const GENERATOR_REGISTRY = {
         providerRouting: options.providerRouting,
         referer: options.referer,
         title: options.title,
-        // No hook here: createOpenRouterCore already logs mismatches via
-        // deps.log; the hook is for UI surfacing.
         log: deps.log,
         overloadWaits: GENERATION_OVERLOAD_WAITS,
       });
@@ -379,7 +337,7 @@ export async function createGenerator(
   // cannot exist there.
   if (
     HARNESS_PROVIDERS.has(parsed.value.provider) &&
-    deps.env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME
+    deps.env[RUNTIME_MARKER_VAR] === Runtimes.COMPOSE_WORKER
   ) {
     return configError([
       `provider: harness CLIs (${[...HARNESS_PROVIDERS].join(", ")}) are not available in the compose worker — use an API provider, or point the worker at its own MERGEBRIEF_CONFIG (see docs/self-host/generators.md)`,

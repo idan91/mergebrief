@@ -30,7 +30,6 @@ import {
   renderCustomAttributes,
   renderRepoInstructions,
   sanitizeCustomAttributes,
-  stripForgedRepoFences,
   type RepoContext,
 } from "./repo-context";
 import type { Generator, Logger } from "generators";
@@ -445,19 +444,8 @@ function renderFileList(files: PrMetadata["files"]): string {
     .join("\n");
 }
 
-function renderUser(
-  pr: FetchedPr,
-  repoBlocks = "",
-  defuseForgedFences = false,
-  anchorBlock = "",
-  primaryBlock = renderPrimaryTicket(readPrimary(pr.primaryTicket)),
-): string {
-  // With repo context in play, forged fences elsewhere in the message are
-  // neutralized so a PR cannot impersonate default-branch config.
-  const clean = defuseForgedFences
-    ? stripForgedRepoFences
-    : (text: string) => text;
-  const fileList = renderFileList(pr.meta.files);
+/** The PR text the single, grouping and detail calls all start with. */
+export function renderPrText(pr: FetchedPr, primaryBlock: string): string {
   return `PR: ${pr.meta.url}
 Repo: ${pr.locator.owner}/${pr.locator.repo}
 Number: ${pr.locator.number}
@@ -466,8 +454,18 @@ Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
 ## Description
 ${renderPrDescription(pr.meta)}
 
-${clean(primaryBlock)}## Linked context
-${clean(renderLinked(pr.links))}${repoBlocks}${clean(anchorBlock)}
+${primaryBlock}## Linked context
+${renderLinked(pr.links)}`;
+}
+
+function renderUser(
+  pr: FetchedPr,
+  repoBlocks = "",
+  anchorBlock = "",
+  primaryBlock = renderPrimaryTicket(readPrimary(pr.primaryTicket)),
+): string {
+  const fileList = renderFileList(pr.meta.files);
+  return `${renderPrText(pr, primaryBlock)}${repoBlocks}${anchorBlock}
 
 ## Files changed
 ${fileList || "(none reported)"}
@@ -569,8 +567,6 @@ interface DraftPrompt {
 
 function renderDraftPrompt(options: DraftBriefOptions): DraftPrompt {
   const { pr, log, anchor, warnings } = options;
-  // One accepted repo-context view: every gate runs BEFORE any name touches the
-  // schema enum or any text touches the prompt.
   const accepted = acceptRepoContext(
     options.repoContext,
     pr.meta.files,
@@ -580,14 +576,12 @@ function renderDraftPrompt(options: DraftBriefOptions): DraftPrompt {
   const effectiveContext = accepted.context;
   const anchorBlock =
     anchor === undefined ? "" : `\n\n${renderAnchorView(anchor)}`;
-  // Stripped once: the fence body and the corpus entry are the same string.
   const primary = readPrimary(pr.primaryTicket);
   const primaryText =
     primary === undefined ? "" : buildPrimaryTicketText(primary);
   const user = renderUser(
     pr,
     accepted.blocks,
-    effectiveContext !== undefined,
     anchorBlock,
     renderPrimaryTicket(primary, primaryText),
   );
@@ -821,11 +815,6 @@ ${renderPrDiff(input.incrementalDiff)}
 ${DATA_REMINDER}`;
 }
 
-/** True when the delta call for this span would exceed a single call's limits. */
-export function exceedsDeltaCallLimits(input: DeltaInput): boolean {
-  return readDeltaLimit(input) !== undefined;
-}
-
 export function readDeltaLimit(input: DeltaInput): ComparisonLimit | undefined {
   return readCallLimit(
     input.incrementalDiff,
@@ -909,8 +898,6 @@ export async function categorizeDelta(
   log: Logger = () => {},
   effort: Effort = DEFAULT_EFFORT,
 ): Promise<DeltaBrief> {
-  // The model produces analysis only; identifiers, endpoint indices, and
-  // generation are CLI-owned, filled in here.
   const collector = createWarningCollector(log);
   const user = renderDeltaUser(input);
   const writing = prepareRevisionWriting(
@@ -979,7 +966,6 @@ export async function categorizeDelta(
     fileDiffs,
   );
 
-  // Warn-only length floor, same posture as the full brief.
   const textLength = validateTextLength(
     generated.changedGroups,
     flagged.chunks,
@@ -1228,13 +1214,6 @@ function buildRevisionNarrativeRequest(
   return { user, spanPaths, fileDiffs };
 }
 
-/** True when the narrative call for this span would exceed a single call's limits. */
-export function exceedsNarrativeCallLimits(
-  input: RevisionNarrativeInput,
-): boolean {
-  return readNarrativeLimit(input) !== undefined;
-}
-
 export function readNarrativeLimit(
   input: RevisionNarrativeInput,
 ): ComparisonLimit | undefined {
@@ -1250,8 +1229,6 @@ export async function categorizeRevisionNarrative(
   log: Logger = () => {},
   effort: Effort = DEFAULT_EFFORT,
 ): Promise<RevisionNarrative> {
-  // The model produces overview + chunks only; the rest is CLI-owned metadata
-  // it cannot know, filled in here.
   const collector = createWarningCollector(log);
   const { user, spanPaths, fileDiffs } = buildRevisionNarrativeRequest(input);
   const writing = prepareRevisionWriting(
@@ -1331,7 +1308,6 @@ export async function categorizeRevisionNarrative(
         ? splitDiffByFile(input.revisionContext.unfilteredDiff)
         : undefined,
   });
-  // Warn-only length floor: overview + hover-callout summaries.
   const fallback = describeRevisionFiles(fileDiffs.length);
   const overview = revision.lead || fallback;
   const textLength = validateNarrativeTextLength(overview, chunks);

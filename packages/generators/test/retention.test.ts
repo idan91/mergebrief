@@ -2,6 +2,7 @@ import { RetentionCeilingDays } from "types/instance-settings";
 import { describe, expect, it } from "vitest";
 import { validateAuditBlock } from "../src/config/audit";
 import { validateRetentionBlock } from "../src/config/retention";
+import { expectErr } from "./helpers";
 
 function listIssues(block: unknown): readonly string[] {
   const result = validateRetentionBlock(block);
@@ -90,10 +91,7 @@ describe("validateAuditBlock", () => {
 
   it("refuses a privateWrites that is not a boolean", () => {
     const result = validateAuditBlock({ privateWrites: "off" });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual([
       "audit: privateWrites: must be true or false",
     ]);

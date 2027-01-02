@@ -90,7 +90,6 @@ export function readImageItem(
     kind: MediaKinds.IMAGE,
     key,
     address,
-    stripOnly: false,
   };
   if (alt !== undefined) {
     item.alt = alt;
@@ -121,7 +120,6 @@ export function readVideoItem(
     key,
     address,
     requiresConfirmation: false,
-    stripOnly: false,
   };
   assignPlace(item, place, [place.tableHeader, readFileNameCaption(address)]);
   return item;
@@ -150,7 +148,7 @@ function readLinkTarget(written: string): string {
 /**
  * A pasted asset alone on its line is a video to confirm; a link to an image
  * or video file in the pull request's own repository, raw or its file page,
- * is a strip-only item.
+ * is that image or video.
  */
 export function readLinkItem(
   node: Element,
@@ -180,20 +178,18 @@ export function readLinkItem(
     readLastSentence(surroundings.textBefore),
     readFileNameCaption(address),
   ];
-  const stripOnly = !pastedAsset;
   if (kind === MediaKinds.VIDEO) {
     const video: Mutable<VideoMediaItem> = {
       kind,
       key,
       address,
       requiresConfirmation: pastedAsset,
-      stripOnly,
     };
     assignPlace(video, place, captions);
     return video;
   }
 
-  const image: Mutable<ImageMediaItem> = { kind, key, address, stripOnly };
+  const image: Mutable<ImageMediaItem> = { kind, key, address };
   assignPlace(image, place, captions);
   return image;
 }
@@ -218,7 +214,6 @@ export function readMermaidFenceCode(node: Element): string | undefined {
   return readNonBlank(code) === undefined ? undefined : code;
 }
 
-/** A `pre` holding a `language-mermaid` code element. */
 export function readDiagramItem(
   node: Element,
   place: MediaPlace,

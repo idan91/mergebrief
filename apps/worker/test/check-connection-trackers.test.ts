@@ -274,7 +274,7 @@ describe("a saved Jira account", () => {
     const jira = stubJira(
       {
         ok: false,
-        error: { reason: JiraCloudIdFailureReasons.NO_SUCH_SITE, detail: "" },
+        error: { reason: JiraCloudIdFailureReasons.NO_SUCH_SITE },
       },
       JiraScopeChecks.SCOPE_LIMITED,
     );
@@ -292,7 +292,7 @@ describe("a saved Jira account", () => {
     const jira = stubJira(
       {
         ok: false,
-        error: { reason: JiraCloudIdFailureReasons.UNKNOWN, detail: "" },
+        error: { reason: JiraCloudIdFailureReasons.UNKNOWN },
       },
       JiraScopeChecks.SCOPE_LIMITED,
     );

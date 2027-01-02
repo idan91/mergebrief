@@ -37,14 +37,19 @@ import {
   type HarnessTimeoutOverrides,
   type HarnessTimeouts,
 } from "../harness/run";
+import { parseStdoutObject } from "../harness/stdout-line";
+import type { HarnessProbeProfile } from "../harness/probe";
 import type { CliVersionPolicy } from "../harness/version-floor";
 import {
   createHarnessWorkDir,
   removeHarnessWorkDir,
 } from "../harness/work-dir";
-import { enumPreservingJsonSchema } from "../validation/jsonSchema";
 import type { Generation } from "../contract/generation";
-import { joinUserText, readClaudeOutputCeiling } from "./utils";
+import {
+  buildWireSchema,
+  joinUserText,
+  readClaudeOutputCeiling,
+} from "./utils";
 
 // Do not use --bare: this adapter relies on OAuth/keychain subscription auth.
 // The system prompt uses a file to avoid ARG_MAX; the user prompt uses stdin.
@@ -106,7 +111,6 @@ function renderCategory(category: string): string {
     : "an unrecognized error category";
 }
 
-/** Same default as the SDK adapter, the stamp must name a real model. */
 /** The CLI's own output cap, set only for a request that names one. */
 const OUTPUT_CAP_VAR = "CLAUDE_CODE_MAX_OUTPUT_TOKENS";
 const CUT_STOP_REASON = "max_tokens";
@@ -168,10 +172,9 @@ interface ResultEnvelope {
   hasStructuredOutput: boolean;
   structuredOutput: unknown;
   modelUsage: string[] | null;
-  /** The run's `usage`, `modelUsage` and `total_cost_usd` as sent, read only through `readRunUsage`. */
+  /** The run's `usage` and `modelUsage` as sent, read only through `readRunUsage`. */
   rawUsage: unknown;
   rawModelUsage: unknown;
-  rawCostUsd: unknown;
 }
 
 export class ClaudeCodeGenerator implements Generator {
@@ -205,18 +208,7 @@ export class ClaudeCodeGenerator implements Generator {
   ): Promise<z.infer<S>> {
     const log = req.log ?? (() => {});
 
-    let wireSchema: Record<string, unknown>;
-    try {
-      wireSchema = enumPreservingJsonSchema(req.schema);
-    } catch (error) {
-      throw new GeneratorError(
-        GeneratorErrorKinds.CONFIG,
-        `schema for ${req.label} is not representable as a strict JSON schema: ${
-          error instanceof Error ? error.message : "unknown error"
-        }`,
-        { cause: error },
-      );
-    }
+    const wireSchema = buildWireSchema(req);
 
     // The system prompt travels by file (argv would re-expose ARG_MAX);
     // one directory per generate() covers both attempts, cleaned in finally.
@@ -224,8 +216,7 @@ export class ClaudeCodeGenerator implements Generator {
     const systemFile = join(workDir.root, "system-prompt.txt");
 
     const floorArgs: RunWithSchemaFloorArgs<S> = {
-      schema: req.schema,
-      label: req.label,
+      ...req,
       failureDir: this.failureDir,
       log,
       attempt: async (feedback) => {
@@ -243,17 +234,7 @@ export class ClaudeCodeGenerator implements Generator {
           cliEnv: CLAUDE_CLI_ENV,
           command: this.command,
           argv: [
-            "-p",
-            "--output-format",
-            "stream-json",
-            "--verbose",
-            "--no-session-persistence",
-            "--setting-sources",
-            "",
-            "--strict-mcp-config",
-            "--disable-slash-commands",
-            "--tools",
-            "",
+            ...CLAUDE_BASE_ARGV,
             "--model",
             this.model,
             "--system-prompt-file",
@@ -264,7 +245,6 @@ export class ClaudeCodeGenerator implements Generator {
           stdin: prompt,
           timeouts: this.timeouts,
           cwd: workDir.cwd,
-          log,
         };
         if (req.signal) {
           runArgs.signal = req.signal;
@@ -278,19 +258,6 @@ export class ClaudeCodeGenerator implements Generator {
         return this.interpret(req.label, run, log, req.onWarning, req.onUsage);
       },
     };
-    if (req.salvageFields) {
-      floorArgs.salvageFields = req.salvageFields;
-    }
-    if (req.onWarning) {
-      floorArgs.onWarning = req.onWarning;
-    }
-    if (req.redact) {
-      floorArgs.redact = req.redact;
-    }
-    if (req.screenAttempt) {
-      floorArgs.screenAttempt = req.screenAttempt;
-    }
-
     try {
       writeFileSync(systemFile, req.system, { mode: 0o600 });
       return await runWithSchemaFloor(floorArgs);
@@ -425,22 +392,13 @@ export class ClaudeCodeGenerator implements Generator {
   }
 }
 
-/** One parsed stream-json line, narrowed to the events the adapter reads. */
 type StreamEvent =
   | { type: "system"; subtype: string; errorCategory: string | null }
   | { type: "result"; envelope: ResultEnvelope };
 
 function parseEventLine(line: string): StreamEvent | null {
-  if (line.trim() === "") {
-    return null;
-  }
-  let value: unknown;
-  try {
-    value = JSON.parse(line);
-  } catch {
-    return null; // Non-JSON noise on stdout is not ours to interpret.
-  }
-  if (typeof value !== "object" || value === null) {
+  const value = parseStdoutObject(line);
+  if (value === undefined) {
     return null;
   }
   const type = Reflect.get(value, "type");
@@ -474,7 +432,6 @@ function parseEventLine(line: string): StreamEvent | null {
             : null,
         rawUsage: Reflect.get(value, "usage"),
         rawModelUsage: modelUsage,
-        rawCostUsd: Reflect.get(value, "total_cost_usd"),
       },
     };
   }
@@ -555,26 +512,22 @@ function readRunUsage(
   if (reasoningTokens !== undefined) {
     report.reasoningTokens = reasoningTokens;
   }
-  const costUsd =
-    parseCount(envelope.rawCostUsd) ?? readCount(entry, "costUSD");
-  if (costUsd !== undefined) {
-    report.costUsd = costUsd;
-  }
-  const contextWindowTokens = readCount(entry, "contextWindow");
-  if (contextWindowTokens !== undefined) {
-    report.contextWindowTokens = contextWindowTokens;
-  }
-  const maxOutputTokens = readCount(entry, "maxOutputTokens");
-  if (maxOutputTokens !== undefined) {
-    report.maxOutputTokens = maxOutputTokens;
-  }
   return report;
 }
 
-// Boot-probe billing checks: a version-floor warning and a billing-route
-// assertion, both reading stdout the probe already produces. The route assertion
-// closes the `apiKeyHelper` residual hole, since a settings-file override is
-// invisible to the env strip but `auth status --json` reports it.
+export const CLAUDE_BASE_ARGV: readonly string[] = [
+  "-p",
+  "--output-format",
+  "stream-json",
+  "--verbose",
+  "--no-session-persistence",
+  "--setting-sources",
+  "",
+  "--strict-mcp-config",
+  "--disable-slash-commands",
+  "--tools",
+  "",
+];
 
 /**
  * claude's own login and config vars, plus its update and nonessential
@@ -590,24 +543,26 @@ export const CLAUDE_CLI_ENV: HarnessCliEnv = {
   requestVars: [OUTPUT_CAP_VAR],
 };
 
-/** Boot-probe wiring shared with the registry entry (CODEX_PROBE pattern). */
-export const CLAUDE_PROBE = {
-  versionArgv: ["--version"],
-  /** `--json` is the default output format of `auth status`. */
-  authArgv: ["auth", "status"],
-  authFailureHint:
-    "run `claude /login` interactively on this machine (or set CLAUDE_CODE_OAUTH_TOKEN; an ANTHROPIC_API_KEY cannot authenticate this provider — the harness strips it)",
-} as const;
-
 /**
  * The claude version the hardening was last checked on. It also clears the
  * 2.1.226 floor below which the CLI billed subscription OAuth runs to the
  * Console API account.
  */
-export const CLAUDE_VERSION_POLICY: CliVersionPolicy = {
+const CLAUDE_VERSION_POLICY: CliVersionPolicy = {
   cli: "claude",
   tested: "2.1.307",
   updateHint: "update the CLI (`claude update`)",
+};
+
+export const CLAUDE_PROBE: HarnessProbeProfile = {
+  versionArgv: ["--version"],
+  /** `--json` is the default output format of `auth status`. */
+  authArgv: ["auth", "status"],
+  authFailureHint:
+    "run `claude /login` interactively on this machine (or set CLAUDE_CODE_OAUTH_TOKEN; an ANTHROPIC_API_KEY cannot authenticate this provider — the harness strips it)",
+  cliEnv: CLAUDE_CLI_ENV,
+  versionPolicy: CLAUDE_VERSION_POLICY,
+  interpretAuthOutput: interpretClaudeAuthStatus,
 };
 
 /**

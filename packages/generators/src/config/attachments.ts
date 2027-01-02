@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
-import { renderKey } from "./render-key";
+import { describeBlockIssues } from "./render-key";
 
 /**
  * The instance `attachments` block: what one reviewer may upload per window,
@@ -42,18 +42,7 @@ export function validateAttachmentsBlock(
 ): Result<AttachmentsSettings, ConfigError> {
   const parsed = attachmentsBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        if (issue.code === "unrecognized_keys") {
-          return `attachments: unrecognized key${issue.keys.length > 1 ? "s" : ""} ${issue.keys
-            .map(renderKey)
-            .join(", ")}`;
-        }
-        const path = issue.path.map(String).join(".");
-        const where = path.length > 0 ? `${path}: ` : "";
-        return `attachments: ${where}${issue.message}`;
-      }),
-    );
+    return configError(describeBlockIssues("attachments", parsed.error));
   }
 
   return { ok: true, value: parsed.data };

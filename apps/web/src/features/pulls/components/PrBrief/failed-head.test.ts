@@ -115,7 +115,7 @@ describe("buildFailedNote", () => {
         appInstalled: true,
       });
       expect(note).toBe(
-        "1 attempt so far. This pull request is no longer open, so no brief will generate.",
+        "1 attempt so far. This pull request is no longer open, so its brief will not be generated.",
       );
     },
   );

@@ -6,19 +6,14 @@ import type {
 } from "../../diff/hunk-index/types";
 import type { ChangeGroup, LineRange } from "../../types";
 import {
-  buildPrimaryTicketText,
   DATA_REMINDER,
   readPrimary,
-  renderBranchFacts,
-  renderLinked,
-  renderPrDescription,
   renderPrimaryTicket,
-  renderPrTitle,
+  renderPrText,
   REPO_REMINDER,
 } from "../categorize";
 import { buildDetailSystemPrompt } from "../prompt";
 import { describePlaceholder, redactIndexedFile } from "../redacted-diff";
-import { stripForgedRepoFences } from "../repo-context";
 import { estimateTokens } from "../size";
 import { BYTES_PER_TOKEN } from "../size/consts";
 import {
@@ -72,24 +67,9 @@ ${groups || "(none)"}
  */
 export function buildDetailPrefix(input: DetailPrefixInput): string {
   const { pr } = input;
-  const clean =
-    input.repoContext === undefined
-      ? (text: string) => text
-      : stripForgedRepoFences;
   const primary = readPrimary(pr.primaryTicket);
-  const primaryText =
-    primary === undefined ? "" : buildPrimaryTicketText(primary);
 
-  return `PR: ${pr.meta.url}
-Repo: ${pr.locator.owner}/${pr.locator.repo}
-Number: ${pr.locator.number}
-Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
-
-## Description
-${renderPrDescription(pr.meta)}
-
-${clean(renderPrimaryTicket(primary, primaryText))}## Linked context
-${clean(renderLinked(pr.links))}${input.attributesBlock}
+  return `${renderPrText(pr, renderPrimaryTicket(primary))}${input.attributesBlock}
 
 ## Grouping (shared by every batch)
 ${renderGrouping(input)}`;
@@ -253,7 +233,6 @@ export function indexDetailHunks(
   return shownHunks;
 }
 
-/** Each indexed hunk's estimated tokens, as the batch planner weighs them. */
 export function readHunkTokens(
   shownHunks: ReadonlyMap<HunkId, ShownHunk>,
 ): Map<HunkId, number> {

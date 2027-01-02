@@ -10,9 +10,80 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { expect, vi } from "vitest";
+import type { Result } from "types/utils";
+import { expect, onTestFinished, vi } from "vitest";
 import { z } from "zod/v4";
+import { GeneratorError } from "../src/contract/errors";
 import type { HarnessCliEnv } from "../src/harness/run";
+
+/** A fresh directory for the running test, removed when that test ends. */
+export function makeTempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  onTestFinished(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return dir;
+}
+
+/** An instance config file holding `contents`, removed when the running test ends. */
+export function writeConfigFile(contents: string): string {
+  const path = join(
+    makeTempDir("mergebrief-config-"),
+    "mergebrief.config.yaml",
+  );
+  writeFileSync(path, contents);
+  return path;
+}
+
+/** Fails with the whole result printed unless it succeeded; narrows it when it did. */
+export function expectOk<Value, Failure>(
+  result: Result<Value, Failure>,
+): asserts result is Extract<typeof result, { ok: true }> {
+  expect(result).toMatchObject({ ok: true });
+}
+
+/** The refusal half of `expectOk`. */
+export function expectErr<Value, Failure>(
+  result: Result<Value, Failure>,
+): asserts result is Extract<typeof result, { ok: false }> {
+  expect(result).toMatchObject({ ok: false });
+}
+
+export async function catchRejection(
+  promise: Promise<unknown>,
+): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected a rejection");
+}
+
+export async function catchGeneratorError(
+  promise: Promise<unknown>,
+): Promise<GeneratorError> {
+  const caught = await catchRejection(promise);
+  if (!(caught instanceof GeneratorError)) {
+    throw new Error("expected a GeneratorError", { cause: caught });
+  }
+  return caught;
+}
+
+/**
+ * Every message in the cause chain, joined. console.error prints cause chains
+ * recursively, so a raw SDK cause would undo the redaction at any full-object
+ * log sink.
+ */
+export function readCauseMessages(error: unknown): string {
+  const messages: string[] = [];
+  let node = error;
+  while (node instanceof Error) {
+    messages.push(node.message);
+    node = node.cause;
+  }
+  return messages.join("\n");
+}
 
 /** The request URL, whatever shape `fetch` was handed. */
 export function getRequestUrl(input: string | URL | Request): string {
@@ -25,7 +96,14 @@ export function getRequestUrl(input: string | URL | Request): string {
   return input.url;
 }
 
-/** One request a capturing fetch saw. */
+export function getRequestBody(init: RequestInit | undefined): string {
+  const body = init?.body;
+  if (typeof body !== "string") {
+    throw new Error("expected a string request body");
+  }
+  return body;
+}
+
 export interface CapturedRequest {
   url: string;
   headers: Headers;
@@ -73,7 +151,6 @@ export function stubAmbientOpenAiEnv(): void {
   }
 }
 
-/** Asserts no request header names an organization or project. */
 export function expectNoAmbientAccountHeaders(headers: Headers): void {
   expect(headers.has("openai-organization")).toBe(false);
   expect(headers.has("openai-project")).toBe(false);
@@ -125,31 +202,19 @@ export function expectEmptyRemovedCwds(
   return records;
 }
 
-/** Every `SHIM_*` setting the fakes read; direct harness calls pass them by name. */
+/** The `SHIM_*` settings direct harness calls pass by name; adapter tests hand theirs over through `stubShimCommand`. */
 export const SHIM_CLI_ENV: HarnessCliEnv = {
   passVars: [
-    "SHIM_ABOUT",
-    "SHIM_API_KEY_SOURCE",
-    "SHIM_AUTH_STATUS",
     "SHIM_CWD_LOG",
     "SHIM_DRIP_COUNT",
     "SHIM_DRIP_MS",
     "SHIM_DRIP_THEN",
-    "SHIM_ERROR",
     "SHIM_EXIT_CODE",
     "SHIM_GRANDCHILD_PID_FILE",
-    "SHIM_LOGIN_STATUS",
     "SHIM_MARKER_FILE",
-    "SHIM_MODEL",
-    "SHIM_MODEL_DISPLAY",
     "SHIM_OUTPUT",
-    "SHIM_PERMISSION_MODE",
     "SHIM_SCENARIO",
-    "SHIM_SCHEMA_COPY",
-    "SHIM_SCRIPT_DIR",
-    "SHIM_SERVED_MODEL",
     "SHIM_STDERR",
-    "SHIM_VERSION",
   ],
   fixedVars: {},
 };

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { buildFastForwardSpan } from "../../src/diff/pr-span/logic/fast-forward-span";
 import { generateBrief } from "../../src/generation/brief";
 import type { GenerateBriefOptions } from "../../src/generation/brief/types";
-import { PRODUCT_DIFF_LABEL } from "../../src/generation/product-diff/consts";
 import { buildProductDiffSystemPrompt } from "../../src/generation/prompt";
 import {
   GenerationWarningKinds,
@@ -103,38 +102,16 @@ describe("generateBrief Product diff, after a one-call brief", () => {
     });
   });
 
-  it("sends the PR text, the change-groups and the diff", async () => {
-    const generator = stubProductDiffAnswer({ changes: [], hasMore: false });
-
-    await generateBrief(makeSingleCallOptions(generator));
-
-    const request = generator.productDiffRequests[0];
-    expect(request?.label).toBe(PRODUCT_DIFF_LABEL);
-    expect(request?.schema).toBe(ProductDiffAnswerSchema);
-    expect(request?.user).toContain("<pr_title>Large change</pr_title>");
-    expect(request?.user).toContain("<pr_change_groups>\n- g1: ");
-    expect(request?.user).toContain("<pr_diff>\ndiff --git a/src/a.ts");
-  });
-
   it("keeps today's Product diff request byte for byte", async () => {
     const generator = stubProductDiffAnswer({ changes: [], hasMore: false });
 
     await generateBrief(makeSingleCallOptions(generator));
 
-    const rendered = renderRequest(generator.productDiffRequests[0]);
-    await expect(rendered).toMatchFileSnapshot(
+    const request = generator.productDiffRequests[0];
+    expect(request?.schema).toBe(ProductDiffAnswerSchema);
+    await expect(renderRequest(request)).toMatchFileSnapshot(
       "./__snapshots__/product-diff-call.txt",
     );
-  });
-
-  it("leaves the brief's own request without any Product diff text", async () => {
-    const generator = stubProductDiffAnswer({ changes: [], hasMore: false });
-
-    await generateBrief(makeSingleCallOptions(generator));
-
-    const briefRequest = generator.requests[0];
-    expect(briefRequest?.user).not.toContain("pr_change_groups");
-    expect(briefRequest?.system).not.toContain("Product diff");
   });
 
   it("stores an answer with no change as none found", async () => {

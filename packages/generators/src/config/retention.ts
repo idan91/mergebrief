@@ -5,7 +5,7 @@ import {
 } from "types/instance-settings";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
-import { renderKey } from "./render-key";
+import { describeBlockIssues } from "./render-key";
 
 /**
  * The instance `retention` block: how long the worker's daily sweeps keep
@@ -51,18 +51,7 @@ export function validateRetentionBlock(
 ): Result<RetentionPolicy, ConfigError> {
   const parsed = retentionBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        if (issue.code === "unrecognized_keys") {
-          return `retention: unrecognized key${issue.keys.length > 1 ? "s" : ""} ${issue.keys
-            .map(renderKey)
-            .join(", ")}`;
-        }
-        const path = issue.path.map(String).join(".");
-        const where = path.length > 0 ? `${path}: ` : "";
-        return `retention: ${where}${issue.message}`;
-      }),
-    );
+    return configError(describeBlockIssues("retention", parsed.error));
   }
 
   return {

@@ -3,11 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { AnthropicGenerator } from "../src/adapters/anthropic";
 
-/**
- * onResponseStart through the real SDK over a fake wire: it says when a
- * provider starts to answer, which is before the answer ends.
- */
-
 const Schema = z.object({ ok: z.boolean() });
 
 type StreamEvent = { readonly type: string } & Record<string, unknown>;

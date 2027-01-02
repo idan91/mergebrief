@@ -89,30 +89,12 @@ function tryJsonParse(text: string): unknown {
   }
 }
 
-/**
- * JSON.stringify that never throws, an untrusted candidate can be cyclic,
- * hold a BigInt, or carry a throwing toJSON; the pipeline must still dump,
- * retry, and classify rather than reject.
- */
-function safeStringify(value: unknown): string {
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    try {
-      return String(value);
-    } catch {
-      // Even primitive coercion can throw (Symbol.toPrimitive).
-      return "[unserializable output]";
-    }
-  }
-}
-
 function deriveEffectiveRaw(raw: string, parsed: unknown): string {
   if (raw !== "") {
     return raw;
   }
   if (parsed !== undefined) {
-    return safeStringify(parsed);
+    return JSON.stringify(parsed);
   }
   return "";
 }

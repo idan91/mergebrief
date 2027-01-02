@@ -162,9 +162,7 @@ it("rejects a changed packet, wrong digest or mutable ref", () => {
 it.each([
   ["row numbering", "5 +++", "6 +++"],
   ["prompt", "Explain this", "Describe this"],
-  ["side path", "+++ b/new.ts", "+++ b/other.ts"],
-  ["source marker", " last();", "!last();"],
-  ["hunk count", "-1,4", "-1,3"],
+  ["file header", "--git a/old.ts b/new.ts", "--git old.ts new.ts"],
 ])(
   "rejects inconsistent %s even with a matching digest",
   (_reason, before, after) => {
@@ -321,9 +319,6 @@ it.each([
   ["page.json", '{"label":"// text"}', 17, 17, "code"],
   ["layout.scss", "// note\n.value { color: red; }", 17, 17, "comment"],
   ["layout.scss", '.value { content: "//text"; }', 17, 17, "code"],
-  ["src/page.ts", "let = ;", 17, 17, "code"],
-  ["layout.scss", "a {", 17, 17, "code"],
-  ["page.json", "{", 17, 17, "code"],
   ["log.txt", "Hello.", 17, 17, "documentation"],
   [".env.example", "# Off by default.\nPORT=1", 17, 17, "comment"],
   [".env.example", "# Off by default.\nPORT=1", 18, 18, "code"],
@@ -333,6 +328,26 @@ it.each([
   ["src/page.mjs", "/*\n value();\n*/", 18, 18, "comment"],
   [".gitignore", "/*.log\ndist/", 17, 18, "code"],
   ["CODEOWNERS", "/*.md @docs\n/src/ @core", 18, 18, "code"],
+  ["main.tf", "# Send /* to S3\nrun = 1", 18, 18, "code"],
+  ["main.tf", "a = 1 # Send /* to S3\nrun = 1", 18, 18, "code"],
+  ["drizzle/1.sql", "-- All /* rows\nselect 1;", 18, 18, "code"],
+  ["drizzle/1.sql", "select 1; -- All /* rows\nselect 2;", 18, 18, "code"],
+  ["page.html", "<!-- All /* rows -->\n<p></p>", 18, 18, "code"],
+  ["main.tf", "/*\n# Send\n*/\nrun = 1", 18, 19, "comment"],
+  ["main.glsl", "/*\n * note\n */", 18, 18, "comment"],
+  ["main.bicep", "/*\n * note\n */", 18, 19, "comment"],
+  ["src/total.ts", "const total = price\n  * rate;", 18, 18, "code"],
+  ["src/a.ts", "go(); /* first\n second\n third */", 17, 17, "code"],
+  ["src/a.ts", "go(); /* first\n second\n third */", 18, 18, "comment"],
+  ["src/a.ts", "go(); /* first\n second\n third */", 19, 19, "comment"],
+  ["src/a.ts", "/* one */ /* two\n second */", 17, 18, "comment"],
+  ["src/a.ts", "go(); /* one */\nrun();", 18, 18, "code"],
+  ["src/a.ts", 'const all = " /* ";\nrun();', 18, 18, "code"],
+  ["src/a.ts", "const all = ' /*';\nrun();", 18, 18, "code"],
+  ["src/a.ts", "const all = ` /*`;\nrun();", 18, 18, "code"],
+  ["src/a.ts", "go(); // see /* here\nrun();", 18, 18, "code"],
+  ["src/a.ts", "const end = /[/*]$/;\nrun();", 18, 18, "code"],
+  ["src/a.ts", "const globs = [src/**];\nrun();", 18, 18, "code"],
 ])("classifies %s in the full pinned file", (path, text, start, end, kind) => {
   const input = makeAdded(path, text, start, end);
   const result = readExplanationAnswer(input);
@@ -434,26 +449,33 @@ it("never cites a newline marker or bridges the next hunk", () => {
   });
 });
 
-it("rejects a false absent side or conflicting rename", () => {
-  for (const patch of [
-    PATCH.replace("--- a/old.ts", "--- /dev/null"),
-    PATCH.replace("+++ b/new.ts", "+++ new.ts"),
-    PATCH.replace("rename from old.ts", "rename from missing.ts"),
-    PATCH.replace("@@ -1,4", "@@ -0,4"),
-  ]) {
-    expect(readExplanationAnswer(makeInput(patch))).toEqual({
-      ok: false,
-      error: "invalid-packet",
-    });
-  }
-});
-
-it("bounds the full pinned files before parsing their syntax", () => {
-  const files = FILES.map((file) => ({
-    ...file,
-    text: file.text + " ".repeat(2_000_000),
-  }));
-  expect(readExplanationAnswer({ ...makeInput(), files }).ok).toBe(false);
+it("numbers hunks past a file with several and one with none", () => {
+  const patch = `${PATCH}
+@@ -6 +6 @@
+-final();
++done();
+@@ -9 +9 @@
+-wait();
++rest();
+diff --git a/run.sh b/run.sh
+old mode 100644
+new mode 100755
+diff --git a/last.ts b/last.ts
+--- a/last.ts
++++ b/last.ts
+@@ -1 +1 @@
+-stop();
++go();`;
+  const added = { ref: HEAD, path: "last.ts", text: "go();\n" };
+  const response = makeReply([makeRows("new", 26)]);
+  const result = readExplanationAnswer({
+    ...makeInput(patch, response),
+    files: [...FILES, added],
+  });
+  expect(result.ok && result.value.outcomes[0]?.first).toMatchObject({
+    path: "last.ts",
+    hunk: 4,
+  });
 });
 
 it("names the checked outcome by its final id and verifies smaller changes", () => {

@@ -38,7 +38,6 @@ const request = {
   timeoutMs: 1_000,
 };
 const connection = {
-  verified: true,
   host: "https://api.openai.com",
   apiKey: "synthetic-key",
 };
@@ -118,13 +117,12 @@ it.each([
 });
 
 it.each([
-  { verified: false },
   { apiKey: undefined as unknown as string },
   { host: "https://gateway.invalid" },
   { apiKey: "" },
   { apiKey: "x\r\ny" },
 ])(
-  "requires the verified OpenAI Connection before dispatch %#",
+  "requires a usable OpenAI Connection before dispatch %#",
   async (override) => {
     const deps = stubTransport();
     deps.connection = { ...connection, ...override };

@@ -1,3 +1,9 @@
+import {
+  createPatternFinder,
+  NOT_FOUND,
+  type ForwardFinder,
+} from "../../utils";
+
 /** Elements a page shows a reader nothing of. `<header>` is not `<head>`. */
 const UNSHOWN_ELEMENTS = ["head", "script", "style", "template", "noscript"];
 /** A comment first: a tag named inside one opens nothing. */
@@ -8,37 +14,6 @@ const UNSHOWN_OPENER = new RegExp(
 const COMMENT_CLOSE = "-->";
 const HEAD_CLOSE = /<\/head(?=[\s/>])/gi;
 const BODY_OPENER = /<body(?=[\s/>])/gi;
-const NOT_FOUND = -1;
-
-type ForwardFinder = (from: number) => number;
-
-/**
- * A search asked at rising positions. A hit still ahead is the answer again,
- * and a miss holds for every later position, so a page of openers that
- * never close costs one scan, not one each.
- */
-function createForwardFinder(search: ForwardFinder): ForwardFinder {
-  let hit = NOT_FOUND;
-  let missedFrom = Number.POSITIVE_INFINITY;
-  return (from) => {
-    if (from >= missedFrom) {
-      return NOT_FOUND;
-    }
-    if (hit < from) {
-      hit = search(from);
-      missedFrom = hit === NOT_FOUND ? from : missedFrom;
-    }
-    return hit;
-  };
-}
-
-function createPatternFinder(pattern: RegExp, page: string): ForwardFinder {
-  return createForwardFinder((from) => {
-    pattern.lastIndex = from;
-    return pattern.exec(page)?.index ?? NOT_FOUND;
-  });
-}
-
 /** Past the next `>`, or the end of the page when the tag never ends. */
 function findTagEnd(page: string, from: number): number {
   const close = page.indexOf(">", from);

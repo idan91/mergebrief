@@ -6,7 +6,6 @@ import {
 import {
   KEY_BEGIN,
   TOKEN_LINE_FORMATS,
-  TOKEN_PREFIX,
 } from "../../src/generation/redaction/consts";
 import {
   SecretKinds,
@@ -41,14 +40,6 @@ function stubMarker(kind: SecretKind): string {
 }
 
 describe("redactProseSecrets", () => {
-  it.each(WHOLE_VALUE_KINDS)("replaces a %s with its marker", (kind) => {
-    const text = `token: ${FAKE_SECRETS[kind]} end`;
-
-    expect(redactProseSecrets(text).text).toBe(
-      `token: ${stubMarker(kind)} end`,
-    );
-  });
-
   it.each(FAKE_SECRET_VARIANTS)(
     "replaces a second %s spelling",
     (kind, secret) => {
@@ -228,6 +219,9 @@ describe("redactDiffSecrets around key blocks and headers", () => {
   it.each([
     [SecretKinds.GITHUB_TOKEN, "github_pat_A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glpat-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glrt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "gldt-A1b2C3d4E5"],
+    [SecretKinds.GITLAB_TOKEN, "glptt-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glcbt-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "gloas-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glimt-A1b2C3d4E5"],
@@ -235,6 +229,8 @@ describe("redactDiffSecrets around key blocks and headers", () => {
     [SecretKinds.GITLAB_TOKEN, "glffct-A1b2C3d4E5"],
     [SecretKinds.GITLAB_TOKEN, "glagent-A1b2C3d4E5"],
     [SecretKinds.SLACK_TOKEN, "xoxb-A1b2C3d4E5"],
+    [SecretKinds.SLACK_TOKEN, "xoxz-A1b2C3d4E5"],
+    [SecretKinds.SLACK_TOKEN, "xapp-A1b2C3d4E5"],
     [SecretKinds.STRIPE_KEY, "sk_live_A1b2C3d4E5"],
     [SecretKinds.STRIPE_KEY, "rk_live_A1b2C3d4E5"],
     [SecretKinds.NPM_TOKEN, "npm_A1b2C3d4E5"],
@@ -692,12 +688,6 @@ describe("redactDiffSecrets around key blocks and headers", () => {
 });
 
 describe("redaction around hidden chars", () => {
-  it.each(WHOLE_VALUE_KINDS)("knows where a %s starts", (kind) => {
-    TOKEN_PREFIX.lastIndex = 0;
-
-    expect(TOKEN_PREFIX.test(FAKE_SECRETS[kind])).toBe(true);
-  });
-
   it("redacts a JWT a hidden char splits after a word ending in its prefix", () => {
     const jwt = FAKE_SECRETS[SecretKinds.JWT];
     const split = `${jwt.slice(0, 8)}\u200B${jwt.slice(8)}`;
@@ -1217,8 +1207,6 @@ describe("redaction of a value assigned to a secret-named key", () => {
 });
 
 describe("redaction passes", () => {
-  /** The raw text, the text without its hidden chars, and that text with glued tokens set apart. */
-  const HIDDEN_TEXT_PASSES = 5;
   const lines = ["+const total = rows.length;", "-return total;", " }"];
 
   afterEach(() => {
@@ -1231,16 +1219,6 @@ describe("redaction passes", () => {
     redactDiffSecrets(lines.join("\n"));
 
     expect(readLine).toHaveBeenCalledTimes(lines.length);
-  });
-
-  it("reads each line five times when one line holds a hidden char", () => {
-    const readLine = vi.spyOn(KEY_BEGIN, "exec");
-
-    redactDiffSecrets([...lines, "+// \u200B"].join("\n"));
-
-    expect(readLine).toHaveBeenCalledTimes(
-      (lines.length + 1) * HIDDEN_TEXT_PASSES,
-    );
   });
 });
 

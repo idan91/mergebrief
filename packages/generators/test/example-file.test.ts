@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadGeneratorConfigFile } from "../src/config/loader";
+import { expectErr, writeConfigFile } from "./helpers";
 
 const EXAMPLE_FILE = join(
   import.meta.dirname,
@@ -37,14 +37,6 @@ const VALUE_TAG = /# (default|required|example; (default \S.*|no default))$/;
 /** Blocks whose example needs a real id or a credential to load. */
 const BLOCKS_NEEDING_REAL_VALUES = ["allowed", "trackers", "contextSources"];
 
-const tempDirs: string[] = [];
-
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 function readExample(): string {
   return readFileSync(EXAMPLE_FILE, "utf8");
 }
@@ -69,11 +61,7 @@ function uncommentBlocks(example: string): string {
 function loadText(
   contents: string,
 ): ReturnType<typeof loadGeneratorConfigFile> {
-  const dir = mkdtempSync(join(tmpdir(), "mergebrief-example-"));
-  tempDirs.push(dir);
-  const path = join(dir, "mergebrief.config.yaml");
-  writeFileSync(path, contents);
-  return loadGeneratorConfigFile(path);
+  return loadGeneratorConfigFile(writeConfigFile(contents));
 }
 
 /** Every line of the example that sets a value or a list, with its comment markers stripped. */
@@ -98,10 +86,7 @@ describe("mergebrief.config.example.yaml", () => {
 
   it("refuses boot as shipped, on the operators placeholder alone", () => {
     const result = loadText(readExample());
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toEqual([
       "operators: 0: must be a GitHub user id, not a login",
     ]);

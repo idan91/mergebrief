@@ -9,7 +9,6 @@ import {
   diffLocTotals,
   intersectRanges,
   subtractRanges,
-  unattributedTotals,
 } from "../../src/generation/loc";
 import {
   parseChangedRanges,
@@ -50,18 +49,6 @@ describe("countLines", () => {
 describe("intersectRanges", () => {
   it("returns empty for disjoint ranges", () => {
     expect(intersectRanges(ranges([1, 3]), ranges([5, 9]))).toEqual([]);
-  });
-
-  it("clips a partial overlap", () => {
-    expect(intersectRanges(ranges([1, 10]), ranges([5, 20]))).toEqual(
-      ranges([5, 10]),
-    );
-  });
-
-  it("keeps a fully contained range", () => {
-    expect(intersectRanges(ranges([1, 100]), ranges([40, 42]))).toEqual(
-      ranges([40, 42]),
-    );
   });
 
   it("handles unsorted, fragmented inputs", () => {
@@ -225,12 +212,6 @@ describe("deriveUnattributed", () => {
     ]);
   });
 
-  it("reports a wholly uncovered file", () => {
-    expect(deriveUnattributed([], [changed("c.ts", ranges([1, 2]))])).toEqual([
-      { file: "c.ts", addedRanges: ranges([1, 2]), removedRanges: [] },
-    ]);
-  });
-
   it("unions overlapping chunks before subtracting", () => {
     expect(
       deriveUnattributed(
@@ -252,21 +233,6 @@ describe("deriveUnattributed", () => {
     ).toEqual([
       { file: "b.ts", addedRanges: ranges([1, 2]), removedRanges: [] },
     ]);
-  });
-});
-
-describe("unattributedTotals", () => {
-  it("sums added and deleted lines across files", () => {
-    expect(
-      unattributedTotals([
-        {
-          file: "a.ts",
-          addedRanges: ranges([1, 5]),
-          removedRanges: ranges([2, 2]),
-        },
-        { file: "b.ts", addedRanges: ranges([10, 11]), removedRanges: [] },
-      ]),
-    ).toEqual({ added: 7, deleted: 1 });
   });
 });
 

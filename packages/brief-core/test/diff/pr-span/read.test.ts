@@ -52,6 +52,24 @@ function makeOkDiff(patches: readonly string[]): { ok: true; value: string } {
   return { ok: true, value: makeDiff(patches) };
 }
 
+/** `a.ts` became `a2.ts` with the same change, in a span that ends as `newSpan`. */
+function stubBaseRename(
+  newSpan: string,
+  blobs: Parameters<typeof stubSource>[0]["blobs"] = {},
+) {
+  return stubSource({
+    diffs: {
+      [PREV_SPAN]: makeOkDiff([
+        makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
+      ]),
+      [newSpan]: makeOkDiff([
+        makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
+      ]),
+    },
+    blobs,
+  });
+}
+
 function makeSignal(): AbortSignal {
   return new AbortController().signal;
 }
@@ -394,38 +412,7 @@ describe("readPrSpan", () => {
   });
 
   it("confirms a base rename by absence at the swapped paths", async () => {
-    const refs: PrSpanRefs = { ...REFS, newBase: "base2" };
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        "base2..head2": makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-    });
-
-    const result = await readPrSpan(source, refs, makeSignal());
-
-    expect(result.ok && result.value.isUnchanged).toBe(true);
-    expect(source.blobCalls).toEqual([
-      { path: "a2.ts", ref: "head1", maxBytes: MAX_LINE_DIFF_BYTES },
-      { path: "a.ts", ref: "head2", maxBytes: MAX_LINE_DIFF_BYTES },
-    ]);
-  });
-
-  it("confirms a base rename when both heads name the same base SHA", async () => {
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        [NEW_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-    });
+    const source = stubBaseRename(NEW_SPAN);
 
     const result = await readPrSpan(source, REFS, makeSignal());
 
@@ -438,21 +425,11 @@ describe("readPrSpan", () => {
 
   it("reads a base rename as changed when a swapped path exists", async () => {
     const refs: PrSpanRefs = { ...REFS, newBase: "base2" };
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        "base2..head2": makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-      blobs: {
-        "head1:a.ts": withP1,
-        "head2:a.ts": baseText,
-        "head1:a2.ts": baseText,
-        "head2:a2.ts": withP1,
-      },
+    const source = stubBaseRename("base2..head2", {
+      "head1:a.ts": withP1,
+      "head2:a.ts": baseText,
+      "head1:a2.ts": baseText,
+      "head2:a2.ts": withP1,
     });
 
     const result = await readPrSpan(source, refs, makeSignal());
@@ -462,20 +439,10 @@ describe("readPrSpan", () => {
 
   it("fails the span when a base rename probe fails", async () => {
     const refs: PrSpanRefs = { ...REFS, newBase: "base2" };
-    const source = stubSource({
-      diffs: {
-        [PREV_SPAN]: makeOkDiff([
-          makeFilePatch({ path: "a.ts", base: baseText, head: withP1 }),
-        ]),
-        "base2..head2": makeOkDiff([
-          makeFilePatch({ path: "a2.ts", base: baseText, head: withP1 }),
-        ]),
-      },
-      blobs: {
-        "head1:a2.ts": {
-          ok: false,
-          error: { kind: PrSpanFailureKinds.TRANSIENT },
-        },
+    const source = stubBaseRename("base2..head2", {
+      "head1:a2.ts": {
+        ok: false,
+        error: { kind: PrSpanFailureKinds.TRANSIENT },
       },
     });
 
@@ -1050,6 +1017,15 @@ describe("readPrSpan text", () => {
     );
   }
 
+  function readFilteredDiff(
+    span: Awaited<ReturnType<typeof readPrSpan>>,
+  ): string {
+    if (!span.ok) {
+      throw new Error(`span read failed: ${span.error.kind}`);
+    }
+    return span.value.filteredDiff;
+  }
+
   it("is byte-identical whatever order the PR diff lists its files in", async () => {
     const forward = await readPrSpan(
       stubSource({
@@ -1071,9 +1047,8 @@ describe("readPrSpan text", () => {
       makeSignal(),
     );
 
-    expect(forward.ok && forward.value.filteredDiff).toBe(
-      backward.ok && backward.value.filteredDiff,
-    );
+    expect(readFilteredDiff(forward)).toContain("diff --git");
+    expect(readFilteredDiff(backward)).toBe(readFilteredDiff(forward));
   });
 
   it("is byte-identical however slowly the blobs arrive", async () => {
@@ -1092,8 +1067,7 @@ describe("readPrSpan text", () => {
     const quick = await readPrSpan(fast, REFS, makeSignal());
     const delayed = await readPrSpan(slow, REFS, makeSignal());
 
-    expect(quick.ok && quick.value.filteredDiff).toBe(
-      delayed.ok && delayed.value.filteredDiff,
-    );
+    expect(readFilteredDiff(quick)).toContain("diff --git");
+    expect(readFilteredDiff(delayed)).toBe(readFilteredDiff(quick));
   });
 });

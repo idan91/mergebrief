@@ -141,7 +141,7 @@ describe("FailedCard", () => {
       expect(screen.queryByRole("button", { name: REGENERATE })).toBeNull();
       expect(
         screen.getByText(
-          "1 attempt so far. This pull request is no longer open, so no brief will generate.",
+          "1 attempt so far. This pull request is no longer open, so its brief will not be generated.",
         ),
       ).toBeTruthy();
     },

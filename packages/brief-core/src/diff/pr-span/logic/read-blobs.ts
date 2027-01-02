@@ -14,7 +14,6 @@ import {
 import {
   BetweenHeadsKinds,
   BlobReadKinds,
-  PrSpanFailureKinds,
   type BetweenHeadsFile,
   type BlobRead,
   type BaseRenameCandidate,
@@ -35,11 +34,10 @@ import { splitTextLines } from "./utils";
 import { pickLastingFailure } from "./lasting-failure";
 import {
   isPastByteBound,
-  SpanRunnerError,
   type BetweenHeadsContents,
-  type LineDiffInput,
   type LineDiffRunner,
 } from "./line-diff";
+import { runSpanStep } from "./span-step";
 
 /** Both heads' blobs of one changed file. */
 interface HeadBlobs {
@@ -195,27 +193,6 @@ function countEditLength(patch: string): number {
 }
 
 /**
- * The runner's answer. A `SpanRunnerError` is infrastructure, not the
- * file's content, so the span reads transient; an aborted read throws the
- * signal's reason, and any other throw is a bug that propagates.
- */
-async function runBoundedLineDiff(
-  runLineDiff: LineDiffRunner,
-  input: LineDiffInput,
-  signal: AbortSignal,
-): Promise<Result<string | undefined, PrSpanFailure>> {
-  try {
-    return { ok: true, value: await runLineDiff(input, signal) };
-  } catch (error) {
-    signal.throwIfAborted();
-    if (!(error instanceof SpanRunnerError)) {
-      throw error;
-    }
-    return { ok: false, error: { kind: PrSpanFailureKinds.TRANSIENT } };
-  }
-}
-
-/**
  * The file's line diff, its edit length capped by its share of the work
  * left, decided before the runner sees the file so every runner gets the
  * same input. A file whose share affords no edit, or whose least edit
@@ -263,9 +240,8 @@ async function diffWithinBound(
     prevMode: file.prev?.mode,
     newMode: file.next?.mode,
   };
-  const patch = await runBoundedLineDiff(
-    runLineDiff,
-    { contents, maxEditLength },
+  const patch = await runSpanStep(
+    runLineDiff({ contents, maxEditLength }, signal),
     signal,
   );
   if (!patch.ok) {

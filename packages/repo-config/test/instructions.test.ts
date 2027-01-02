@@ -8,7 +8,6 @@ function validate(content: string) {
   return validateRepoConfig({ instructions: instructionsFile(content) });
 }
 
-/** instructions.md: no schema, budget check only, carried whole. */
 describe("instructions.md validation", () => {
   it("carries the text whole when within budget", () => {
     const content =
@@ -16,7 +15,6 @@ describe("instructions.md validation", () => {
     const result = validate(content);
     expect(result.instructions?.content).toBe(content);
     expect(result.instructions?.blobSha).toBe("sha-fake");
-    expect(result.instructions?.bytes).toBe(Buffer.byteLength(content, "utf8"));
     expect(result.outcomes[0]?.outcome).toBe(RepoConfigOutcomes.APPLIED);
   });
 
@@ -48,7 +46,6 @@ describe("instructions.md validation", () => {
   it("counts UTF-8 bytes, not characters, for multibyte content", () => {
     const content = "🎉".repeat(10); // 10 chars, 40 bytes
     const result = validate(content);
-    expect(result.instructions?.bytes).toBe(40);
     expect(result.outcomes[0]?.bytesUsed).toBe(40);
   });
 

@@ -26,7 +26,7 @@ const NEW_FILE = ["@@ -0,0 +1,3 @@", "+a", "+b", "+c"].join("\n");
 const DELETED_FILE = ["@@ -1,2 +0,0 @@", "-a", "-b"].join("\n");
 
 describe("countChunkLayout", () => {
-  it("counts no expand control on a file the diff creates", () => {
+  it("counts no expand control and no split widths on a created file", () => {
     const counts = countChunkLayout(parseUnifiedDiffPatch(NEW_FILE), {
       addedRanges: [{ start: 2, end: 2 }],
       removedRanges: [],
@@ -34,6 +34,7 @@ describe("countChunkLayout", () => {
 
     expect(counts.rows).toBe(4);
     expect(counts.expandRows).toBe(0);
+    expect(counts.splitLineWidths).toBeUndefined();
   });
 
   it("counts no expand control on a file the diff deletes", () => {
@@ -100,6 +101,7 @@ describe("countChunkLayout", () => {
     expect(counts.rows).toBe(12);
     expect(counts.hunkRows).toBe(1);
     expect(counts.expandRows).toBe(2);
+    expect(counts.rowRuns).toBe("h1c1r1a1c2e1c2r1a1c2e1");
   });
 
   it("counts nothing when the chunk's ranges match no row", () => {
@@ -139,35 +141,6 @@ describe("countChunkLayout", () => {
     });
   });
 
-  it("marks an expand control's own row where the slice opened a gap", () => {
-    const fileRows = [
-      makeHunk(1, 1),
-      makeCtx(1, 1),
-      makeDel(2),
-      makeAdd(2),
-      makeCtx(3, 3),
-      makeCtx(4, 4),
-      makeCtx(5, 5),
-      makeCtx(6, 6),
-      makeCtx(7, 7),
-      makeDel(8),
-      makeAdd(8),
-      makeCtx(9, 9),
-      makeCtx(10, 10),
-    ];
-    const claimed = [
-      { start: 2, end: 2 },
-      { start: 8, end: 8 },
-    ];
-
-    const counts = countChunkLayout(fileRows, {
-      addedRanges: claimed,
-      removedRanges: claimed,
-    });
-
-    expect(counts.rowRuns).toBe("h1c1r1a1c2e1c2r1a1c2e1");
-  });
-
   it("encodes a note row as its own run", () => {
     const counts = countChunkLayout(parseUnifiedDiffPatch(PATCH), {
       addedRanges: [{ start: 22, end: 22 }],
@@ -199,14 +172,5 @@ describe("countChunkLayout", () => {
       counts: [1, 0, 1, 0, 0, 0, 0, 0, 1],
       overflowColumns: 500,
     });
-  });
-
-  it("leaves out split widths that no paired row makes differ", () => {
-    const counts = countChunkLayout(parseUnifiedDiffPatch(NEW_FILE), {
-      addedRanges: [{ start: 2, end: 2 }],
-      removedRanges: [],
-    });
-
-    expect(counts.splitLineWidths).toBeUndefined();
   });
 });

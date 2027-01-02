@@ -11,7 +11,7 @@ import {
 } from "./comparison";
 import { readFiles, type ShownFile } from "./part-files";
 import { measureLists } from "./measure-lists";
-import { MAX_PART_GROUPS, planParts, type PlannedPart } from "./plan-parts";
+import { planParts, type PlannedPart } from "./plan-parts";
 import { COMPACT_OPENING, COMPACT_PART_PROMPT, renderPacket } from "./render";
 import { renderSharedRequest } from "./request";
 import { fitsRowLimits, MAX_PATCH_ROWS } from "./safety";
@@ -29,11 +29,7 @@ import {
 const { PARTS } = SPLIT_EXPLANATION_LIMITS;
 
 function measureWire(text: string, meter: ExplanationInputMeter): number {
-  try {
-    return meter.measureBytes?.(text) ?? meter.measurePacket(text) ?? Infinity;
-  } catch {
-    return Infinity;
-  }
+  return meter.measureBytes?.(text) ?? meter.measurePacket(text);
 }
 
 /** The room for rows and lists once everything a part repeats is in. */
@@ -41,15 +37,14 @@ function readCapacity(
   input: ExplanationPacketInput,
   meter: ExplanationInputMeter,
   maxTokens: number,
-): number | undefined {
+): number {
   const request = renderSharedRequest(input);
   const opening =
     input.prompt === EXPLANATION_PROMPT ? COMPACT_OPENING : `${input.prompt}\n`;
   const repeated = `${opening}${request}\n\n`;
   const scale = meter.measureBytes ? EXPLANATION_BYTES_PER_TOKEN : 1;
   const available = (maxTokens - meter.framingTokens) * scale;
-  const bytes = measureWire(repeated, meter);
-  return Number.isSafeInteger(bytes) ? available - bytes : undefined;
+  return available - measureWire(repeated, meter);
 }
 
 interface ReadPart {
@@ -147,9 +142,6 @@ async function readParts(
     return { ok: false, error: PacketFailures.TOO_LARGE };
   }
   const capacity = readCapacity(input, meter, maxTokens);
-  if (capacity === undefined) {
-    return { ok: false, error: PacketFailures.UNMEASURABLE };
-  }
   const plan = await planPackets(input, shown, { meter, maxTokens, capacity });
   if (!plan.ok) {
     return plan;
@@ -177,8 +169,7 @@ function renderPart(
   maxTokens: number,
   multipart: boolean,
 ): ExplanationPacketResult {
-  const limit = multipart ? MAX_PART_GROUPS : groupLimit;
-  const own = { ...input, groups: groups.slice(0, limit) };
+  const own = { ...input, groups: groups.slice(0, groupLimit) };
   const noted = renderPacket(own, reading, meter, { includeNote: multipart });
   const isFull = noted.ok && noted.value.inputTokens > maxTokens;
   if (!isFull || input.prompt !== EXPLANATION_PROMPT) {

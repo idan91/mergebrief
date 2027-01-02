@@ -40,7 +40,7 @@ describe("readEmptyCopyOverride", () => {
     const closed = { ...OPEN_META, state: "closed" as const };
 
     expect(readEmptyCopyOverride(appI18n.t, closed)).toBe(
-      appI18n.t("pulls.empty.notOpenCopy"),
+      appI18n.t("pulls.notOpenCopy"),
     );
   });
 });

@@ -1,6 +1,8 @@
 import {
   DeltaBriefSchema,
+  DeltaSkippedSchema,
   DeltaSkipReasons,
+  DeltaUnchangedSchema,
   RevisionNarrativeSkipReasons,
   type Brief,
   type ChangeGroup,
@@ -18,8 +20,6 @@ import { addChunksToRemainder } from "./logic/remainder";
 import { dropMalformedRiskTokens } from "./logic/risk-tokens";
 import {
   buildStoredBriefSchema,
-  DeltaSkippedSchema,
-  DeltaUnchangedSchema,
   StoredBriefReadSchema,
   StoredDeltaBriefReadSchema,
   StoredRevisionNarrativeReadSchema,
@@ -137,7 +137,7 @@ export function readStoredBrief(json: string): StoredBriefReadResult {
   const { orphans } = membership;
   const stored: StoredBrief = {
     ...rest,
-    changeGroups: membership.changeGroups,
+    changeGroups,
     chunks: membership.chunks,
   };
   if (orphans.length > 0) {
@@ -168,13 +168,11 @@ export function isDeltaSkipRecord(json: string): boolean {
   return isSkipRecord;
 }
 
-/** A stored delta body that is the span's no-change record. */
 export function isDeltaUnchangedRecord(json: string): boolean {
   const body = parseJsonObject(json);
   return body.ok && body.value["artifactKind"] === DELTA_UNCHANGED_KIND;
 }
 
-/** A stored revision narrative body that is the span's no-change record. */
 export function isRevisionNarrativeUnchangedRecord(json: string): boolean {
   const body = parseJsonObject(json);
   const kind = body.ok ? body.value["artifactKind"] : undefined;

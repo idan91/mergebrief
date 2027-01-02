@@ -1,5 +1,5 @@
 import OpenAI, { type ClientOptions } from "openai";
-import type { Result } from "types/utils";
+import { Providers, type Result } from "types";
 import {
   configError,
   ConfigErrorReasons,
@@ -18,11 +18,6 @@ import {
   SDK_LOG_LEVEL,
 } from "./utils";
 
-/**
- * The model preflight checks credentials and model existence in one call.
- * Custom baseURL probes warn instead of refusing boot because compatible servers may lack /models.
- */
-
 export interface OpenAiAssemblyOptions {
   apiKey: string;
   /** What a refused key's message tells the operator to do; the env key's advice when absent. */
@@ -30,8 +25,6 @@ export interface OpenAiAssemblyOptions {
   model: string;
   failureDir: string;
   baseUrl?: string | undefined;
-  /** Origin provider token, e.g. "openai". */
-  provider: string;
   log?: Logger | undefined;
   /** Injected for fetch-level test fixtures. */
   fetch?: typeof globalThis.fetch | undefined;
@@ -45,6 +38,7 @@ export interface OpenAiClientOptions {
   apiKey: string;
   /** The host root every request goes to; never read from the env. */
   baseUrl: string;
+  /** Attribution headers (openrouter sets referer/title). */
   defaultHeaders?: Record<string, string> | undefined;
   /** Injected for fetch-level test fixtures. */
   fetch?: typeof globalThis.fetch | undefined;
@@ -125,7 +119,7 @@ export async function createOpenAiCore(
     // /models, boot proceeds, loudly. The URL is logged without userinfo,
     // query or fragment (any of which could carry credentials).
     log(
-      `warning: ${options.provider} preflight against ${sanitizedOrigin(options.baseUrl)} failed (${probe.error.issues.join("; ")}) — continuing because baseUrl is set`,
+      `warning: ${Providers.OPENAI} preflight against ${sanitizedOrigin(options.baseUrl)} failed (${probe.error.issues.join("; ")}) — continuing because baseUrl is set`,
     );
   }
 
@@ -133,7 +127,7 @@ export async function createOpenAiCore(
     ok: true,
     value: new OpenAiCompatibleCore({
       transport: sdkTransport(client, options.overloadWaits),
-      provider: options.provider,
+      provider: Providers.OPENAI,
       model: options.model,
       failureDir: options.failureDir,
     }),

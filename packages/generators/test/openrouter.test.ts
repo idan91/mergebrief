@@ -1,13 +1,9 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { APIUserAbortError } from "openai";
 import { Providers } from "types/generator-config";
 import {
   ConfigErrorReasons,
-  GeneratorError,
   GeneratorErrorKinds,
 } from "../src/contract/errors";
 import {
@@ -16,47 +12,23 @@ import {
 } from "../src/contract/types";
 import { createOpenRouterCore } from "../src/adapters/openrouter";
 import { createGenerator } from "../src/config/registry";
+import { describeGeneratorContract } from "./contract";
+import { makeFetchContractHarness, sseBody } from "./fetch-contract";
 import {
-  describeGeneratorContract,
-  type ContractGeneratorHandle,
-  type ContractTurn,
-  type GeneratorContractHarness,
-} from "./contract";
-import {
+  catchGeneratorError,
+  expectErr,
   expectNoAmbientAccountHeaders,
+  getRequestBody,
   getRequestUrl,
+  makeTempDir,
+  readCauseMessages,
   stubAmbientOpenAiEnv,
   stubCapturingFetch,
 } from "./helpers";
 
-/**
- * Fetch fixtures cover preflight plus transport assembly and shared conformance.
- * The OpenAI contract suite separately pins the shared streaming pipeline.
- */
-
 const SLUG = "test-lab/test-model-1";
 
 const Schema = z.object({ ok: z.boolean() });
-
-const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-function getRequestBody(init: RequestInit | undefined): string {
-  const body = init?.body;
-  if (typeof body !== "string") {
-    throw new Error("expected a string request body");
-  }
-  return body;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -74,26 +46,8 @@ function modelsResponse(supported: string[]): Response {
   );
 }
 
-function sse(content: string, servedModel = SLUG, refusal?: string): string {
-  const events: string[] = [];
-  const push = (payload: unknown) =>
-    events.push(`data: ${JSON.stringify(payload)}\n\n`);
-  push({
-    model: servedModel,
-    choices: [{ index: 0, delta: { content }, finish_reason: null }],
-  });
-  if (refusal !== undefined) {
-    push({
-      model: servedModel,
-      choices: [{ index: 0, delta: { refusal }, finish_reason: null }],
-    });
-  }
-  push({
-    model: servedModel,
-    choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
-  });
-  events.push("data: [DONE]\n\n");
-  return events.join("");
+function sse(content: string, servedModel = SLUG): string {
+  return sseBody(content, { servedModel });
 }
 
 interface Scripted {
@@ -127,7 +81,7 @@ async function mustCore(
   const core = await createOpenRouterCore({
     apiKey: "test-key",
     model: SLUG,
-    failureDir: tempDir("openrouter-fail-"),
+    failureDir: makeTempDir("openrouter-fail-"),
     fetch: scripted.fetch,
     ...overrides,
   });
@@ -341,26 +295,11 @@ function wrapped400(raw: string, providerName = "Azure"): Response {
   );
 }
 
-async function caughtFrom(generator: {
-  generate: (req: ReturnType<typeof request>) => Promise<unknown>;
-}): Promise<GeneratorError> {
-  const caught = await generator.generate(request()).then(
-    () => {
-      throw new Error("expected rejection");
-    },
-    (error: unknown) => error,
-  );
-  if (!(caught instanceof GeneratorError)) {
-    throw new Error("wrong rejection type");
-  }
-  return caught;
-}
-
 describe("OpenRouter wrapped-400 metadata surfacing", () => {
   it("folds metadata.raw and provider_name into the classified message", async () => {
     const scripted = scriptedFetch(() => wrapped400(CAPTURED_RAW));
     const generator = await mustCore(scripted);
-    const caught = await caughtFrom(generator);
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.CONFIG);
     expect(caught.message).toContain("Azure");
     expect(caught.message).toContain("Missing 'riskNotes'");
@@ -377,7 +316,7 @@ describe("OpenRouter wrapped-400 metadata surfacing", () => {
         ),
     );
     const generator = await mustCore(scripted);
-    const caught = await caughtFrom(generator);
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.CONFIG);
     expect(caught.message).toContain("plain bad request");
   });
@@ -387,15 +326,9 @@ describe("OpenRouter wrapped-400 metadata surfacing", () => {
       wrapped400("upstream rejected: api_key=sk-SENTINELSECRET123 is invalid"),
     );
     const generator = await mustCore(scripted);
-    const caught = await caughtFrom(generator);
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.message).toContain("(redacted)");
-    const chain: string[] = [];
-    let node: unknown = caught;
-    while (node instanceof Error) {
-      chain.push(node.message);
-      node = node.cause;
-    }
-    expect(chain.join("\n")).not.toContain("SENTINELSECRET123");
+    expect(readCauseMessages(caught)).not.toContain("SENTINELSECRET123");
   });
 
   it("bounds the surfaced message even for a huge raw body", async () => {
@@ -406,14 +339,14 @@ describe("OpenRouter wrapped-400 metadata surfacing", () => {
       wrapped400("missing key ".repeat(500)),
     );
     const generator = await mustCore(scripted);
-    const caught = await caughtFrom(generator);
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.message).toContain("missing key");
     expect(caught.message.length).toBe(800);
   });
 });
 
 describe("OpenRouter served-model verification", () => {
-  it("fires the mismatch hook and warns through the REQUEST log", async () => {
+  it("warns of a mismatch through the REQUEST log", async () => {
     const scripted = scriptedFetch(
       () =>
         new Response(sse('{"ok":true}', "other-lab/shadow-model"), {
@@ -423,16 +356,12 @@ describe("OpenRouter served-model verification", () => {
     );
     const assemblyLogs: string[] = [];
     const requestLogs: string[] = [];
-    const mismatches: Array<[string, string]> = [];
     const generator = await mustCore(scripted, {
       log: (m) => assemblyLogs.push(m),
-      onModelMismatch: (requested, served) =>
-        mismatches.push([requested, served]),
     });
     await expect(
       generator.generate({ ...request(), log: (m) => requestLogs.push(m) }),
     ).resolves.toEqual({ ok: true });
-    expect(mismatches).toEqual([[SLUG, "other-lab/shadow-model"]]);
     // The per-request log carries the warning, that is the caller's
     // artifact-warning collection surface; the
     // construction-time log does NOT double-log it.
@@ -480,7 +409,6 @@ describe("OpenRouter served-model verification", () => {
     const generator = await mustCore(scripted, {
       log: (m) => assemblyLogs.push(m),
     });
-    // No req.log: the mismatch warning must still reach SOME log.
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(assemblyLogs.join("\n")).toContain(
       "stream reports other-lab/shadow-model",
@@ -495,12 +423,15 @@ describe("OpenRouter served-model verification", () => {
           headers: { "content-type": "text/event-stream" },
         }),
     );
-    const mismatches: string[] = [];
-    const generator = await mustCore(scripted, {
-      onModelMismatch: (requested) => mismatches.push(requested),
-    });
-    await expect(generator.generate(request())).resolves.toEqual({ ok: true });
-    expect(mismatches).toEqual([]);
+    const warnings: GeneratorWarning[] = [];
+    const generator = await mustCore(scripted);
+    await expect(
+      generator.generate({
+        ...request(),
+        onWarning: (warning) => warnings.push(warning),
+      }),
+    ).resolves.toEqual({ ok: true });
+    expect(warnings).toEqual([]);
   });
 });
 
@@ -509,16 +440,13 @@ describe("OpenRouter preflight", () => {
     const result = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-nostructured-"),
+      failureDir: makeTempDir("openrouter-nostructured-"),
       fetch: async (input) =>
         getRequestUrl(input).endsWith("/models")
           ? modelsResponse(["tools"])
           : new Response("{}", { status: 500 }),
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("structured_outputs");
   });
 
@@ -526,13 +454,10 @@ describe("OpenRouter preflight", () => {
     const result = await createOpenRouterCore({
       apiKey: "test-key",
       model: "missing/slug",
-      failureDir: tempDir("openrouter-noslug-"),
+      failureDir: makeTempDir("openrouter-noslug-"),
       fetch: async () => modelsResponse(["structured_outputs"]),
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain(
       '"missing/slug" not found',
     );
@@ -542,17 +467,11 @@ describe("OpenRouter preflight", () => {
     const result = await createOpenRouterCore({
       apiKey: "sk-or-SENTINEL",
       model: SLUG,
-      failureDir: tempDir("openrouter-badkey-"),
+      failureDir: makeTempDir("openrouter-badkey-"),
       fetch: async () =>
-        new Response(JSON.stringify({ error: { message: "bad key" } }), {
-          status: 401,
-          headers: { "content-type": "application/json" },
-        }),
+        Response.json({ error: { message: "bad key" } }, { status: 401 }),
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     const text = result.error.issues.join("; ");
     expect(text).toContain("rejected the API key");
     expect(text).not.toContain("SENTINEL");
@@ -565,33 +484,24 @@ describe("OpenRouter preflight", () => {
     const on503 = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-503-"),
+      failureDir: makeTempDir("openrouter-503-"),
       maxRetries: 0,
       fetch: async () =>
-        new Response(JSON.stringify({ error: { message: "overloaded" } }), {
-          status: 503,
-          headers: { "content-type": "application/json" },
-        }),
+        Response.json({ error: { message: "overloaded" } }, { status: 503 }),
     });
-    expect(on503.ok).toBe(false);
-    if (on503.ok) {
-      return;
-    }
+    expectErr(on503);
     expect(on503.error.transient).toBe(true);
 
     const onNetwork = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-net-"),
+      failureDir: makeTempDir("openrouter-net-"),
       maxRetries: 0,
       fetch: async () => {
         throw new Error("getaddrinfo ENOTFOUND openrouter.ai");
       },
     });
-    expect(onNetwork.ok).toBe(false);
-    if (onNetwork.ok) {
-      return;
-    }
+    expectErr(onNetwork);
     expect(onNetwork.error.transient).toBe(true);
   });
 
@@ -599,7 +509,7 @@ describe("OpenRouter preflight", () => {
     const onRedirect = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-redirect-"),
+      failureDir: makeTempDir("openrouter-redirect-"),
       maxRetries: 0,
       fetch: async () => {
         throw new TypeError("fetch failed", {
@@ -652,12 +562,9 @@ describe("openrouter registry entry", () => {
     delete env["OPENROUTER_API_KEY"];
     const result = await createGenerator(
       { provider: Providers.OPENROUTER, model: SLUG },
-      { env, failureDir: tempDir("openrouter-nokey-") },
+      { env, failureDir: makeTempDir("openrouter-nokey-") },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("OPENROUTER_API_KEY");
   });
 
@@ -666,118 +573,30 @@ describe("openrouter registry entry", () => {
       { provider: Providers.OPENROUTER },
       {
         env: { ...process.env, OPENROUTER_API_KEY: "sk-or-test" },
-        failureDir: tempDir("openrouter-nomodel-"),
+        failureDir: makeTempDir("openrouter-nomodel-"),
       },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues).toHaveLength(1);
     expect(result.error.issues[0]).toMatch(/^model: /);
   });
 });
 
-// ---------------------------------------------------------------------------
-// The shared conformance suite, over the full assembly (preflight + wrapper).
-// ---------------------------------------------------------------------------
-
-function makeOpenRouterHarness(): GeneratorContractHarness {
-  let recorded: { messages: { role: string; content: string }[] }[] = [];
-
-  return {
-    expectedOrigin: {
-      provider: "openrouter",
-      model: SLUG,
-      effort: "medium",
-    },
-    supportsRefusal: true,
+describeGeneratorContract("openrouter (fetch fixtures)", () =>
+  makeFetchContractHarness({
+    expectedOrigin: { provider: "openrouter", model: SLUG, effort: "medium" },
+    servedModel: SLUG,
     isAbortRejection: (error) => error instanceof APIUserAbortError,
-    async make(turns: readonly ContractTurn[], failureDir: string) {
-      recorded = [];
-      const controller = new AbortController();
-      const wantsAbort = turns.some((turn) => "abort" in turn);
-      let served = 0;
-      const fixture: typeof fetch = async (input, init) => {
-        if (getRequestUrl(input).endsWith("/models")) {
-          return modelsResponse(["structured_outputs", "reasoning"]);
-        }
-        const parsed: unknown = JSON.parse(getRequestBody(init));
-        if (isRecord(parsed)) {
-          const messages = Reflect.get(parsed, "messages");
-          recorded.push({
-            messages: Array.isArray(messages)
-              ? messages.filter(
-                  (m): m is { role: string; content: string } =>
-                    isRecord(m) &&
-                    typeof m["role"] === "string" &&
-                    typeof m["content"] === "string",
-                )
-              : [],
-          });
-        }
-        const turn = turns[served] ?? turns[turns.length - 1];
-        served += 1;
-        if (turn === undefined) {
-          throw new Error("no scripted turn left");
-        }
-        if ("abort" in turn) {
-          queueMicrotask(() => controller.abort());
-          return new Promise<Response>((_resolve, reject) => {
-            const fail = () =>
-              reject(
-                new DOMException("The operation was aborted.", "AbortError"),
-              );
-            if (init?.signal?.aborted) {
-              fail();
-            } else {
-              init?.signal?.addEventListener("abort", fail);
-            }
-          });
-        }
-        const respond = (content: string, refusal?: string) =>
-          new Response(sse(content, SLUG, refusal), {
-            status: 200,
-            headers: { "content-type": "text/event-stream" },
-          });
-        if ("refusal" in turn) {
-          return respond("", "I can't help with that.");
-        }
-        return respond(turn.raw);
-      };
-
-      const core = await createOpenRouterCore({
+    answerPreflight: (url) =>
+      url.endsWith("/models")
+        ? modelsResponse(["structured_outputs", "reasoning"])
+        : null,
+    createCore: (fixtureFetch, failureDir) =>
+      createOpenRouterCore({
         apiKey: "test-key",
         model: SLUG,
         failureDir,
-        fetch: fixture,
-      });
-      if (!core.ok) {
-        throw new Error(core.error.issues.join("; "));
-      }
-
-      const handle: ContractGeneratorHandle = {
-        generator: core.value,
-        attempts: () => recorded.length,
-        feedbackSeen: () => {
-          const retry = recorded[1];
-          if (!retry) {
-            return null;
-          }
-          return retry.messages
-            .slice(2)
-            .map((message) => message.content)
-            .join("\n");
-        },
-      };
-
-      if (wantsAbort) {
-        handle.signal = controller.signal;
-      }
-
-      return handle;
-    },
-  };
-}
-
-describeGeneratorContract("openrouter (fetch fixtures)", makeOpenRouterHarness);
+        fetch: fixtureFetch,
+      }),
+  }),
+);

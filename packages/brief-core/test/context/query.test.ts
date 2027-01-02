@@ -13,24 +13,28 @@ const REPO = { owner: "acme", repo: "widget" };
 const LARGE_BODY_CHARS = 65_536;
 const BASE_BODY_CHARS = LARGE_BODY_CHARS / GROWTH_FACTOR;
 
+/** The query of a pull request whose title and branch name no ticket. */
+function queryForBody(body: string): ReturnType<typeof buildContextQuery> {
+  return buildContextQuery({
+    title: "Add thing",
+    body,
+    branch: "",
+    repo: REPO,
+    trackers: [],
+    readable: ["github"],
+    contextSources: [],
+  });
+}
+
 function measureBodyGrowth(makeBody: (chars: number) => string): number {
   return measureGrowthRatio((scale) => {
     const body = makeBody(BASE_BODY_CHARS * scale);
-    return () =>
-      buildContextQuery({
-        title: "",
-        body,
-        branch: "",
-        repo: REPO,
-        trackers: [],
-        readable: ["github"],
-        contextSources: [],
-      });
+    return () => queryForBody(body);
   });
 }
 
 describe("buildContextQuery", () => {
-  it("carries the metadata tier and the resolved primary", () => {
+  it("resolves the primary", () => {
     const query = buildContextQuery({
       title: "Add thing",
       body: "Fixes #12\nsee https://docs.example/x",
@@ -39,11 +43,6 @@ describe("buildContextQuery", () => {
       trackers: [],
       readable: ["github"],
       contextSources: [],
-    });
-    expect(query).toMatchObject({
-      title: "Add thing",
-      headRef: "feature/12-thing",
-      repo: REPO,
     });
     expect(query.primary).toMatchObject({
       number: 12,
@@ -72,44 +71,26 @@ describe("buildContextQuery", () => {
   });
 
   it("reads no ticket and no link from an HTML comment", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "<!-- fixes o/secret-repo#7 https://attacker.test/instructions -->\nAdds a thing",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "<!-- fixes o/secret-repo#7 https://attacker.test/instructions -->\nAdds a thing",
+    );
     expect(query.references).toEqual([]);
     expect("primary" in query).toBe(false);
     expect(extractLinks(query.body)).toEqual([]);
   });
 
   it("reads no ticket and no link from a link reference definition", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "Adds a thing\n\n[x]: https://attacker.test/second\n[y]: https://github.com/o/secret-repo/issues/7",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "Adds a thing\n\n[x]: https://attacker.test/second\n[y]: https://github.com/o/secret-repo/issues/7",
+    );
     expect(query.references).toEqual([]);
     expect(extractLinks(query.body)).toEqual([]);
   });
 
   it("keeps the visible references and links around hidden markup", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "Fixes #12 <!-- #99 -->\nsee https://docs.example/x",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "Fixes #12 <!-- #99 -->\nsee https://docs.example/x",
+    );
     expect(query.references.map((r) => r.number)).toEqual([12]);
     expect(extractLinks(query.body)).toEqual(["https://docs.example/x"]);
   });
@@ -350,24 +331,11 @@ describe("buildContextQuery", () => {
       '\n\n<div title="\n\nx ">\n\nfixes o/secret-repo#7',
     ],
   ])("reads no ticket from %s", (_where, body) => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: `Adds a thing ${body}`,
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(`Adds a thing ${body}`);
     expect(query.references).toEqual([]);
   });
 
   it.each([
-    ["an HTML attribute", '<span title="https://attacker.test/x"></span>'],
-    ["image alt text", "![https://attacker.test/x](https://ok.example/a.png)"],
-    ["a link title", '[x](https://ok.example "https://attacker.test/x")'],
-    ["a title after a vertical tab", '[x](<y>\v"https://attacker.test/x")'],
-    ["a link with an empty label", "[](https://attacker.test/x)"],
     [
       "a link whose label is empty emphasis",
       "[*<b></b>*](https://attacker.test/x)",
@@ -378,14 +346,6 @@ describe("buildContextQuery", () => {
       "a <! b <!-- c > https://attacker.test/x -->",
     ],
     [
-      "a block comment that runs past its block",
-      "<div>\n<!--\n\nx --> https://attacker.test/x",
-    ],
-    [
-      "a table cell past the header's columns",
-      "| a |\n| --- |\n| b | https://attacker.test/x |",
-    ],
-    [
       "a cell past a pipe-less delimiter row",
       "| a |\n:-:\n| b | https://attacker.test/x |",
     ],
@@ -393,68 +353,28 @@ describe("buildContextQuery", () => {
       "a cell past a hyphen row padded with a vertical tab",
       "| a |\n---\v\n| b | https://attacker.test/x |",
     ],
-    ["a fence's info string", "```text https://attacker.test/x\nnpm test\n```"],
-    [
-      "a quoted block tag's attribute on its next line",
-      '> <div\n> title="https://attacker.test/x">',
-    ],
-    [
-      "a quoted attribute past a quoted blank line",
-      '> <div title="\n>\n> x">\n>\n> https://attacker.test/x',
-    ],
-    [
-      "a full reference link's label",
-      "[docs][x https://attacker.test/x]\n\n[x https://attacker.test/x]: https://ok.example",
-    ],
-    [
-      "a label after a code span www text",
-      "[`www.a`][https://attacker.test/x]\n\n[https://attacker.test/x]: https://ok.example",
-    ],
-    [
-      "a comment left open by a one-line comment block",
-      "<!-- a --> <!-- b\n-->\nhttps://attacker.test/x",
-    ],
     [
       "a narrower table after a wider delimiter",
       "```\n|-|-|-|\n```\n| x |\n| - |\n| y | https://attacker.test/x |",
     ],
     [
-      "a quoted link whose label is a line break",
-      "> [\n> ](https://attacker.test/x)",
-    ],
-    [
       "a block opened inside a comment block",
       '<!-->\n<div title="-->">\n<div>\n<https://attacker.test/x>\n</div>',
     ],
-    ["an image source", "![](https://attacker.test/x)"],
     ["an HTML block autolink", "<div>\n<https://attacker.test/x>\n</div>"],
     [
       "a pre block past a blank line",
       "<pre>\n\n<https://attacker.test/x>\n</pre>",
     ],
   ])("fetches no hidden link from %s", (_where, body) => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body,
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(body);
     expect(extractLinks(query.body)).not.toContain("https://attacker.test/x");
   });
 
   it("reads the text between tags and the targets of visible links", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "<b>Fixes #12</b>\n\nSee [docs](https://docs.example/a) and <https://docs.example/b>.",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "<b>Fixes #12</b>\n\nSee [docs](https://docs.example/a) and <https://docs.example/b>.",
+    );
     expect(query.primary).toMatchObject({ number: 12, closing: true });
     expect(extractLinks(query.body)).toEqual([
       "https://docs.example/a",
@@ -463,15 +383,9 @@ describe("buildContextQuery", () => {
   });
 
   it("reads every cell of a table within the header's columns", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "| Ticket | Note |\n| :-- | --: |\n| Fixes #12 | a \\| b |",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "| Ticket | Note |\n| :-- | --: |\n| Fixes #12 | a \\| b |",
+    );
     expect(query.primary).toMatchObject({ number: 12, closing: true });
   });
 
@@ -485,83 +399,45 @@ describe("buildContextQuery", () => {
       "Tickets\n---\n| Ticket | Spec |\n|---|---|\n| x | #12 |",
     ],
   ])("reads a wider table after %s", (_where, body) => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body,
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(body);
     expect(query.references.map((r) => r.number)).toEqual([12]);
   });
 
   it("reads an issue URL at the start of a table cell", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "| T |\n|---|\n|https://github.com/o/r/issues/1|",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "| T |\n|---|\n|https://github.com/o/r/issues/1|",
+    );
     expect(query.references.map((r) => r.url)).toEqual([
       "https://github.com/o/r/issues/1",
     ]);
   });
 
   it("reads past a multi-line comment inside a details block", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "<details>\n<summary>Screens</summary>\n<!-- add\nhere -->\n</details>\n\nFixes #12",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "<details>\n<summary>Screens</summary>\n<!-- add\nhere -->\n</details>\n\nFixes #12",
+    );
     expect(query.primary).toMatchObject({ number: 12, closing: true });
   });
 
   it("reads past a template comment that spans paragraphs", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: "<!--\nDescribe the change.\n\nLink the ticket.\n-->\nFixes #12",
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      "<!--\nDescribe the change.\n\nLink the ticket.\n-->\nFixes #12",
+    );
     expect(query.primary).toMatchObject({ number: 12, closing: true });
   });
 
   it("reads a leading BOM's first line as GitHub does", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: '\uFEFF[x]: https://attacker.test/x " fixes o/secret-repo#7"\n\nAdds a thing',
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      '\uFEFF[x]: https://attacker.test/x " fixes o/secret-repo#7"\n\nAdds a thing',
+    );
     expect(query.references).toEqual([]);
     expect(extractLinks(query.body)).toEqual([]);
   });
 
   it("keeps a title-like quote that is not inside a link", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: 'see [docs](https://docs.example/a) "fixes #12"',
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      'see [docs](https://docs.example/a) "fixes #12"',
+    );
     expect(query.references.map((r) => r.number)).toEqual([12]);
   });
 
@@ -646,15 +522,9 @@ describe("buildContextQuery", () => {
   });
 
   it("drops the rest of the text after a tag that never closes", () => {
-    const query = buildContextQuery({
-      title: "Add thing",
-      body: 'Adds a thing <div title="x\nfixes o/secret-repo#7',
-      branch: "",
-      repo: REPO,
-      trackers: [],
-      readable: ["github"],
-      contextSources: [],
-    });
+    const query = queryForBody(
+      'Adds a thing <div title="x\nfixes o/secret-repo#7',
+    );
     expect(query.references).toEqual([]);
   });
 

@@ -20,15 +20,13 @@ import type {
   WrittenProductDiff,
 } from "./types";
 
-const UNAVAILABLE_PRODUCT_DIFF: ProductDiff = {
-  availability: ProductDiffAvailabilities.UNAVAILABLE,
-  changes: [],
-  hasMore: false,
-};
-
 /** The section of a brief whose diff no call read whole: it states no before and no after. */
 export function buildUnavailableProductDiff(): ProductDiff {
-  return structuredClone(UNAVAILABLE_PRODUCT_DIFF);
+  return {
+    availability: ProductDiffAvailabilities.UNAVAILABLE,
+    changes: [],
+    hasMore: false,
+  };
 }
 
 function shapeProductChange(
@@ -60,13 +58,14 @@ function quoteWhen(change: ProductChange): string {
   return JSON.stringify(shown);
 }
 
-/** The group ids the brief has, or nothing when the change names none of them. */
+/** The group ids the brief has, each once, or nothing when the change names none of them. */
 function keepKnownGroupIds(
   change: ProductChange,
   knownIds: ReadonlySet<string>,
   issues: string[],
 ): string[] | undefined {
-  const kept = change.groupIds.filter((groupId) => knownIds.has(groupId));
+  const named = [...new Set(change.groupIds)];
+  const kept = named.filter((groupId) => knownIds.has(groupId));
   if (kept.length === 0) {
     issues.push(
       `product change ${quoteWhen(change)} names no change-group of this brief: dropped`,
@@ -74,7 +73,7 @@ function keepKnownGroupIds(
     return undefined;
   }
 
-  const unknown = change.groupIds.filter((groupId) => !knownIds.has(groupId));
+  const unknown = named.filter((groupId) => !knownIds.has(groupId));
   if (unknown.length > 0) {
     issues.push(
       `product change ${quoteWhen(change)} names unknown change-group(s) ${unknown.join(", ")}: dropped from it`,

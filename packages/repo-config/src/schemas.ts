@@ -109,12 +109,6 @@ const UNSAFE_ATTRIBUTE_NAME_SET: ReadonlySet<string> = new Set(
   UNSAFE_ATTRIBUTE_NAMES,
 );
 
-/**
- * Custom attribute NAME schema: lower-kebab charset + length cap. These names
- * later extend a model json_schema enum per generation, so the charset
- * restriction is a SECURITY CONTROL: anything off-charset is rejected
- * (whole-file invalid), never sanitized.
- */
 export const attributeNameSchema = z
   .string()
   .min(1)
@@ -142,12 +136,6 @@ export type DeEmphasisRule = z.infer<typeof deEmphasisRuleSchema>;
 
 const FLOOR_ATTRIBUTE_SET: ReadonlySet<string> = new Set(FLOOR_ATTRIBUTES);
 
-/**
- * `policy.yaml` v1. `.strict()`; `version` literal `1`; `attributes` is a
- * name→definition record (≤ 20 entries, names charset-gated); `deEmphasize`
- * may not name a floor attribute: one that does invalidates the whole file
- * (reject-whole, never a warn-and-drop for floor).
- */
 export const policyV1Schema = z
   .object({
     version: z.literal(1),
@@ -172,5 +160,3 @@ export const policyV1Schema = z
       path: ["deEmphasize"],
     },
   );
-
-export type RepoPolicyV1 = z.infer<typeof policyV1Schema>;

@@ -34,10 +34,8 @@ export { truncateToCodeUnits } from "./context/utils";
 export {
   categorizeDelta,
   categorizeRevisionNarrative,
-  exceedsDeltaCallLimits,
   readDeltaLimit,
   readNarrativeLimit,
-  exceedsNarrativeCallLimits,
   shapeDeltaSkipped,
   shapeDeltaUnchanged,
   type DeltaInput,

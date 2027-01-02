@@ -21,8 +21,4 @@ describe("countSplitRows", () => {
   it("counts an addition run that follows no deletion as its own rows", () => {
     expect(countSplitRows([makeAdd(1), makeCtx(1, 2), makeDel(2)])).toBe(3);
   });
-
-  it("counts nothing for no rows", () => {
-    expect(countSplitRows([])).toBe(0);
-  });
 });

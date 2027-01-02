@@ -162,7 +162,7 @@
     "condition": "{{reason}} ({{setBy}})",
     "quotedName": "“{{name}}”",
     "anyGroup": "One of these must change:",
-    "joinedReasons": "{{first}} and {{second}}",
+    "joinedReasons": "{{first}}. {{second}}",
     "unreadable": "Conditions this server could not read",
     "setBy": {
       "repo": "this repository's setting",
@@ -315,6 +315,7 @@
     "unknown": "Generation failed: {{detail}}"
   },
   "pulls": {
+    "notOpenCopy": "This pull request is no longer open, so its brief will not be generated.",
     "status": {
       "warmingChip": "Comparisons warming…"
     },
@@ -403,7 +404,6 @@
       "heading": "Brief available on demand",
       "notOpenHeading": "No brief generated",
       "copy": "A collaborator with push access can generate this pull request's brief. After that, its pushes are briefed as usual.",
-      "notOpenCopy": "This pull request is no longer open, so its brief will not be generated.",
       "generate": {
         "action": "Generate brief",
         "pending": "Generating…",
@@ -423,8 +423,7 @@
       "lead": {
         "waits": "It generates by itself once these finish.",
         "needs": "It won't generate by itself until the changes below are made.",
-        "unknown": "Its trigger conditions are not met yet.",
-        "notOpen": "This pull request is no longer open, so its brief will not be generated."
+        "unknown": "Its trigger conditions are not met yet."
       },
       "groups": {
         "waiting": "Waiting on",
@@ -459,8 +458,7 @@
     },
     "empty": {
       "heading": "No brief for this pull request yet",
-      "copy": "The next push (or a submitted review) is briefed as usual in a repository where the App is installed.",
-      "notOpenCopy": "This pull request is no longer open, so no brief will generate."
+      "copy": "The next push (or a submitted review) is briefed as usual in a repository where the App is installed."
     },
     "failed": {
       "heading": "Brief generation failed",
@@ -468,7 +466,6 @@
       "attempts_one": "{{count}} attempt so far.",
       "attempts_other": "{{count}} attempts so far.",
       "requeueNote": "A new push re-queues generation automatically.",
-      "notOpenNote": "This pull request is no longer open, so no brief will generate.",
       "repasteNote": "Paste this pull request's URL on the home page to retry it.",
       "repasteAfterPushNote": "A rerun of this push fails the same way. After a new push, paste this pull request's URL on the home page to brief it.",
       "exhaustedRequeueNote": "A new push, a submitted review or a review request queues a new run.",
@@ -487,10 +484,6 @@
         "unauthorized": "Your session expired. Sign in again to regenerate this brief.",
         "upstream": "MergeBrief could not queue the rerun. Try again in a moment."
       }
-    },
-    "headAdvanced": {
-      "notice": "This pull request has new commits since this brief's span.",
-      "action": "Go to the newest revision"
     },
     "announce": {
       "revisionDegraded": "That revision is unavailable. Showing the latest brief.",
@@ -935,7 +928,6 @@
       }
     },
     "toolbar": {
-      "ariaLabelGroupStepper": "Step between change groups",
       "ariaLabelPreviousGroup": "Previous group",
       "ariaLabelNextGroup": "Next group",
       "ariaLabelChangeStepperLastReview": "Jump between changes since your last review",
@@ -985,7 +977,6 @@
       "selectedFlags_other": "{{count}} selected flags",
       "addressed": "Addressed",
       "reopen": "Reopen",
-      "titleReopen": "Put this risk back on the open list",
       "ariaLabelReopen": "Reopen the {{attr}} risk on {{file}}",
       "reopenAnnounce": "Risk reopened. It counts as unresolved again.",
       "riskSurface": "Risk surface",
@@ -1097,8 +1088,6 @@
       "generated": "Generated"
     },
     "story": {
-      "stepOf": "Step {{step}} of {{total}}",
-      "groupOf": "Change-group {{index}} of {{total}}",
       "dominantAnnounce": "Dominant category set to {{category}}, recorded on the receipt.",
       "splitterLabel": "Resize the change-group column beside the diffs",
       "splitterValueText": "Change-group column {{width}} pixels wide"
@@ -1362,9 +1351,7 @@
       "addressedCount": "{{count}} addressed",
       "reviewCount_one": "{{count}} review comment",
       "reviewCount_other": "{{count}} review comments",
-      "ariaLabelAddFileComment": "Add a comment on {{file}}",
-      "collapseFileComments": "Collapse file comments",
-      "expandFileComments": "Expand file comments"
+      "ariaLabelAddFileComment": "Add a comment on {{file}}"
     },
     "coreLines": {
       "core": "Core lines",
@@ -1600,7 +1587,6 @@
       "dismissedRisks": "Dismissed risks",
       "openRisks": "Open risks at submit",
       "noEvidenceLinked": "No evidence linked",
-      "addressedWithoutEvidence": "addressed without linked evidence",
       "notAddressedNotDismissed": "Not addressed, not dismissed",
       "outlineRead": "Outline the grouping read",
       "outlineFormFull": "the full diff",
@@ -2357,7 +2343,6 @@
         "anyGroup": "At least one of these:"
       },
       "fault": {
-        "lead": "Not saved yet. The save would refuse what is marked.",
         "empty": "Set at least one condition, or choose Every push.",
         "anyGroup": "One of needs two conditions or more. Set a second row to One of, or make this one Required.",
         "refused": "The save would refuse this condition.",

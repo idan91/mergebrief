@@ -4,7 +4,6 @@ import { join } from "node:path";
 import {
   AnthropicError,
   APIConnectionError,
-  RetryableError,
   type default as Anthropic,
 } from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -21,16 +20,7 @@ import {
   type GeneratorContractHarness,
 } from "./contract";
 
-/**
- * The Anthropic adapter's consumption of the shared conformance suite.
- *
- * The fake is a stub SDK CLIENT (not wire-level), a deliberate asymmetry
- * with the API adapters' fetch-level fixtures: these stubs predate the
- * shared pipeline and are the characterization anchor that held while
- * AnthropicGenerator migrated onto it. Promotion trigger to a wire-level
- * fake: a bug escaping through the stubbed surface, or the next substantive
- * SDK-client change (see AGENTS.md).
- */
+// The fake is a stub SDK client; the other API adapters are faked at the fetch level.
 
 /** Marker rejection standing in for the SDK's APIUserAbortError. */
 const ABORT_ERROR = Object.assign(new Error("Request was aborted."), {
@@ -38,17 +28,7 @@ const ABORT_ERROR = Object.assign(new Error("Request was aborted."), {
 });
 
 /** A scripted turn for the stub client, extending the contract's vocabulary. */
-type StubTurn =
-  | ContractTurn
-  | {
-      sdkParseRejection: {
-        deltas: string[];
-        message: string;
-        stopReason?: Anthropic.StopReason;
-      };
-    }
-  | { cut: string }
-  | { rejectWith: unknown };
+type StubTurn = ContractTurn | { cut: string } | { rejectWith: unknown };
 
 interface StubClient {
   client: AnthropicStreamingClient;
@@ -80,14 +60,8 @@ function stubClient(turns: readonly StubTurn[]): StubClient {
         if (!turn) {
           throw new Error("anthropic harness: no scripted turn left");
         }
-        let listener: ((event: Anthropic.MessageStreamEvent) => void) | null =
-          null;
         return {
-          on(
-            _event: "streamEvent",
-            handler: (event: Anthropic.MessageStreamEvent) => void,
-          ) {
-            listener = handler;
+          on() {
             return this;
           },
           async finalMessage() {
@@ -96,31 +70,6 @@ function stubClient(turns: readonly StubTurn[]): StubClient {
             }
             if ("rejectWith" in turn) {
               throw turn.rejectWith;
-            }
-            if ("sdkParseRejection" in turn) {
-              // Replay the deltas the stream saw before the SDK's eager
-              // parse blew up at message_stop, then reject like the SDK.
-              for (const text of turn.sdkParseRejection.deltas) {
-                const event = {
-                  type: "content_block_delta",
-                  index: 0,
-                  delta: { type: "text_delta", text },
-                } satisfies Anthropic.RawContentBlockDeltaEvent;
-                listener?.(event);
-              }
-              const stopReason = turn.sdkParseRejection.stopReason;
-              if (stopReason !== undefined) {
-                listener?.({
-                  type: "message_delta",
-                  delta: {
-                    stop_reason: stopReason,
-                    stop_sequence: null,
-                    container: null,
-                  },
-                  usage: { output_tokens: 1 },
-                } as Anthropic.RawMessageDeltaEvent);
-              }
-              throw new AnthropicError(turn.sdkParseRejection.message);
             }
             if ("cut" in turn) {
               return {
@@ -389,15 +338,6 @@ describe("AnthropicGenerator SDK error classification", () => {
     });
   });
 
-  it("maps a statusless RetryableError to provider-transient", async () => {
-    const retryable = new RetryableError("middleware retries exhausted");
-    const error = await rejectionFor(retryable);
-    expect(error).toMatchObject({
-      kind: GeneratorErrorKinds.PROVIDER_TRANSIENT,
-    });
-    expect(readCause(error)).not.toBe(retryable);
-  });
-
   it("wraps a statusless non-abort AnthropicError as opaque", async () => {
     const statusless = new AnthropicError("stream ended without a message");
     const error = await rejectionFor(statusless);
@@ -431,46 +371,6 @@ describe("AnthropicGenerator SDK error classification", () => {
     const weird = { odd: true };
     const error = await rejectionFor(weird);
     expect(error).toBe(weird);
-  });
-});
-
-describe("AnthropicGenerator SDK eager-parse rejection from SDK 0.101 on", () => {
-  let dir: string;
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "anthropic-sdkparse-"));
-  });
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  it("converts the stream rejection into a pipeline attempt that can retry", async () => {
-    // Non-JSON output (e.g. max_tokens truncation): the SDK's eager
-    // JSON.parse rejects finalMessage(); the adapter must hand the
-    // delta-accumulated raw to the floor so retry still happens.
-    const truncated = contractPayloads.valid.slice(0, 10);
-    const stub = stubClient([
-      {
-        sdkParseRejection: {
-          deltas: [truncated],
-          message: "Failed to parse structured output: SyntaxError",
-        },
-      },
-      { raw: contractPayloads.valid },
-    ]);
-    const generator = new AnthropicGenerator(stub.client, dir);
-    await expect(
-      generator.generate({
-        schema: ContractSchema,
-        system: "sys",
-        user: "usr",
-        effort: "medium",
-        label: "truncated",
-      }),
-    ).resolves.toEqual(contractPayloads.validParsed);
-    expect(stub.requests).toHaveLength(2);
-    // The retry's feedback echoes the truncated raw the deltas carried.
-    const retryMessages = stub.requests[1]?.messages ?? [];
-    expect(String(retryMessages[1]?.content)).toBe(truncated);
   });
 });
 
@@ -596,24 +496,6 @@ describe("AnthropicGenerator output cut", () => {
   it("fails a max_tokens stop as output-cut without a retry", async () => {
     const { stub, run } = generateFrom([
       { cut: contractPayloads.valid.slice(0, 10) },
-      { raw: contractPayloads.valid },
-    ]);
-
-    await expect(run).rejects.toMatchObject({
-      kind: GeneratorErrorKinds.OUTPUT_CUT,
-    });
-    expect(stub.requests).toHaveLength(1);
-  });
-
-  it("fails an SDK parse rejection after a max_tokens stop as output-cut", async () => {
-    const { stub, run } = generateFrom([
-      {
-        sdkParseRejection: {
-          deltas: [contractPayloads.valid.slice(0, 10)],
-          message: "Failed to parse structured output: SyntaxError",
-          stopReason: "max_tokens",
-        },
-      },
       { raw: contractPayloads.valid },
     ]);
 

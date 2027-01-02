@@ -1,15 +1,8 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Providers } from "types/generator-config";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import {
   ClaudeCodeGenerator,
@@ -22,7 +15,14 @@ import {
   type GeneratorWarning,
 } from "../src/contract/types";
 import { createGenerator } from "../src/config/registry";
-import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
+import {
+  catchGeneratorError,
+  expectEmptyRemovedCwds,
+  expectErr,
+  expectOk,
+  makeTempDir,
+  stubShimCommand,
+} from "./helpers";
 
 /**
  * Adapter-specific behavior on real fake-claude processes: invocation
@@ -39,20 +39,6 @@ const FAKE_CLAUDE = join(
 
 const Schema = z.object({ ok: z.boolean() });
 
-// Every temp dir is tracked and removed after each test, repeated local
-// runs must not accumulate failure dumps and script fixtures.
-const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 function makeGenerator(
   env: Record<string, string>,
   overrides?: Partial<ConstructorParameters<typeof ClaudeCodeGenerator>[0]>,
@@ -60,7 +46,7 @@ function makeGenerator(
   const shim = stubShimCommand(FAKE_CLAUDE, { ...process.env, ...env });
   return new ClaudeCodeGenerator({
     command: shim.command,
-    failureDir: tempDir("claude-code-fail-"),
+    failureDir: makeTempDir("claude-code-fail-"),
     env: shim.env,
     timeouts: { hardMs: 8000, inactivityMs: 4000, killGraceMs: 300 },
     ...overrides,
@@ -89,17 +75,26 @@ function request(
   return req;
 }
 
+function scriptedGenerator(
+  turns: unknown[],
+  overrides?: Parameters<typeof makeGenerator>[1],
+) {
+  const scriptDir = makeTempDir("claude-code-script-");
+  writeFileSync(join(scriptDir, "turns.json"), JSON.stringify(turns));
+  const cwdLog = join(scriptDir, "cwd.log");
+  const env = {
+    SHIM_SCENARIO: "scripted",
+    SHIM_SCRIPT_DIR: scriptDir,
+    SHIM_CWD_LOG: cwdLog,
+  };
+  return { generator: makeGenerator(env, overrides), scriptDir, cwdLog };
+}
+
 describe("ClaudeCodeGenerator invocation profile", () => {
   it("uses lockdown argv with stdin prompts and a system file", async () => {
-    const scriptDir = tempDir("claude-code-argv-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: '{"ok":true}' }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      { output: '{"ok":true}' },
+    ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
 
     const argv: unknown = JSON.parse(
@@ -140,21 +135,9 @@ describe("ClaudeCodeGenerator invocation profile", () => {
   });
 });
 
-function makeCwdLoggedGenerator(turns: unknown[]) {
-  const scriptDir = tempDir("claude-code-cwd-");
-  writeFileSync(join(scriptDir, "turns.json"), JSON.stringify(turns));
-  const cwdLog = join(scriptDir, "cwd.log");
-  const generator = makeGenerator({
-    SHIM_SCENARIO: "scripted",
-    SHIM_SCRIPT_DIR: scriptDir,
-    SHIM_CWD_LOG: cwdLog,
-  });
-  return { generator, cwdLog };
-}
-
 describe("ClaudeCodeGenerator spawn cwd", () => {
   it("runs the CLI in an empty temp cwd, removed after success", async () => {
-    const { generator, cwdLog } = makeCwdLoggedGenerator([
+    const { generator, cwdLog } = scriptedGenerator([
       { output: '{"ok":true}' },
     ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
@@ -163,7 +146,7 @@ describe("ClaudeCodeGenerator spawn cwd", () => {
   });
 
   it("removes the empty temp cwd after a failed generation", async () => {
-    const { generator, cwdLog } = makeCwdLoggedGenerator([
+    const { generator, cwdLog } = scriptedGenerator([
       { apiRetryCategory: "authentication_failed" },
     ]);
     await expect(generator.generate(request())).rejects.toMatchObject({
@@ -177,7 +160,6 @@ describe("ClaudeCodeGenerator spawn cwd", () => {
 describe("ClaudeCodeGenerator spawn env", () => {
   it("passes its login vars and off switches, never a host secret", async () => {
     const EchoSchema = z.object({
-      leakedVars: z.array(z.string()),
       envNames: z.array(z.string()),
       home: z.string(),
     });
@@ -207,11 +189,7 @@ describe("ClaudeCodeGenerator spawn env", () => {
 });
 
 describe("ClaudeCodeGenerator output cap", () => {
-  const EchoSchema = z.object({
-    leakedVars: z.array(z.string()),
-    envNames: z.array(z.string()),
-    home: z.string(),
-  });
+  const EchoSchema = z.object({ outputCap: z.string() });
 
   function echoEnv(maxOutputTokens?: number) {
     const generator = makeGenerator({
@@ -231,30 +209,22 @@ describe("ClaudeCodeGenerator output cap", () => {
     return generator.generate(req);
   }
 
-  it("sets the CLI's output cap only for a request that names one", async () => {
-    const uncapped = await echoEnv();
-    const capped = await echoEnv(128000);
-
-    expect(uncapped.envNames).not.toContain("CLAUDE_CODE_MAX_OUTPUT_TOKENS");
-    expect(capped.envNames).toContain("CLAUDE_CODE_MAX_OUTPUT_TOKENS");
+  it.each([
+    ["no cap for a request that names none", undefined, "ABSENT"],
+    ["the cap a request names", 1000, "1000"],
+    ["the model's ceiling for a cap above it", 500_000, "128000"],
+  ])("sends the CLI %s", async (_label, maxOutputTokens, outputCap) => {
+    expect(await echoEnv(maxOutputTokens)).toEqual({ outputCap });
   });
 
   it("fails a max_tokens stop as output-cut without a retry", async () => {
-    const scriptDir = tempDir("claude-code-cut-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        {
-          output: '{"ok":true}',
-          envelopeFields: { stop_reason: "max_tokens" },
-        },
-        { output: '{"ok":true}' },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      {
+        output: '{"ok":true}',
+        envelopeFields: { stop_reason: "max_tokens" },
+      },
+      { output: '{"ok":true}' },
+    ]);
 
     await expect(generator.generate(request())).rejects.toMatchObject({
       kind: GeneratorErrorKinds.OUTPUT_CUT,
@@ -308,23 +278,15 @@ describe("ClaudeCodeGenerator envelope classification", () => {
       title: z.string(),
       tags: z.array(z.enum(["bugfix"])),
     });
-    const scriptDir = tempDir("claude-code-salvage-");
     // forceExhausted: the shim emits the CLI-rejected envelope even though
     // the payload is parseable JSON, the real CLI rejects on SCHEMA, and
     // an enum slip is exactly that shape.
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        {
-          output: '{"title":"t","tags":["bugfix","scary"]}',
-          forceExhausted: true,
-        },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      {
+        output: '{"title":"t","tags":["bugfix","scary"]}',
+        forceExhausted: true,
+      },
+    ]);
     await expect(
       generator.generate({
         schema: SalvageSchema,
@@ -342,26 +304,10 @@ describe("ClaudeCodeGenerator envelope classification", () => {
   it("keeps untrusted envelope strings out of error messages", async () => {
     // A drifted CLI could put arbitrary text in subtype/category fields,
     // errors must render allowlisted tokens only, never the raw string.
-    const scriptDir = tempDir("claude-code-sentinel-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { output: "", errorSubtype: "leak-SENTINEL-sk-ant-key" },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const { generator } = scriptedGenerator([
+      { output: "", errorSubtype: "leak-SENTINEL-sk-ant-key" },
+    ]);
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.message).not.toContain("SENTINEL");
     expect(caught.message).toContain("an unrecognized error");
   });
@@ -369,50 +315,20 @@ describe("ClaudeCodeGenerator envelope classification", () => {
   it("treats inherited-object category names as unrecognized, kind opaque", async () => {
     // "constructor" resolves on Object.prototype, a plain `in`/index read
     // would return a FUNCTION as the kind and allowlist the name.
-    const scriptDir = tempDir("claude-code-proto-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: "", apiRetryCategory: "constructor" }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const { generator } = scriptedGenerator([
+      { output: "", apiRetryCategory: "constructor" },
+    ]);
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).not.toContain("after constructor");
     expect(caught.message).toContain("an unrecognized error category");
   });
 
   it("keeps a drifted subtype out of the empty-output invalidReason", async () => {
-    const scriptDir = tempDir("claude-code-emptysub-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { emptySuccess: true, subtype: "drifted-SENTINEL-value" },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const { generator } = scriptedGenerator([
+      { emptySuccess: true, subtype: "drifted-SENTINEL-value" },
+    ]);
+    const caught = await catchGeneratorError(generator.generate(request()));
     // The schema floor surfaces invalidReason in its message chain, the
     // drifted subtype must have been rendered through the allowlist.
     expect(caught.message).not.toContain("SENTINEL");
@@ -421,18 +337,10 @@ describe("ClaudeCodeGenerator envelope classification", () => {
   it("feeds a CLI-exhausted structured-output failure to the schema floor", async () => {
     // subtype error_max_structured_output_retries with junk text: our floor
     // retries once (fresh process) and the second scripted turn recovers.
-    const scriptDir = tempDir("claude-code-floor-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { output: "not json at all" },
-        { output: '{"ok":true}' },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      { output: "not json at all" },
+      { output: '{"ok":true}' },
+    ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(existsSync(join(scriptDir, "stdin-1.txt"))).toBe(true);
   });
@@ -443,12 +351,7 @@ function stubScriptedUsageRun(turn: Record<string, unknown>): {
   req: GenerateRequest<typeof Schema>;
   usages: TokenUsage[];
 } {
-  const scriptDir = tempDir("claude-code-usage-");
-  writeFileSync(join(scriptDir, "turns.json"), JSON.stringify([turn]));
-  const generator = makeGenerator({
-    SHIM_SCENARIO: "scripted",
-    SHIM_SCRIPT_DIR: scriptDir,
-  });
+  const { generator } = scriptedGenerator([turn]);
   const usages: TokenUsage[] = [];
   const req = request();
   req.onUsage = (usage) => usages.push(usage);
@@ -460,7 +363,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
     const { generator, req, usages } = stubScriptedUsageRun({
       output: '{"ok":true}',
       envelopeFields: {
-        total_cost_usd: 0.42,
         usage: {
           input_tokens: 1200,
           output_tokens: 900,
@@ -472,9 +374,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
           "claude-opus-5-5": {
             inputTokens: 1200,
             outputTokens: 900,
-            costUSD: 0.42,
-            contextWindow: 200000,
-            maxOutputTokens: 32000,
           },
         },
       },
@@ -489,9 +388,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
         cacheReadTokens: 300,
         cacheWriteTokens: 50,
         reasoningTokens: 400,
-        costUsd: 0.42,
-        contextWindowTokens: 200000,
-        maxOutputTokens: 32000,
       },
     ]);
   });
@@ -501,13 +397,11 @@ describe("ClaudeCodeGenerator usage reporting", () => {
       output: '{"ok":true}',
       envelopeFields: {
         usage: null,
-        total_cost_usd: null,
         modelUsage: {
           "claude-opus-5-5": {
             inputTokens: 7,
             outputTokens: 8,
             thinkingTokens: 3,
-            costUSD: 0.05,
           },
         },
       },
@@ -521,7 +415,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
         outputTokens: 8,
         cacheReadTokens: 0,
         reasoningTokens: 3,
-        costUsd: 0.05,
       },
     ]);
   });
@@ -531,7 +424,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
       output: '{"ok":true}',
       noModelUsage: true,
       envelopeFields: {
-        total_cost_usd: "free",
         usage: {
           input_tokens: "lots",
           output_tokens: -3,
@@ -558,7 +450,7 @@ describe("ClaudeCodeGenerator usage reporting", () => {
     );
 
     expect(usages).toEqual([
-      { inputTokens: 10, outputTokens: 20, cacheReadTokens: 0, costUsd: 0.01 },
+      { inputTokens: 10, outputTokens: 20, cacheReadTokens: 0 },
     ]);
   });
 });
@@ -592,15 +484,15 @@ describe("ClaudeCodeGenerator trust-but-verify", () => {
         message: expect.stringContaining("modelUsage reports claude-haiku-4-5"),
       },
     ]);
-    // The stamp stays the declaration.
     expect(generator.origin("medium").model).toBe("claude-opus-5-5");
   });
 
   it("renders hostile modelUsage keys through the model-id grammar", async () => {
-    const scriptDir = tempDir("claude-code-hostile-usage-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
+    const logs: string[] = [];
+    const warnings: GeneratorWarning[] = [];
+    const mismatches: string[][] = [];
+    const { generator } = scriptedGenerator(
+      [
         {
           output: '{"ok":true}',
           servedModels: [
@@ -611,13 +503,7 @@ describe("ClaudeCodeGenerator trust-but-verify", () => {
             "claude-haiku-4-5",
           ],
         },
-      ]),
-    );
-    const logs: string[] = [];
-    const warnings: GeneratorWarning[] = [];
-    const mismatches: string[][] = [];
-    const generator = makeGenerator(
-      { SHIM_SCENARIO: "scripted", SHIM_SCRIPT_DIR: scriptDir },
+      ],
       { onModelMismatch: (_requested, served) => mismatches.push(served) },
     );
     await expect(
@@ -638,16 +524,11 @@ describe("ClaudeCodeGenerator trust-but-verify", () => {
   });
 
   it("marks absent modelUsage unverifiable with no served models", async () => {
-    const scriptDir = tempDir("claude-code-nousage-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: '{"ok":true}', noModelUsage: true }]),
-    );
     const logs: string[] = [];
     const warnings: GeneratorWarning[] = [];
     const mismatches: string[][] = [];
-    const generator = makeGenerator(
-      { SHIM_SCENARIO: "scripted", SHIM_SCRIPT_DIR: scriptDir },
+    const { generator } = scriptedGenerator(
+      [{ output: '{"ok":true}', noModelUsage: true }],
       { onModelMismatch: (_requested, served) => mismatches.push(served) },
     );
     await expect(
@@ -683,7 +564,7 @@ function makeDeps(env: Record<string, string>) {
   return {
     command: shim.command,
     env: shim.env,
-    failureDir: tempDir("claude-code-reg-"),
+    failureDir: makeTempDir("claude-code-reg-"),
   };
 }
 
@@ -693,10 +574,7 @@ describe("claude-code registry entry", () => {
       { provider: Providers.CLAUDE_CODE, modle: "typo" },
       makeDeps({}),
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain('"modle"');
   });
 
@@ -728,6 +606,17 @@ describe("claude-code registry entry", () => {
     const issues = result.ok ? "" : result.error.issues.join("; ");
     expect(issues).toContain("2.1.207");
     expect(issues).toContain("older");
+  });
+
+  it("warns but constructs when the version is unreadable", async () => {
+    const warnings: string[] = [];
+    const deps = makeDeps({ SHIM_SCENARIO: "valid", SHIM_VERSION: "dev" });
+    const result = await createGenerator(
+      { provider: Providers.CLAUDE_CODE, command: deps.command },
+      { ...deps, log: (m) => warnings.push(m) },
+    );
+    expect(result.ok).toBe(true);
+    expect(warnings.join("; ")).toContain("could not read a version");
   });
 
   it("warns unverifiable but constructs on pre-JSON auth-status output", async () => {
@@ -777,10 +666,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
         apiKeySource: "apiKeyHelper",
       }),
     );
-    expect(verdict.ok).toBe(false);
-    if (verdict.ok) {
-      return;
-    }
+    expectErr(verdict);
     const text = verdict.error.issues.join("; ");
     expect(text).toContain("apiKeyHelper");
     expect(text).toContain("refusing to start");
@@ -795,10 +681,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
         subscriptionType: null,
       }),
     );
-    expect(verdict.ok).toBe(false);
-    if (verdict.ok) {
-      return;
-    }
+    expectErr(verdict);
     expect(verdict.error.issues.join("; ")).toContain("ANTHROPIC_API_KEY");
   });
 
@@ -807,20 +690,14 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const bySource = interpretClaudeAuthStatus(
       JSON.stringify({ authMethod: "claude.ai", apiKeySource: hostile }),
     );
-    expect(bySource.ok).toBe(false);
-    if (bySource.ok) {
-      return;
-    }
+    expectErr(bySource);
     expect(bySource.error.issues.join("; ")).not.toContain("secretlooking");
     expect(bySource.error.issues.join("; ")).toContain("unrecognized source");
 
     const byMethod = interpretClaudeAuthStatus(
       JSON.stringify({ authMethod: hostile }),
     );
-    expect(byMethod.ok).toBe(false);
-    if (byMethod.ok) {
-      return;
-    }
+    expectErr(byMethod);
     expect(byMethod.error.issues.join("; ")).not.toContain("secretlooking");
     expect(byMethod.error.issues.join("; ")).toContain(
       "unrecognized auth method",
@@ -831,10 +708,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const verdict = interpretClaudeAuthStatus(
       "Logged in as user@example.com\n",
     );
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 
@@ -845,10 +719,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
       const verdict = interpretClaudeAuthStatus(
         JSON.stringify({ authMethod: drifted, apiKeySource: "apiKeyHelper" }),
       );
-      expect(verdict.ok).toBe(false);
-      if (verdict.ok) {
-        return;
-      }
+      expectErr(verdict);
       expect(verdict.error.issues.join("; ")).toContain("apiKeyHelper");
     }
   });
@@ -857,10 +728,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const verdict = interpretClaudeAuthStatus(
       JSON.stringify({ loggedIn: true, authMethod: null }),
     );
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 
@@ -868,10 +736,7 @@ describe("interpretClaudeAuthStatus billing-route assertion", () => {
     const verdict = interpretClaudeAuthStatus(
       JSON.stringify({ loggedIn: true }),
     );
-    expect(verdict.ok).toBe(true);
-    if (!verdict.ok) {
-      return;
-    }
+    expectOk(verdict);
     expect(verdict.value).toContain("unverifiable");
   });
 });

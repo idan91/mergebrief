@@ -241,7 +241,6 @@ export const AttemptSchema = z.object({
 });
 
 export const ConnectionSchema = z.object({
-  verified: z.literal(true),
   host: z.string(),
   apiKey: z.string().regex(/^[!-~]+$/),
 });

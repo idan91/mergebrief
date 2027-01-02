@@ -32,7 +32,15 @@ function allowsNull(node: Record<string, unknown>): boolean {
   return node["const"] === null;
 }
 
-function transformNode(node: Record<string, unknown>): Record<string, unknown> {
+/**
+ * The OpenAI-strict variant of an (already enum-preserving strict) JSON
+ * schema: every object lists all properties as required, with formerly
+ * optional properties widened to a null-union. Wire-only; pair with
+ * `stripInjectedNulls` before domain validation.
+ */
+export function withAllRequired(
+  node: Record<string, unknown>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = { ...node };
 
   const defs = node["$defs"];
@@ -40,7 +48,7 @@ function transformNode(node: Record<string, unknown>): Record<string, unknown> {
     out["$defs"] = Object.fromEntries(
       Object.entries(defs).map(([name, def]) => [
         name,
-        isRecord(def) ? transformNode(def) : def,
+        isRecord(def) ? withAllRequired(def) : def,
       ]),
     );
   }
@@ -49,14 +57,14 @@ function transformNode(node: Record<string, unknown>): Record<string, unknown> {
     const branches = node[combinator];
     if (Array.isArray(branches)) {
       out[combinator] = branches.map((branch) =>
-        isRecord(branch) ? transformNode(branch) : branch,
+        isRecord(branch) ? withAllRequired(branch) : branch,
       );
     }
   }
 
   const items = node["items"];
   if (isRecord(items)) {
-    out["items"] = transformNode(items);
+    out["items"] = withAllRequired(items);
   }
 
   const properties = node["properties"];
@@ -73,7 +81,7 @@ function transformNode(node: Record<string, unknown>): Record<string, unknown> {
         if (!isRecord(prop)) {
           return [key, prop];
         }
-        const transformed = transformNode(prop);
+        const transformed = withAllRequired(prop);
         if (required.has(key) || allowsNull(prop)) {
           return [key, transformed];
         }
@@ -84,18 +92,6 @@ function transformNode(node: Record<string, unknown>): Record<string, unknown> {
   }
 
   return out;
-}
-
-/**
- * The OpenAI-strict variant of an (already enum-preserving strict) JSON
- * schema: every object lists all properties as required, with formerly
- * optional properties widened to a null-union. Wire-only; pair with
- * `stripInjectedNulls` before domain validation.
- */
-export function withAllRequired(
-  schema: Record<string, unknown>,
-): Record<string, unknown> {
-  return transformNode(schema);
 }
 
 /** Resolve `#/$defs/name` refs against the schema root; null on anything else. */

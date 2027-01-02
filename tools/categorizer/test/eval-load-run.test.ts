@@ -65,7 +65,6 @@ describe("the shipped case set", () => {
     const casesDir = join(here, "..", "eval", "cases");
     const withAttributes = new Map<string, boolean>();
     for (const id of LARGE_CASE_IDS) {
-      // oxlint-disable-next-line no-await-in-loop -- one large fixture in memory at a time
       const loaded = await loadCases(casesDir, id);
       const fixture = loaded.ok ? loaded.value[0]?.fixture : undefined;
       const headerCount = fixture?.pr.diff.split(DIFF_HEADER).length ?? 0;

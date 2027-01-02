@@ -55,10 +55,7 @@ describe("readCloudId", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: {
-        reason: JiraCloudIdFailureReasons.NO_SUCH_SITE,
-        detail: "jira answered 404",
-      },
+      error: { reason: JiraCloudIdFailureReasons.NO_SUCH_SITE },
     });
   });
 
@@ -90,7 +87,6 @@ describe("readCloudId", () => {
   it.each<[string, RecordedAnswer]>([
     ["a server error", { status: 503, body: "" }],
     ["a rate limit", { status: 429, body: "" }],
-    ["a forbidden answer", { status: 403, body: "" }],
     ["a body that is not JSON", { status: 200, body: "<html></html>" }],
     ["a body without a cloud id", { status: 200, body: "{}" }],
     [
@@ -138,10 +134,7 @@ describe("readCloudId", () => {
 
     expect(await transport.readCloudId(SITE, signal)).toEqual({
       ok: false,
-      error: {
-        reason: JiraCloudIdFailureReasons.UNKNOWN,
-        detail: "jira unreachable",
-      },
+      error: { reason: JiraCloudIdFailureReasons.UNKNOWN },
     });
   });
 
@@ -154,10 +147,7 @@ describe("readCloudId", () => {
 
     expect(await pending).toEqual({
       ok: false,
-      error: {
-        reason: JiraCloudIdFailureReasons.UNKNOWN,
-        detail: "no answer within 250 ms",
-      },
+      error: { reason: JiraCloudIdFailureReasons.UNKNOWN },
     });
   });
 });

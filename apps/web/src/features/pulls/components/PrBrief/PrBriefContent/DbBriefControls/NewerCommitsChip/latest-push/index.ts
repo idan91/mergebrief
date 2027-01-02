@@ -102,7 +102,7 @@ export function buildCappedPushDetail(
   if (units !== undefined && isPastDailyCap(units)) {
     const closed = appInstalled && isNoLongerOpen(prState);
     return closed
-      ? t("pulls.failed.notOpenNote")
+      ? t("pulls.notOpenCopy")
       : buildPastCapPushLines(t, units).join(" ");
   }
   const resumeLine = readCapResumeLine(t, readCapReset(cappedAt, now));
@@ -114,7 +114,7 @@ export function buildCappedPushDetail(
     return `${resume} ${t("pulls.latestPush.capped.repasteNote")}`;
   }
   if (isNoLongerOpen(prState)) {
-    return t("pulls.failed.notOpenNote");
+    return t("pulls.notOpenCopy");
   }
   return `${resume} ${t("pulls.latestPush.capped.nextPush")}`;
 }

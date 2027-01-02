@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
-import { enumPreservingOutputFormat, toStrictJsonSchema } from "generators";
+import {
+  enumPreservingJsonSchema,
+  parseStructuredText,
+  toStrictJsonSchema,
+} from "generators";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -45,7 +49,7 @@ function allEnums(root: unknown): unknown[][] {
     .filter((e): e is unknown[] => Array.isArray(e));
 }
 
-describe("enumPreservingOutputFormat: schema shape", () => {
+describe("enumPreservingJsonSchema: schema shape", () => {
   const ProbeSchema = z.object({
     category: z.enum(["alpha", "beta", "gamma"]),
     tags: z.array(z.enum(["red", "green", "blue"])),
@@ -53,7 +57,7 @@ describe("enumPreservingOutputFormat: schema shape", () => {
   });
 
   it("preserves enum at top level, in array items and in objects in arrays", () => {
-    const { schema } = enumPreservingOutputFormat(ProbeSchema);
+    const schema = enumPreservingJsonSchema(ProbeSchema);
     const props = child(schema, "properties");
 
     expect(child(props, "category")["enum"]).toEqual([
@@ -75,16 +79,14 @@ describe("enumPreservingOutputFormat: schema shape", () => {
 
   it("preserves enum inside $defs when zod reuses a schema by ref", () => {
     const shared = z.enum(["one", "two"]);
-    const { schema } = enumPreservingOutputFormat(
-      z.object({ a: shared, b: shared }),
-    );
+    const schema = enumPreservingJsonSchema(z.object({ a: shared, b: shared }));
     // Reuse hoists the shared enum into $defs and references it twice.
     expect(isRecord(schema["$defs"])).toBe(true);
     expect(allEnums(schema)).toContainEqual(["one", "two"]);
   });
 
   it("forces additionalProperties:false on every object and carries required", () => {
-    const { schema } = enumPreservingOutputFormat(ProbeSchema);
+    const schema = enumPreservingJsonSchema(ProbeSchema);
     const objectNodes = nodes(schema).filter((n) => n["type"] === "object");
     expect(objectNodes.length).toBeGreaterThan(0);
     for (const obj of objectNodes) {
@@ -133,29 +135,32 @@ describe("toStrictJsonSchema: keyword handling", () => {
   });
 });
 
-describe("enumPreservingOutputFormat: parse", () => {
+describe("parseStructuredText", () => {
   const S = z.object({
     category: z.enum(["alpha", "beta", "gamma"]),
     tags: z.array(z.enum(["red", "green", "blue"])),
   });
 
   it("returns typed data on valid input", () => {
-    const { parse } = enumPreservingOutputFormat(S);
-    const value = parse(JSON.stringify({ category: "alpha", tags: ["red"] }));
+    const value = parseStructuredText(
+      S,
+      JSON.stringify({ category: "alpha", tags: ["red"] }),
+    );
     expect(value).toEqual({ category: "alpha", tags: ["red"] });
   });
 
   it("throws the JSON-parse message shape on malformed input", () => {
-    const { parse } = enumPreservingOutputFormat(S);
-    expect(() => parse("not json")).toThrow(
+    expect(() => parseStructuredText(S, "not json")).toThrow(
       /^Failed to parse structured output as JSON:/,
     );
   });
 
   it("throws the validation message shape on an out-of-vocab token", () => {
-    const { parse } = enumPreservingOutputFormat(S);
     expect(() =>
-      parse(JSON.stringify({ category: "quantum", tags: ["red"] })),
+      parseStructuredText(
+        S,
+        JSON.stringify({ category: "quantum", tags: ["red"] }),
+      ),
     ).toThrow(/Failed to parse structured output:[\s\S]*Validation issues:/);
   });
 
@@ -169,7 +174,6 @@ describe("enumPreservingOutputFormat: parse", () => {
       f: z.enum(["x"]),
       g: z.enum(["x"]),
     });
-    const { parse } = enumPreservingOutputFormat(Many);
     const bad = JSON.stringify({
       a: "n",
       b: "n",
@@ -181,13 +185,12 @@ describe("enumPreservingOutputFormat: parse", () => {
     });
     let message = "";
     try {
-      parse(bad);
+      parseStructuredText(Many, bad);
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
     }
     expect(message).toContain("Validation issues:");
     expect(message).toMatch(/\.\.\. and 2 more issue\(s\)/);
-    // Exactly 5 issue bullets before the truncation suffix.
     expect(message.match(/^ {2}- /gm)?.length).toBe(5);
   });
 });

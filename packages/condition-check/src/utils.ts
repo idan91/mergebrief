@@ -18,11 +18,8 @@ export function isReviewBot(value: string): value is ReviewBot {
 }
 
 /** A rerun takes a higher id, so the highest is the run GitHub counts. */
-export function findLatestRun(
-  runs: readonly CheckRun[],
-  isCounted: (run: CheckRun) => boolean,
-): CheckRun | undefined {
-  return runs.filter(isCounted).reduce<CheckRun | undefined>((latest, run) => {
+export function findLatestRun(runs: readonly CheckRun[]): CheckRun | undefined {
+  return runs.reduce<CheckRun | undefined>((latest, run) => {
     const isNewer = latest === undefined || run.checkRunId > latest.checkRunId;
     if (isNewer) {
       return run;

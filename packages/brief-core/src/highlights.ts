@@ -29,8 +29,6 @@ export interface HighlightSnapshot {
   briefDigest: string;
   resultId: string;
   answerDigest: string;
-  authorized: boolean;
-  current: boolean;
   fields: readonly HighlightDisplayField[];
 }
 
@@ -61,8 +59,6 @@ export function renderHighlightFields(
 
 function canAnnotate(view: HighlightSnapshot) {
   return (
-    view.current &&
-    view.authorized &&
     view.fields.length > 0 &&
     [
       view.resultId,
@@ -167,10 +163,7 @@ export function locateHighlight(
     return undefined;
   }
   const title = field === "title";
-  if (
-    title &&
-    (match.incomplete || target.scope === "inline" || quote !== match.text)
-  ) {
+  if (title && (match.incomplete || target.scope === "inline")) {
     return undefined;
   }
   if (point.startsWith("p") && title && target.scope !== "outcome") {
@@ -293,8 +286,6 @@ export function buildHighlightSnapshot(
             : item,
         )
       : fields,
-    current: true,
-    authorized: true,
     briefDigest: result.briefDigest,
     resultId: result.id,
     answerDigest: digestText(text),
@@ -398,7 +389,6 @@ export function readHighlights(
 ): readonly StoredHighlightRange[] {
   if (
     !renderHighlightFields(view) ||
-    stored.ranges.length > MAX_HIGHLIGHTS ||
     digestHighlights(view, effects, stored.ranges) !== stored.digest
   ) {
     return [];

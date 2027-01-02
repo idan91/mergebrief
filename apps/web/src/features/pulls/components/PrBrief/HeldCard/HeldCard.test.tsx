@@ -312,7 +312,7 @@ describe("HeldCard", () => {
       );
       expect(screen.queryByRole("button", { name: GENERATE })).toBeNull();
       expect(screen.queryByTestId("held-conditions")).toBeNull();
-      expect(screen.getByText(t("pulls.held.lead.notOpen"))).toBeTruthy();
+      expect(screen.getByText(t("pulls.notOpenCopy"))).toBeTruthy();
     },
   );
 

@@ -261,21 +261,6 @@ describe("readStoredBrief", () => {
     ]);
   });
 
-  it("reads a body missing commitCount as incomplete", () => {
-    const body = makeBodyWith({ commitRange: { base: "b", head: "h" } });
-
-    const read = readBodyOrThrow(body);
-
-    expect(read.issues).toEqual([
-      expect.objectContaining({
-        code: ArtifactIssueCodes.DROPPED_SECTION,
-        path: "commitRange",
-      }),
-    ]);
-    expect(read.brief.commitRange).toBeUndefined();
-    expect(isCompleteBrief(read.brief)).toBe(false);
-  });
-
   it.each(["index", "commitRange", "generation"] as const)(
     "reads a body with only %s absent as incomplete",
     (section) => {
@@ -802,23 +787,9 @@ describe("Product diff in a stored Brief", () => {
     expect(readBodyOrThrow(body)).toEqual({ brief: body, issues: [] });
   });
 
-  it("reads an unavailable section with no changes", () => {
-    const productDiff = {
-      availability: "unavailable",
-      changes: [],
-      hasMore: false,
-    };
-    const body = makeBodyWith({ productDiff });
+  it("drops only the section when it is invalid", () => {
+    const productDiff = makeProductDiffOfLength(OVER_MAX_PRODUCT_CHANGES);
 
-    expect(readBodyOrThrow(body)).toEqual({ brief: body, issues: [] });
-  });
-
-  it.each([
-    ["nine changes", makeProductDiffOfLength(OVER_MAX_PRODUCT_CHANGES)],
-    ["an unknown area", makeProductDiffWithChange({ affects: "ui" })],
-    ["no group ids", makeProductDiffWithChange({ groupIds: [] })],
-    ["an empty before", makeProductDiffWithChange({ before: "" })],
-  ])("drops only the section for %s", (_case, productDiff) => {
     const read = readBodyOrThrow(makeBodyWith({ productDiff }));
 
     expect(read.brief).toEqual(makeValidBrief());

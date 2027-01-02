@@ -44,26 +44,13 @@ describe("inline context", () => {
 });
 
 describe("pseudo locale end-to-end", () => {
-  it("renders accented, padded, bracketed copy", () => {
+  it("renders interpolated copy accented, padded and bracketed", () => {
     const rendered = createI18n({ locale: PSEUDO_LOCALE }).t(
-      "errors.not-found",
-    );
-    expect(rendered.startsWith("[")).toBe(true);
-    expect(rendered.endsWith("]")).toBe(true);
-    expect(rendered).not.toContain("not found");
-    expect(rendered.length).toBeGreaterThan("not found".length);
-  });
-
-  it("pads AFTER interpolation so growth tracks rendered length", () => {
-    const short = createI18n({ locale: PSEUDO_LOCALE }).t(
       "generationError.unknown",
       { detail: "x" },
     );
-    const long = createI18n({ locale: PSEUDO_LOCALE }).t(
-      "generationError.unknown",
-      { detail: "a much longer detail line" },
-    );
-    expect(long.length).toBeGreaterThan(short.length);
+
+    expect(rendered).toBe("[Géñéřáŧíóñ fáíłéð: x·······]");
   });
 });
 

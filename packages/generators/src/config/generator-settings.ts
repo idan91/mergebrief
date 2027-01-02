@@ -6,6 +6,7 @@ import {
   ProviderConnectionTypes,
   InstanceConfigKeys,
   Providers,
+  Runtimes,
   type ProviderConnectionType,
   type Effort,
   type FullRegeneration,
@@ -20,7 +21,6 @@ import {
   type ConfigError,
 } from "../contract/errors";
 import {
-  COMPOSE_WORKER_RUNTIME,
   DEFAULT_ANTHROPIC_BASE_URL,
   DEFAULT_OPENAI_BASE_URL,
   ENV_VAR_NAME,
@@ -342,7 +342,7 @@ export function listRunnableProviders(
   const apiProviders = providers.filter(
     (provider) => !HARNESS_PROVIDERS.has(provider),
   );
-  if (runtime === COMPOSE_WORKER_RUNTIME) {
+  if (runtime === Runtimes.COMPOSE_WORKER) {
     return apiProviders;
   }
   return [...apiProviders, ...HARNESS_PROVIDERS];

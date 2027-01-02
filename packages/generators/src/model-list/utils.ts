@@ -45,8 +45,8 @@ export function isNotFound(error: unknown): boolean {
   return isObject && Reflect.get(error, "status") === NOT_FOUND_STATUS;
 }
 
-/** Whether a host answered its model list with 404 or 405: it has no such list to serve. */
-export function isMissingModelList(error: unknown): boolean {
+/** Whether a host answered an endpoint with 404 or 405: it does not serve it. */
+export function isMissingEndpoint(error: unknown): boolean {
   if (isNotFound(error)) {
     return true;
   }

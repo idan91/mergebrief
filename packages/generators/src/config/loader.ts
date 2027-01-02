@@ -5,12 +5,9 @@ import {
   validateContextSourcesBlock,
   type ContextSourcesConfig,
 } from "./context-sources";
-import { validateDraftsBlock } from "./instancePolicy";
+import { parseInstancePolicyRoot } from "./instancePolicy";
 import { DEFAULT_LINK_FETCH, validateLinkFetchBlock } from "./link-fetch";
 import type { LinkFetchPolicy } from "types/link-fetch";
-import { validateAllowedBlock } from "./allowed";
-import { validateAttachmentsBlock } from "./attachments";
-import { validateAuditBlock } from "./audit";
 import {
   listMovedVariables,
   MOVED_GENERATOR_VARIABLES,
@@ -21,19 +18,13 @@ import {
   validateRetentionBlock,
   type RetentionPolicy,
 } from "./retention";
-import { validateOperatorsBlock } from "./operators";
 import {
   readConfigRoot,
   resolveEnvConfigPath,
   type ConfigRoot,
 } from "./readRoot";
 import { renderKey } from "./render-key";
-import {
-  DEFAULT_SPEND_POLICY,
-  validateSpendBlock,
-  type SpendPolicy,
-} from "./spendPolicy";
-import { validateUpdateCheckBlock } from "./update-check";
+import type { SpendPolicy } from "./spendPolicy";
 import {
   defaultGeneratorConfig,
   validateGeneratorConfig,
@@ -89,20 +80,7 @@ export function loadGeneratorConfig(
 
   const path = env["MERGEBRIEF_CONFIG"];
   if (path === undefined) {
-    return {
-      ok: true,
-      value: {
-        generator: defaultGeneratorConfig,
-        spend: DEFAULT_SPEND_POLICY,
-        contextSources: DEFAULT_CONTEXT_SOURCES,
-        trackers: DEFAULT_TRACKERS,
-        siblingRepos: false,
-        linkFetch: DEFAULT_LINK_FETCH,
-        triggerConditions: undefined,
-        retention: DEFAULT_RETENTION_POLICY,
-        source: null,
-      },
-    };
+    return parseGeneratorConfigRoot(null, null);
   }
   // Set-but-empty is NOT unset (repo convention: loaders distinguish the
   // two; an operator who set it believes it points somewhere); the
@@ -127,31 +105,14 @@ export function loadGeneratorConfigFile(
   return parseGeneratorConfigRoot(read.value, path);
 }
 
-/** Parse a root `readConfigRoot` read from `path`; every block is checked as the full loader does. */
+/** Parse a root `readConfigRoot` read from `source`. No file and an empty file both come in as null and give the defaults. */
 export function parseGeneratorConfigRoot(
   root: ConfigRoot,
-  path: string,
+  source: string | null,
 ): Result<LoadedGeneratorConfig, ConfigError> {
-  if (root === null) {
-    // An empty file is a valid zero-config choice.
-    return {
-      ok: true,
-      value: {
-        generator: defaultGeneratorConfig,
-        spend: DEFAULT_SPEND_POLICY,
-        contextSources: DEFAULT_CONTEXT_SOURCES,
-        trackers: DEFAULT_TRACKERS,
-        siblingRepos: false,
-        linkFetch: DEFAULT_LINK_FETCH,
-        triggerConditions: undefined,
-        retention: DEFAULT_RETENTION_POLICY,
-        source: path,
-      },
-    };
-  }
-
+  const blocks = root ?? {};
   const issues: string[] = [];
-  for (const key of Object.keys(root)) {
+  for (const key of Object.keys(blocks)) {
     if (
       key === "generator" ||
       key === "drafts" ||
@@ -176,61 +137,16 @@ export function parseGeneratorConfigRoot(
     return configError(issues);
   }
 
-  // The drafts block is ENFORCED by the api process, but bad values refuse
-  // boot here too; a worker-only deployment must not carry a
-  // silently-broken policy the operator believes is active.
-  const drafts = root["drafts"];
-  if (drafts !== undefined) {
-    const validated = validateDraftsBlock(drafts);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  // The operators block is enforced by the api; a bad list refuses boot here
-  // too, so the worker never runs beside an api that refuses the file.
-  const operators = root["operators"];
-  if (operators !== undefined) {
-    const validated = validateOperatorsBlock(operators);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  const allowed = root["allowed"];
-  if (allowed !== undefined) {
-    const validated = validateAllowedBlock(allowed);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  // The api enforces the attachment limits; a bad block refuses boot here
-  // too, so the worker never runs beside an api that refuses the file.
-  const attachments = root["attachments"];
-  if (attachments !== undefined) {
-    const validated = validateAttachmentsBlock(attachments);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  // The spend block is enforced by the WORKER's generation gate; it is
-  // parsed here so a bad cap refuses boot everywhere the file is read,
-  // never silently leaving an instance the operator believes is capped.
-  const spendBlock = root["spend"];
-  let spend = DEFAULT_SPEND_POLICY;
-  if (spendBlock !== undefined) {
-    const validated = validateSpendBlock(spendBlock);
-    if (!validated.ok) {
-      return validated;
-    }
-    spend = validated.value;
+  // The api enforces most of these blocks; a bad one refuses boot here too,
+  // so the worker never runs beside an api that refuses the file.
+  const policy = parseInstancePolicyRoot(root, source);
+  if (!policy.ok) {
+    return policy;
   }
 
   // Credentialed providers are constructed by the composition roots; the
   // shape is refused here so every reader of the file agrees on it.
-  const sourcesBlock = root["contextSources"];
+  const sourcesBlock = blocks["contextSources"];
   let contextSources = DEFAULT_CONTEXT_SOURCES;
   if (sourcesBlock !== undefined) {
     const validated = validateContextSourcesBlock(sourcesBlock);
@@ -242,7 +158,7 @@ export function parseGeneratorConfigRoot(
 
   // Boards are read per job by the trackers' reads; the shape is refused
   // here so a bad entry stops boot rather than every generation.
-  const trackersBlock = root["trackers"];
+  const trackersBlock = blocks["trackers"];
   let trackers = DEFAULT_TRACKERS;
   let siblingRepos = false;
   if (trackersBlock !== undefined) {
@@ -257,7 +173,7 @@ export function parseGeneratorConfigRoot(
 
   // Read by the worker per job; a bad block refuses boot rather than
   // holding or releasing pushes on conditions the operator never wrote.
-  const triggerConditionsBlock = root["triggerConditions"];
+  const triggerConditionsBlock = blocks["triggerConditions"];
   let triggerConditions: TriggerConditionsBlock | undefined;
   if (triggerConditionsBlock !== undefined) {
     const validated = parseInstanceTriggerConditions(triggerConditionsBlock);
@@ -269,7 +185,7 @@ export function parseGeneratorConfigRoot(
 
   // The link fetcher runs per job; a bad policy refuses boot rather than
   // leaving the fetcher open where the operator believes it is narrowed.
-  const linkFetchBlock = root["linkFetch"];
+  const linkFetchBlock = blocks["linkFetch"];
   let linkFetch = DEFAULT_LINK_FETCH;
   if (linkFetchBlock !== undefined) {
     const validated = validateLinkFetchBlock(linkFetchBlock);
@@ -279,25 +195,7 @@ export function parseGeneratorConfigRoot(
     linkFetch = validated.value;
   }
 
-  // The api reads the audit and updateCheck blocks; a bad one refuses boot
-  // here too, so the worker never runs beside an api that refuses the file.
-  const auditBlock = root["audit"];
-  if (auditBlock !== undefined) {
-    const validated = validateAuditBlock(auditBlock);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  const updateCheckBlock = root["updateCheck"];
-  if (updateCheckBlock !== undefined) {
-    const validated = validateUpdateCheckBlock(updateCheckBlock);
-    if (!validated.ok) {
-      return validated;
-    }
-  }
-
-  const retentionBlock = root["retention"];
+  const retentionBlock = blocks["retention"];
   let retention = DEFAULT_RETENTION_POLICY;
   if (retentionBlock !== undefined) {
     const validated = validateRetentionBlock(retentionBlock);
@@ -307,42 +205,31 @@ export function parseGeneratorConfigRoot(
     retention = validated.value;
   }
 
-  const block = root["generator"];
-  if (block === undefined) {
-    return {
-      ok: true,
-      value: {
-        generator: defaultGeneratorConfig,
-        spend,
-        contextSources,
-        trackers,
-        siblingRepos,
-        linkFetch,
-        triggerConditions,
-        retention,
-        source: path,
-      },
-    };
+  // A bare `generator:` is null, and the schema refuses it: only an absent block takes the default.
+  const generatorBlock = blocks["generator"];
+  let generator = defaultGeneratorConfig;
+  if (generatorBlock !== undefined) {
+    const validated = validateGeneratorConfig(generatorBlock);
+    if (!validated.ok) {
+      return configError(
+        validated.error.issues.map((issue) => `generator: ${issue}`),
+      );
+    }
+    generator = validated.value;
   }
 
-  const validated = validateGeneratorConfig(block);
-  if (!validated.ok) {
-    return configError(
-      validated.error.issues.map((issue) => `generator: ${issue}`),
-    );
-  }
   return {
     ok: true,
     value: {
-      generator: validated.value,
-      spend,
+      generator,
+      spend: policy.value.spendPolicy,
       contextSources,
       trackers,
       siblingRepos,
       linkFetch,
       triggerConditions,
       retention,
-      source: path,
+      source,
     },
   };
 }

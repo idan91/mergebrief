@@ -1,15 +1,11 @@
 // ENTRY: the package's public surface (`package.json` `exports["."]`).
 
-// The factory: shipped catalogs baked in, pseudo postProcessor registered.
 export { createI18n, type CreateI18nOptions } from "./create";
 
-// Locale registry: the picker's curated list and the baked resource map.
 export { LOCALES, RESOURCES, type LocaleEntry } from "./locales";
 
-// Dev-only pseudo locale (leak detector + growth probe).
 export { PSEUDO_LOCALE, pseudoPostProcessor } from "./pseudo";
 
-// The unmet-trigger-condition describer and order the PR page, the CLI and the Entry share, and the review bots' names the Instance tab reads too.
 export {
   describeAnyGroupMember,
   describeUnmetCondition,

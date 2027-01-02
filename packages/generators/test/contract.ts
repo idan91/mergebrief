@@ -21,13 +21,11 @@ import {
  * origin), never transport internals.
  */
 
-/** The schema every contract run generates against. */
 export const ContractSchema = z.object({
   title: z.string(),
   tags: z.array(z.enum(["bugfix", "new-feature"])),
 });
 
-/** Canned payloads the cases feed through the transport. */
 export const contractPayloads = {
   valid: JSON.stringify({ title: "t", tags: ["bugfix"] }),
   validParsed: { title: "t", tags: ["bugfix"] },

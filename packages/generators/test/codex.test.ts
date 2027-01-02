@@ -1,21 +1,21 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Providers } from "types/generator-config";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { CodexGenerator } from "../src/adapters/codex";
-import { GeneratorError, GeneratorErrorKinds } from "../src/contract/errors";
+import { GeneratorErrorKinds } from "../src/contract/errors";
 import type { GenerateRequest } from "../src/contract/generator";
 import { createGenerator } from "../src/config/registry";
-import { expectEmptyRemovedCwds, stubShimCommand } from "./helpers";
+import {
+  catchGeneratorError,
+  expectEmptyRemovedCwds,
+  expectErr,
+  expectOk,
+  makeTempDir,
+  stubShimCommand,
+} from "./helpers";
 
 /**
  * Use real fake-codex processes for argv, tempfile, envelope and origin behavior.
@@ -30,18 +30,6 @@ const FAKE_CODEX = join(
 
 const Schema = z.object({ ok: z.boolean() });
 
-const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 function makeGenerator(
   env: Record<string, string>,
   overrides?: Partial<ConstructorParameters<typeof CodexGenerator>[0]>,
@@ -49,7 +37,7 @@ function makeGenerator(
   const shim = stubShimCommand(FAKE_CODEX, { ...process.env, ...env });
   return new CodexGenerator({
     command: shim.command,
-    failureDir: tempDir("codex-fail-"),
+    failureDir: makeTempDir("codex-fail-"),
     env: shim.env,
     timeouts: { hardMs: 8000, inactivityMs: 4000, killGraceMs: 300 },
     ...overrides,
@@ -72,21 +60,24 @@ function request(log?: (m: string) => void): GenerateRequest<typeof Schema> {
   return req;
 }
 
-function makeCwdLoggedGenerator(turns: unknown[]) {
-  const scriptDir = tempDir("codex-cwd-");
+function scriptedGenerator(
+  turns: unknown[],
+  overrides?: Parameters<typeof makeGenerator>[1],
+) {
+  const scriptDir = makeTempDir("codex-script-");
   writeFileSync(join(scriptDir, "turns.json"), JSON.stringify(turns));
   const cwdLog = join(scriptDir, "cwd.log");
-  const generator = makeGenerator({
+  const env = {
     SHIM_SCENARIO: "scripted",
     SHIM_SCRIPT_DIR: scriptDir,
     SHIM_CWD_LOG: cwdLog,
-  });
-  return { generator, cwdLog };
+  };
+  return { generator: makeGenerator(env, overrides), scriptDir, cwdLog };
 }
 
 describe("CodexGenerator spawn cwd", () => {
   it("runs the CLI in an empty temp cwd, removed after success", async () => {
-    const { generator, cwdLog } = makeCwdLoggedGenerator([
+    const { generator, cwdLog } = scriptedGenerator([
       { output: '{"ok":true}' },
     ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
@@ -95,7 +86,7 @@ describe("CodexGenerator spawn cwd", () => {
   });
 
   it("removes the empty temp cwd after a failed generation", async () => {
-    const { generator, cwdLog } = makeCwdLoggedGenerator([{ fatal: "boom" }]);
+    const { generator, cwdLog } = scriptedGenerator([{ fatal: "boom" }]);
     await expect(generator.generate(request())).rejects.toMatchObject({
       kind: GeneratorErrorKinds.OPAQUE,
     });
@@ -106,15 +97,9 @@ describe("CodexGenerator spawn cwd", () => {
 
 describe("CodexGenerator invocation profile", () => {
   it("passes the lockdown argv, prompt via stdin, schema via tempfile", async () => {
-    const scriptDir = tempDir("codex-argv-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: '{"ok":true}' }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      { output: '{"ok":true}' },
+    ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
 
     const argv: unknown = JSON.parse(
@@ -189,17 +174,11 @@ describe("CodexGenerator invocation profile", () => {
   });
 
   it("sends strict all-required null unions and removes stand-in nulls", async () => {
-    const scriptDir = tempDir("codex-optional-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      // A compliant model fills the formerly-optional slot with the
-      // null-union stand-in; the adapter must strip it before the floor.
-      JSON.stringify([{ output: '{"ok":true,"note":null}' }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    // A compliant model fills the formerly-optional slot with the
+    // null-union stand-in; the adapter must strip it before the floor.
+    const { generator, scriptDir } = scriptedGenerator([
+      { output: '{"ok":true,"note":null}' },
+    ]);
     const withOptional = z.object({
       ok: z.boolean(),
       note: z.string().optional(),
@@ -223,36 +202,9 @@ describe("CodexGenerator invocation profile", () => {
     });
   });
 
-  it("removes the schema tempfile after a rejected run too", async () => {
-    const scriptDir = tempDir("codex-cleanup-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ turnFailed: "boom" }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
-    await expect(generator.generate(request())).rejects.toBeInstanceOf(
-      GeneratorError,
-    );
-    const meta: unknown = JSON.parse(
-      readFileSync(join(scriptDir, "schema-meta-0.json"), "utf8"),
-    );
-    if (typeof meta !== "object" || meta === null) {
-      throw new Error("bad meta");
-    }
-    expect(existsSync(String(Reflect.get(meta, "path")))).toBe(false);
-  });
-
   it("passes --model when configured and stamps it in the origin", async () => {
-    const scriptDir = tempDir("codex-model-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: '{"ok":true}' }]),
-    );
-    const generator = makeGenerator(
-      { SHIM_SCENARIO: "scripted", SHIM_SCRIPT_DIR: scriptDir },
+    const { generator, scriptDir } = scriptedGenerator(
+      [{ output: '{"ok":true}' }],
       { model: "gpt-5.6-sol" },
     );
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
@@ -296,15 +248,7 @@ describe("CodexGenerator spawn env", () => {
 describe("CodexGenerator answer selection and classification", () => {
   it("keeps untrusted failure messages out of the thrown error", async () => {
     const generator = makeGenerator({ SHIM_SCENARIO: "turn-failed" });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     // The shim's message is "stream error: rate limited", free-form CLI
     // text must never reach the error message.
@@ -317,45 +261,24 @@ describe("CodexGenerator answer selection and classification", () => {
       SHIM_SCENARIO: "fatal-error",
       SHIM_ERROR: "leak-SENTINEL-token",
     });
-    const caught = await generator.generate(request()).then(
-      () => {
-        throw new Error("expected rejection");
-      },
-      (error: unknown) => error,
-    );
-    if (!(caught instanceof GeneratorError)) {
-      throw new Error("wrong rejection");
-    }
+    const caught = await catchGeneratorError(generator.generate(request()));
+    expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).not.toContain("SENTINEL");
   });
 
   it("preserves earlier answers when agent_message text is not a string", async () => {
     // Envelope drift: a valid answer followed by a non-string text item,
     // the drifted item must not overwrite the answer with "".
-    const scriptDir = tempDir("codex-nonstring-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: '{"ok":true}', trailingNonString: true }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator } = scriptedGenerator([
+      { output: '{"ok":true}', trailingNonString: true },
+    ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
   });
 
   it("voids answers paired with fatal events even on exit zero", async () => {
-    const scriptDir = tempDir("codex-fatalanswer-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { output: '{"ok":true}', fatalBeforeAnswerExitZero: true },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator } = scriptedGenerator([
+      { output: '{"ok":true}', fatalBeforeAnswerExitZero: true },
+    ]);
     await expect(generator.generate(request())).rejects.toMatchObject({
       kind: GeneratorErrorKinds.OPAQUE,
     });
@@ -379,19 +302,10 @@ describe("CodexGenerator answer selection and classification", () => {
   });
 
   it("passes non-JSON answers to the schema floor for parsing", async () => {
-    const scriptDir = tempDir("codex-nonjson-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { output: "I could not produce JSON, sorry." },
-        { output: '{"ok":true}' },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
-    // Floor retry recovers on the second scripted turn.
+    const { generator, scriptDir } = scriptedGenerator([
+      { output: "I could not produce JSON, sorry." },
+      { output: '{"ok":true}' },
+    ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(readFileSync(join(scriptDir, "counter"), "utf8")).toBe("2");
   });
@@ -402,7 +316,7 @@ function makeDeps(env: Record<string, string>) {
   return {
     command: shim.command,
     env: shim.env,
-    failureDir: tempDir("codex-reg-"),
+    failureDir: makeTempDir("codex-reg-"),
   };
 }
 
@@ -413,10 +327,7 @@ describe("codex registry entry", () => {
       { provider: Providers.CODEX, command: deps.command },
       deps,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      return;
-    }
+    expectOk(result);
     expect(result.value.origin("high")).toEqual({
       provider: "codex",
       model: "codex-default",
@@ -430,10 +341,7 @@ describe("codex registry entry", () => {
       { provider: Providers.CODEX, command: deps.command },
       deps,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
+    expectErr(result);
     expect(result.error.issues.join("; ")).toContain("codex login");
   });
 

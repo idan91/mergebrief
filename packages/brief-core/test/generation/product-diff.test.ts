@@ -81,6 +81,17 @@ describe("validateProductDiff", () => {
     expect(checked.issues[0]).toContain("g9");
   });
 
+  it("keeps a group id the change repeats once", () => {
+    const productDiff = makeProductDiffListing([
+      makeProductChange({ groupIds: ["g1", "g2", "g1"] }),
+    ]);
+
+    const checked = validateProductDiff(productDiff, groups);
+
+    expect(checked.productDiff.changes[0]?.groupIds).toEqual(["g1", "g2"]);
+    expect(checked.issues).toEqual([]);
+  });
+
   it("reads a group id back in the one-line spelling the prompt showed", () => {
     const productDiff = makeProductDiffListing([
       makeProductChange({ groupIds: ["g1 x"] }),
@@ -252,17 +263,6 @@ describe("validateProductDiff", () => {
     const checked = validateProductDiff(messy, groups);
 
     expect(ProductDiffSchema.safeParse(checked.productDiff).success).toBe(true);
-  });
-});
-
-describe("validateProductDiff, an empty list", () => {
-  it("reads an empty list that claims more as none found", () => {
-    const checked = validateProductDiff({ changes: [], hasMore: true }, groups);
-
-    expect(checked.productDiff.hasMore).toBe(false);
-    expect(checked.issues).toEqual([
-      "product diff says the PR has more but lists 0 of the 16 it may: read as none left out",
-    ]);
   });
 });
 
