@@ -8,9 +8,8 @@ import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { NoticeSurfaces } from "@web/features/version";
 import { renderInRouter } from "@web/test/router";
 import { buildConnectionsQueryOptions } from "../../queries";
-import { makeConnectionEntry } from "../../test-utils/fixtures";
+import { countConnectionReads, makeConnectionEntry } from "../../test-utils";
 import type { ConnectionEntry } from "../../types";
-import { CONNECTIONS_PATH } from "../InstancePanel/value-save/test-utils";
 import { ConnectionNotice } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -28,13 +27,6 @@ function answerConnections(rows: readonly ConnectionEntry[]): void {
   fetchMock.mockImplementation(() =>
     Promise.resolve(Response.json({ connections: rows })),
   );
-}
-
-function countConnectionReads(): number {
-  const urls = fetchMock.mock.calls.map(([input]) =>
-    input instanceof Request ? input.url : input.toString(),
-  );
-  return urls.filter((url) => url.includes(CONNECTIONS_PATH)).length;
 }
 
 async function mountNotice(
@@ -111,7 +103,7 @@ describe("ConnectionNotice", () => {
     await mountNotice(makeViewer(true));
 
     await waitFor(() => {
-      expect(countConnectionReads()).toBe(1);
+      expect(countConnectionReads(fetchMock)).toBe(1);
     });
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -159,6 +151,6 @@ describe("ConnectionNotice", () => {
       await Promise.resolve();
     });
 
-    expect(countConnectionReads()).toBe(1);
+    expect(countConnectionReads(fetchMock)).toBe(1);
   });
 });
