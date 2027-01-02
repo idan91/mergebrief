@@ -98,6 +98,31 @@ describe("useCalloutRest", () => {
     expect(onPanelRest).not.toHaveBeenCalled();
   });
 
+  it("outlasts a late report of a scroll that ended before the rest", () => {
+    startColdCalloutTimers();
+    const onRest = vi.fn();
+    const { result } = renderHook(() => useCalloutRest(ANCHORED_PREVIEW_REST));
+
+    result.current.arm(makePointer("mouse"), onRest);
+    fireEvent.scroll(document);
+    vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
+
+    expect(onRest).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends when the document scrolls on during the rest", () => {
+    startColdCalloutTimers();
+    const onRest = vi.fn();
+    const { result } = renderHook(() => useCalloutRest(ANCHORED_PREVIEW_REST));
+
+    result.current.arm(makePointer("mouse"), onRest);
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(1);
+    fireEvent.scroll(document);
+    vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
+
+    expect(onRest).not.toHaveBeenCalled();
+  });
+
   it("counts a new rest from the start when the mouse enters again", () => {
     startColdCalloutTimers();
     const onRest = vi.fn();

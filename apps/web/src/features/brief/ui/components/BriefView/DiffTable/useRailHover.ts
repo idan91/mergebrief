@@ -3,7 +3,10 @@ import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import type { OpenChangeReason } from "@floating-ui/react";
 import { ANCHORED_PREVIEW_REST } from "@web/components/Callout/consts";
 import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
-import { isInsideCallout } from "@web/components/Callout/utils";
+import {
+  createLateScrollCheck,
+  isInsideCallout,
+} from "@web/components/Callout/utils";
 import type { RailTarget } from "./types";
 
 export interface RailHover extends RailTarget {
@@ -48,15 +51,12 @@ export function useRailHover(): RailHoverState {
       return;
     }
     // Tabbing back can deliver the previous focus scroll after the preview opens.
-    const { scrollX, scrollY } = window;
+    const isLateScroll = createLateScrollCheck();
+    const { scrollX } = window;
     const { el } = railHover;
     const initialTop = el.getBoundingClientRect().top;
     const close = (event: Event) => {
-      const queuedDocumentScroll =
-        event.target === document &&
-        window.scrollX === scrollX &&
-        window.scrollY === scrollY;
-      if (queuedDocumentScroll || isInsideCallout(event.target)) {
+      if (isLateScroll(event) || isInsideCallout(event.target)) {
         return;
       }
       // Scroll anchoring can round a fractional height change above a

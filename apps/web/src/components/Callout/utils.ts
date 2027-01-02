@@ -35,6 +35,18 @@ export function isInsideCallout(target: EventTarget | null): boolean {
 }
 
 /**
+ * Tells a document scroll that ended before this call from a new one: the
+ * browser can report it a frame late, with the page already where it is now.
+ */
+export function createLateScrollCheck(): (event: Event) => boolean {
+  const { scrollX, scrollY } = window;
+  return (event) =>
+    event.target === document &&
+    window.scrollX === scrollX &&
+    window.scrollY === scrollY;
+}
+
+/**
  * Runs `onRest` once the policy's delay has passed. What would close the open
  * callout ends the wait for it too: an Escape, and a page scroll where the
  * policy says so. The returned function ends it as well.
@@ -67,10 +79,11 @@ export function startCalloutRest(
     listenerOptions,
   );
   if (closesOnPageScroll) {
+    const isLateScroll = createLateScrollCheck();
     window.addEventListener(
       "scroll",
       (event) => {
-        if (!isInsideCallout(event.target)) {
+        if (!isLateScroll(event) && !isInsideCallout(event.target)) {
           cancel();
         }
       },
