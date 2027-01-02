@@ -13,7 +13,6 @@ import {
 } from "../src/index";
 import {
   isInstallationId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   type PullRequestRowId,
@@ -77,7 +76,7 @@ async function seedOpen(
     repoSlug: "acme/widgets",
     state: PrStates.OPEN,
   });
-  return brandWith(isPullRequestRowId, row.id);
+  return row.id;
 }
 
 describe("createLiveReadStore.listDue", () => {

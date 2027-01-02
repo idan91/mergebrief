@@ -183,7 +183,6 @@ describe("review draft comment anchor CHECK constraints", () => {
   ])("rejects a draft comment with a %s", async (_name, start, end) => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
-    await openSession(handle, CTX_A, briefId);
 
     // The coordinates ARE the GitHub POST payload: a bad range must not reach
     // publish time, so the DB refuses it.
@@ -207,7 +206,6 @@ describe("review draft comment anchor CHECK constraints", () => {
   it("round-trips a two-side draft and lets its lines invert", async () => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
-    await openSession(handle, CTX_A, briefId);
 
     // new\u2192old across blocks: the start line is higher than the end line,
     // which only the conditional range CHECK permits.
@@ -255,7 +253,6 @@ describe("review draft comment anchor CHECK constraints", () => {
   it("round-trips a file-arm draft with no line columns", async () => {
     const { handle } = shared;
     const briefId = await seedBrief(handle, CTX_A);
-    await openSession(handle, CTX_A, briefId);
 
     const written = await seedDraft(
       handle,

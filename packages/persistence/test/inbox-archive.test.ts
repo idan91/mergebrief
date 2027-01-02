@@ -14,7 +14,6 @@ import { internal } from "../src/db/handle";
 import { inboxArchive } from "../src/schema/inbox-archive";
 import {
   isInstallationId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   type InstallationId,
@@ -49,7 +48,7 @@ async function seedRow(
     repoSlug: "org/repo",
     state: PrStates.OPEN,
   });
-  return brandWith(isPullRequestRowId, row.id);
+  return row.id;
 }
 
 async function seedBrief(
@@ -76,24 +75,16 @@ async function seedBrief(
   });
 }
 
-interface ArchiveRow {
-  readonly installation_id: bigint | null;
-  readonly pull_request_id: bigint;
-  readonly reviewer_id: bigint;
-  readonly head_sha: string | null;
-}
-
-async function readArchives(handle: AppDatabase): Promise<ArchiveRow[]> {
-  const rows = await internal(handle)
+async function readArchives(handle: AppDatabase) {
+  return internal(handle)
     .select({
-      installation_id: inboxArchive.installationId,
-      pull_request_id: inboxArchive.pullRequestId,
-      reviewer_id: inboxArchive.reviewerId,
-      head_sha: inboxArchive.headSha,
+      installationId: inboxArchive.installationId,
+      pullRequestId: inboxArchive.pullRequestId,
+      reviewerId: inboxArchive.reviewerId,
+      headSha: inboxArchive.headSha,
     })
     .from(inboxArchive)
     .orderBy(asc(inboxArchive.id));
-  return rows;
 }
 
 describe("the inbox archive store", () => {
@@ -111,10 +102,10 @@ describe("the inbox archive store", () => {
 
     expect(await readArchives(handle)).toEqual([
       {
-        installation_id: ACME,
-        pull_request_id: prId,
-        reviewer_id: VIEWER,
-        head_sha: "new-head",
+        installationId: ACME,
+        pullRequestId: prId,
+        reviewerId: VIEWER,
+        headSha: "new-head",
       },
     ]);
   });
@@ -130,7 +121,7 @@ describe("the inbox archive store", () => {
 
     const rows = await readArchives(handle);
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.head_sha).toBe("later-head");
+    expect(rows[0]?.headSha).toBe("later-head");
   });
 
   it("a pull request with no brief yet archives with no anchor", async () => {
@@ -139,7 +130,7 @@ describe("the inbox archive store", () => {
 
     await createTenantRepository(handle, CTX_ACME).archives.set(prId, VIEWER);
 
-    expect((await readArchives(handle))[0]?.head_sha).toBeNull();
+    expect((await readArchives(handle))[0]?.headSha).toBeNull();
   });
 
   it("two reviewers archive the same row separately", async () => {
@@ -151,7 +142,7 @@ describe("the inbox archive store", () => {
     await archives.set(prId, OTHER);
     await archives.clear(prId, VIEWER);
 
-    expect((await readArchives(handle)).map((row) => row.reviewer_id)).toEqual([
+    expect((await readArchives(handle)).map((row) => row.reviewerId)).toEqual([
       OTHER,
     ]);
   });
@@ -204,10 +195,10 @@ describe("the inbox archive store", () => {
     expect(own).toBe(true);
     expect(await readArchives(handle)).toEqual([
       {
-        installation_id: null,
-        pull_request_id: prId,
-        reviewer_id: VIEWER,
-        head_sha: null,
+        installationId: null,
+        pullRequestId: prId,
+        reviewerId: VIEWER,
+        headSha: null,
       },
     ]);
   });

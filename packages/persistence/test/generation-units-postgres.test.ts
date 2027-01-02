@@ -97,9 +97,6 @@ describe.skipIf(databaseUrl === undefined)(
   "claimUnits on real Postgres",
   () => {
     it("two parallel unit claims at the cap book only the one that fits", async () => {
-      if (databaseUrl === undefined) {
-        throw new Error("unreachable");
-      }
       const { tenant, repoId, ctx } = makeFixture();
       const handle = await connectMigrated(own.url);
       await setTestDailyCap(handle, 10);
@@ -146,9 +143,6 @@ describe.skipIf(databaseUrl === undefined)(
     });
 
     it("a unit claim waits on the instance cap lock while another holds it", async () => {
-      if (databaseUrl === undefined) {
-        throw new Error("unreachable");
-      }
       const { tenant, repoId, ctx } = makeFixture();
       const handle = await connectMigrated(own.url);
       await setTestDailyCap(handle, 10);

@@ -460,7 +460,7 @@ describe("createPurgeRoutines.purgeRepos, set-based multi-repo purge", () => {
       repoId: REPO,
       prNumber: 1,
     });
-    const a2 = await insertPr(raw, {
+    await insertPr(raw, {
       installationId: TENANT_A,
       repoId: REPO,
       prNumber: 2,
@@ -488,7 +488,6 @@ describe("createPurgeRoutines.purgeRepos, set-based multi-repo purge", () => {
       .from(pullRequest);
     expect(remaining.map((r) => r.id)).toEqual([other]);
     expect(await countChildTables(raw, a1)).toBe(0);
-    void a2;
 
     const deletes = await deleteAudits(raw, TENANT_A);
     expect(deletes).toHaveLength(1);

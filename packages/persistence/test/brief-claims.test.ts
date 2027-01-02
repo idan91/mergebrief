@@ -5,7 +5,6 @@ import {
   createArtifactStore,
   createGenerationProjection,
   createIngestRoutines,
-  isPullRequestRowId,
   MAX_GENERATION_ATTEMPTS,
   type PullRequestRowId,
   type TenantContext,
@@ -75,7 +74,7 @@ async function storeBrief(
   headSha: string,
 ): Promise<void> {
   await createArtifactStore(harness.handle, CTX_A).briefs.write({
-    pullRequestId: brandWith(isPullRequestRowId, pullRequestId),
+    pullRequestId,
     baseSha: BASE,
     headSha,
     headIndex: 1,

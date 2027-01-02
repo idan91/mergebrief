@@ -32,11 +32,6 @@ function freshKeyB64(): string {
   return randomBytes(32).toString("base64");
 }
 
-/** Env-backed provider with the given key vars set. */
-function providerWith(vars: Record<string, string>): KeyProvider {
-  return createEnvKeyProvider(vars);
-}
-
 /** Unwrap a successful encrypt or fail the test loudly. */
 async function seal(
   provider: KeyProvider,
@@ -61,9 +56,9 @@ function decryptError(result: Result<string, CryptoError>): CryptoError {
 
 describe("crypto: createEnvKeyProvider", () => {
   it("resolves a valid base64 32-byte key", async () => {
-    const result = await providerWith({ [KEY_REF]: freshKeyB64() }).resolveKey(
-      KEY_REF,
-    );
+    const result = await createEnvKeyProvider({
+      [KEY_REF]: freshKeyB64(),
+    }).resolveKey(KEY_REF);
     if (!result.ok) {
       throw new Error("expected key to resolve");
     }
@@ -71,7 +66,7 @@ describe("crypto: createEnvKeyProvider", () => {
   });
 
   it("missing env var → missing error, no throw", async () => {
-    const result = await providerWith({}).resolveKey(KEY_REF);
+    const result = await createEnvKeyProvider({}).resolveKey(KEY_REF);
     expect(result.ok).toBe(false);
     if (result.ok) {
       throw new Error("expected missing");
@@ -80,7 +75,9 @@ describe("crypto: createEnvKeyProvider", () => {
   });
 
   it("empty env var → missing error", async () => {
-    const result = await providerWith({ [KEY_REF]: "" }).resolveKey(KEY_REF);
+    const result = await createEnvKeyProvider({ [KEY_REF]: "" }).resolveKey(
+      KEY_REF,
+    );
     expect(result.ok).toBe(false);
     if (result.ok) {
       throw new Error("expected missing");
@@ -89,7 +86,7 @@ describe("crypto: createEnvKeyProvider", () => {
   });
 
   it("non-base64 env var → malformed error", async () => {
-    const result = await providerWith({
+    const result = await createEnvKeyProvider({
       [KEY_REF]: "not valid base64 !!!",
     }).resolveKey(KEY_REF);
     expect(result.ok).toBe(false);
@@ -101,7 +98,9 @@ describe("crypto: createEnvKeyProvider", () => {
 
   it("rejects a key that is not 32 bytes with wrongLength", async () => {
     const short = randomBytes(16).toString("base64");
-    const result = await providerWith({ [KEY_REF]: short }).resolveKey(KEY_REF);
+    const result = await createEnvKeyProvider({ [KEY_REF]: short }).resolveKey(
+      KEY_REF,
+    );
     expect(result.ok).toBe(false);
     if (result.ok) {
       throw new Error("expected wrongLength");
@@ -111,7 +110,9 @@ describe("crypto: createEnvKeyProvider", () => {
 
   it("no error message contains the key value", async () => {
     const short = randomBytes(30).toString("base64");
-    const result = await providerWith({ [KEY_REF]: short }).resolveKey(KEY_REF);
+    const result = await createEnvKeyProvider({ [KEY_REF]: short }).resolveKey(
+      KEY_REF,
+    );
     expect(result.ok).toBe(false);
     if (result.ok) {
       throw new Error("expected wrongLength");
@@ -122,7 +123,7 @@ describe("crypto: createEnvKeyProvider", () => {
 
 describe("crypto: encrypt/decrypt round-trip", () => {
   it("decrypts what it encrypted", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const sealed = await seal(provider, KEY_REF, TOKEN);
     expect(sealed.startsWith("v2.")).toBe(true);
 
@@ -134,7 +135,7 @@ describe("crypto: encrypt/decrypt round-trip", () => {
   });
 
   it("round-trips unicode and long tokens", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     for (const plaintext of ["ünïcödé-🔑-token", "x".repeat(4096)]) {
       const sealed = await seal(provider, KEY_REF, plaintext);
       const dec = await decryptToken(provider, KEY_REF, sealed, ACCESS_BINDING);
@@ -146,7 +147,7 @@ describe("crypto: encrypt/decrypt round-trip", () => {
   });
 
   it("gives two encryptions of the same plaintext different random IVs", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const a = await seal(provider, KEY_REF, TOKEN);
     const b = await seal(provider, KEY_REF, TOKEN);
     expect(a).not.toBe(b);
@@ -155,7 +156,7 @@ describe("crypto: encrypt/decrypt round-trip", () => {
 
 describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
   it("tampered ciphertext fails authentication", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const sealed = await seal(provider, KEY_REF, TOKEN);
     const [v, iv, ct, tag] = sealed.split(".");
     const ctBytes = Buffer.from(ct ?? "", "base64");
@@ -171,12 +172,12 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
 
   it("wrong key fails authentication", async () => {
     const sealed = await seal(
-      providerWith({ [KEY_REF]: freshKeyB64() }),
+      createEnvKeyProvider({ [KEY_REF]: freshKeyB64() }),
       KEY_REF,
       TOKEN,
     );
     // Same keyRef, different key material behind it.
-    const decProvider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const decProvider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const error = decryptError(
       await decryptToken(decProvider, KEY_REF, sealed, ACCESS_BINDING),
     );
@@ -184,7 +185,7 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
   });
 
   it("a v1 ciphertext is an unknown version", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const sealed = await seal(provider, KEY_REF, TOKEN);
     const asV1 = sealed.replace(/^v2\./, "v1.");
     const error = decryptError(
@@ -194,7 +195,7 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
   });
 
   it("structurally malformed input is rejected", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const accepted = [
       CryptoErrorCodes.MALFORMED_CIPHERTEXT,
       CryptoErrorCodes.UNKNOWN_VERSION,
@@ -216,12 +217,17 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
 
   it("unresolvable key surfaces keyUnavailable with a cause", async () => {
     const sealed = await seal(
-      providerWith({ [KEY_REF]: freshKeyB64() }),
+      createEnvKeyProvider({ [KEY_REF]: freshKeyB64() }),
       KEY_REF,
       TOKEN,
     );
     const error = decryptError(
-      await decryptToken(providerWith({}), KEY_REF, sealed, ACCESS_BINDING),
+      await decryptToken(
+        createEnvKeyProvider({}),
+        KEY_REF,
+        sealed,
+        ACCESS_BINDING,
+      ),
     );
     expect(error.code).toBe(CryptoErrorCodes.KEY_UNAVAILABLE);
     expect(error.cause?.code).toBe(KeyErrorCodes.MISSING);
@@ -230,7 +236,7 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
 
 describe("crypto: a ciphertext opens only where it was sealed", () => {
   it("fails under another grant id", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const sealed = await seal(provider, KEY_REF, TOKEN);
     const otherRow: GrantSealBinding = {
       ...ACCESS_BINDING,
@@ -245,7 +251,7 @@ describe("crypto: a ciphertext opens only where it was sealed", () => {
   });
 
   it("fails when read as the other column", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const sealed = await seal(provider, KEY_REF, TOKEN);
     const refreshColumn: GrantSealBinding = {
       ...ACCESS_BINDING,
@@ -261,7 +267,7 @@ describe("crypto: a ciphertext opens only where it was sealed", () => {
 
   it("fails under another key ref holding the same key bytes", async () => {
     const keyBytes = freshKeyB64();
-    const provider = providerWith({
+    const provider = createEnvKeyProvider({
       [KEY_REF]: keyBytes,
       [OTHER_KEY_REF]: keyBytes,
     });
@@ -275,7 +281,7 @@ describe("crypto: a ciphertext opens only where it was sealed", () => {
   });
 
   it("opens the refresh column under its own binding", async () => {
-    const provider = providerWith({ [KEY_REF]: freshKeyB64() });
+    const provider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const refreshColumn: GrantSealBinding = {
       ...ACCESS_BINDING,
       column: GrantSealedColumns.REFRESH_TOKEN,
@@ -299,7 +305,7 @@ describe("crypto: a token sealed before the cipher moved to aead.ts", () => {
     "v2.dsvCdXk7lg8FdahG.fg+90etsVfT1NKZN/xoFqKvC66Yjg3Li1Ml9cbJJtOBfhg==.u4b0GFD8GGMw8gbFIpUjPg==";
 
   it("still opens to the same token", async () => {
-    const provider = providerWith({ [KEY_REF]: PINNED_KEY });
+    const provider = createEnvKeyProvider({ [KEY_REF]: PINNED_KEY });
 
     const opened = await decryptToken(
       provider,

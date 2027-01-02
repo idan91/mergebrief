@@ -45,9 +45,6 @@ const HOLD_MS = 300;
 
 describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
   it("two parallel claims in different repos at cap 1 claim exactly one", async () => {
-    if (databaseUrl === undefined) {
-      throw new Error("unreachable");
-    }
     const { tenant, repoId, ctx } = makeFixture();
     const otherRepoId: RepoId = brandWith(isRepoId, repoId + 1n);
     const handle = await connectMigrated(own.url);
@@ -106,9 +103,6 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
   });
 
   it("a claim waits on the instance advisory lock while another holds it", async () => {
-    if (databaseUrl === undefined) {
-      throw new Error("unreachable");
-    }
     const { tenant, repoId, ctx } = makeFixture();
     const handle = await connectMigrated(own.url);
     const holder = new Pool({ connectionString: own.url, max: 1 });
@@ -153,9 +147,6 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
   });
 
   it("a claim applies the cap saved while it waited on the lock", async () => {
-    if (databaseUrl === undefined) {
-      throw new Error("unreachable");
-    }
     const { tenant, repoId, ctx } = makeFixture();
     const handle = await connectMigrated(own.url);
     const holder = new Pool({ connectionString: own.url, max: 1 });
@@ -213,9 +204,6 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
   });
 
   it("an exhausted claim waits for a trigger reset and claims after it", async () => {
-    if (databaseUrl === undefined) {
-      throw new Error("unreachable");
-    }
     const { tenant, repoId, ctx } = makeFixture();
     const handle = await connectMigrated(own.url);
 
@@ -270,9 +258,6 @@ describe.skipIf(databaseUrl === undefined)("claimRun on real Postgres", () => {
   });
 
   it("two parallel claims on one row claim it exactly once", async () => {
-    if (databaseUrl === undefined) {
-      throw new Error("unreachable");
-    }
     const { tenant, repoId, ctx } = makeFixture();
     const handle = await connectMigrated(own.url);
 

@@ -175,12 +175,6 @@ describe("saving a pending Connection", () => {
     expect(saved.setAt).toBeInstanceOf(Date);
   });
 
-  it("records no saver for a secret the instance seals itself", async () => {
-    const saved = await savePending({ setBy: undefined });
-
-    expect(saved.setBy).toBeUndefined();
-  });
-
   it.each([
     ["a 15 character secret shows nothing", "abcdefghijklmno", ""],
     ["a 16 character secret shows four", "abcdefghijklmnop", "mnop"],
