@@ -37,6 +37,7 @@ import {
   stubThreeGroupGenerator,
   trigger,
   type ThreeGroupStubGenerator,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -111,13 +112,7 @@ describe("a push during a multi-call run", () => {
     const row = await projection.get(makeTarget(pr, HEAD_1));
     expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(generator.calls).not.toContain("detail:2");
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
   });
 
   it("finishes on its head once a detail call started and posts no Entry", async () => {
@@ -141,13 +136,7 @@ describe("a push during a multi-call run", () => {
     const projection = createGenerationProjection(harness.handle, ctx);
     const row = await projection.get(makeTarget(pr, HEAD_1));
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeDefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeDefined();
     // The generating post and its edit went up before the push; the ready post stood down.
     expect(listEntryWrites(github)).toEqual(["post", "edit"]);
     expect(readLiveBodies(github)[0]).toContain("generated in 2 parts");

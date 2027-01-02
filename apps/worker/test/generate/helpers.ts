@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { onTestFinished } from "vitest";
 import {
+  createArtifactStore,
   createEnvKeyProvider,
   createGenerationProjection,
   createInstanceSettingsReader,
@@ -15,6 +16,8 @@ import {
   isReviewerId,
   MAX_GENERATION_ATTEMPTS,
   parseTenantContext,
+  type BriefRow,
+  type GenerationRow,
   type GenerationTarget,
   type GrantRowId,
   type InstallationId,
@@ -24,6 +27,7 @@ import {
   type RepoId,
   type ReviewerId,
   type PullRequestUpsertInput,
+  type ScopeContext,
   type SettingValue,
 } from "persistence";
 import {
@@ -1275,14 +1279,32 @@ export function makeTarget(
   };
 }
 
+export async function readRow(
+  pr: PullRequestRow,
+  headSha: string,
+  scope: ScopeContext = ctx,
+): Promise<GenerationRow | undefined> {
+  const projection = createGenerationProjection(harness.handle, scope);
+  return projection.get(makeTarget(pr, headSha));
+}
+
 /** The status the head's row holds now, or none when it has no row. */
 export async function readRowStatus(
   pr: PullRequestRow,
   headSha: string,
 ): Promise<GenerationStatus | undefined> {
-  const projection = createGenerationProjection(harness.handle, ctx);
-  const row = await projection.get(makeTarget(pr, headSha));
+  const row = await readRow(pr, headSha);
   return row?.status;
+}
+
+/** The head's stored brief against `BASE`. */
+export async function readBriefRow(
+  pr: PullRequestRow,
+  headSha: string,
+  scope: ScopeContext = ctx,
+): Promise<BriefRow | undefined> {
+  const store = createArtifactStore(harness.handle, scope);
+  return store.briefs.get(pr.id, BASE, headSha);
 }
 
 /** The `rev` the PR's first brief takes. */

@@ -65,6 +65,7 @@ import {
   trackCappedEntry,
   trackEntryBody,
   trigger,
+  readRow,
 } from "./helpers";
 
 setUpHarness();
@@ -246,10 +247,7 @@ describe("generate task, failed Entry comment", () => {
 
     await makeTask({ github })(payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.FAILED);
     expect(readLiveBodies(github)).toEqual([
       buildFailedBody(HEAD_1, GenerationFailureCodes.DIFF_TOO_LARGE),
     ]);
@@ -525,9 +523,7 @@ describe("generate task, failed Entry comment", () => {
       head_sha: HEAD_1,
     });
 
-    const row = await createGenerationProjection(harness.handle, ownerCtx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1, ownerCtx);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(listCommentCalls(github)).toEqual([]);
   });
@@ -736,9 +732,7 @@ describe("generate task, failed Entry comment", () => {
     const rerun = await trigger(HEAD_1);
     await makeTask({ github })(rerun.payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(rerun.pr, HEAD_1),
-    );
+    const row = await readRow(rerun.pr, HEAD_1);
     expect(row?.errorCode).toBe(GenerationFailureCodes.DIFF_TOO_LARGE);
     expect(readLiveBodies(github)).toEqual([
       buildFailedBody(HEAD_1, GenerationFailureCodes.DIFF_TOO_LARGE),
@@ -1088,9 +1082,7 @@ describe("generate task, failed Entry comment", () => {
 
     await makeTask({ github })(payload, { job: LAST_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.runId).toBe(HOLDER_RUN_ID);
     expect(readLiveBodies(github)).toEqual(holderBodies);

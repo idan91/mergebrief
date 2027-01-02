@@ -58,6 +58,7 @@ import {
   stubGenerator,
   trackEntryBody,
   trigger,
+  readRow,
 } from "./helpers";
 import { SETTINGS_READ_RETRY_DELAYS_MS } from "../../src/task/generate/logic/run-gates";
 
@@ -193,9 +194,7 @@ function countFileListReads(github: ReturnType<typeof makeGitHub>): number {
 }
 
 async function readUnmet(pr: PullRequestRow) {
-  const row = await createGenerationProjection(harness.handle, ctx).get(
-    makeTarget(pr, HEAD_1),
-  );
+  const row = await readRow(pr, HEAD_1);
   return parseUnmetConditions(row?.unmetConditions ?? null)?.conditions;
 }
 
@@ -1104,9 +1103,7 @@ describe("generate task, trigger conditions", () => {
       makeTask({ github, generator })(payload, { job: FIRST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(row?.runId).toBeNull();
@@ -1447,9 +1444,7 @@ describe("generate task, trigger conditions", () => {
       })(payload, { job: FIRST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_UNAVAILABLE);
     expect(await readUnmet(pr)).toBeUndefined();
     expect(generator.calls).toEqual([]);
@@ -1543,9 +1538,7 @@ describe("generate task, an excluded label that lands after opening", () => {
       await passSeconds(OPENING_SECONDS);
       await task(await startWaitingJob());
 
-      const row = await createGenerationProjection(harness.handle, ctx).get(
-        makeTarget(pr, HEAD_1),
-      );
+      const row = await readRow(pr, HEAD_1);
       expect(row).toMatchObject({
         status: GenerationStatuses.PENDING,
         attempts: 0,

@@ -1,7 +1,6 @@
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
-  createArtifactStore,
   createTenantRepository,
   createGenerationProjection,
   parseScopeContext,
@@ -19,7 +18,6 @@ import type { ContextProvider, ContextQuery } from "brief-core";
 import { CredentialKinds, FakeFailures, type FakeGitHub } from "github/testing";
 import type { Effort } from "types/generator-config";
 import {
-  BASE,
   captureLogger,
   ctx,
   harness,
@@ -37,6 +35,8 @@ import {
   trigger,
   VIEWER_TOKEN,
   type StubGenerator,
+  readRow,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -145,16 +145,11 @@ describe("generate task, url-box world", () => {
 
     expectEveryReadOnViewerToken(github);
 
-    const brief = await createArtifactStore(
-      harness.handle,
-      ownerCtx,
-    ).briefs.get(pr.id, BASE, HEAD_1);
+    const brief = await readBriefRow(pr, HEAD_1, ownerCtx);
     expect(brief).toBeDefined();
     expect(brief?.installationId).toBeNull();
 
-    const row = await createGenerationProjection(harness.handle, ownerCtx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1, ownerCtx);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
 
     // The viewer's token must never write to GitHub: no comment ops at all.
@@ -200,9 +195,7 @@ describe("generate task, url-box world", () => {
 
     expect(generator.calls).toHaveLength(1);
     expect(second.calls).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ownerCtx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1, ownerCtx);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 

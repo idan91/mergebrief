@@ -49,6 +49,7 @@ import {
   type TriggerOptions,
   type StubGenerator,
   type TaskOverrides,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -585,10 +586,9 @@ describe("generate task, a revision span GitHub fails to serve", () => {
       job: LAST_ATTEMPT,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(second.pr, HEAD_2),
+    expect(await readRowStatus(second.pr, HEAD_2)).toBe(
+      GenerationStatuses.SUCCEEDED,
     );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(await readSpanBodies(second.pr)).toEqual({
       marks: undefined,
       narrative: undefined,
@@ -611,11 +611,7 @@ describe("generate task, a revision span GitHub fails to serve", () => {
       job: LAST_ATTEMPT,
     });
 
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      second.pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(second.pr, HEAD_2);
     expect(JSON.parse(row?.body ?? "{}")).toMatchObject({
       anchorWarnings: [AnchorWarnings.SPAN_UNAVAILABLE],
     });

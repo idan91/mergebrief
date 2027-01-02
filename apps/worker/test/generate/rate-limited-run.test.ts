@@ -3,7 +3,6 @@
 // clears ends the run as it would end any other in-flight call.
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Generator } from "generators";
-import { createArtifactStore, createGenerationProjection } from "persistence";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,11 +11,8 @@ import {
   type RateLimitWaits,
 } from "../../src/rate-limit-gate";
 import {
-  BASE,
   captureLogger,
   countStartedRuns,
-  ctx,
-  harness,
   HEAD_1,
   HEAD_2,
   LAST_ATTEMPT,
@@ -24,7 +20,6 @@ import {
   makeInOrderGrouping,
   makeMultiCallGitHub,
   makeRateLimitError,
-  makeTarget,
   makeTask,
   PR_REF,
   readRowStatus,
@@ -33,6 +28,8 @@ import {
   stubGenerator,
   stubThreeGroupGenerator,
   trigger,
+  readRow,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -142,9 +139,7 @@ describe("a run the provider's rate limit holds", () => {
       }),
     ).rejects.toThrow("aborted");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.PENDING);
     expect(row?.runId).toBeNull();
   });
@@ -158,9 +153,7 @@ describe("a run the provider's rate limit holds", () => {
       makeTask({ generator })(payload, { job: LAST_ATTEMPT }),
     ).rejects.toThrow("429");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_RATE_LIMIT);
   });
@@ -191,12 +184,6 @@ describe("a run the provider's rate limit holds", () => {
     expect(new Set(detailCalls).size).toBe(DETAIL_LANES);
     // The grouping call and one unit per detail call, however often refused.
     expect(await countStartedRuns()).toBe(1 + DETAIL_LANES);
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeDefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeDefined();
   });
 });

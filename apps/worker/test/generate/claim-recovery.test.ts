@@ -43,6 +43,8 @@ import {
   stubHangingGenerator,
   trigger,
   countStartedRuns,
+  readRow,
+  readRowStatus,
 } from "./helpers";
 
 setUpHarness();
@@ -286,9 +288,7 @@ describe("generate task, claim recovery", () => {
 
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(1);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.runId).toBe(OTHER_RUN_ID);
     const queued = await readQueuedGenerateJobs();
@@ -314,9 +314,7 @@ describe("generate task, claim recovery", () => {
       ),
     ).toBe(false);
     expect(await countAttempts()).toBe(2);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.runId).toBeNull();
     expect(row?.claims).toBe(2);
@@ -336,9 +334,7 @@ describe("generate task, claim recovery", () => {
 
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(0);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.ATTEMPTS_EXHAUSTED);
     expect(row?.errorParams).toBeNull();
@@ -367,9 +363,7 @@ describe("generate task, claim recovery", () => {
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(2);
     expect(await countStartedRuns()).toBe(1);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.claims).toBe(2);
     const warned = readLines().filter((line) =>
@@ -450,9 +444,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github, log: logger })(payload, { job: LAST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.ATTEMPTS_EXHAUSTED);
     expect(row?.runId).toBeNull();
@@ -475,9 +467,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(payload, { job: FIRST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.runId).toBe(OTHER_RUN_ID);
     expect(readLiveBodies(github)).toEqual(before);
@@ -556,9 +546,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_UNAVAILABLE);
     const [body] = readLiveBodies(github);
@@ -589,10 +577,9 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(first.payload, { job: LAST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(first.pr, HEAD_1),
+    expect(await readRowStatus(first.pr, HEAD_1)).toBe(
+      GenerationStatuses.FAILED,
     );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(readLiveBodies(github)).toEqual(newer);
   });
 
@@ -606,9 +593,7 @@ describe("generate task, claim recovery", () => {
       job: FIRST_ATTEMPT,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_ACCESS);
     expect(row?.runId).toBeNull();
@@ -629,9 +614,7 @@ describe("generate task, claim recovery", () => {
 
     await makeRecoveryTask({ github })(payload, { job: FIRST_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(row?.runId).toBeNull();
   });
@@ -670,10 +653,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
     ).resolves.toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.PENDING);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.PENDING);
     expect(readLiveBodies(github)).toEqual([generating]);
   });
 
@@ -719,9 +699,7 @@ describe("generate task, claim recovery", () => {
     });
 
     expect(generator.calls).toEqual(["brief"]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.awaitsRecovery).toBe(false);
   });
@@ -763,9 +741,7 @@ describe("generate task, claim recovery", () => {
     await makeRecoveryTask({ generator })(payload, { job: SECOND_ATTEMPT });
 
     expect(generator.calls).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_REFUSAL);
   });
 
@@ -783,9 +759,7 @@ describe("generate task, claim recovery", () => {
 
     await makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.PENDING);
     expect(row?.claims).toBe(1);
   });
@@ -798,9 +772,7 @@ describe("generate task, claim recovery", () => {
 
     await makeRecoveryTask({ github })(payload, { job: SECOND_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(row?.runId).toBeNull();
   });

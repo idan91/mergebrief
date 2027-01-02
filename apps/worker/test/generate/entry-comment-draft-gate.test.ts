@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  createGenerationProjection,
-} from "persistence";
+import { createTenantRepository } from "persistence";
 import { GenerationStatuses } from "types/generations";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import { RepoConfigPaths } from "repo-config";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import {
-  BASE,
   ctx,
   harness,
   HEAD_1,
@@ -19,7 +14,6 @@ import {
   listCommentCalls,
   listRepoFilePaths,
   makeGitHub,
-  makeTarget,
   makeTask,
   PR_REF,
   REPO,
@@ -27,6 +21,8 @@ import {
   storeAnotherRunsEntry,
   stubGenerator,
   trigger,
+  readRowStatus,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -60,11 +56,7 @@ describe("generate task, entry-comment draft gate", () => {
       listCommentCalls(github).filter((call) => call === "post"),
     ).toHaveLength(2);
     expect(github.readComments(REPO).size).toBe(1);
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief).toBeDefined();
   });
 
@@ -79,16 +71,9 @@ describe("generate task, entry-comment draft gate", () => {
 
     expect(listCommentCalls(github)).toEqual([]);
     expect(github.readComments(REPO).size).toBe(0);
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief).toBeDefined();
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("posts draft Entries when repo settings opt in explicitly", async () => {
@@ -199,11 +184,7 @@ describe("generate task, entry-comment draft gate", () => {
     await task(second.payload);
 
     expect(github.readComments(REPO).size).toBe(0);
-    const brief2 = await createArtifactStore(harness.handle, ctx).briefs.get(
-      second.pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const brief2 = await readBriefRow(second.pr, HEAD_2);
     expect(brief2).toBeDefined();
   });
 

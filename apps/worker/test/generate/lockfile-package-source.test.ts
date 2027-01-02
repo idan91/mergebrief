@@ -26,6 +26,7 @@ import {
   setUpHarness,
   stubGenerator,
   trigger,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -290,11 +291,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
       TransientJobError,
     );
 
-    const stored = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const stored = await readBriefRow(pr, HEAD_1);
     expect(stored).toBeUndefined();
   });
 
