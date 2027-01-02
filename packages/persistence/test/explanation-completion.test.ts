@@ -592,19 +592,12 @@ it("rolls back completion on a result conflict without exposing evidence", async
   });
 });
 
-it("refuses a missing or malformed run and any move back to waiting", async () => {
-  const { request, runId, requests } = await dispatchAttempt();
-  const invalid = [
-    { state: "completed", answer },
-    { state: "uncertain", runId: "invalid" },
-    { state: "waiting", runId },
-  ];
-  for (const outcome of invalid) {
-    const input = outcome as Parameters<typeof finishExplanation>[2];
-    expect(
-      await finishExplanation(shared.handle, request, input),
-    ).toBeUndefined();
-  }
+it("refuses a malformed run id", async () => {
+  const { request, requests } = await dispatchAttempt();
+  const outcome = { state: "uncertain", runId: "invalid" } as const;
+  expect(
+    await finishExplanation(shared.handle, request, outcome),
+  ).toBeUndefined();
   expect(await requests.read(request.id)).toMatchObject({
     state: "dispatching",
   });

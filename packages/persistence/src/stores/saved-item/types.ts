@@ -6,11 +6,9 @@ import type {
 
 import type { QuestionChain } from "./continuity";
 import type { ReviewSessionId } from "../../types";
-import type { ReviewSessionKey } from "../review-session";
 
 export interface SavedItemCarry {
   readonly chain: QuestionChain;
-  readonly key: ReviewSessionKey;
   readonly destination: ReviewSessionId | undefined;
 }
 

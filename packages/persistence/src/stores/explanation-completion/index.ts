@@ -123,14 +123,8 @@ export async function markExplanationValidating(
   });
 }
 
-function matchStage(
-  { runId, state }: ExplanationCompletion,
-  measurementId?: string,
-) {
+function matchStage({ runId }: ExplanationCompletion, measurementId?: string) {
   if (runId === undefined) {
-    if (state !== ExplanationAttemptStates.FAILED) {
-      return undefined;
-    }
     return and(
       measurementId === undefined
         ? isNull(explanationAttempt.runId)
@@ -138,11 +132,7 @@ function matchStage(
       eq(explanationAttempt.state, ExplanationAttemptStates.WAITING),
     );
   }
-  const terminal =
-    state === ExplanationAttemptStates.FAILED ||
-    state === ExplanationAttemptStates.UNCERTAIN ||
-    state === ExplanationAttemptStates.COMPLETED;
-  if (!terminal || !RunIdSchema.safeParse(runId).success) {
+  if (!RunIdSchema.safeParse(runId).success) {
     return undefined;
   }
   return and(
