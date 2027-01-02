@@ -1,6 +1,5 @@
 // The PR-meta comparison machinery: span-existence joins and the
-// previous-brief / last-review derivations. Pure over lean listing rows,
-// the one DB probe (generation pending) is injected.
+// previous-brief / last-review derivations. Pure over lean listing rows.
 import {
   LastReviewUnavailableReasons,
   type AvailableLastReviewComparisonView,
@@ -10,14 +9,11 @@ import {
   type PreviousBriefComparisonView,
 } from "contract";
 import {
-  GenerationKinds,
   type BriefSpanRow,
   type ComparisonSpanRow,
   type DeltaSpanRow,
-  type GenerationProjection,
   type GenerationRow,
   type NarrativeSpanRow,
-  type PullRequestRow,
 } from "persistence";
 import { GenerationStatuses, type GenerationStatus } from "types/generations";
 import type { Mutable } from "types/utils";
@@ -173,63 +169,22 @@ export interface CheckpointBaseline {
 }
 
 /**
- * Probe whether a still-absent marks span is PENDING or permanently
- * BASELINE_UNAVAILABLE, the one DB read the `lastReview` derivation may need.
- * Wired for the LATEST head only and memoized per baseline, so at most one
- * generation query per request. Two pending signals, because production
- * writes no delta-kind projection rows today: the current head's BRIEF
- * generation is still non-terminal and marks land before it succeeds, so its
- * warming window IS the delta's; and a non-terminal delta-kind row for the
- * exact span, kept for when delta generation gets its own projection.
- */
-export function makeLatestPendingProbe(
-  generations: GenerationProjection,
-  pullRequestId: PullRequestRow["id"],
-  headSha: string,
-  latestBriefGeneration: GenerationRow | undefined,
-): (baselineSha: string) => Promise<boolean> {
-  const memo = new Map<string, Promise<boolean>>();
-  return (baselineSha) => {
-    const hit = memo.get(baselineSha);
-    if (hit !== undefined) {
-      return hit;
-    }
-    const result = (async (): Promise<boolean> => {
-      if (isBriefGenerationPending(latestBriefGeneration, headSha)) {
-        return true;
-      }
-      const deltaGeneration = await generations.get({
-        pullRequestId,
-        kind: GenerationKinds.DELTA,
-        headSha,
-        baselineSha,
-      });
-      return (
-        deltaGeneration !== undefined && isNonTerminal(deltaGeneration.status)
-      );
-    })();
-    memo.set(baselineSha, result);
-    return result;
-  };
-}
-
-/**
  * Derive `lastReview` at a GIVEN head from the REQUESTING reviewer's checkpoint.
  * Absent when there is nothing to explain: no checkpoint, or the checkpoint IS
  * this head (empty span). A returning live head may have an older Brief index
  * than its Checkpoint. Certified marks determine the direction.
  *
- * `pendingProbe` is supplied for the latest head only; for a historical head a
- * missing marks span is BASELINE_UNAVAILABLE outright.
+ * `targetPending` is true only while the current head's brief still generates:
+ * marks land before that run succeeds, so a span without them may still get them.
  */
-export async function deriveLastReviewComparison(
+export function deriveLastReviewComparison(
   headSha: string,
   checkpoint: CheckpointBaseline | undefined,
   briefs: readonly BriefSpanRow[],
   markSpans: ReadonlySet<string>,
   deltaSpans: DeltaSpanSets,
-  pendingProbe: ((baselineSha: string) => Promise<boolean>) | undefined,
-): Promise<LastReviewComparisonView | undefined> {
+  targetPending: boolean,
+): LastReviewComparisonView | undefined {
   if (checkpoint === undefined || checkpoint.lastSubmittedSha === headSha) {
     return undefined;
   }
@@ -254,14 +209,12 @@ export async function deriveLastReviewComparison(
     }
     return view;
   }
-  // A span GitHub refused has no marks; its skip record says why, not a probe.
+  // A span GitHub refused has no marks; its skip record says why.
   if (deltaSpans.skipped.has(span)) {
     return { unavailable: LastReviewUnavailableReasons.SPAN_TOO_LARGE };
   }
-  const pending =
-    pendingProbe !== undefined && (await pendingProbe(baselineSha));
   return {
-    unavailable: pending
+    unavailable: targetPending
       ? LastReviewUnavailableReasons.PENDING
       : LastReviewUnavailableReasons.BASELINE_UNAVAILABLE,
   };

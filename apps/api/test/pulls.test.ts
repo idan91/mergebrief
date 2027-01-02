@@ -1322,7 +1322,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
   });
 
-  it("meta: lastReview unavailable reasons, pending vs baseline-unavailable", async () => {
+  it("meta: lastReview has no baseline for a Checkpoint never briefed", async () => {
     stubGate();
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
@@ -1330,36 +1330,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     // Checkpoint SHA that was never briefed (rewritten history), no marks.
     await seedCheckpoint(pr.id, REVIEWER_ID, "gone-sha");
 
-    expect(await metaLastReview(cookie)).toEqual({
-      unavailable: "baseline-unavailable",
-    });
-
-    // A non-terminal delta generation for the exact span flips it to pending.
-    const gen = createGenerationProjection(harness.handle, CTX);
-    await gen.upsertPending({
-      pullRequestId: pr.id,
-      kind: GenerationKinds.DELTA,
-      headSha: "head-2",
-      baselineSha: "gone-sha",
-    });
-    expect(await metaLastReview(cookie)).toEqual({ unavailable: "pending" });
-
-    // Terminal failure → back to baseline-unavailable (nothing is coming).
-    const failed = await gen.markFailed(
-      {
-        pullRequestId: pr.id,
-        kind: GenerationKinds.DELTA,
-        headSha: "head-2",
-        baselineSha: "gone-sha",
-      },
-      {
-        code: GenerationFailureCodes.UNKNOWN,
-        params: { detail: "span diff unavailable" },
-      },
-    );
-    if (!failed.ok) {
-      throw new Error("generation transition failed");
-    }
     expect(await metaLastReview(cookie)).toEqual({
       unavailable: "baseline-unavailable",
     });
