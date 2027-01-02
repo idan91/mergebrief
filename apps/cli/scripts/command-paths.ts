@@ -6,9 +6,9 @@ import type { Command } from "commander";
 import { buildProgram } from "../src/program";
 import type { CliDeps } from "../src/types";
 
-const INERT_DEPS: CliDeps = {
+export const INERT_DEPS: CliDeps = {
   fetch: async () => {
-    throw new Error("enumerating commands must not fetch");
+    throw new Error("listing commands and their help must not fetch");
   },
   env: {},
   configDir: "/nonexistent",
@@ -16,7 +16,7 @@ const INERT_DEPS: CliDeps = {
   stdout: () => undefined,
   stderr: () => undefined,
   readStdin: async () => {
-    throw new Error("enumerating commands must not read stdin");
+    throw new Error("listing commands and their help must not read stdin");
   },
   gitOriginUrl: () => undefined,
 };
