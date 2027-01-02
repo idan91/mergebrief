@@ -127,6 +127,7 @@ function readRowTokens(tokensByRow: TokensByRow, row: number): unknown {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.doUnmock("shiki/langs/typescript.mjs");
   scope = undefined;
 });
 
@@ -253,12 +254,23 @@ describe("diff token worker", () => {
     });
   });
 
-  it("serves a chunk on a grammar a warm request already loaded", async () => {
+  it("loads a grammar on a warm request and then serves a chunk", async () => {
+    const loadTypeScript = vi.fn();
+    vi.doMock(import("shiki/langs/typescript.mjs"), (importOriginal) => {
+      loadTypeScript();
+      return importOriginal();
+    });
     await startWorkerModule();
     sendToWorker({
       kind: TokenMessageKinds.WARM,
       grammars: [GrammarNames.TYPESCRIPT],
     });
+    await vi.waitFor(
+      () => {
+        expect(loadTypeScript).toHaveBeenCalledOnce();
+      },
+      { timeout: COLD_GRAMMAR_WAIT_MS },
+    );
     sendToWorker({
       kind: TokenMessageKinds.TOKENIZE,
       requestId: 1,

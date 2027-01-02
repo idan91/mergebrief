@@ -27,15 +27,17 @@ describe("mapTokensToRows", () => {
     expect(byRow.get(5)).toEqual(makeLine("b"));
   });
 
-  it("lets the new side win a context row present on both sides", () => {
+  it("lets the new side win a shared context row in either order", () => {
     const old = stubSide(DiffSides.OLD, ["ctx"], [1]);
     const next = stubSide(DiffSides.NEW, ["ctx"], [1]);
     const oldTokens = [[{ text: "ctx", classId: 1 }]];
     const newTokens = [[{ text: "ctx", classId: 2 }]];
 
-    const byRow = mapTokensToRows([old, next], [oldTokens, newTokens]);
+    const oldFirst = mapTokensToRows([old, next], [oldTokens, newTokens]);
+    const newFirst = mapTokensToRows([next, old], [newTokens, oldTokens]);
 
-    expect(byRow.get(1)).toEqual(newTokens[0]);
+    expect(oldFirst.get(1)).toEqual(newTokens[0]);
+    expect(newFirst.get(1)).toEqual(newTokens[0]);
   });
 
   it("drops a line whose tokens do not spell the row's text", () => {
