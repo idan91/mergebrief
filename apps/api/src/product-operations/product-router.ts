@@ -102,10 +102,6 @@ function stampEndpoint(entry: PendingOperation): ProductEndpoint {
   return endpoint;
 }
 
-function isActionHttpMethod(method: HttpMethod): method is ActionHttpMethod {
-  return method !== HttpMethods.GET;
-}
-
 function formatKindMismatch(
   id: ProductOperationId,
   actual: OperationKind,
@@ -129,9 +125,6 @@ function resolveActionRow(id: ProductOperationId): ProductActionRow {
   const row: ProductOperationRow = resolveRow(id);
   if (row.kind !== OperationKinds.ACTION) {
     throw new Error(formatKindMismatch(id, row.kind, OperationKinds.ACTION));
-  }
-  if (!isActionHttpMethod(row.method)) {
-    throw new Error(`product action "${id}" cannot mount under GET`);
   }
   return row;
 }

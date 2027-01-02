@@ -9,6 +9,7 @@ import {
   type TokenMintInput,
 } from "persistence";
 import type { Mutable, Result } from "types/utils";
+import { API_TOKEN_PREFIX } from "../../../access/consts";
 import { revokeOrphanedGrantsAtGitHub } from "../session/logic/revoke-at-github";
 import { sha256Hex } from "../session/utils";
 import { DEFAULT_EXPIRY_DAYS, MS_PER_DAY, TOKEN_BYTES } from "./consts";
@@ -37,7 +38,7 @@ export const tokensController = {
           );
 
     // The opaque secret: prefix + 32 random bytes; stored only as SHA-256.
-    const token = `${input.tokenPrefix}${randomBytes(TOKEN_BYTES).toString("base64url")}`;
+    const token = `${API_TOKEN_PREFIX}${randomBytes(TOKEN_BYTES).toString("base64url")}`;
 
     // LINK the session's grant, both channels share one physical pair,
     // rotated through the grant's serialized CAS. The mint audit is emitted

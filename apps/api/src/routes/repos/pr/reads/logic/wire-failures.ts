@@ -16,11 +16,10 @@ import type {
   FileRangeFailure,
   GitHubReadFailure,
   RepoNameFailure,
-  StackFailure,
 } from "../types";
 
 /** Every live read runs on the viewer's credential: a refusal reads as absence. */
-function resolveLiveReadError(
+export function resolveLiveReadError(
   failure: RepoNameFailure | GitHubReadFailure,
 ): ApiError {
   if (failure.kind === "not-found") {
@@ -74,8 +73,4 @@ export function resolveFileRangeError(failure: FileRangeFailure): ApiError {
       return resolveLiveReadError(failure);
     }
   }
-}
-
-export function resolveStackError(failure: StackFailure): ApiError {
-  return resolveLiveReadError(failure);
 }

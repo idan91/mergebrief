@@ -1,5 +1,5 @@
 import type { AttachmentThumbnail } from "contract";
-import { BODY_TOO_LARGE, readStreamWithinLimit } from "../../../../read-body";
+import { readStreamWithinLimit } from "../../../../read-body";
 import { THUMBNAIL_SOURCE_MAX_BYTES } from "../consts";
 import { isAttachmentMediaType } from "./media-type";
 import { isPreviewForm, resizeImage } from "./resize-image";
@@ -37,11 +37,8 @@ async function readAndResize(
   } catch {
     return refuse(ThumbnailFailureKinds.UNREADABLE);
   }
-  if (!read.ok && read.error === BODY_TOO_LARGE) {
-    return refuse(ThumbnailFailureKinds.TOO_LARGE);
-  }
   if (!read.ok) {
-    return refuse(ThumbnailFailureKinds.UNREADABLE);
+    return refuse(ThumbnailFailureKinds.TOO_LARGE);
   }
   return resizeImage(read.value, form);
 }

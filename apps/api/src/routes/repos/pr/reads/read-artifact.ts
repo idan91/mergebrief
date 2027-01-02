@@ -1,7 +1,6 @@
 import { certifiesBody } from "./logic/comparison-selection";
 import { createArtifactStore, type AppDatabase } from "persistence";
 import type { PullRequestAccess } from "../../../../access/types";
-import { composeBriefContextBody } from "./logic/keys";
 import type {
   BriefQuery,
   DeltaQuery,
@@ -158,5 +157,5 @@ export async function readBriefContext(
   if (repoConfig === undefined) {
     return NOT_FOUND;
   }
-  return { ok: true, value: composeBriefContextBody(repoConfig) };
+  return { ok: true, value: `{"repoConfig":${repoConfig ?? "null"}}` };
 }

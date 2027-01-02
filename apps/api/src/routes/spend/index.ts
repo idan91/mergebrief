@@ -31,10 +31,6 @@ function createReadSpendHandler(deps: ReadSpendDeps): Handler<AuthzEnv> {
 
 export function spendRoute(deps: SpendRouteDeps): ProductRouter<AuthzEnv> {
   const app = productRouter<AuthzEnv>();
-  const readDeps: ReadSpendDeps = {
-    handle: deps.handle,
-    settingValues: deps.settingValues,
-  };
   app.use("/", sessionLayer(deps), accessStampLayer());
   app.query(
     {
@@ -46,7 +42,7 @@ export function spendRoute(deps: SpendRouteDeps): ProductRouter<AuthzEnv> {
       requiresStoredPullRequest: false,
     },
     "/",
-    createReadSpendHandler(readDeps),
+    createReadSpendHandler(deps),
   );
   return app;
 }

@@ -1,4 +1,3 @@
-import type { RevokeSessionsResponse } from "contract";
 import type { Context } from "hono";
 import { deleteCookie } from "hono/cookie";
 import { stampAuditTarget } from "../../../product-operations/audit";
@@ -24,8 +23,7 @@ export function createSessionsHandlers(deps: AuthRouteDeps): SessionsHandlers {
 
     stampAuditTarget(c, AUDIT_TARGET_REVIEWER, session.reviewerId);
     deleteCookie(c, SESSION_COOKIE, HOST_COOKIE_CLEAR);
-    const body: RevokeSessionsResponse = { revoked: result.revoked };
-    return c.json(body, HttpStatuses.OK, NO_STORE);
+    return c.json(result, HttpStatuses.OK, NO_STORE);
   };
 
   return { revokeAll };

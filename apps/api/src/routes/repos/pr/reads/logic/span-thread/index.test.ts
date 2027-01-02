@@ -42,7 +42,6 @@ const SHORT_LINE_DIFF_TIMEOUT_MS = 500;
 const SHORT_DIFF_TEST_TIMEOUT_MS =
   SHORT_LINE_DIFF_TIMEOUT_MS + SLOW_TEST_MARGIN_MS;
 const PROBE_ENV_KEY = "SPAN_THREAD_PROBE";
-const STUCK_ANSWER_LIMIT_MS = 5_000;
 const SHORT_BACKOFF_MS = 100;
 const BLOB_ID_LENGTH = 7;
 const ADDED_BLOB_ID = "0000000";
@@ -465,27 +464,6 @@ describe("createSpanThread", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const thread = startThread({
       entry: ECHO_THREAD,
-      answerLimitMs: STUCK_ANSWER_LIMIT_MS,
-    });
-
-    const stuck = await runStuckDiffs(thread, STUCK_ANSWER_LIMIT_MS);
-
-    expect(stuck).toEqual({
-      settledEarly: false,
-      outcomes: [
-        "rejected: the span thread stopped",
-        "rejected: the span thread stopped",
-      ],
-    });
-    await expect(
-      thread.runner.runLineDiff(makeInput("next"), SIGNAL),
-    ).resolves.toBe("next:1");
-  });
-
-  it("waits a passed line diff timeout plus the start allowance", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const thread = startThread({
-      entry: ECHO_THREAD,
       lineDiffTimeoutMs: SHORT_LINE_DIFF_TIMEOUT_MS,
     });
 
@@ -501,6 +479,9 @@ describe("createSpanThread", () => {
         "rejected: the span thread stopped",
       ],
     });
+    await expect(
+      thread.runner.runLineDiff(makeInput("next"), SIGNAL),
+    ).resolves.toBe("next:1");
   });
 
   it("logs one warning per thread stop, with its cause", async () => {

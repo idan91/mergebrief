@@ -7,11 +7,7 @@ import {
   STEM,
 } from "../../../../test/local-briefs-fixtures";
 import type { ComparisonSources } from "../types";
-import {
-  attachComparisons,
-  buildComparisonAvailability,
-  deriveBriefStem,
-} from "./comparisons";
+import { buildComparisonAvailability, deriveBriefStem } from "./comparisons";
 
 const SECOND: LocalBriefSummary = {
   id: SECOND_ID,
@@ -59,26 +55,5 @@ describe("buildComparisonAvailability", () => {
     };
 
     expect(buildComparisonAvailability(SECOND, sources)).toBeUndefined();
-  });
-});
-
-describe("attachComparisons", () => {
-  it("leaves a Delta row untouched", () => {
-    const delta: LocalBriefSummary = { ...SECOND, artifactKind: "delta" };
-    const sources: ComparisonSources = {
-      ...NO_SOURCES,
-      marks: [
-        {
-          id: `${STEM}_2_previous-brief`,
-          baselineSha: FIRST_SHA,
-          headSha: SECOND_SHA,
-          baselineLabel: "previous-brief",
-          baselineIndex: 1,
-        },
-      ],
-    };
-
-    expect(attachComparisons(SECOND, sources)).toHaveProperty("comparisons");
-    expect(attachComparisons(delta, sources)).toBe(delta);
   });
 });

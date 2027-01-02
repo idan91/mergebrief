@@ -46,6 +46,4 @@ export interface TrackerSaveInput {
 
 export interface JudgedTrackerSave {
   readonly tracker: TrackerConfig;
-  /** The entry a change replaces. */
-  readonly replaced?: StoredTracker;
 }

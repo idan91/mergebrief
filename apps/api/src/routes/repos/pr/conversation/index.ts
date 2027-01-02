@@ -33,7 +33,11 @@ export interface ConversationRoutes {
    * the comments routes and the review-submit route's success paths, so a
    * post-write refetch reflects the write inside the 60s TTL.
    */
-  evictConversation(ctx: ScopeContext, repoId: RepoId, prNumber: number): void;
+  readonly evictConversation: (
+    ctx: ScopeContext,
+    repoId: RepoId,
+    prNumber: number,
+  ) => void;
 }
 
 function createReadConversationHandler(

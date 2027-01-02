@@ -5,12 +5,10 @@ import { formatSemver, parseSemver } from "brief-core/semver";
 import type { VersionResponse } from "contract";
 import { createUserSettingsStore } from "persistence";
 import type { Mutable, Result } from "types/utils";
-import {
-  DismissRefusals,
-  type DismissRefusal,
-  type DismissVersionInput,
-  type ReadVersionInput,
-  type VersionControllerDeps,
+import type {
+  DismissVersionInput,
+  ReadVersionInput,
+  VersionControllerDeps,
 } from "./types";
 
 async function readVersion(
@@ -31,19 +29,17 @@ async function readVersion(
 async function dismissVersion(
   deps: VersionControllerDeps,
   input: DismissVersionInput,
-): Promise<Result<undefined, DismissRefusal>> {
+): Promise<Result<undefined, undefined>> {
   const snapshot = deps.readSnapshot();
   const parsed = parseSemver(input.version);
   if (!parsed.ok) {
-    return { ok: false, error: DismissRefusals.NOT_LATEST };
+    return { ok: false, error: undefined };
   }
   const version = formatSemver(parsed.value);
-  const isLatest = snapshot.latest !== undefined && snapshot.latest === version;
-  if (!isLatest) {
-    return { ok: false, error: DismissRefusals.NOT_LATEST };
-  }
-  if (snapshot.security === true) {
-    return { ok: false, error: DismissRefusals.SECURITY_RELEASE };
+  const isDismissible =
+    snapshot.latest === version && snapshot.security !== true;
+  if (!isDismissible) {
+    return { ok: false, error: undefined };
   }
 
   await createUserSettingsStore(deps.handle).setDismissedVersion(

@@ -5,12 +5,7 @@ import {
   type RepositoryRef,
 } from "github";
 import type { Logger } from "logging";
-import {
-  isPullRequestRowId,
-  isRepoId,
-  type InboxRow,
-  type RepoId,
-} from "persistence";
+import type { InboxRow, RepoId } from "persistence";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOpenPullsCache } from "../../open-pulls-cache";
 import { createTtlCache } from "../../ttl-cache";
@@ -33,16 +28,6 @@ const log: Logger = {
   child: () => log,
 };
 
-function brand<T extends bigint>(
-  value: bigint,
-  guard: (v: bigint) => v is T,
-): T {
-  if (!guard(value)) {
-    throw new Error("unbrandable fixture value");
-  }
-  return value;
-}
-
 function makeRow(
   id: bigint,
   repoId: bigint,
@@ -54,8 +39,8 @@ function makeRow(
   } = {},
 ): InboxRow {
   const pullRequest = {
-    id: brand(id, isPullRequestRowId),
-    repoId: brand(repoId, isRepoId),
+    id,
+    repoId,
     repoSlug: `o/r${repoId}`,
     prNumber,
     installationId:
