@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { decideLinkFetchEffect } from "contract";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LinkFetchModes,
@@ -8,28 +7,10 @@ import {
   type LinkFetchPolicy,
 } from "types";
 
-import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
-import { useCommittedRef } from "@web/hooks/useCommittedRef";
-import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
-import { buildInstanceConfigQueryOptions } from "../../../queries";
 import { setLinkFetch } from "../../../writes";
-import type { ListNotice } from "../allowed-lists/types";
 import type { SettingSaver } from "../setting-save/types";
-import { CLEAN_ROW, VALUE_CHANGED_UNREAD } from "../value-save/consts";
-import {
-  RowOutcomeKinds,
-  type RowState,
-  type ValueReading,
-} from "../value-save/types";
-import {
-  clearOutcome,
-  editDraft,
-  explainValueSaveFailure,
-  isStaleRefusal,
-  markProblem,
-  settleSaved,
-  pickLatestReading,
-} from "../value-save/utils";
+import type { ValueCodec, ValueReading } from "../value-save/types";
+import { useValueSave } from "../value-save/useValueSave";
 import { NEW_HOST_ID_PREFIX } from "../HostList/consts";
 import { LINK_FETCH_COPY } from "./consts";
 import type { LinkFetchDraft } from "./types";
@@ -37,14 +18,20 @@ import {
   checkLinkFetchDraft,
   describeLinkFetch,
   describeLinkFetchChange,
-  isDirtyLinkFetchEdit,
-  markLinkFetchStale,
-  pickLiveLinkFetchEdit,
+  isSameLinkFetch,
   readLinkFetchValue,
   toLinkFetchDraft,
   toLinkFetchForm,
   writeLinkFetchValue,
 } from "./utils";
+
+const LINK_FETCH_CODEC: ValueCodec<LinkFetchDraft, LinkFetchPolicy> = {
+  readValue: readLinkFetchValue,
+  writeValue: writeLinkFetchValue,
+  isSameValue: isSameLinkFetch,
+  toDraft: toLinkFetchDraft,
+  parseDraft: checkLinkFetchDraft,
+};
 
 export interface LinkFetchEditorOptions {
   readonly saved: ValueReading<LinkFetchPolicy>;
@@ -58,20 +45,8 @@ export interface LinkFetchEditorOptions {
 
 /** Where focus goes once the form has drawn its next render. */
 type FocusTarget =
-  | { readonly kind: "mode" }
   | { readonly kind: "host"; readonly id: string }
   | { readonly kind: "add" };
-
-type LinkFetchRow = RowState<LinkFetchDraft, LinkFetchPolicy>;
-
-function explainRefusal(error: unknown): ListNotice {
-  const invalid =
-    error instanceof ApiError &&
-    error.code === ApiErrorCodes.LINK_FETCH_INVALID;
-  return invalid
-    ? LINK_FETCH_COPY.invalid
-    : explainValueSaveFailure(error, LINK_FETCH_COPY);
-}
 
 export function useLinkFetchEditorFacade({
   saved,
@@ -82,28 +57,35 @@ export function useLinkFetchEditorFacade({
   saveRef,
 }: LinkFetchEditorOptions) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const configQuery = buildInstanceConfigQueryOptions();
-  const [state, setState] = useState<LinkFetchRow>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
-  // The answer to this form's last save, which stands until a read catches up with it.
-  const [ownSave, setOwnSave] = useState<ValueReading<LinkFetchPolicy>>();
-  const read = pickLatestReading(saved, ownSave);
+  const row = useValueSave({
+    read: saved,
+    codec: LINK_FETCH_CODEC,
+    saver,
+    copy: LINK_FETCH_COPY,
+    refreshConfig,
+    summarise: (from, to) =>
+      t("instance.linkFetch.summary", {
+        from: describeLinkFetch(t, from),
+        to: describeLinkFetch(t, to),
+      }),
+    readBack: (from, to) => describeLinkFetchChange(t, from, to),
+    decideEffect: decideLinkFetchEffect,
+    send: (policy, readRevision, passphrase) =>
+      setLinkFetch(
+        { value: toLinkFetchForm(policy), readRevision },
+        passphrase,
+      ),
+    focusControl: () => {
+      modeRef.current
+        ?.querySelector<HTMLInputElement>("input[type='radio']:checked")
+        ?.focus();
+    },
+  });
+  const { draft, dirty, edit, saved: savedHere } = row;
+  const checked = checkLinkFetchDraft(draft);
   const pendingFocus = useRef<FocusTarget | undefined>(undefined);
   const hostFields = useRef(new Map<string, HTMLInputElement>());
   const addedHosts = useRef(0);
-  // A refused save settles after a read, and typing may have moved the draft meanwhile.
-  const committedState = useCommittedRef(state);
-
-  // The save names the revision the draft began on, so the stale check still sees
-  // another Operator's change after a refetch.
-  const liveEdit = pickLiveLinkFetchEdit(state.edit, read);
-  const dirty = liveEdit !== undefined && isDirtyLinkFetchEdit(liveEdit);
-  const draft = liveEdit?.draft ?? toLinkFetchDraft(read.value);
-  const checked = checkLinkFetchDraft(draft);
-  const outcome = state.outcome;
-  const guardId = useId();
-  useUnsavedComposerText(guardId, dirty);
 
   // A control may only take focus once this render has drawn it.
   useEffect(() => {
@@ -116,18 +98,8 @@ export function useLinkFetchEditorFacade({
       hostFields.current.get(target.id)?.focus();
       return;
     }
-    if (target.kind === "add") {
-      addRef.current?.focus();
-      return;
-    }
-    modeRef.current
-      ?.querySelector<HTMLInputElement>("input[type='radio']:checked")
-      ?.focus();
+    addRef.current?.focus();
   });
-
-  function edit(next: LinkFetchDraft): void {
-    setState(editDraft(liveEdit, next, read));
-  }
 
   /** An allowlist chosen with no host row gets an empty one to type in; focus stays on the mode. */
   function chooseMode(mode: LinkFetchMode): void {
@@ -143,26 +115,26 @@ export function useLinkFetchEditorFacade({
   }
 
   function addHost(): void {
-    const row = buildHostRow();
-    pendingFocus.current = { kind: "host", id: row.id };
-    edit({ ...draft, hosts: [...draft.hosts, row] });
+    const host = buildHostRow();
+    pendingFocus.current = { kind: "host", id: host.id };
+    edit({ ...draft, hosts: [...draft.hosts, host] });
   }
 
   function editHost(id: string, text: string): void {
-    const hosts = draft.hosts.map((row) =>
-      row.id === id ? { id, text } : row,
+    const hosts = draft.hosts.map((host) =>
+      host.id === id ? { id, text } : host,
     );
     edit({ ...draft, hosts });
   }
 
   function removeHost(id: string): void {
-    const index = draft.hosts.findIndex((row) => row.id === id);
+    const index = draft.hosts.findIndex((host) => host.id === id);
     const neighbour = draft.hosts[index + 1] ?? draft.hosts[index - 1];
     pendingFocus.current =
       neighbour === undefined
         ? { kind: "add" }
         : { kind: "host", id: neighbour.id };
-    edit({ ...draft, hosts: draft.hosts.filter((row) => row.id !== id) });
+    edit({ ...draft, hosts: draft.hosts.filter((host) => host.id !== id) });
   }
 
   function editBudget(budget: string): void {
@@ -177,135 +149,18 @@ export function useLinkFetchEditorFacade({
     }
   }
 
-  function cancel(): void {
-    if (sending) {
-      return;
-    }
-    pendingFocus.current = { kind: "mode" };
-    setState(CLEAN_ROW);
-  }
-
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
-  }
-
-  async function readFresh(): Promise<
-    ValueReading<LinkFetchPolicy> | undefined
-  > {
-    const answered = await refreshConfig();
-    const readout = answered
-      ? queryClient.getQueryData(configQuery.queryKey)
-      : undefined;
-    const fresh =
-      readout === undefined ? undefined : readLinkFetchValue(readout.keys);
-    return readout === undefined || fresh === undefined
-      ? undefined
-      : { value: fresh.value, revision: readout.revision };
-  }
-
-  async function settleStaleRefusal(): Promise<void> {
-    const fresh = await sendMarked(readFresh);
-    if (fresh === undefined) {
-      setState((current) => markProblem(current, VALUE_CHANGED_UNREAD));
-      return;
-    }
-    const settled = markLinkFetchStale(committedState.current, fresh);
-    if (settled.outcome === undefined) {
-      pendingFocus.current = { kind: "mode" };
-    }
-    setState(settled);
-  }
-
-  function settleRefusal(error: unknown): void {
-    if (isStaleRefusal(error)) {
-      void settleStaleRefusal();
-      return;
-    }
-    const notice = explainRefusal(error);
-    setState((current) => markProblem(current, notice));
-  }
-
-  function writeSaved(answer: ValueReading<LinkFetchPolicy>): void {
-    queryClient.setQueryData(configQuery.queryKey, (current) =>
-      current === undefined
-        ? undefined
-        : { ...current, keys: writeLinkFetchValue(current.keys, answer.value) },
-    );
-    void queryClient.invalidateQueries({ queryKey: configQuery.queryKey });
-  }
-
   function submit(): void {
-    const held = sending || saver.busy;
-    // Enter in a field is no answer to a stale refusal; its two buttons are.
-    const awaitsChoice = outcome?.kind === RowOutcomeKinds.STALE;
-    if (liveEdit === undefined || !dirty || !checked.ok || held) {
-      return;
-    }
-    if (awaitsChoice) {
-      return;
-    }
-    const { base, draft: sentDraft } = liveEdit;
-    const next = checked.value;
-    setState(clearOutcome);
-    saver.submit({
-      guardId,
-      summary: t("instance.linkFetch.summary", {
-        from: describeLinkFetch(t, base.value),
-        to: describeLinkFetch(t, next),
-      }),
-      readBack: describeLinkFetchChange(t, base.value, next),
-      effect: decideLinkFetchEffect(base.value, next),
-      opener: saveRef.current ?? undefined,
-      send: (passphrase) =>
-        sendMarked(() =>
-          setLinkFetch(
-            { value: toLinkFetchForm(next), readRevision: base.revision },
-            passphrase,
-          ),
-        ),
-      onSaved: (answer) => {
-        writeSaved(answer);
-        setOwnSave(answer);
-        const settled = settleSaved(committedState.current, sentDraft, answer);
-        // Focus moves only onto a form that is done; one still being typed in keeps it.
-        if (settled.edit === undefined) {
-          pendingFocus.current = { kind: "mode" };
-        }
-        setState(settled);
-      },
-      onFailed: settleRefusal,
-    });
-  }
-
-  function keepTheirs(): void {
-    if (outcome?.kind !== RowOutcomeKinds.STALE) {
-      return;
-    }
-    pendingFocus.current = { kind: "mode" };
-    setState(CLEAN_ROW);
-  }
-
-  function reviewOwn(): void {
-    pendingFocus.current = { kind: "mode" };
-    setState(clearOutcome);
+    row.save(saveRef.current ?? undefined);
   }
 
   const stale =
-    outcome?.kind === RowOutcomeKinds.STALE && checked.ok
-      ? {
-          theirs: describeLinkFetch(t, outcome.theirs),
-          mine: describeLinkFetch(t, checked.value),
-          detail: describeLinkFetchChange(t, outcome.theirs, checked.value),
-        }
-      : undefined;
-  const savedHere = outcome?.kind === RowOutcomeKinds.SAVED;
+    row.stale === undefined
+      ? undefined
+      : {
+          theirs: describeLinkFetch(t, row.stale.theirs),
+          mine: describeLinkFetch(t, row.stale.mine),
+          detail: describeLinkFetchChange(t, row.stale.theirs, row.stale.mine),
+        };
 
   return {
     draft,
@@ -315,11 +170,10 @@ export function useLinkFetchEditorFacade({
     savable: checked.ok,
     saved: savedHere,
     /** A save just left link fetching public: the page says what that reads. */
-    savedPublic: savedHere && read.value.mode === LinkFetchModes.PUBLIC,
-    sending,
+    savedPublic: savedHere && row.stored.mode === LinkFetchModes.PUBLIC,
+    sending: row.sending,
     stale,
-    problem:
-      outcome?.kind === RowOutcomeKinds.PROBLEM ? outcome.notice : undefined,
+    problem: row.problem,
     chooseMode,
     addHost,
     editHost,
@@ -327,8 +181,8 @@ export function useLinkFetchEditorFacade({
     editBudget,
     registerHostField,
     submit,
-    cancel,
-    keepTheirs,
-    reviewOwn,
+    cancel: row.cancel,
+    keepTheirs: row.keepTheirs,
+    reviewOwn: row.reviewOwn,
   };
 }
