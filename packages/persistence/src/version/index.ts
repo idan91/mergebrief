@@ -1,6 +1,6 @@
 // The one semver grammar for a MergeBrief version string. The api's update
 // check and the instance version row both compare with it; the CLI carries
-// its own copy because its bundle takes no workspace runtime dependency.
+// its own copy because this package would pull pg into its bundle.
 import type { Result } from "types";
 import type { Semver, ServerVersionResult } from "./types";
 
