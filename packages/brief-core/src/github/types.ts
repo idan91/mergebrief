@@ -18,9 +18,7 @@ export interface PrMetadata {
   baseSha: string;
   /** Number of commits in the PR at this head. */
   commitCount: number;
-  /** Head branch name; absent on older fetch paths and artifacts. */
   headRef?: string;
-  /** Base branch name; absent on older fetch paths and artifacts. */
   baseRef?: string;
   /** Head repository; used to match stack parents and children. */
   headRepo?: RepoIdentity;
@@ -29,10 +27,6 @@ export interface PrMetadata {
   /** Stack snapshot at fetch; omitted when unconnected or listing failed. */
   stack?: PrStack;
   files: PrFile[];
-  /**
-   * PR lifecycle snapshot at fetch time, stamped into the artifact envelope's
-   * `pr` block. Optional end to end: older fetch paths and artifacts omit them.
-   */
   state?: PrLifecycleState;
   draft?: boolean;
   merged?: boolean;

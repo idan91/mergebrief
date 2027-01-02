@@ -120,7 +120,6 @@ export const harnessTimeoutSchema = z
   .gt(GeneratorKnobLimits.TIMEOUT_ABOVE_MS)
   .lte(GeneratorKnobLimits.MAX_TIMEOUT_MS);
 
-/** Harness timer tunables. */
 const harnessTimeouts = z
   .object({
     hardMs: harnessTimeoutSchema.optional(),
@@ -285,12 +284,10 @@ export const GeneratorConfigSchema = z.discriminatedUnion("provider", [
 ]);
 export type GeneratorConfig = z.infer<typeof GeneratorConfigSchema>;
 
-/** Zero-config default. */
 export const defaultGeneratorConfig: GeneratorConfig = {
   provider: Providers.ANTHROPIC,
 };
 
-/** Provider tokens the schema knows. */
 function registeredProviders(): string[] {
   return Object.values(Providers);
 }

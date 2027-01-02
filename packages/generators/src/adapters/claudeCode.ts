@@ -106,7 +106,6 @@ function renderCategory(category: string): string {
     : "an unrecognized error category";
 }
 
-/** Same default as the SDK adapter, the stamp must name a real model. */
 /** The CLI's own output cap, set only for a request that names one. */
 const OUTPUT_CAP_VAR = "CLAUDE_CODE_MAX_OUTPUT_TOKENS";
 const CUT_STOP_REASON = "max_tokens";
@@ -423,7 +422,6 @@ export class ClaudeCodeGenerator implements Generator {
   }
 }
 
-/** One parsed stream-json line, narrowed to the events the adapter reads. */
 type StreamEvent =
   | { type: "system"; subtype: string; errorCategory: string | null }
   | { type: "result"; envelope: ResultEnvelope };
@@ -555,11 +553,6 @@ function readRunUsage(
   return report;
 }
 
-// Boot-probe billing checks: a version-floor warning and a billing-route
-// assertion, both reading stdout the probe already produces. The route assertion
-// closes the `apiKeyHelper` residual hole, since a settings-file override is
-// invisible to the env strip but `auth status --json` reports it.
-
 /**
  * claude's own login and config vars, plus its update and nonessential
  * traffic off switches. `CLAUDE_CODE_OAUTH_TOKEN` is the subscription route;
@@ -574,7 +567,6 @@ export const CLAUDE_CLI_ENV: HarnessCliEnv = {
   requestVars: [OUTPUT_CAP_VAR],
 };
 
-/** Boot-probe wiring shared with the registry entry (CODEX_PROBE pattern). */
 export const CLAUDE_PROBE = {
   versionArgv: ["--version"],
   /** `--json` is the default output format of `auth status`. */

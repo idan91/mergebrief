@@ -370,7 +370,6 @@ describe("CodexGenerator answer selection and classification", () => {
       SHIM_SCENARIO: "scripted",
       SHIM_SCRIPT_DIR: scriptDir,
     });
-    // Floor retry recovers on the second scripted turn.
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(readFileSync(join(scriptDir, "counter"), "utf8")).toBe("2");
   });

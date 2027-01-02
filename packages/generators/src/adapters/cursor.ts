@@ -512,10 +512,6 @@ export function resolveCursorTimeouts(
   };
 }
 
-// Boot-probe interpreter: the auth verdict, because the CLI's own exits are
-// auth-blind: `about` exits 0 while logged out, and the verdict lives in its
-// JSON body. The version floor is `CURSOR_VERSION_POLICY`.
-
 /**
  * `CURSOR_API_KEY` bills the same subscription pool as the stored login;
  * `CURSOR_API_ENDPOINT` stays out, so no redirect reaches a spawn.
@@ -551,7 +547,6 @@ export const CURSOR_CWD_FILES: readonly HarnessCwdFile[] = [
   },
 ];
 
-/** Boot-probe wiring shared with the registry entry (CODEX_PROBE pattern). */
 export const CURSOR_PROBE = {
   versionArgv: ["--version"],
   /** `status` exits 0 even logged out; `about --format json` carries the verdict. */

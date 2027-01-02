@@ -159,7 +159,6 @@ if (scenario === "scripted") {
 
 switch (scenario) {
   case "env-echo":
-    // Spawn-env boundary: reports every var name that reached the child.
     drainStdinThen(() => {
       preamble();
       answer(JSON.stringify({ envNames: Object.keys(process.env).toSorted() }));

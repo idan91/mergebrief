@@ -10,13 +10,6 @@ import {
 } from "../src/config/generator-config";
 import { createGenerator, GENERATOR_REGISTRY } from "../src/config/registry";
 
-/**
- * The registry + construction boundary: static compiled-in registry, config
- * discriminated union derived from it, async
- * createGenerator returning Result. Startup wiring converts to loud boot
- * failures, the library never throws for expected misconfiguration.
- */
-
 const env = { ANTHROPIC_API_KEY: "sk-test-not-a-real-key" };
 const deps = { env, failureDir: "out" };
 

@@ -81,7 +81,6 @@ const propertyValueSchema = z.discriminatedUnion("type", [
 ]);
 type PropertyValue = z.infer<typeof propertyValueSchema>;
 
-/** One read's bound transport and session. */
 interface NotionClient {
   readonly transport: NotionTransport;
   readonly session: NotionSession;
@@ -91,7 +90,6 @@ function joinPlainText(richText: RichText): string {
   return richText.map((span) => span.plain_text).join("");
 }
 
-/** Split `PREFIX-N` into its board prefix and number. */
 function splitKey(key: string): { prefix: string; number: number } | undefined {
   const separator = key.lastIndexOf("-");
   if (separator <= 0) {

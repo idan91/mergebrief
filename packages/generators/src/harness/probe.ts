@@ -21,8 +21,6 @@ import {
   type HarnessCwdFile,
 } from "./work-dir";
 
-// Refuse misconfigured boots: version probes prove the CLI runs and auth preflight proves credentials.
-
 /**
  * A probe that ended with no verdict (a timeout, a signal, a spawn the system
  * refused) says nothing of the config, so a retry may pass. The reason lets a

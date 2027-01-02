@@ -32,12 +32,6 @@ function pop(source: Record<string, unknown>, key: string): unknown {
   return value;
 }
 
-/**
- * Rebuild one schema node into its strict form. Mirrors the SDK's
- * `_transformJSONSchema` keyword-by-keyword, plus `enum`/`const` carry-over.
- * `working` is mutated (keys are popped as they are consumed); any leftover keys
- * are demoted into `description`, matching the SDK.
- */
 /** Every record-valued property transformed; non-record entries drop. */
 function transformProperties(
   properties: Record<string, unknown>,
@@ -51,6 +45,10 @@ function transformProperties(
   return strictProps;
 }
 
+/**
+ * Mirrors the SDK's `_transformJSONSchema`, plus `enum` and `const`. `working` is
+ * emptied on the way: a key nothing consumed is demoted into `description`.
+ */
 function transformNode(
   working: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -101,9 +99,6 @@ function transformNode(
     strict["title"] = title;
   }
 
-  // The whole point of this module: closed vocabularies survive as real
-  // keywords, so the server constrains decoding instead of hoping the text is
-  // read. Both `enum` (finite set) and `const` (singleton) are carried.
   const enumValues = pop(working, "enum");
   if (enumValues !== undefined) {
     strict["enum"] = enumValues;

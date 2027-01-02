@@ -1,7 +1,3 @@
-/**
- * What reading ahead may cost, whichever tickets ask: three requests in
- * flight, forty-five in any minute, and none while Notion asked to be left alone.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReadAheadBudget } from "../../../../src/context/trackers/notion/read-ahead-budget";
 import type { ReadResult } from "../../../../src/context/trackers/read-failure";

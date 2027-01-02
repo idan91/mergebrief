@@ -1,5 +1,3 @@
-// The webhook delivery seen-set: keyed by the signature header's digest,
-// unscoped, read within 72 hours and swept past them.
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {

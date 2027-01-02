@@ -1306,7 +1306,6 @@ describe("categorize with repo context, golden case", () => {
       repoContext,
     );
 
-    // Request shape: data fenced in the user message, contract in the system prompt.
     const request = generator.requests.at(-1);
     if (request === undefined) {
       throw new Error("no request captured");
@@ -1324,14 +1323,10 @@ describe("categorize with repo context, golden case", () => {
       "## Repo-defined risk attributes (validated policy)",
     );
 
-    // Golden: the in-scope firing survives with its note, and the token stays
-    // structural (a plain token, no string prefix).
     const c1 = brief.chunks.find((c) => c.id === "c1");
     expect(c1?.riskSurface).toContain("touches-billing");
     expect(c1?.riskNotes?.[0]?.note).toBe("adds a surcharge line item");
 
-    // Path scope: the out-of-scope firing is dropped, warned, and its absence
-    // is visible in generationWarnings (fail-open, never fail-silent).
     const c2 = brief.chunks.find((c) => c.id === "c2");
     expect(c2?.riskSurface).toEqual([]);
     expect(brief.generationWarnings?.join("\n")).toContain(
@@ -1419,7 +1414,6 @@ describe("categorize with repo context, adversarial case", () => {
 describe("categorize repo-context acceptance", () => {
   it("omits scoped attributes matching no changed PR file", async () => {
     const generator = makeFakeGenerator(repoBriefFixture([], []));
-    // `pr`'s only changed file is src/a.ts, outside the billing scope.
     await generateFreshBrief(pr, generator, () => {}, {
       customAttributes: [billingAttribute],
     });
@@ -1541,7 +1535,6 @@ describe("categorize, mechanical LoC derivation", () => {
       derivationPr,
       makeFakeGenerator({
         ...derivationGen,
-        // model-supplied concernView must be ignored even if present
         concernView: [{ concern: "doc", added: 99, deleted: 99 }],
       }),
     );

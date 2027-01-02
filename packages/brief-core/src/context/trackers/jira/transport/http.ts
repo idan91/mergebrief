@@ -214,7 +214,6 @@ async function discardBody(response: Response): Promise<void> {
   }
 }
 
-/** The gateway's own 404: the cloud id no longer names a site. */
 function failUnknownCloudId(): Result<never, JiraReadFailure> {
   return {
     ok: false,

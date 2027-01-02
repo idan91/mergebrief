@@ -69,7 +69,6 @@ export async function readThrough(
   return { result, logs, calls };
 }
 
-/** One read answered by a recorded issue. */
 export function readRecorded(
   fixtureName: string,
   reference?: TicketReference,
@@ -94,7 +93,6 @@ export function makeIssueBody(
   return JSON.stringify({ ...issue, key: key ?? issue.key });
 }
 
-/** The snippet of a read that must have succeeded. */
 export function requireSnippet(outcome: ReadOutcome): PrimarySnippet {
   if (!outcome.result.ok) {
     throw new Error(`expected a read, got ${outcome.result.error.detail}`);

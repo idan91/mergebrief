@@ -33,7 +33,6 @@ if (process.env.SHIM_CWD_LOG) {
 const scenario = process.env.SHIM_SCENARIO ?? "valid";
 const output = process.env.SHIM_OUTPUT ?? '{"ok":true}';
 
-// Pipe-silence realism: buffer, then flush everything at exit.
 const buffered = [];
 function emit(event) {
   buffered.push(`${JSON.stringify(event)}\n`);

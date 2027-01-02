@@ -70,6 +70,5 @@ export interface GenerateBriefOutput {
    * whether the run anchored is `anchoring`, never this.
    */
   readonly ranAs: CallPlanKind;
-  /** Present on an anchored run. */
   readonly anchoring?: BriefAnchoring;
 }

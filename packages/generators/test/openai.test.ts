@@ -27,13 +27,6 @@ import {
   type CapturingFetch,
 } from "./helpers";
 
-/**
- * Adapter-specific behavior on fetch-level fixtures: request construction, the
- * 400-sniff no-knob discovery with its instance-lifetime cache and origin gap,
- * error-status mapping, /models preflight arms, and the baseUrl escape hatch.
- * Pipeline conformance lives in openai.contract.test.ts.
- */
-
 const Schema = z.object({ ok: z.boolean() });
 
 const tempDirs: string[] = [];
@@ -258,10 +251,8 @@ describe("OpenAiCompatibleCore effort-knob discovery", () => {
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(recorded.bodies[0]?.["reasoning_effort"]).toBe("high");
     expect(recorded.bodies[1]?.["reasoning_effort"]).toBeUndefined();
-    // Instance-lifetime cache: the NEXT generate never sends the knob…
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(recorded.bodies[2]?.["reasoning_effort"]).toBeUndefined();
-    // …and origin records the capability gap.
     expect(generator.origin("high")).toEqual({
       provider: "openai",
       model: "gpt-test-1",
@@ -305,9 +296,6 @@ describe("OpenAiCompatibleCore effort-knob discovery", () => {
   });
 
   it("lets concurrent first requests each retry their own knob rejection", async () => {
-    // Both in-flight requests sent the knob before either discovered the
-    // gap; the SECOND must still retry even though its sibling already
-    // flipped the shared cache (the race the per-request condition fixes).
     const { generator } = await coreWith((body) =>
       body["reasoning_effort"] !== undefined
         ? jsonError(400, "Unsupported parameter: 'reasoning_effort'.")
@@ -568,8 +556,6 @@ describe("OpenAiCompatibleCore truncated streams", () => {
   it.each(["content_filter"])(
     "treats schema-valid output ending with finish_reason=%s as failed",
     async (reason) => {
-      // Valid JSON + a filtered terminal reason: the output must fail the
-      // attempt (retry), never complete the generation.
       let calls = 0;
       const fixtureFetch: typeof fetch = async (input) => {
         const models = modelsOk(getRequestUrl(input));
@@ -683,7 +669,6 @@ describe("OpenAiCompatibleCore abort during knob discovery", () => {
     const { generator, recorded } = await coreWith((body) => {
       calls += 1;
       if (calls === 1 && body["reasoning_effort"] !== undefined) {
-        // Abort lands together with the discovery 400.
         controller.abort(new Error("aborted at discovery"));
         return jsonError(400, "Unsupported parameter: 'reasoning_effort'.");
       }

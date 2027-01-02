@@ -168,13 +168,11 @@ export function isDeltaSkipRecord(json: string): boolean {
   return isSkipRecord;
 }
 
-/** A stored delta body that is the span's no-change record. */
 export function isDeltaUnchangedRecord(json: string): boolean {
   const body = parseJsonObject(json);
   return body.ok && body.value["artifactKind"] === DELTA_UNCHANGED_KIND;
 }
 
-/** A stored revision narrative body that is the span's no-change record. */
 export function isRevisionNarrativeUnchangedRecord(json: string): boolean {
   const body = parseJsonObject(json);
   const kind = body.ok ? body.value["artifactKind"] : undefined;

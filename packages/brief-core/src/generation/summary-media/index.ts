@@ -210,13 +210,7 @@ function listTallyIssues(tally: SummaryMediaTally): string[] {
   return issues;
 }
 
-/**
- * The model's item numbers mapped to keys and trimmed, never failed: numbers
- * naming nothing go, the first shown and pointer items within the caps stay,
- * repeats and pointer items already shown go, an unknown position reads as
- * after the lede, a pointer with no items or label left goes, and the
- * empty pointer form is the model's "no pointer", read without a warning.
- */
+/** An invalid pick is trimmed and counted; it never fails the brief. */
 export function resolveSummaryMedia(
   answer: SummaryMediaGeneration | undefined,
   items: readonly MediaItem[],

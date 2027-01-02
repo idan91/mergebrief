@@ -75,10 +75,6 @@ function isKeyShaped(key: string): boolean {
   return camelPath && isLeafShaped(namespace, leaf);
 }
 
-// ---------------------------------------------------------------------------
-// Hard-fail gates: the mechanical review bar for every shipped locale file.
-// ---------------------------------------------------------------------------
-
 describe("hard-fail catalog gates", () => {
   it("registry, resources, and locale files match one-to-one", () => {
     const fileIds = localeFiles().map((file) => file.replace(/\.json$/, ""));
@@ -227,10 +223,6 @@ describe("entry comment failure reasons", () => {
     expect(parameterized).toEqual([]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Checker behaviour: fixtures exercising each failure mode the gates rely on.
-// ---------------------------------------------------------------------------
 
 function carriesMarkup(locale: object, source: object): boolean {
   return checkLocale(locale, source).some((issue) =>

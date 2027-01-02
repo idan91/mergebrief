@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseChangedRanges } from "../../src/diff/revchanges";
 
-// File a: a modification (del + 2 adds) in one hunk, plus a non-contiguous add
-// in a second hunk. File b: a brand-new file (all additions).
 const sample = `diff --git a/src/a.ts b/src/a.ts
 index 111..222 100644
 --- a/src/a.ts
@@ -36,7 +34,6 @@ describe("parseChangedRanges", () => {
 
   it("records added lines in new-side head coords, coalescing per run", () => {
     const a = files.find((f) => f.file === "src/a.ts");
-    // adds at new-lines 31,32 (one run) and 52 (separate run after context)
     expect(a?.addedRanges).toEqual([
       { start: 31, end: 32 },
       { start: 52, end: 52 },

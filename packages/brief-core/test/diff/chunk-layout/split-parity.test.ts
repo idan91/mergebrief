@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { splitUnifiedDiffByFile } from "../../../src/diff/chunk-layout";
 import { parseDiffHeaderPaths } from "../../../src/diff/chunk-layout/logic/header-paths";
 
-/** The line-by-line split this package shipped before the indexOf scan. */
 function splitByLinesReference(diff: string): ReadonlyMap<string, string> {
   const files = new Map<string, string>();
   if (diff.length === 0) {

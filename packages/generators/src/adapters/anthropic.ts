@@ -41,7 +41,6 @@ import {
 
 // Keep the real SDK assignable while tests fake this narrow slice with satisfies.
 
-/** The response fields the adapter reads off a finished stream. */
 export interface AnthropicStreamResponse {
   stop_reason: string | null;
   usage: {
@@ -53,7 +52,6 @@ export interface AnthropicStreamResponse {
   content: { type: string }[];
 }
 
-/** The stream-handle surface the adapter drives. */
 export interface AnthropicStreamHandle {
   on(
     event: "streamEvent",
@@ -62,7 +60,6 @@ export interface AnthropicStreamHandle {
   finalMessage(): Promise<AnthropicStreamResponse>;
 }
 
-/** The client surface the adapter needs, `Anthropic` satisfies it as-is. */
 export interface AnthropicStreamingClient {
   messages: {
     stream(
@@ -72,11 +69,6 @@ export interface AnthropicStreamingClient {
   };
 }
 
-/**
- * Cache the stable system prefix and stream to avoid the SDK's adaptive-thinking timeout guard.
- * Send schema without an SDK parse callback: eager parsing would bypass salvage/retry/dump.
- * The shared schema floor owns validation regardless of native structured-output enforcement.
- */
 const CUT_STOP_REASON: Anthropic.StopReason = "max_tokens";
 const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
@@ -270,7 +262,6 @@ export class AnthropicGenerator implements Generator {
     return runWithSchemaFloor(floor);
   }
 
-  /** One streamed request with live progress + heartbeat logging. */
   private async request<S extends z.ZodType>(
     req: GenerateRequest<S>,
     wireSchema: Record<string, unknown>,
@@ -283,13 +274,14 @@ export class AnthropicGenerator implements Generator {
     const requestedOutputTokens =
       req.maxOutputTokens ?? CLAUDE_OUTPUT_MAX_TOKENS;
     const ceiling = readClaudeOutputCeiling(this.model);
+    // Streaming avoids the SDK's timeout guard on long thinking requests.
     const stream = this.client.messages.stream(
       {
         model: this.model,
         max_tokens: Math.min(requestedOutputTokens, ceiling),
         thinking: { type: "adaptive" },
         output_config: {
-          // Schema only, never a client parse callback (see class docs).
+          // Schema only, never a client parse callback: parsing in the SDK would throw past the floor.
           format: { type: "json_schema", schema: wireSchema },
           effort: req.effort,
         },
@@ -449,7 +441,6 @@ function wrapStatuslessSdkError(error: unknown): unknown {
   return error;
 }
 
-/** The response's text content, the raw (possibly invalid) structured output. */
 function textContent(response: { content: { type: string }[] }): string {
   return response.content
     .filter(

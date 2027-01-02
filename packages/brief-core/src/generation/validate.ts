@@ -445,11 +445,6 @@ export function validateIntentCheck(
     return { ...item, acknowledged: false };
   }
 
-  /**
-   * Alarm quotes need non-empty, sufficiently specific source substrings after whitespace
-   * normalization. The word floor prevents generic fragments from laundering fabricated alarms;
-   * neutral buckets instead warn and keep.
-   */
   function quoteVerifies(
     bucket: string,
     item: { intent: string; quote: string; sourceUrl: string },
@@ -483,7 +478,6 @@ export function validateIntentCheck(
     return true;
   }
 
-  /** Drop-not-warn sanitation shared by both alarm buckets (rule 6). */
   function sanitizeAlarmBucket(
     bucket: "deviations" | "maskedFixes",
     items: IntentCheck["deviations"],

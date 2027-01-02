@@ -20,16 +20,7 @@ import {
   type GeneratorContractHarness,
 } from "./contract";
 
-/**
- * The Anthropic adapter's consumption of the shared conformance suite.
- *
- * The fake is a stub SDK CLIENT (not wire-level), a deliberate asymmetry
- * with the API adapters' fetch-level fixtures: these stubs predate the
- * shared pipeline and are the characterization anchor that held while
- * AnthropicGenerator migrated onto it. Promotion trigger to a wire-level
- * fake: a bug escaping through the stubbed surface, or the next substantive
- * SDK-client change (see AGENTS.md).
- */
+// The fake is a stub SDK client; the other API adapters are faked at the fetch level.
 
 /** Marker rejection standing in for the SDK's APIUserAbortError. */
 const ABORT_ERROR = Object.assign(new Error("Request was aborted."), {

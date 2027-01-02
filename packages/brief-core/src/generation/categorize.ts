@@ -562,8 +562,6 @@ interface DraftPrompt {
 
 function renderDraftPrompt(options: DraftBriefOptions): DraftPrompt {
   const { pr, log, anchor, warnings } = options;
-  // One accepted repo-context view: every gate runs BEFORE any name touches the
-  // schema enum or any text touches the prompt.
   const accepted = acceptRepoContext(
     options.repoContext,
     pr.meta.files,
@@ -573,7 +571,6 @@ function renderDraftPrompt(options: DraftBriefOptions): DraftPrompt {
   const effectiveContext = accepted.context;
   const anchorBlock =
     anchor === undefined ? "" : `\n\n${renderAnchorView(anchor)}`;
-  // Stripped once: the fence body and the corpus entry are the same string.
   const primary = readPrimary(pr.primaryTicket);
   const primaryText =
     primary === undefined ? "" : buildPrimaryTicketText(primary);
@@ -896,8 +893,6 @@ export async function categorizeDelta(
   log: Logger = () => {},
   effort: Effort = DEFAULT_EFFORT,
 ): Promise<DeltaBrief> {
-  // The model produces analysis only; identifiers, endpoint indices, and
-  // generation are CLI-owned, filled in here.
   const collector = createWarningCollector(log);
   const user = renderDeltaUser(input);
   const writing = prepareRevisionWriting(
@@ -966,7 +961,6 @@ export async function categorizeDelta(
     fileDiffs,
   );
 
-  // Warn-only length floor, same posture as the full brief.
   const textLength = validateTextLength(
     generated.changedGroups,
     flagged.chunks,
@@ -1230,8 +1224,6 @@ export async function categorizeRevisionNarrative(
   log: Logger = () => {},
   effort: Effort = DEFAULT_EFFORT,
 ): Promise<RevisionNarrative> {
-  // The model produces overview + chunks only; the rest is CLI-owned metadata
-  // it cannot know, filled in here.
   const collector = createWarningCollector(log);
   const { user, spanPaths, fileDiffs } = buildRevisionNarrativeRequest(input);
   const writing = prepareRevisionWriting(
@@ -1311,7 +1303,6 @@ export async function categorizeRevisionNarrative(
         ? splitDiffByFile(input.revisionContext.unfilteredDiff)
         : undefined,
   });
-  // Warn-only length floor: overview + hover-callout summaries.
   const fallback = describeRevisionFiles(fileDiffs.length);
   const overview = revision.lead || fallback;
   const textLength = validateNarrativeTextLength(overview, chunks);

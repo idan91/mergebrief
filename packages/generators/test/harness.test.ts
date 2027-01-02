@@ -198,9 +198,7 @@ describe("runHarnessProcess", () => {
       timeouts: WATCHDOG_TIMEOUTS,
     });
     expect(result.timedOut).toBe("inactivity");
-    // SIGINT was delivered AND recorded…
     expect(readFileSync(markerFile, "utf8")).toContain("SIGINT");
-    // …and the ladder finished the job.
     expect(result.exitSignal).toBe("SIGKILL");
   });
 

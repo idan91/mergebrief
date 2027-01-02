@@ -15,7 +15,6 @@ import { getRequestUrl } from "./helpers";
  * anthropic stub-client anchor).
  */
 
-/** One SSE chat-completions stream body. */
 function sseBody(content: string, refusal?: string): string {
   const events: string[] = [];
   const push = (payload: unknown) =>

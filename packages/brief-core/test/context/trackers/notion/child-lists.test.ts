@@ -1,9 +1,3 @@
-/**
- * A ticket's lists are read ahead, a few at a time, and its text stays what
- * one list at a time writes in page order. Every bound holds: a list is asked
- * for once, a finished read asks for no list the page does not need, one that
- * stops early wastes at most what it holds, and nothing outlives the read.
- */
 import { describe, expect, it } from "vitest";
 import { ReadAheadBudget } from "../../../../src/context/trackers/notion/read-ahead-budget";
 import { failRead } from "../../../../src/context/trackers/read-failure";

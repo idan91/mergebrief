@@ -72,7 +72,6 @@ const InstanceTrackerConfigSchema = z.discriminatedUnion("kind", [
 ]);
 type InstanceTrackerConfig = z.infer<typeof InstanceTrackerConfigSchema>;
 
-/** A repository named by owner and name. */
 export interface RepoName {
   readonly owner: string;
   readonly repo: string;
