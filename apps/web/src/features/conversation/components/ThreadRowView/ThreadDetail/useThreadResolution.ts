@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { TranslationKey } from "i18n";
 // No optimistic update: every settled outcome refetches, and the row re-renders
 // from server truth.
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { useReviewActions } from "@web/features/review/session";
 import {
@@ -80,96 +80,96 @@ export function useThreadResolution(
   // does not block the click event.
   const running = useRef<RunningThreadFlip | undefined>(undefined);
 
-  const flip = useCallback(
-    async (target: boolean, surfaceCopy: boolean): Promise<ResolveAttempt> => {
-      if (resolution === undefined) {
-        return "failed";
+  const flip = async (
+    target: boolean,
+    surfaceCopy: boolean,
+  ): Promise<ResolveAttempt> => {
+    if (resolution === undefined) {
+      return "failed";
+    }
+    setPending(true);
+    // Cleared on both paths: a stale standalone error next to a fresh
+    // combo run would misreport the current state of the thread.
+    setError(null);
+    const fail = (copy: string) => {
+      if (!surfaceCopy) {
+        return;
       }
-      setPending(true);
-      // Cleared on both paths: a stale standalone error next to a fresh
-      // combo run would misreport the current state of the thread.
-      setError(null);
-      const fail = (copy: string) => {
-        if (!surfaceCopy) {
-          return;
-        }
-        setError(copy);
-        announce(copy);
-      };
-      // The write may have landed: refetch so the row shows where it
-      // actually ended up, and say so in the (indeterminate) copy.
-      const settleIndeterminate = (): ResolveAttempt => {
+      setError(copy);
+      announce(copy);
+    };
+    // The write may have landed: refetch so the row shows where it
+    // actually ended up, and say so in the (indeterminate) copy.
+    const settleIndeterminate = (): ResolveAttempt => {
+      resolution.refetchConversation();
+      fail(t("conversation.resolve.failed"));
+      return "indeterminate";
+    };
+    try {
+      let result: ResolveThreadResult;
+      try {
+        result = await resolution.setResolved(threadId, target);
+      } catch (thrown) {
+        console.error("thread resolution failed", thrown);
+        return settleIndeterminate();
+      }
+      if (result.kind === ResolveThreadResultKinds.INDETERMINATE) {
+        return settleIndeterminate();
+      }
+      if (result.kind === ResolveThreadResultKinds.DONE) {
+        // Convergence is success and takes the SAME path: the local view was
+        // out of date either way, so the refetch is the correction.
         resolution.refetchConversation();
-        fail(t("conversation.resolve.failed"));
-        return "indeterminate";
-      };
-      try {
-        let result: ResolveThreadResult;
-        try {
-          result = await resolution.setResolved(threadId, target);
-        } catch (thrown) {
-          console.error("thread resolution failed", thrown);
-          return settleIndeterminate();
+        if (surfaceCopy) {
+          announce(
+            target
+              ? t("conversation.resolve.resolved")
+              : t("conversation.resolve.unresolved"),
+          );
         }
-        if (result.kind === ResolveThreadResultKinds.INDETERMINATE) {
-          return settleIndeterminate();
-        }
-        if (result.kind === ResolveThreadResultKinds.DONE) {
-          // Convergence is success and takes the SAME path: the local view was
-          // out of date either way, so the refetch is the correction.
-          resolution.refetchConversation();
-          if (surfaceCopy) {
-            announce(
-              target
-                ? t("conversation.resolve.resolved")
-                : t("conversation.resolve.unresolved"),
-            );
-          }
-          return "resolved";
-        }
-        if (result.kind === ResolveThreadResultKinds.GITHUB_PERMISSION) {
-          // Both truths are suspect: the thread may have moved under us AND
-          // the capability that offered this button may be gone.
-          resolution.refetchConversation();
-          resolution.refetchCapability();
-        }
-        fail(t(FAILURE_KEYS[result.kind]));
-        // A route-level rejection is determinate: the server answered, and it
-        // did not apply the flip.
-        return "failed";
-      } finally {
-        setPending(false);
+        return "resolved";
       }
-    },
-    [announce, resolution, threadId, t],
-  );
+      if (result.kind === ResolveThreadResultKinds.GITHUB_PERMISSION) {
+        // Both truths are suspect: the thread may have moved under us AND
+        // the capability that offered this button may be gone.
+        resolution.refetchConversation();
+        resolution.refetchCapability();
+      }
+      fail(t(FAILURE_KEYS[result.kind]));
+      // A route-level rejection is determinate: the server answered, and it
+      // did not apply the flip.
+      return "failed";
+    } finally {
+      setPending(false);
+    }
+  };
 
-  const run = useCallback(
-    async (target: boolean, surfaceCopy: boolean): Promise<ResolveAttempt> => {
-      const current = running.current;
-      if (current !== undefined) {
-        // The same flip already in flight owns the outcome; the opposite one
-        // means nothing was attempted here, which is a plain failure.
-        return current.target === target ? current.attempt : "failed";
-      }
-      const attempt = flip(target, surfaceCopy);
-      running.current = { target, attempt };
-      try {
-        return await attempt;
-      } finally {
-        running.current = undefined;
-      }
-    },
-    [flip],
-  );
+  const run = async (
+    target: boolean,
+    surfaceCopy: boolean,
+  ): Promise<ResolveAttempt> => {
+    const current = running.current;
+    if (current !== undefined) {
+      // The same flip already in flight owns the outcome; the opposite one
+      // means nothing was attempted here, which is a plain failure.
+      return current.target === target ? current.attempt : "failed";
+    }
+    const attempt = flip(target, surfaceCopy);
+    running.current = { target, attempt };
+    try {
+      return await attempt;
+    } finally {
+      running.current = undefined;
+    }
+  };
 
   // Direction captured HERE, at initiation: a conversation refetch settling
   // mid-flight flips `isResolved`, and a direction read later would send the
   // opposite of what the reviewer clicked.
-  const toggle = useCallback(() => {
+  const toggle = () => {
     void run(!isResolved, true);
-  }, [isResolved, run]);
-  const resolveAfterReply = useCallback(() => run(true, false), [run]);
+  };
+  const resolveAfterReply = () => run(true, false);
 
   return {
     available: resolution !== undefined && resolution.canResolve,

@@ -3,7 +3,7 @@
 import { CONFIRM_FAILURE_KEYS } from "../publication/consts";
 import type { PreviewResult, PreviewReviewAction } from "../publication/types";
 import { useTranslation } from "react-i18next";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useStore } from "zustand";
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
@@ -155,145 +155,118 @@ export function useReviewSubmit(
     outcome !== undefined &&
     outcome !== ReviewOutcomes.COMMENT;
   const authorBlock = ownVerdict ? t("review.submitResult.ownPr") : undefined;
-  const blockedReasonWith = useCallback(
-    (reviewComment: string, reviewBody = reviewComment) =>
-      blockedExternally ??
-      authorBlock ??
-      submitBlockedReason(t, {
-        outcome,
-        comments,
-        unplacedDrafts,
-        reviewComment,
-        reviewBody,
-      }),
-    [authorBlock, blockedExternally, comments, outcome, t, unplacedDrafts],
-  );
-
-  const submit = useCallback(
-    (preview: PreviewReviewResponse) => {
-      const cannotStart =
-        action === undefined || preview.outcome !== outcome || inFlight.current;
-      if (cannotStart) {
-        return;
-      }
-      // Guard against the CURRENT draft, read at click time, the modal's
-      // rendered blocked state may lag the keystroke. The guard measures the
-      // exact body the action sends; a check sends none.
-      const checkOnly = preview.previewId === unconfirmedPreviewId;
-      const reviewCommentAtClick = getReviewComment();
-      const blockedReason = blockedReasonWith(
-        reviewCommentAtClick,
-        preview.body,
-      );
-      if (blockedReason !== undefined && !checkOnly) {
-        return;
-      }
-      inFlight.current = true;
-      setPending(true);
-      const clickFlowActions = flowStore.getState().actions;
-      clickFlowActions.setSubmitError("");
-      clickFlowActions.setSubmitNote("");
-      // Captured at click time: exactly this set ships, exactly this set flips.
-      const drafts = listDraftComments(comments);
-      const unplacedAtClick = listUnplacedDrafts(unplacedDrafts);
-      const draftIds = [...drafts, ...unplacedAtClick].map((draft) => draft.id);
-      const briefCurrent = () => currentBriefIdRef.current === briefId;
-      const readFlowActions = () =>
-        currentFlowStoreRef.current.getState().actions;
-      const fail = (copy: string) => {
-        // Announce regardless; render inline only on the originating brief.
-        if (briefCurrent()) {
-          readFlowActions().setSubmitError(copy);
-        }
-        announce(copy);
-      };
-      const settleSubmitted = (result: SubmittedReview) => {
-        // A delivered verdict is spent: never a repeat approval.
-        const verdictDelivered = outcome !== ReviewOutcomes.COMMENT;
-        if (briefCurrent()) {
-          // One finished on GitHub never got the text and may lack comments:
-          // the refetch below marks the ones it holds.
-          if (!result.finishedOnGitHub) {
-            // Consume first, or the next submit prefills already-posted text.
-            consumeReviewComment(reviewCommentAtClick);
-            markSubmitted(draftIds);
-          }
-          recordSubmittedReview(result.reviewId);
-          if (verdictDelivered) {
-            resetOutcome();
-          }
-        }
-        closeSubmit();
-        invalidateConversation?.();
-        if (result.commentsFolded > 0) {
-          const folded = describeFoldedComments(
-            t,
-            result.commentsFolded,
-            result.commentsTotal,
-          );
-          if (briefCurrent()) {
-            readFlowActions().setSubmitNote(folded.note);
-          }
-          announce(folded.announcement);
-        } else {
-          announce(t("review.submitResult.posted"));
-        }
-      };
-      void trackWrite(async () => {
-        try {
-          // Once GitHub reports the review created, a local failure must never
-          // render as "nothing was posted".
-          let result: SubmitReviewResult;
-          try {
-            const { previewId } = preview;
-            result = await action(
-              checkOnly ? { previewId, checkOnly } : { previewId },
-            );
-          } catch {
-            result = { kind: SubmitReviewResultKinds.INDETERMINATE };
-          }
-          setUnconfirmedPreviewId((checked) => {
-            const unsettled =
-              isDeliveryUnknown(result) ||
-              (checked === preview.previewId &&
-                UNSETTLED_CHECKS.has(result.kind));
-            return unsettled ? preview.previewId : undefined;
-          });
-          if (result.kind === SubmitReviewResultKinds.SUBMITTED) {
-            settleSubmitted(result);
-          } else {
-            const message = t(CONFIRM_FAILURE_KEYS[result.kind]);
-            fail(message);
-          }
-        } finally {
-          inFlight.current = false;
-          setPending(false);
-        }
-      });
-    },
-    [
-      action,
-      announce,
-      blockedReasonWith,
-      briefId,
-      closeSubmit,
-      comments,
-      consumeReviewComment,
-      currentBriefIdRef,
-      currentFlowStoreRef,
-      flowStore,
-      getReviewComment,
-      invalidateConversation,
-      markSubmitted,
+  const blockedReasonWith = (
+    reviewComment: string,
+    reviewBody = reviewComment,
+  ) =>
+    blockedExternally ??
+    authorBlock ??
+    submitBlockedReason(t, {
       outcome,
-      recordSubmittedReview,
-      resetOutcome,
-      trackWrite,
-      unconfirmedPreviewId,
+      comments,
       unplacedDrafts,
-      t,
-    ],
-  );
+      reviewComment,
+      reviewBody,
+    });
+
+  const submit = (preview: PreviewReviewResponse) => {
+    const cannotStart =
+      action === undefined || preview.outcome !== outcome || inFlight.current;
+    if (cannotStart) {
+      return;
+    }
+    // Guard against the CURRENT draft, read at click time, the modal's
+    // rendered blocked state may lag the keystroke. The guard measures the
+    // exact body the action sends; a check sends none.
+    const checkOnly = preview.previewId === unconfirmedPreviewId;
+    const reviewCommentAtClick = getReviewComment();
+    const blockedReason = blockedReasonWith(reviewCommentAtClick, preview.body);
+    if (blockedReason !== undefined && !checkOnly) {
+      return;
+    }
+    inFlight.current = true;
+    setPending(true);
+    const clickFlowActions = flowStore.getState().actions;
+    clickFlowActions.setSubmitError("");
+    clickFlowActions.setSubmitNote("");
+    // Captured at click time: exactly this set ships, exactly this set flips.
+    const drafts = listDraftComments(comments);
+    const unplacedAtClick = listUnplacedDrafts(unplacedDrafts);
+    const draftIds = [...drafts, ...unplacedAtClick].map((draft) => draft.id);
+    const briefCurrent = () => currentBriefIdRef.current === briefId;
+    const readFlowActions = () =>
+      currentFlowStoreRef.current.getState().actions;
+    const fail = (copy: string) => {
+      // Announce regardless; render inline only on the originating brief.
+      if (briefCurrent()) {
+        readFlowActions().setSubmitError(copy);
+      }
+      announce(copy);
+    };
+    const settleSubmitted = (result: SubmittedReview) => {
+      // A delivered verdict is spent: never a repeat approval.
+      const verdictDelivered = outcome !== ReviewOutcomes.COMMENT;
+      if (briefCurrent()) {
+        // One finished on GitHub never got the text and may lack comments:
+        // the refetch below marks the ones it holds.
+        if (!result.finishedOnGitHub) {
+          // Consume first, or the next submit prefills already-posted text.
+          consumeReviewComment(reviewCommentAtClick);
+          markSubmitted(draftIds);
+        }
+        recordSubmittedReview(result.reviewId);
+        if (verdictDelivered) {
+          resetOutcome();
+        }
+      }
+      closeSubmit();
+      invalidateConversation?.();
+      if (result.commentsFolded > 0) {
+        const folded = describeFoldedComments(
+          t,
+          result.commentsFolded,
+          result.commentsTotal,
+        );
+        if (briefCurrent()) {
+          readFlowActions().setSubmitNote(folded.note);
+        }
+        announce(folded.announcement);
+      } else {
+        announce(t("review.submitResult.posted"));
+      }
+    };
+    void trackWrite(async () => {
+      try {
+        // Once GitHub reports the review created, a local failure must never
+        // render as "nothing was posted".
+        let result: SubmitReviewResult;
+        try {
+          const { previewId } = preview;
+          result = await action(
+            checkOnly ? { previewId, checkOnly } : { previewId },
+          );
+        } catch {
+          result = { kind: SubmitReviewResultKinds.INDETERMINATE };
+        }
+        setUnconfirmedPreviewId((checked) => {
+          const unsettled =
+            isDeliveryUnknown(result) ||
+            (checked === preview.previewId &&
+              UNSETTLED_CHECKS.has(result.kind));
+          return unsettled ? preview.previewId : undefined;
+        });
+        if (result.kind === SubmitReviewResultKinds.SUBMITTED) {
+          settleSubmitted(result);
+        } else {
+          const message = t(CONFIRM_FAILURE_KEYS[result.kind]);
+          fail(message);
+        }
+      } finally {
+        inFlight.current = false;
+        setPending(false);
+      }
+    });
+  };
 
   const previewReview: PreviewReviewAction | undefined =
     previewAction &&
