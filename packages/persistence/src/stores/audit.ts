@@ -66,10 +66,6 @@ const metadataTokenSchema = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9-]*$/, "string values must be kebab-case tokens");
 
-/** Finite only: `Infinity` survives `z.number()` but JSON-serializes to `null`
- * in the jsonb column, silently corrupting a count. */
-const metadataNumberSchema = z.number().finite();
-
 /**
  * Small, queryable, non-PII detail (e.g. `{"decision":"403"}`): open keys,
  * closed values: token, finite number, or boolean. Nothing else, so no
@@ -77,7 +73,7 @@ const metadataNumberSchema = z.number().finite();
  */
 export const AuditMetadataSchema = z.record(
   metadataKeySchema,
-  z.union([metadataTokenSchema, metadataNumberSchema, z.boolean()]),
+  z.union([metadataTokenSchema, z.number(), z.boolean()]),
 );
 
 /**

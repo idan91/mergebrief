@@ -4,7 +4,6 @@ import type { comparisonMarks } from "../../schema/comparison-marks";
 import type { delta } from "../../schema/delta";
 import type { hunkSpan } from "../../schema/hunk-span";
 import type { revisionNarrative } from "../../schema/revision-narrative";
-import type { ScopeContext } from "../scope-context";
 import type { BriefRowId, PullRequestRowId } from "../../types";
 
 export type BriefRow = typeof brief.$inferSelect;
@@ -45,7 +44,7 @@ export type DeltaRow = typeof delta.$inferSelect;
 /** The sidecar row with its body as stored text; the api serves it verbatim. */
 export type ChunkLayoutRow = Pick<
   typeof chunkLayout.$inferSelect,
-  "id" | "briefId" | "body" | "createdAt"
+  "briefId" | "body"
 >;
 export type RevisionNarrativeRow = typeof revisionNarrative.$inferSelect;
 export type ComparisonMarksRow = typeof comparisonMarks.$inferSelect;
@@ -266,6 +265,11 @@ export interface ComparisonCertificate extends ComparisonSpanRow {
 }
 
 export interface ComparisonMarksStore {
+  /**
+   * All marks spans on a PR, never a body. One query backs BOTH per-revision
+   * joins (previousBrief marks, lastReview marks); existence is derived in
+   * memory, never one probe per revision.
+   */
   listCertificates(
     pullRequestId: PullRequestRowId,
   ): Promise<ComparisonCertificate[]>;
@@ -281,14 +285,6 @@ export interface ComparisonMarksStore {
     baselineSha: string,
     headSha: string,
   ): Promise<ComparisonMarksRow | undefined>;
-  /**
-   * All marks spans on a PR: the SHA pair only, never the body. One query
-   * backs BOTH per-revision joins (previousBrief marks, lastReview marks);
-   * existence is derived in memory, never one probe per revision.
-   */
-  listForPullRequest(
-    pullRequestId: PullRequestRowId,
-  ): Promise<ComparisonSpanRow[]>;
   /** Drops the key's row before anything under the key is rewritten from other bases; none in scope is a no-op. */
   delete(
     pullRequestId: PullRequestRowId,
@@ -330,7 +326,6 @@ export interface ChunkLayoutStore {
 }
 
 export interface ArtifactStore {
-  readonly ctx: ScopeContext;
   readonly briefs: BriefStore;
   readonly chunkLayouts: ChunkLayoutStore;
   readonly deltas: DeltaStore;

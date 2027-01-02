@@ -242,7 +242,7 @@ describe("batched span listings and per-revision joins", () => {
       ...ORIGIN,
     });
 
-    expect(await store.comparisonMarks.listForPullRequest(pr.id)).toEqual([
+    expect(await store.comparisonMarks.listCertificates(pr.id)).toMatchObject([
       { baselineSha: "head-1", headSha: "head-2" },
     ]);
     const deltaSpans = await store.deltas.listForPullRequest(pr.id);
@@ -274,7 +274,7 @@ describe("batched span listings and per-revision joins", () => {
 
     // Another tenant sees none of these spans.
     const aStore = createArtifactStore(handle, CTX_B);
-    expect(await aStore.comparisonMarks.listForPullRequest(pr.id)).toEqual([]);
+    expect(await aStore.comparisonMarks.listCertificates(pr.id)).toEqual([]);
     expect(await aStore.deltas.listForPullRequest(pr.id)).toEqual([]);
     expect(await aStore.revisionNarratives.listForPullRequest(pr.id)).toEqual(
       [],

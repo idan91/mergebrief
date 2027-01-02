@@ -143,22 +143,17 @@ async function holdsLiveRow(
 }
 
 /**
- * Retires the type's live row, which keeps its sealed secret. `except` names
- * the row taking its place. Answers whether a row was retired.
+ * Retires the type's live row, which keeps its sealed secret. Answers whether
+ * a row was retired.
  */
 async function retireLiveRow(
   tx: AppDrizzle,
   type: ConnectionType,
-  except?: ConnectionId,
 ): Promise<boolean> {
-  const isReplacedRow =
-    except === undefined
-      ? isLiveRowOfType(type)
-      : and(isLiveRowOfType(type), ne(connection.id, except));
   const retired = await tx
     .update(connection)
     .set({ state: ConnectionStates.RETIRED, retiredAt: sql`now()` })
-    .where(isReplacedRow)
+    .where(isLiveRowOfType(type))
     .returning({ id: connection.id });
   return retired.length > 0;
 }
@@ -225,7 +220,7 @@ async function activatePending(
   ownerId: ReviewerId | undefined,
 ): Promise<boolean> {
   // Retired first: the type holds one live row at a time.
-  await retireLiveRow(tx, type, id);
+  await retireLiveRow(tx, type);
   const activated = await tx
     .update(connection)
     .set({

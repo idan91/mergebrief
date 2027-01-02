@@ -285,16 +285,7 @@ export function createArtifactStore(
         .where(scopedBriefs)
         .orderBy(asc(brief.pullRequestId), desc(brief.headIndex));
       return new Map(
-        rows.map((row) => [
-          row.pullRequestId,
-          {
-            id: row.id,
-            baseSha: row.baseSha,
-            headSha: row.headSha,
-            headIndex: row.headIndex,
-            createdAt: row.createdAt,
-          },
-        ]),
+        rows.map(({ pullRequestId, ...span }) => [pullRequestId, span]),
       );
     },
   };
@@ -484,19 +475,6 @@ export function createArtifactStore(
       );
     },
 
-    listForPullRequest(pullRequestId) {
-      return marksSpans.list(
-        pullRequestId,
-        db
-          .select({
-            baselineSha: comparisonMarks.baselineSha,
-            headSha: comparisonMarks.headSha,
-          })
-          .from(comparisonMarks)
-          .$dynamic(),
-      );
-    },
-
     delete(pullRequestId, baselineSha, headSha) {
       return marksSpans.remove({
         pullRequestId,
@@ -538,7 +516,6 @@ export function createArtifactStore(
   const chunkLayouts = createChunkLayoutStore(db, scope, assertBriefAnchored);
 
   return {
-    ctx,
     briefs: traceStore("briefs", briefs),
     chunkLayouts: traceStore("chunkLayouts", chunkLayouts),
     deltas: traceStore("deltas", deltas),
