@@ -54,6 +54,7 @@ function meta(): PrSummary {
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,

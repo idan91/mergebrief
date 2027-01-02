@@ -36,7 +36,11 @@ vi.mock("./DbBriefControls/NewerCommitsChip/hooks/useNewerCommits", () => ({
 
 const SPAN = { base: "base-1", head: "head-1" };
 
-const META = makePrSummary({ headSha: "head-2", briefAvailable: true });
+const META = makePrSummary({
+  headSha: "head-2",
+  briefAvailable: true,
+  headBriefStored: true,
+});
 
 function ignoreNavigation(): void {}
 

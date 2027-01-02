@@ -14,6 +14,7 @@ function revision(overrides: Partial<RevisionSummary>): RevisionSummary {
     baseSha: "base",
     headIndex: 1,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons: {},
     ...overrides,
   };
@@ -143,24 +144,18 @@ describe("buildRevisionTimelineViewFromDb", () => {
     expect(view.rows[0]?.newest).toBe(true);
   });
 
-  it("dates a row from its generation start when the point has one", () => {
+  it("dates a row from its generation start", () => {
     const selection = resolveDbTimeline(
-      [
-        revision({ headSha: "h1", headIndex: 1 }),
-        revision({
-          headSha: "h2",
-          headIndex: 2,
-          generatedAt: "2026-09-30T10:00:00Z",
-        }),
-      ],
+      [revision({ headIndex: 1, generatedAt: "2026-09-30T10:00:00Z" })],
       {},
     );
     if (selection === undefined) {
       throw new Error("no selection");
     }
-    const [newest, oldest] = buildRevisionTimelineViewFromDb(selection).rows;
-    expect(newest?.at).toBe("2026-09-30T10:00:00Z");
-    expect(oldest).not.toHaveProperty("at");
+
+    const [row] = buildRevisionTimelineViewFromDb(selection).rows;
+
+    expect(row?.at).toBe("2026-09-30T10:00:00Z");
   });
 
   it("formats a revision key as its brief index", () => {

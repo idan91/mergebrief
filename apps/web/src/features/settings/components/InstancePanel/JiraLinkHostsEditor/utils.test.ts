@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { InstanceConfigEntry } from "../../../types";
-import { RowOutcomeKinds } from "../value-save/types";
 import type { LinkHostsDraft } from "./types";
 import {
   checkLinkHostsDraft,
-  isSameHosts,
-  markLinkHostsStale,
   readJiraLinkHosts,
-  toLinkHostsDraft,
   writeJiraLinkHosts,
 } from "./utils";
 
@@ -84,42 +80,5 @@ describe("checkLinkHostsDraft", () => {
     const five = makeDraft(...four.map((row) => row.text), "e.example");
     const checked = checkLinkHostsDraft(five);
     expect(checked.ok ? undefined : checked.problems.tooManyHosts).toBe(true);
-  });
-});
-
-describe("isSameHosts", () => {
-  it("reads the list as a set", () => {
-    expect(
-      isSameHosts(["a.example", "b.example"], ["b.example", "a.example"]),
-    ).toBe(true);
-    expect(isSameHosts(["a.example"], ["a.example", "b.example"])).toBe(false);
-  });
-});
-
-describe("markLinkHostsStale", () => {
-  const base = { value: ["a.example"], revision: "3" };
-
-  it("moves the draft onto the fresh list and says both", () => {
-    const fresh = { value: ["b.example"], revision: "4" };
-    const state = {
-      edit: { draft: toLinkHostsDraft(["c.example"]), base },
-      outcome: undefined,
-    };
-    expect(markLinkHostsStale(state, fresh)).toEqual({
-      edit: { draft: state.edit.draft, base: fresh },
-      outcome: { kind: RowOutcomeKinds.STALE, theirs: ["b.example"] },
-    });
-  });
-
-  it("is clean when the fresh list already holds the draft", () => {
-    const fresh = { value: ["c.example"], revision: "4" };
-    const state = {
-      edit: { draft: toLinkHostsDraft(["c.example"]), base },
-      outcome: undefined,
-    };
-    expect(markLinkHostsStale(state, fresh)).toEqual({
-      edit: undefined,
-      outcome: undefined,
-    });
   });
 });

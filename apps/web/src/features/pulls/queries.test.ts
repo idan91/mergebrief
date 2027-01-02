@@ -123,10 +123,13 @@ describe("buildPrMetaQueryOptions queryFn and the resolve capability", () => {
     baseSha: "base-1",
     headSha: "head-1",
     briefAvailable: true,
+    headBriefStored: true,
     draft: false,
     viewerIsAuthor: false,
     viewerCanResolve: true,
+    viewerCanPush: false,
     appInstalled: true,
+    generateEveryPush: false,
     behind: false,
     generation: {
       status: "succeeded",

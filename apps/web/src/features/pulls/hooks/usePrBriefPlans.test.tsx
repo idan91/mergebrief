@@ -68,6 +68,7 @@ function meta(overrides: Partial<PrSummary> = {}): PrSummary {
     baseSha: "base-2",
     headSha: "head-2",
     briefAvailable: true,
+    headBriefStored: true,
     ...overrides,
   });
 }
@@ -82,6 +83,7 @@ function makeTimeline(
     baseSha,
     headIndex: 2,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons,
   };
   return resolveDbTimeline([revision], {});
@@ -210,6 +212,7 @@ describe("usePrBriefPlans", () => {
               baseSha: "base-2",
               headIndex: 2,
               createdAt: "2026-07-06T12:00:00.000Z",
+              generatedAt: "2026-07-06T12:00:00.000Z",
               comparisons: selected,
             },
           ],
@@ -381,6 +384,7 @@ describe("usePrBriefPlans", () => {
           baseSha: "base-1",
           headIndex: 1,
           createdAt,
+          generatedAt: createdAt,
           comparisons: {},
         },
         {
@@ -388,6 +392,7 @@ describe("usePrBriefPlans", () => {
           baseSha: "base-2",
           headIndex: 2,
           createdAt,
+          generatedAt: createdAt,
           comparisons,
         },
       ];
@@ -424,6 +429,7 @@ describe("usePrBriefPlans", () => {
                   baseSha: "base-2",
                   headIndex: 2,
                   createdAt: "2026-07-06T12:00:00.000Z",
+                  generatedAt: "2026-07-06T12:00:00.000Z",
                   comparisons: served,
                 },
               ],
@@ -708,6 +714,7 @@ it("binds both spans and rejects stale history", () => {
       baseSha: "base-1",
       headIndex: 1,
       createdAt,
+      generatedAt: createdAt,
       comparisons: {},
     },
     {
@@ -715,6 +722,7 @@ it("binds both spans and rejects stale history", () => {
       baseSha: "base-2",
       headIndex: 2,
       createdAt,
+      generatedAt: createdAt,
       comparisons,
     },
   ];
@@ -770,6 +778,7 @@ it("uses the Checkpoint’s latest base on a returning live head", () => {
         baseSha: "earlier",
         headIndex: 1,
         createdAt,
+        generatedAt: createdAt,
         comparisons: {},
       },
       {
@@ -777,6 +786,7 @@ it("uses the Checkpoint’s latest base on a returning live head", () => {
         baseSha: "base-2",
         headIndex: 2,
         createdAt,
+        generatedAt: createdAt,
         comparisons,
       },
       {
@@ -784,6 +794,7 @@ it("uses the Checkpoint’s latest base on a returning live head", () => {
         baseSha: "latest",
         headIndex: 3,
         createdAt,
+        generatedAt: createdAt,
         comparisons: {},
       },
     ],

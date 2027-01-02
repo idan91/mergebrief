@@ -5,15 +5,22 @@ import {
   type LinkFetchMode,
 } from "types";
 
+import { ApiErrorCodes } from "@web/data/apiFetch";
+import type { ListNotice } from "../allowed-lists/types";
 import type { HostListCopy } from "../HostList/types";
 import type { ValueSaveCopy } from "../value-save/types";
 
+const LINK_FETCH_INVALID: ListNotice = {
+  key: "pulls.briefError.link-fetch-invalid",
+};
+
 export const LINK_FETCH_COPY: ValueSaveCopy = {
-  invalid: { key: "pulls.briefError.link-fetch-invalid" },
+  invalid: LINK_FETCH_INVALID,
   passphraseLocked: {
     key: "instance.linkFetch.problem.passphraseLocked",
     values: { minutes: SettingsPassphraseLimits.LOCK_MINUTES },
   },
+  refusals: { [ApiErrorCodes.LINK_FETCH_INVALID]: LINK_FETCH_INVALID },
 };
 
 export const ALLOWLIST_HOSTS_COPY: HostListCopy = {
