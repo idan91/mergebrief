@@ -56,7 +56,8 @@ export function useRailHover(): RailHoverState {
     const { el } = railHover;
     const initialTop = el.getBoundingClientRect().top;
     const close = (event: Event) => {
-      if (isLateScroll(event) || isInsideCallout(event.target)) {
+      const keepsPreview = isLateScroll(event) || isInsideCallout(event.target);
+      if (keepsPreview) {
         return;
       }
       // Scroll anchoring can round a fractional height change above a

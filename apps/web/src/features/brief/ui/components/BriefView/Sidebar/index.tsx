@@ -170,7 +170,8 @@ export function Sidebar({
   const { dismissInstantly } = state;
   const uncoverKeyboardJump = useCallback(
     (byKeyboard: boolean) => {
-      if (byKeyboard && coversStory) {
+      const hidesFocus = byKeyboard && coversStory;
+      if (hidesFocus) {
         dismissInstantly();
       }
     },

@@ -40,10 +40,13 @@ export function isInsideCallout(target: EventTarget | null): boolean {
  */
 export function createLateScrollCheck(): (event: Event) => boolean {
   const { scrollX, scrollY } = window;
-  return (event) =>
-    event.target === document &&
-    window.scrollX === scrollX &&
-    window.scrollY === scrollY;
+  return (event) => {
+    const pageStayed =
+      event.target === document &&
+      window.scrollX === scrollX &&
+      window.scrollY === scrollY;
+    return pageStayed;
+  };
 }
 
 /**
@@ -83,7 +86,9 @@ export function startCalloutRest(
     window.addEventListener(
       "scroll",
       (event) => {
-        if (!isLateScroll(event) && !isInsideCallout(event.target)) {
+        const keepsWaiting =
+          isLateScroll(event) || isInsideCallout(event.target);
+        if (!keepsWaiting) {
           cancel();
         }
       },
