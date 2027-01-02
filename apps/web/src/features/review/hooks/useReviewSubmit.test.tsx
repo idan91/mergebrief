@@ -57,6 +57,20 @@ function makeDraftWithBody(body: string): ReviewComment {
   return { ...draft("a"), body };
 }
 
+type SubmittedReview = Extract<SubmitReviewResult, { kind: "submitted" }>;
+
+function makeSubmitted(
+  overrides: Partial<SubmittedReview> = {},
+): SubmittedReview {
+  return {
+    kind: "submitted",
+    reviewId: 5,
+    commentsFolded: 0,
+    commentsTotal: 1,
+    ...overrides,
+  };
+}
+
 function stubFlowSession(): ReviewFlowSessionActions {
   return {
     saveComment: vi.fn(() => Promise.resolve(true)),
@@ -152,12 +166,7 @@ describe("useReviewSubmit", () => {
     expect(action).not.toHaveBeenCalled();
 
     rendered.rerender({ ...input, outcome: "approve" });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 1,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledWith({ previewId: "bound" });
   });
@@ -179,24 +188,14 @@ describe("useReviewSubmit", () => {
     expect(
       rendered.result.current.blockedReasonWith("", PREVIEW.body),
     ).toBeUndefined();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 1,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledTimes(1);
   });
 
   it("stays a session write until the submitted drafts flip", async () => {
     const { rendered, action, writeEvents } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -215,12 +214,7 @@ describe("useReviewSubmit", () => {
       closeSubmit,
       resetOutcome,
     } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted({ reviewId: 5 }));
 
     act(() => rendered.result.current.submit(PREVIEW));
     expect(rendered.result.current.pending).toBe(true);
@@ -248,13 +242,9 @@ describe("useReviewSubmit", () => {
       markSubmitted,
       invalidateConversation,
     } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 0,
-      finishedOnGitHub: true,
-    });
+    action.mockResolvedValue(
+      makeSubmitted({ commentsTotal: 0, finishedOnGitHub: true }),
+    );
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -266,12 +256,9 @@ describe("useReviewSubmit", () => {
 
   it("keeps a persistent degradation note when anchors were folded", async () => {
     const { rendered, action } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 1,
-      commentsTotal: 2,
-    });
+    action.mockResolvedValue(
+      makeSubmitted({ commentsFolded: 1, commentsTotal: 2 }),
+    );
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -283,12 +270,9 @@ describe("useReviewSubmit", () => {
 
   it("never says 1 of 1 when the only comment was folded", async () => {
     const { rendered, action } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 1,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(
+      makeSubmitted({ commentsFolded: 1, commentsTotal: 1 }),
+    );
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -366,14 +350,7 @@ describe("useReviewSubmit", () => {
     act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledTimes(1);
 
-    act(() =>
-      release?.({
-        kind: "submitted",
-        reviewId: 5,
-        commentsFolded: 0,
-        commentsTotal: 1,
-      }),
-    );
+    act(() => release?.(makeSubmitted()));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
   });
 
@@ -382,12 +359,7 @@ describe("useReviewSubmit", () => {
       outcome: "comment",
       comments: [draft("a")],
     });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() =>
       rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
     );
@@ -397,22 +369,14 @@ describe("useReviewSubmit", () => {
 
   it("clears a previous degradation note when a later submit anchors cleanly", async () => {
     const { rendered, action } = setup();
-    action.mockResolvedValueOnce({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 1,
-      commentsTotal: 2,
-    });
+    action.mockResolvedValueOnce(
+      makeSubmitted({ commentsFolded: 1, commentsTotal: 2 }),
+    );
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.note).not.toBeNull();
 
-    action.mockResolvedValueOnce({
-      kind: "submitted",
-      reviewId: 6,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValueOnce(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.note).toBeNull();
@@ -436,12 +400,7 @@ describe("useReviewSubmit", () => {
     const { rendered, action, consumeReviewComment } = setup({
       getReviewComment: () => "Solid change.",
     });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(consumeReviewComment).toHaveBeenCalledWith("Solid change.");
@@ -461,12 +420,7 @@ describe("useReviewSubmit", () => {
     expect(rendered.result.current.blockedReasonWith(draftText)).toMatch(
       /at least one comment/i,
     );
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     draftText = "typed after render";
     act(() =>
       rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
@@ -545,12 +499,7 @@ describe("useReviewSubmit", () => {
     const { rendered, action, markSubmitted } = setup({
       unplacedDrafts: [held],
     });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 9,
-      commentsFolded: 0,
-      commentsTotal: 2,
-    });
+    action.mockResolvedValue(makeSubmitted({ commentsTotal: 2 }));
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -592,12 +541,7 @@ describe("useReviewSubmit", () => {
       expect(rendered.result.current.error).toMatch(/did not confirm/i);
       expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
 
-      action.mockResolvedValue({
-        kind: "submitted",
-        reviewId: 9,
-        commentsFolded: 0,
-        commentsTotal: 1,
-      });
+      action.mockResolvedValue(makeSubmitted());
       act(() => rendered.result.current.submit(PREVIEW));
       await waitFor(() => expect(markSubmitted).toHaveBeenCalledWith(["a"]));
       expect(action.mock.calls).toEqual([

@@ -19,6 +19,7 @@ import {
   reviewCommentSubmitLabel,
   countDraftComments,
   findDraftComment,
+  type LineCommentAnchor,
   type ReviewComment,
 } from "./comments";
 
@@ -31,6 +32,39 @@ const diffRows: DiffLine[] = [
   { kind: "ctx", content: "export { label };", oldLine: 12, newLine: 13 },
 ];
 const t = createI18n().t;
+
+function makeLineAnchor(
+  overrides: Partial<LineCommentAnchor> = {},
+): LineCommentAnchor {
+  return {
+    kind: CommentAnchorKinds.LINE,
+    chunkId: "chunk-1",
+    file: "src/a.ts",
+    side: DiffSides.NEW,
+    startLine: 11,
+    endLine: 11,
+    rowIds: [],
+    selectedText: "",
+    ...overrides,
+  };
+}
+
+function makeComment(input: {
+  id: string;
+  status: ReviewComment["status"];
+  file?: boolean;
+}): ReviewComment {
+  const anchor = input.file
+    ? createFileCommentAnchor("src/a.ts")
+    : makeLineAnchor();
+  return {
+    id: input.id,
+    anchor,
+    body: "note",
+    status: input.status,
+    collapsed: false,
+  };
+}
 
 describe("createCommentAnchor", () => {
   it("anchors a single added line", () => {
@@ -151,17 +185,11 @@ describe("createSideAnchor", () => {
 describe("buildSuggestionDiffRows", () => {
   it("suppresses gutter numbers on a crossing anchor", () => {
     const rows = buildSuggestionDiffRows(
-      {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "chunk-1",
-        file: "src/a.ts",
-        side: DiffSides.NEW,
+      makeLineAnchor({
         startSide: DiffSides.OLD,
-        startLine: 11,
         endLine: 13,
-        rowIds: [],
         selectedText: "a\nb",
-      },
+      }),
       "c",
     );
     expect(
@@ -172,16 +200,11 @@ describe("buildSuggestionDiffRows", () => {
   it("renders suggestion previews with gutters on the selected lines", () => {
     expect(
       buildSuggestionDiffRows(
-        {
-          kind: CommentAnchorKinds.LINE,
-          chunkId: "chunk-1",
-          file: "src/a.ts",
-          side: DiffSides.NEW,
+        makeLineAnchor({
           startLine: 21,
           endLine: 22,
-          rowIds: ["chunk-1:3", "chunk-1:4"],
           selectedText: "const label = 'old';\nreturn label;",
-        },
+        }),
         "const label = 'new';\nreturn label.trim();",
       ),
     ).toEqual([
@@ -212,16 +235,7 @@ describe("reviewCommentSubmitLabel", () => {
 describe("postCommentBlockedReason", () => {
   it("renders recoverable route-cap failures through the catalog", () => {
     const comment = {
-      anchor: {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "c1",
-        file: "src/a.ts",
-        side: DiffSides.NEW,
-        startLine: 1,
-        endLine: 1,
-        rowIds: [],
-        selectedText: "",
-      },
+      anchor: makeLineAnchor({ startLine: 1, endLine: 1 }),
       body: "x".repeat(RequestBounds.BODY_LENGTH + 1),
     };
 
@@ -233,58 +247,36 @@ describe("postCommentBlockedReason", () => {
 
 describe("commentLineRange", () => {
   it("shows the selected range without repeating the file", () => {
+    expect(commentLineRange(t, makeLineAnchor({ endLine: 13 }))).toBe("+11-13");
     expect(
-      commentLineRange(t, {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "c1",
-        file: "src/a.ts",
-        side: DiffSides.NEW,
-        startLine: 11,
-        endLine: 13,
-        rowIds: [],
-        selectedText: "",
-      }),
-    ).toBe("+11-13");
-    expect(
-      commentLineRange(t, {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "c1",
-        file: "src/a.ts",
-        side: DiffSides.OLD,
-        startLine: 7,
-        endLine: 7,
-        rowIds: [],
-        selectedText: "",
-      }),
+      commentLineRange(
+        t,
+        makeLineAnchor({ side: DiffSides.OLD, startLine: 7, endLine: 7 }),
+      ),
     ).toBe("-7");
   });
 
   it("spells both signs on a range that crosses sides", () => {
     expect(
-      commentLineRange(t, {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "c1",
-        file: "src/a.ts",
-        side: DiffSides.NEW,
-        startSide: DiffSides.OLD,
-        startLine: 10,
-        endLine: 12,
-        rowIds: [],
-        selectedText: "",
-      }),
+      commentLineRange(
+        t,
+        makeLineAnchor({
+          startSide: DiffSides.OLD,
+          startLine: 10,
+          endLine: 12,
+        }),
+      ),
     ).toBe("-10 → +12");
     expect(
-      commentLineRange(t, {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "c1",
-        file: "src/a.ts",
-        side: DiffSides.OLD,
-        startSide: DiffSides.NEW,
-        startLine: 10,
-        endLine: 20,
-        rowIds: [],
-        selectedText: "",
-      }),
+      commentLineRange(
+        t,
+        makeLineAnchor({
+          side: DiffSides.OLD,
+          startSide: DiffSides.NEW,
+          startLine: 10,
+          endLine: 20,
+        }),
+      ),
     ).toBe("+10 → -20");
   });
 });
@@ -293,22 +285,7 @@ describe("resolveJumpChunkId", () => {
   it("returns the line comment's own chunk id", () => {
     expect(
       resolveJumpChunkId(
-        {
-          id: "c1",
-          anchor: {
-            kind: CommentAnchorKinds.LINE,
-            chunkId: "chunk-1",
-            file: "src/a.ts",
-            side: DiffSides.NEW,
-            startLine: 11,
-            endLine: 11,
-            rowIds: [],
-            selectedText: "",
-          },
-          body: "note",
-          status: DraftCommentStatuses.DRAFT,
-          collapsed: false,
-        },
+        makeComment({ id: "c1", status: DraftCommentStatuses.DRAFT }),
         [{ id: "other", file: "src/a.ts" }],
       ),
     ).toBe("chunk-1");
@@ -317,13 +294,11 @@ describe("resolveJumpChunkId", () => {
   it("returns the first brief chunk for a file comment path", () => {
     expect(
       resolveJumpChunkId(
-        {
+        makeComment({
           id: "c1",
-          anchor: createFileCommentAnchor("src/a.ts"),
-          body: "note",
           status: DraftCommentStatuses.DRAFT,
-          collapsed: false,
-        },
+          file: true,
+        }),
         [
           { id: "first", file: "src/a.ts" },
           { id: "second", file: "src/a.ts" },
@@ -347,32 +322,6 @@ describe("resolveJumpChunkId", () => {
     ).toBe("");
   });
 });
-
-function makeComment(input: {
-  id: string;
-  status: ReviewComment["status"];
-  file?: boolean;
-}): ReviewComment {
-  const anchor = input.file
-    ? createFileCommentAnchor("src/a.ts")
-    : {
-        kind: CommentAnchorKinds.LINE,
-        chunkId: "chunk-1",
-        file: "src/a.ts",
-        side: DiffSides.NEW,
-        startLine: 11,
-        endLine: 11,
-        rowIds: [],
-        selectedText: "",
-      };
-  return {
-    id: input.id,
-    anchor,
-    body: "note",
-    status: input.status,
-    collapsed: false,
-  };
-}
 
 describe("countDraftComments", () => {
   it("counts draft line and file comments and ignores submitted", () => {

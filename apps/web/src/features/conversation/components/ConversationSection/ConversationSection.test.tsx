@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -12,17 +11,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  buildBriefViewModel,
-  type Brief,
-  type BriefChunk,
-} from "@web/features/brief/model";
 import { type ReviewComment } from "@web/features/review/utils";
-import {
-  createReviewFlowStore,
-  ReviewSessionProvider,
-  ReviewFlowProvider,
-} from "@web/features/review/session";
+import { ReviewFlowProvider } from "@web/features/review/session";
+import { stubReviewFlowStore } from "@web/features/review/test-utils";
 import type { ConversationResult } from "../../queries";
 import {
   CommentAnchorKinds,
@@ -32,6 +23,7 @@ import {
   ThreadSubjectTypes,
 } from "types";
 import { UnknownValues } from "@web/utils/open-enum/types";
+import { stubChunk } from "../../test-utils";
 import type { PrConversation } from "../../types";
 import {
   parseConversationFilter,
@@ -85,26 +77,6 @@ afterEach(() => {
 /** The composer's durable draft, read where it actually lives. */
 function getReplyDraft(threadId: number): string | null {
   return sessionStorage.getItem(`mergebrief.replyDraft.${threadId}`);
-}
-
-const BRIEF_ID = "db:42:7:base:head";
-
-function chunk(id: string, file: string): BriefChunk {
-  return {
-    id,
-    changeGroupId: "g1",
-    file,
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [
-      { kind: "ctx", content: "a", oldLine: 9, newLine: 9 },
-      { kind: "add", content: "b", newLine: 10 },
-    ],
-  } as BriefChunk;
 }
 
 function conversation(): PrConversation {
@@ -191,33 +163,6 @@ function plan(results: ConversationResult[]): ConversationPlan {
   };
 }
 
-const providerBrief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunk("c1", "src/a.ts")],
-  concernView: [],
-};
-const providerModel = buildBriefViewModel(providerBrief);
-
 function renderSection(
   overrides: Partial<ConversationSectionProps> & {
     plan: ConversationPlan;
@@ -231,22 +176,13 @@ function renderSection(
   });
   // The reply composer reads announce from the ReviewFlow store, wrap the
   // real action so copy is observable as a call.
-  const flowStore = createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
+  const flowStore = stubReviewFlowStore();
   const announce = vi.fn(flowStore.getState().actions.announce);
   flowStore.setState({
     actions: { ...flowStore.getState().actions, announce },
   });
   const props: ConversationSectionProps = {
-    chunks: [chunk("c1", "src/a.ts")],
+    chunks: [stubChunk()],
     localComments: [],
     submittedReviewIds: [],
     jumpToChunk: vi.fn(),
@@ -259,11 +195,9 @@ function renderSection(
   };
   const ui = (current: ConversationSectionProps | null) => (
     <QueryClientProvider client={client}>
-      <ReviewSessionProvider briefId={BRIEF_ID} model={providerModel}>
-        <ReviewFlowProvider store={flowStore}>
-          {current === null ? null : <ConversationSection {...current} />}
-        </ReviewFlowProvider>
-      </ReviewSessionProvider>
+      <ReviewFlowProvider store={flowStore}>
+        {current === null ? null : <ConversationSection {...current} />}
+      </ReviewFlowProvider>
     </QueryClientProvider>
   );
   if (replyDrafts !== undefined) {

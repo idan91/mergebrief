@@ -20,12 +20,8 @@ import {
   withReviewerSelection,
   withVerdictSelection,
 } from "./filter";
-import type { BriefChunk } from "../../brief/model";
-import type {
-  ConversationReview,
-  ConversationThread,
-  PrConversation,
-} from "../types";
+import { buildConversation, stubChunk } from "../test-utils";
+import type { ConversationReview, ConversationThread } from "../types";
 
 function review(
   reviewId: number,
@@ -46,24 +42,6 @@ function review(
   }
 
   return conversationReview;
-}
-
-function chunkFixture(): BriefChunk {
-  return {
-    id: "c1",
-    changeGroupId: "g1",
-    file: "src/a.ts",
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [
-      { kind: "ctx", content: "a", oldLine: 9, newLine: 9 },
-      { kind: "add", content: "b", newLine: 10 },
-    ],
-  };
 }
 
 function thread(
@@ -106,21 +84,6 @@ function prComment(commentId: number, login: string): PrLevelCommentView {
     body: "general",
     createdAt: "2026-08-01T00:00:00Z",
     url: `https://github.com/o/r/pull/1#issuecomment-${commentId}`,
-  };
-}
-
-function buildConversation(
-  parts: Partial<
-    Pick<PrConversation, "threads" | "reviews" | "prComments">
-  > = {},
-): PrConversation {
-  return {
-    threads: parts.threads ?? [],
-    reviews: parts.reviews ?? [],
-    prComments: parts.prComments ?? [],
-    hasMoreThreads: false,
-    hasMoreReviews: false,
-    hasMorePrComments: false,
   };
 }
 
@@ -400,7 +363,7 @@ describe("reviewerFacets", () => {
 });
 
 describe("countHiddenInlineThreads", () => {
-  const chunks = [chunkFixture()];
+  const chunks = [stubChunk()];
 
   it("counts the inline threads the reviewer selection removes", () => {
     const conversation = buildConversation({

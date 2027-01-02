@@ -31,6 +31,7 @@ import {
   type ReviewFlowStore,
   type ReviewSessionPayload,
 } from "../../session";
+import { stubReviewFlowStore } from "../../test-utils";
 import { CommentComposer } from ".";
 import composerFormStyles from "./ComposerForm/ComposerForm.module.scss";
 import { useComposerFormFacade } from "./ComposerForm/useComposerFormFacade";
@@ -119,19 +120,6 @@ function sessionWith(
   };
 }
 
-function makeFlowStore() {
-  return createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
-}
-
 function renderComposer(draftComments: ReviewSessionPayload["draftComments"]) {
   render(
     <ReviewSessionProvider
@@ -139,7 +127,7 @@ function renderComposer(draftComments: ReviewSessionPayload["draftComments"]) {
       model={buildBriefViewModel(brief)}
       session={sessionWith(draftComments)}
     >
-      <ReviewFlowProvider store={makeFlowStore()}>
+      <ReviewFlowProvider store={stubReviewFlowStore()}>
         <CommentComposer anchor={anchor} cancel={vi.fn()} save={vi.fn()} />
       </ReviewFlowProvider>
     </ReviewSessionProvider>,
@@ -211,7 +199,7 @@ describe("CommentComposer line count", () => {
         model={buildBriefViewModel(brief)}
         session={sessionWith([])}
       >
-        <ReviewFlowProvider store={makeFlowStore()}>
+        <ReviewFlowProvider store={stubReviewFlowStore()}>
           <CommentComposer
             anchor={{ ...anchor, startLine: 2, endLine: 4, rowIds: [] }}
             cancel={vi.fn()}
@@ -335,7 +323,7 @@ describe("CommentComposer mention source hand-off", () => {
         model={buildBriefViewModel(brief)}
         session={sessionWith([])}
       >
-        <ReviewFlowProvider store={makeFlowStore()}>
+        <ReviewFlowProvider store={stubReviewFlowStore()}>
           <CommentComposer
             anchor={anchor}
             cancel={vi.fn()}
@@ -371,7 +359,7 @@ function ComposerHarness({ cancel, saving, children }: ComposerHarnessProps) {
       model={buildBriefViewModel(brief)}
       session={sessionWith([])}
     >
-      <ReviewFlowProvider store={makeFlowStore()}>
+      <ReviewFlowProvider store={stubReviewFlowStore()}>
         <CommentComposer
           anchor={anchor}
           cancel={cancel}
