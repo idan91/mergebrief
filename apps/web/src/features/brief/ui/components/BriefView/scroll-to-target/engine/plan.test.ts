@@ -134,6 +134,17 @@ describe("planScrollFrame jump", () => {
     );
   });
 
+  it("jumps under the stack without a glide when asked to", () => {
+    const step = planScrollFrame(JUMP, makeReading(makeTarget(900)), {
+      ...UNDER_STACK,
+      behavior: "instant",
+    });
+    expect(step.action).toMatchObject({
+      kind: ScrollActionKinds.SCROLL_TO,
+      behavior: "instant",
+    });
+  });
+
   it("never aims an under-stack scroll above the page top", () => {
     const step = planScrollFrame(
       JUMP,

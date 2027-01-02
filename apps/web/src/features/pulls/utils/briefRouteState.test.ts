@@ -586,15 +586,20 @@ describe("selectBriefRouteState", () => {
     revisions: [storedRevision],
   });
 
-  it("keeps the stored brief on screen while a newer head generates", () => {
-    const timeline = resolveDbTimeline(newerHeadPending.revisions, {});
+  it.each(["pending", "failed", "awaiting-trigger"] as const)(
+    "keeps the stored brief on screen while a newer head is %s",
+    (status) => {
+      const newer = meta({
+        ...newerHeadPending,
+        generation: generation({ status }),
+      });
+      const timeline = resolveDbTimeline(newer.revisions, {});
 
-    expect(
-      selectBriefRouteState(newerHeadPending, timeline, {
-        explicitSpan: undefined,
-      }),
-    ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
-  });
+      expect(
+        selectBriefRouteState(newer, timeline, { explicitSpan: undefined }),
+      ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
+    },
+  );
 
   it("waits when a link names the head that is still generating", () => {
     const explicit = { base: "base-2", head: "head-2" };
