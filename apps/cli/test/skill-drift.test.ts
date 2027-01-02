@@ -202,7 +202,8 @@ describe("skill drift", () => {
 
     for (const [path, flag] of flags) {
       const help = await runCliOffline([...path, "--help"]);
-      expect(help.out, `mergebrief ${path.join(" ")} ${flag}`).toContain(flag);
+      const taken = help.out.match(/--[a-z][a-z-]*/g);
+      expect(taken, `mergebrief ${path.join(" ")} ${flag}`).toContain(flag);
     }
   });
 

@@ -295,6 +295,9 @@ describe("write commands over the real api app", () => {
     ]);
     expect(result.code).toBe(ExitCodes.OK);
     expect(JSON.parse(result.out)).toEqual({ commentId: 987002 });
+    expect(world.github.requested).toContain(
+      "/repos/octo/hello/pulls/7/comments/12345/replies",
+    );
   });
 });
 

@@ -225,16 +225,13 @@ describe("generate + collaborators over the real api app", () => {
     ]);
     expect(generated.err).toEqual([]);
     expect(generated.code).toBe(ExitCodes.OK);
-    const parsed: unknown = JSON.parse(generated.out);
-    if (typeof parsed !== "object" || parsed === null) {
-      throw new Error(`unexpected receipt: ${generated.out}`);
-    }
-    expect(typeof Reflect.get(parsed, "repoId")).toBe("string");
-    expect(typeof Reflect.get(parsed, "prNumber")).toBe("number");
+    expect(generated.out).toBe(
+      JSON.stringify({ repoId: String(REPO_A), prNumber: 7 }),
+    );
 
     const roster = await run(["collaborators", "--json"]);
     expect(roster.err).toEqual([]);
     expect(roster.code).toBe(ExitCodes.OK);
-    expect(JSON.parse(roster.out)).toEqual(ROSTER);
+    expect(roster.out).toBe(JSON.stringify(ROSTER));
   });
 });

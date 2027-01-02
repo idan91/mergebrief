@@ -336,11 +336,11 @@ describe("--base and --head", () => {
     const cacheDir = makeCacheDir();
     const notices: string[] = [];
     const result = await runCliOffline(
-      ["session", "7", "--base", makeSha(0), "--head", makeSha(9)],
+      ["session", "7", "--base", makeSha(0), "--head", makeSha(2)],
       {
         cacheDir,
         successNotice: (line) => notices.push(line),
-        routes: [OFFLINE_REPOS_ROUTE, makeSessionRoute(9)],
+        routes: [OFFLINE_REPOS_ROUTE, makeSessionRoute(2)],
       },
     );
     const later = await runSession(cacheDir, 3, 3);

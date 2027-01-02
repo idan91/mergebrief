@@ -25,8 +25,11 @@ const API_ENTRY = fileURLToPath(
  */
 const ISOLATED_CWD = mkdtempSync(join(tmpdir(), "mergebrief-api-cwd-"));
 const PRELOAD = fileURLToPath(new URL("./github-preload.mjs", import.meta.url));
-const READY_TIMEOUT_MS = 60_000;
+/** Under the suite's hook limit: past it vitest ends the hook, and the error below and the kill are lost. */
+const READY_TIMEOUT_MS = 15_000;
 const STOP_TIMEOUT_MS = 10_000;
+/** Set on every answer by `github-preload.mjs`. */
+const API_PID_HEADER = "x-harness-api-pid";
 
 export interface ApiProcessOptions {
   /** Chosen by the harness, so readiness is a probe rather than log parsing. */
@@ -116,12 +119,16 @@ function buildEnv(options: ApiProcessOptions): NodeJS.ProcessEnv {
   return env;
 }
 
-async function isReady(origin: string): Promise<boolean> {
+/** Another worker's API can hold the probed port, so the answer must name this child. */
+async function isReady(
+  origin: string,
+  pid: number | undefined,
+): Promise<boolean> {
   try {
     const response = await fetch(`${origin}/readyz`, {
       signal: AbortSignal.timeout(1000),
     });
-    return response.ok;
+    return response.ok && response.headers.get(API_PID_HEADER) === String(pid);
   } catch {
     return false;
   }
@@ -150,7 +157,7 @@ async function waitForReady(
       throw new Error(`api exited with ${String(how)}:\n${log.join("")}`);
     }
     polls += 1;
-    if (await isReady(origin)) {
+    if (await isReady(origin, child.pid)) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
