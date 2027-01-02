@@ -79,60 +79,33 @@ afterEach(() => {
 const SECRET = "mergebrief_SHOWN_ONCE_SECRET";
 
 describe("TokenSettings", () => {
-  it("mirrors the deterministic 400: an empty name cannot submit", () => {
-    renderSettings();
-    openCreateForm();
-    const button = screen.getByRole("button", { name: /create token/i });
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(button);
-    expect(mintMock).not.toHaveBeenCalled();
-  });
-
-  it("will not mint until a scope is chosen, there is no default reach", () => {
-    renderSettings();
-    openCreateForm();
-    fireEvent.change(screen.getByLabelText(/token name/i), {
-      target: { value: "ci-token" },
-    });
-
-    const button = screen.getByRole("button", { name: /create token/i });
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText(/pick what the token is allowed to do/i)).not.toBe(
-      null,
-    );
-    fireEvent.click(button);
-    expect(mintMock).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText(/scope/i), {
-      target: { value: "read" },
-    });
-    expect(
-      screen
-        .getByRole("button", { name: /create token/i })
-        .getAttribute("aria-disabled"),
-    ).not.toBe("true");
-  });
-
-  it("keeps the scope hint while the scope is chosen after the name", () => {
+  it("keeps the scope hint while the scope is chosen after the name", async () => {
     renderSettings();
     openCreateForm();
     const scopeHint = appI18n.t("tokens.scopeHint");
     const scopeRequired = appI18n.t("tokens.scopeRequired");
+    const getCreate = () =>
+      screen.getByRole("button", { name: /create token/i });
     const isCreateHeld = () =>
-      screen
-        .getByRole("button", { name: /create token/i })
-        .getAttribute("aria-disabled") === "true";
+      getCreate().getAttribute("aria-disabled") === "true";
+    const pressHeldCreate = async () => {
+      expect(isCreateHeld()).toBe(true);
+      await act(async () => {
+        fireEvent.click(getCreate());
+      });
+      expect(mintMock).not.toHaveBeenCalled();
+    };
 
     expect(readScopeDescription()).toBe(scopeHint);
     expect(screen.queryByText(scopeRequired)).toBe(null);
-    expect(isCreateHeld()).toBe(true);
+    await pressHeldCreate();
 
     fireEvent.change(screen.getByLabelText(/token name/i), {
       target: { value: "ci-token" },
     });
     expect(readScopeDescription()).toBe(`${scopeHint} ${scopeRequired}`);
     expect(screen.getByText(scopeHint)).toBeTruthy();
-    expect(isCreateHeld()).toBe(true);
+    await pressHeldCreate();
 
     fireEvent.change(screen.getByLabelText(/scope/i), {
       target: { value: "read" },
@@ -177,15 +150,6 @@ describe("TokenSettings", () => {
     // The picker offers the same labels, so scope the query to the row.
     const row = screen.getByText("ci-token").parentElement;
     expect(row?.textContent).toMatch(/read, review, and post to github/i);
-  });
-
-  it("shows no scope label for a scope this bundle predates", () => {
-    renderSettings({ tokens: [{ ...LIVE_TOKEN, scope: "unknown" }] });
-    const row = screen.getByText("ci-token").parentElement;
-    expect(row?.textContent).not.toMatch(/read only|in mergebrief|to github/i);
-    expect(
-      screen.getByRole("button", { name: /^revoke ci-token$/i }),
-    ).toBeTruthy();
   });
 
   it("mints with the picked expiry and shows the token once", async () => {
@@ -522,9 +486,10 @@ describe("TokenSettings", () => {
     const queryClient = renderSettings({ tokens: [LIVE_TOKEN] });
     fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
-    await screen.findByText(
+    const alert = await screen.findByText(
       "Revoking failed and the token is still active. Try again.",
     );
+    expect(alert.getAttribute("role")).toBe("alert");
     (document.activeElement as HTMLElement | null)?.blur();
 
     act(() => {
@@ -599,19 +564,6 @@ describe("TokenSettings", () => {
 
     expect(revokeMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Keep token" })).toBeTruthy();
-  });
-
-  it("renders a catalog-backed revoke failure", async () => {
-    revokeMock.mockRejectedValue(new Error("provider detail"));
-    renderSettings({ tokens: [LIVE_TOKEN] });
-
-    fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^revoke ci-token$/i }));
-
-    const alert = await screen.findByText(
-      "Revoking failed and the token is still active. Try again.",
-    );
-    expect(alert.getAttribute("role")).toBe("alert");
   });
 });
 

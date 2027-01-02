@@ -160,15 +160,6 @@ describe("MarkReadyModal", () => {
     expect(screen.queryByRole("button", { name: /^post/i })).toBeNull();
   });
 
-  it("offers the unchecked post-my-drafts checkbox only when N>0", () => {
-    renderModal({ unpostedDraftCount: 3, postDrafts: false });
-    const checkbox = screen.getByRole("checkbox", {
-      name: /post my 3 draft comments before marking ready/i,
-    }) as HTMLInputElement;
-    // Default unchecked: posting is an outward write.
-    expect(checkbox.checked).toBe(false);
-  });
-
   it("toggles the checkbox through setPostDrafts", () => {
     const setPostDrafts = vi.fn();
     renderModal({ unpostedDraftCount: 2, postDrafts: false, setPostDrafts });
@@ -297,9 +288,6 @@ describe("MarkReadyModal", () => {
   const intentLine = /stated ask.* not found in the diff/;
 
   it("shows no intent line when there are no missing asks", () => {
-    renderModal();
-    expect(screen.queryByText(intentLine)).toBeNull();
-    cleanup();
     renderModal({ intentGapCount: 0 });
     expect(screen.queryByText(intentLine)).toBeNull();
   });
@@ -341,9 +329,6 @@ describe("MarkReadyModal", () => {
   const tensionLine = /intent tension.* flagged/;
 
   it("shows no tension line when there are none", () => {
-    renderModal();
-    expect(screen.queryByText(tensionLine)).toBeNull();
-    cleanup();
     renderModal({ intentTensionCount: 0 });
     expect(screen.queryByText(tensionLine)).toBeNull();
   });

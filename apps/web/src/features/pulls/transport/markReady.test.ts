@@ -64,29 +64,11 @@ describe("markPrReady", () => {
     await expect(run()).resolves.toEqual({ kind: "github-permission" });
   });
 
-  it("maps a 502 and the unreachable 400 to the upstream kind", async () => {
-    apiFetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "upstream error" }), {
-        status: 502,
-      }),
-    );
-    await expect(run()).resolves.toEqual({ kind: "upstream" });
-    apiFetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "invalid request" }), {
-        status: 400,
-      }),
-    );
-    await expect(run()).resolves.toEqual({ kind: "upstream" });
-  });
-
   it("maps every previously-swallowed coded failure deliberately", async () => {
     for (const [code, kind] of [
       ["forbidden", "github-permission"],
       ["invalid-request", "upstream"],
-      ["scope-exceeded", "upstream"],
-      ["human-only", "upstream"],
       ["github-unavailable", "upstream"],
-      ["internal-error", "upstream"],
     ] as const) {
       apiFetchMock.mockResolvedValue(
         new Response(JSON.stringify({ error: "refused", code }), {

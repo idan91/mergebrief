@@ -2,7 +2,7 @@
 // panel that mounts it: the real save, its dialogs and the reads the editor
 // follows.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { vi } from "vitest";
 
@@ -752,7 +752,7 @@ export interface MountedInstance {
   readonly showSection: (shown: InstanceSectionId) => void;
   /** Reads the Connections again, as the list's poll would. */
   readonly rereadConnections: () => Promise<void>;
-  /** Reads the config again, as a refocused window would. */
+  /** Reads the config again, as a refocused window would, and waits until the page has drawn it. */
   readonly rereadConfig: () => Promise<void>;
 }
 
@@ -795,8 +795,11 @@ export function mountInstance(
         queryKey: buildConnectionsQueryOptions().queryKey,
       }),
     rereadConfig: () =>
-      queryClient.refetchQueries({
-        queryKey: buildInstanceConfigQueryOptions().queryKey,
+      act(async () => {
+        await queryClient.refetchQueries({
+          queryKey: buildInstanceConfigQueryOptions().queryKey,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }),
   };
 }

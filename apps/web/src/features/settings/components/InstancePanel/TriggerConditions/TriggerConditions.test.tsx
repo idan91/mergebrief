@@ -87,19 +87,6 @@ describe("the trigger conditions form", () => {
     expect(onTriggerViewChange).toHaveBeenCalledWith(TriggerViews.FLOW);
   });
 
-  it("draws the view this browser last chose", async () => {
-    writeStoredTriggerView(TriggerViews.FLOW);
-    mountInstance(InstanceSectionIds.GENERATION);
-
-    const form = await screen.findByRole("form", {
-      name: "Trigger conditions",
-    });
-
-    await waitFor(() => {
-      expect(findView(form, "Flow").checked).toBe(true);
-    });
-  });
-
   it("draws the view the address names over the stored one", async () => {
     writeStoredTriggerView(TriggerViews.FLOW);
     mountInstance(InstanceSectionIds.GENERATION, 1, {

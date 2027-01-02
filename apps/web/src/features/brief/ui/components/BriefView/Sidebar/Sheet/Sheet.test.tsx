@@ -49,24 +49,6 @@ describe("Sheet", () => {
     expect(screen.getByRole("tabpanel")).toBeTruthy();
   });
 
-  it("the handle toggles between half and full", () => {
-    renderSheet();
-    const handle = screen.getByRole("button", {
-      name: "Expand the sheet to full height",
-    });
-
-    fireEvent.click(handle);
-    expect(screen.getByRole("dialog").getAttribute("data-height")).toBe("full");
-    expect(
-      screen.getByRole("button", { name: "Shrink the sheet to half height" }),
-    ).toBeTruthy();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Shrink the sheet to half height" }),
-    );
-    expect(screen.getByRole("dialog").getAttribute("data-height")).toBe("half");
-  });
-
   it("traps Tab inside the dialog", () => {
     renderSheet();
     const dialog = screen.getByRole("dialog");

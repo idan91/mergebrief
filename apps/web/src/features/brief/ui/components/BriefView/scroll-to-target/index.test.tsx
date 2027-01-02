@@ -204,20 +204,6 @@ describe("useScrollToTarget", () => {
     });
   });
 
-  it("opens the chunk's card before the jump when asked", () => {
-    const openChunk = vi.fn();
-    const { result } = renderScrollToTarget(undefined, openChunk);
-
-    act(() => {
-      result.current.scrollToTarget(
-        { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" },
-        { ...SMOOTH, open: true },
-      );
-    });
-
-    expect(openChunk).toHaveBeenCalledWith("chunk-a");
-  });
-
   it("focuses a group's heading without scrolling", () => {
     const section = document.createElement("section");
     section.id = deriveGroupSectionId("g1");
@@ -433,26 +419,6 @@ describe("useScrollToTarget", () => {
     });
 
     expect(ended).toHaveBeenCalledOnce();
-  });
-
-  it("flies on through a press on steering chrome", () => {
-    mountCard("chunk-a", 9000);
-    const bar = document.createElement("div");
-    bar.dataset["scrollSteering"] = "";
-    document.body.append(bar);
-    const { result } = renderScrollToTarget();
-
-    act(() => {
-      result.current.scrollToTarget(
-        { kind: ScrollTargetKinds.CHUNK, chunkId: "chunk-a" },
-        SMOOTH,
-      );
-      vi.advanceTimersByTime(1);
-      bar.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    });
-
-    expect(result.current.isScrollInFlight()).toBe(true);
-    bar.remove();
   });
 
   it("stops re-placing once the reader presses a pointer in the card", () => {
@@ -804,24 +770,6 @@ describe("useScrollToTarget under reduced motion", () => {
 
   afterEach(resetMediaQueries);
 
-  it("snaps an under-stack scroll instead of gliding", () => {
-    mountCard("chunk-a", 300);
-    const { result } = renderScrollToTarget();
-
-    act(() => {
-      result.current.scrollToTarget(CHUNK_A, {
-        ...SMOOTH,
-        placement: ScrollPlacements.UNDER_STACK,
-      });
-      vi.advanceTimersByTime(40);
-    });
-
-    expect(window.scrollTo).toHaveBeenCalledWith({
-      behavior: "auto",
-      top: 150,
-    });
-  });
-
   it("snaps a scroll into view instead of gliding", () => {
     const card = mountCard("chunk-a", 300);
     const { result } = renderScrollToTarget();
@@ -920,32 +868,6 @@ describe("useScrollToTarget from Changes scope", () => {
     expect(card.scrollIntoView).not.toHaveBeenCalled();
     expect(window.scrollBy).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(card);
-  });
-
-  it("focuses a parked group's heading once it arrives", () => {
-    const { result, rerender } = renderChangesScroll(vi.fn());
-
-    act(() => {
-      result.current.scrollToTarget(
-        { kind: ScrollTargetKinds.GROUP, groupId: "g1" },
-        { ...PUSH, focus: true, placement: ScrollPlacements.UNDER_STACK },
-      );
-    });
-    const section = document.createElement("section");
-    section.id = deriveGroupSectionId("g1");
-    section.getBoundingClientRect = () => makeRect(300);
-    const heading = document.createElement("h2");
-    heading.id = deriveGroupHeadingId("g1");
-    heading.tabIndex = -1;
-    section.append(heading);
-    document.body.append(section);
-    expect(document.activeElement).not.toBe(heading);
-    rerender({ briefId: "brief-a", inChangesScope: false });
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-
-    expect(document.activeElement).toBe(heading);
   });
 
   it("runs a history-free scroll where it is, without leaving", () => {

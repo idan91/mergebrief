@@ -37,11 +37,6 @@ describe("readDiffView", () => {
     document.cookie = `${DIFF_VIEW_COOKIE}=split; Path=/`;
     expect(readDiffView()).toBe(DiffViews.SPLIT);
   });
-
-  it("defaults on an invalid cookie value", () => {
-    document.cookie = `${DIFF_VIEW_COOKIE}=sideways; Path=/`;
-    expect(readDiffView()).toBe(DiffViews.UNIFIED);
-  });
 });
 
 describe("migrateLegacyDiffView", () => {

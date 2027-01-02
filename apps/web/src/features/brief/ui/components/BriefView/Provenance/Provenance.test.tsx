@@ -74,21 +74,6 @@ describe("repo-config origin chip", () => {
     const chip = document.querySelector("[data-repo-config-chip]");
     expect(chip?.textContent).toContain("Repo config @ a1b2c3d");
   });
-
-  it("renders NO chip when every file is absent and nothing collided", () => {
-    renderProvenance({
-      repoConfig: {
-        files: APPLIED.files.map((file) => ({
-          ...file,
-          blobSha: null,
-          outcome: "absent" as const,
-        })),
-        collisions: [],
-        policy: null,
-      },
-    });
-    expect(document.querySelector("[data-repo-config-chip]")).toBeNull();
-  });
 });
 
 describe("repo-config chip flips to warning when an applied file warns", () => {

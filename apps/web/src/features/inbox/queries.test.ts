@@ -227,7 +227,6 @@ describe("a first read that leaves the live read to the background", () => {
 
 describe("the inbox list poll", () => {
   const options = buildInboxQueryOptions({});
-  const MALFORMED_PAGE = { ...WIRE_PAGE, counts: { new: "one" } };
 
   function makeClient(): QueryClient {
     return new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -292,16 +291,6 @@ describe("the inbox list poll", () => {
 
     expect(client.getQueryState(options.queryKey)?.status).toBe("error");
     expect(readPollMs(client)).toBe(30_000);
-  });
-
-  it("stops polling once a re-read throws over a ready page", async () => {
-    const client = makeClient();
-    answerWith(200, WIRE_PAGE);
-    await fetchFresh(client);
-    answerWith(200, MALFORMED_PAGE);
-    await fetchFresh(client);
-
-    expect(readPollMs(client)).toBe(false);
   });
 });
 

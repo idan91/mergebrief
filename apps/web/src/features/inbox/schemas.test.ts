@@ -138,6 +138,7 @@ describe("parseInboxResponse", () => {
       ...ITEM,
       repoSlug: null,
       title: null,
+      authorLogin: null,
       installationId: null,
       reviewState: null,
       generation: null,
@@ -160,6 +161,7 @@ describe("parseInboxResponse", () => {
     const {
       repoSlug: _repoSlug,
       title: _title,
+      authorLogin: _authorLogin,
       installationId: _installationId,
       reviewState: _reviewState,
       generation: _generation,
@@ -182,18 +184,6 @@ describe("parseInboxResponse", () => {
       throw new Error("unreachable");
     }
     expect(parsed.value).not.toHaveProperty("installUrl");
-  });
-
-  it("reads a null author login as absent", () => {
-    const parsed = parseInboxResponse({
-      ...WIRE_PAGE,
-      items: [{ ...ITEM, authorLogin: null }],
-    });
-
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.items[0]?.authorLogin).toBeUndefined();
   });
 
   it.each([

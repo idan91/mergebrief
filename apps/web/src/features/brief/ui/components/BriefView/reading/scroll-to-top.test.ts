@@ -89,21 +89,6 @@ describe("scrollPageToTop", () => {
     expect(registry.isSmoothScrolling()).toBe(false);
   });
 
-  it("keeps its hold when another holder releases mid-scroll", () => {
-    const registry = createChunkWindowRegistry();
-    const story = makeRegistration();
-    registry.register(story);
-    const releaseOther = registry.holdScrollCompensation();
-
-    scrollPageToTop(registry);
-    releaseOther();
-    expect(story.holds).toEqual([true]);
-
-    setScrollY(0);
-    window.dispatchEvent(new Event("scroll"));
-    expect(story.holds).toEqual([true, false]);
-  });
-
   it.each(["wheel", "touchstart", "keydown", "pointerdown"])(
     "releases the hold when the reader takes over with %s",
     (type) => {

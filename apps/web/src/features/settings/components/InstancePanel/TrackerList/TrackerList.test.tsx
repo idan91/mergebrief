@@ -449,7 +449,6 @@ describe("the trackers on Connections", () => {
       "Uses the GitHub App installation. No separate token required.",
     );
     openManage("Jira");
-    openManage("Jira");
     fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
 
     expect(
@@ -760,25 +759,6 @@ describe("the trackers on Connections", () => {
     });
   });
 
-  it("keeps an open form and its draft when the Connections read recovers", async () => {
-    server.connectionsFail = true;
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-    await screen.findByText("The connections could not be read");
-    await findTrackers();
-    startNotionAdd();
-    typeInto("Key prefix", "ACME");
-    const prefix = screen.getByRole("textbox", { name: "Key prefix" });
-    prefix.focus();
-    server.connectionsFail = false;
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect((await findRow("Notion")).textContent).toContain("Connected");
-    expect(screen.getByRole("textbox", { name: "Key prefix" })).toBe(prefix);
-    expect(prefix).toHaveProperty("value", "ACME");
-    expect(document.activeElement).toBe(prefix);
-  });
-
   it("keeps an open form and its draft while a Connections retry is out", async () => {
     server.connectionsFail = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);
@@ -787,6 +767,7 @@ describe("the trackers on Connections", () => {
     startNotionAdd();
     typeInto("Key prefix", "ACME");
     const prefix = screen.getByRole("textbox", { name: "Key prefix" });
+    prefix.focus();
     let answer: (response: Response) => void = () => undefined;
     server.connectionsRead = () =>
       new Promise<Response>((resolve) => {
@@ -808,6 +789,7 @@ describe("the trackers on Connections", () => {
     expect((await findRow("Notion")).textContent).toContain("Connected");
     expect(screen.getByRole("textbox", { name: "Key prefix" })).toBe(prefix);
     expect(prefix).toHaveProperty("value", "ACME");
+    expect(document.activeElement).toBe(prefix);
   });
 
   it("offers no add while the trackers cannot be read, and keeps the rows", async () => {

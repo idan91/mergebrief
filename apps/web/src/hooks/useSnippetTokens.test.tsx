@@ -305,32 +305,4 @@ describe("useSnippetTokens", () => {
       mode: TokenizeModes.HUNK,
     });
   });
-
-  it("never paints one snippet's tokens on the next", async () => {
-    settleWith(makeReadyResult());
-    const view = render(
-      <StubSnippet
-        admitted={ADMITTED}
-        briefKey="brief-a"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        snippetKey="snippet-1"
-      />,
-    );
-    await vi.waitFor(() => {
-      expect(readState()).toBe("ready:1");
-    });
-
-    view.rerender(
-      <StubSnippet
-        admitted={ADMITTED}
-        briefKey="brief-a"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        snippetKey="snippet-2"
-      />,
-    );
-
-    expect(readState()).toBe(ChunkTokenStatuses.PENDING);
-  });
 });

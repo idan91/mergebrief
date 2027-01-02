@@ -486,26 +486,6 @@ describe("the link fetching form on an instance with a host passphrase", () => {
     ]);
   });
 
-  it("asks for the passphrase before a new host, beside a removed one", async () => {
-    storeForm({
-      mode: "allowlist",
-      hosts: ["a.example.com"],
-      maxTotalChars: 40_000,
-    });
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-    await findMode("Allowlist");
-    typeInto(getHost(1), "b.example.com");
-
-    clickSave();
-
-    expect(
-      await screen.findByRole("dialog", {
-        name: "Enter the host passphrase to save",
-      }),
-    ).toBeTruthy();
-    expect(saves).toEqual([]);
-  });
-
   it("lists the hosts added and removed and the budget in the dialog", async () => {
     storeForm({
       mode: "allowlist",
@@ -535,6 +515,7 @@ describe("the link fetching form on an instance with a host passphrase", () => {
       "Removeda.example.com",
       "ChangedLinked text per brief: 40,000 to 20,000 characters",
     ]);
+    expect(saves).toEqual([]);
   });
 
   it("narrows to off with no passphrase", async () => {

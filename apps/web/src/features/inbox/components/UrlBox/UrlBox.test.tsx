@@ -153,13 +153,19 @@ describe("UrlBox", () => {
     );
     await renderInRouter(<UrlBox />);
     const field = screen.getByRole("textbox", { name: "Pull request URL" });
+    expect(field.getAttribute("aria-invalid")).toBeNull();
+    expect(field.getAttribute("aria-describedby")).toBeNull();
 
     fireEvent.change(field, { target: { value: "https://example.com/x" } });
     await act(async () => {
       fireEvent.submit(field.closest("form")!);
     });
 
-    expect(screen.getByRole("alert").textContent).not.toBe("");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).not.toBe("");
+    expect(alert.id).not.toBe("");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-describedby")).toBe(alert.id);
     expect((field as HTMLInputElement).readOnly).toBe(false);
     expect((field as HTMLInputElement).value).toBe("https://example.com/x");
     expect(document.activeElement).toBe(field);
@@ -202,29 +208,6 @@ describe("UrlBox", () => {
     expect(
       screen.queryByRole("textbox", { name: "Pull request URL" }),
     ).toBeNull();
-  });
-
-  it("ties a refusal to the field it is about", async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ code: "invalid-url" }), {
-        status: 400,
-        headers: { "content-type": "application/json" },
-      }),
-    );
-    await renderInRouter(<UrlBox />);
-    const field = screen.getByRole("textbox", { name: "Pull request URL" });
-    expect(field.getAttribute("aria-invalid")).toBeNull();
-    expect(field.getAttribute("aria-describedby")).toBeNull();
-
-    fireEvent.change(field, { target: { value: "https://example.com/x" } });
-    await act(async () => {
-      fireEvent.submit(field.closest("form")!);
-    });
-
-    const alert = screen.getByRole("alert");
-    expect(field.getAttribute("aria-invalid")).toBe("true");
-    expect(field.getAttribute("aria-describedby")).toBe(alert.id);
-    expect(alert.id).not.toBe("");
   });
 
   it("drops the refusal's tie to the field once a new submit starts", async () => {

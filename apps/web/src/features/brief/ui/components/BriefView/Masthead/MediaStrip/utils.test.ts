@@ -95,18 +95,6 @@ describe("buildStripEntries", () => {
     expect(entry).toMatchObject({ kind: "image", source: GITHUB_IMAGE_URL });
   });
 
-  it("keeps a served image and leaves out an outside-host one", () => {
-    const entries = buildStripEntries(
-      readItems(`![Login](${ASSET_URL})\n\n![Shot](${OUTSIDE_URL})`),
-      SCOPE,
-      undefined,
-    );
-
-    expect(entries).toEqual([
-      expect.objectContaining({ kind: "image", githubLink: ASSET_URL }),
-    ]);
-  });
-
   it("loads the address directly outside a pull request page", () => {
     const [entry] = buildStripEntries(
       readItems(`![Login](${ASSET_URL})`),
@@ -138,11 +126,14 @@ describe("buildStripEntries", () => {
   });
 
   it("leaves out a video the proxy cannot serve", () => {
-    const items = readItems(
-      '<video src="https://example.com/demo.mp4"></video>',
-    );
+    const served = readItems(`<video src="${ASSET_URL}"></video>`);
+    const outside = served.map((item) => ({
+      ...item,
+      address: "https://example.com/demo.mp4",
+    }));
 
-    expect(buildStripEntries(items, SCOPE, undefined)).toEqual([]);
+    expect(buildStripEntries(served, SCOPE, undefined)).toHaveLength(1);
+    expect(buildStripEntries(outside, SCOPE, undefined)).toEqual([]);
   });
 
   it("keeps a diagram's code and type, in document order", () => {

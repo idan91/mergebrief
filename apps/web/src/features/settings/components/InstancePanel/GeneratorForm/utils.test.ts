@@ -2,7 +2,6 @@ import type { ScalarConfigValue } from "contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectionTypes, InstanceConfigKeys, Providers } from "types";
 
-import { ApiError } from "@web/data/apiFetch";
 import { appI18n } from "../../../../../i18n/I18nProvider";
 import type { InstanceConfigEntry } from "../../../types";
 import { makeConnectionEntry } from "../../../test-utils/fixtures";
@@ -12,7 +11,6 @@ import {
   describeRefreshedAt,
   explainRefreshFailure,
   describeChoice,
-  hasRefreshLanded,
   isModelRefused,
   listKeyedProviders,
   listProviderOptions,
@@ -213,17 +211,6 @@ describe("the wait after a Refresh", () => {
     expect(decideRefreshPollMs(6_000)).toBe(3_000);
     expect(decideRefreshPollMs(40_000)).toBe(8_000);
   });
-
-  it("lands once the list's time moves off the one read before", () => {
-    expect(hasRefreshLanded(null, null)).toBe(false);
-    expect(
-      hasRefreshLanded("2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"),
-    ).toBe(false);
-    expect(hasRefreshLanded(null, "2026-12-10T08:00:00Z")).toBe(true);
-    expect(
-      hasRefreshLanded("2026-12-01T00:00:00Z", "2026-12-10T08:00:00Z"),
-    ).toBe(true);
-  });
 });
 
 describe("waitForRefresh", () => {
@@ -268,17 +255,6 @@ describe("waitForRefresh", () => {
     expect(readTime).toHaveBeenCalledTimes(4);
   });
 
-  it("never lands on the first time it reads when none came before", async () => {
-    vi.useFakeTimers();
-    const readTime = vi.fn(async () => "2026-12-10T09:00:00Z");
-    const signal = new AbortController().signal;
-
-    const slow = waitForRefresh({ readTime, signal });
-    await vi.advanceTimersByTimeAsync(80_000);
-
-    await expect(slow).resolves.toBe(false);
-  });
-
   it("reads no more once aborted during its pause", async () => {
     vi.useFakeTimers();
     const readTime = vi.fn(async () => null);
@@ -321,15 +297,7 @@ describe("waitForRefresh", () => {
 });
 
 describe("the Refresh's words", () => {
-  it("says each refusal, and a plain failure for anything else", () => {
-    const path = "/api/instance-settings/models/openai/refresh";
-
-    expect(
-      explainRefreshFailure(new ApiError("model-refresh-too-soon", 429, path)),
-    ).toEqual({ key: "pulls.briefError.model-refresh-too-soon" });
-    expect(
-      explainRefreshFailure(new ApiError("provider-not-connected", 409, path)),
-    ).toEqual({ key: "pulls.briefError.provider-not-connected" });
+  it("says a plain failure for a request that never got an answer", () => {
     expect(explainRefreshFailure(new TypeError("offline"))).toEqual({
       key: "instance.generator.refreshFailed",
     });

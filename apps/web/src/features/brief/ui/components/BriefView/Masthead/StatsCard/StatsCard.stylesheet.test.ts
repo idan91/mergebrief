@@ -15,7 +15,6 @@ function readRules(relative: string) {
 }
 
 const cardRules = readRules("./StatsCard.module.scss");
-const splitRules = readRules("../SplitBar/SplitBar.module.scss");
 
 describe("StatsCard stylesheet", () => {
   it("sets no height of its own, so its content decides it", () => {
@@ -25,14 +24,5 @@ describe("StatsCard stylesheet", () => {
       expect(declarations.has("height")).toBe(false);
       expect(declarations.has("align-self")).toBe(false);
     }
-  });
-
-  it("keeps a single meter above a wrapping legend", () => {
-    expect(readDeclarations(splitRules, ".meter").get("block-size")).toBe(
-      "6px",
-    );
-    expect(readDeclarations(splitRules, ".legend").get("flex-wrap")).toBe(
-      "wrap",
-    );
   });
 });

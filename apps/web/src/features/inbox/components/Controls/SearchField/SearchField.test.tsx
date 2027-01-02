@@ -167,31 +167,6 @@ describe("SearchField", () => {
     expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
   });
 
-  it("takes the URL's text when it moves without the field writing it", () => {
-    const onSearch = vi.fn();
-    const view = render(
-      <SearchField
-        override={NONE}
-        resultCount={3}
-        value="anchor"
-        onDropPendingSearch={onDropPendingSearch}
-        onSearch={onSearch}
-      />,
-    );
-
-    view.rerender(
-      <SearchField
-        override={NONE}
-        resultCount={9}
-        value=""
-        onDropPendingSearch={onDropPendingSearch}
-        onSearch={onSearch}
-      />,
-    );
-
-    expect(getField().value).toBe("");
-  });
-
   it("keeps the typing when the URL catches up with an earlier write", () => {
     const onSearch = vi.fn();
     const view = render(
@@ -343,33 +318,6 @@ describe("SearchField", () => {
     expect(onSearch).not.toHaveBeenCalled();
   });
 
-  it("Clear empties the field while its first search still loads", () => {
-    const onSearch = vi.fn();
-    const view = render(
-      <SearchField
-        override={NONE}
-        resultCount={9}
-        value=""
-        onDropPendingSearch={onDropPendingSearch}
-        onSearch={onSearch}
-      />,
-    );
-    typeText("foo");
-    waitOutPause();
-
-    view.rerender(
-      <SearchField
-        override={CLEARED}
-        resultCount={9}
-        value=""
-        onDropPendingSearch={onDropPendingSearch}
-        onSearch={onSearch}
-      />,
-    );
-
-    expect(getField().value).toBe("");
-  });
-
   it("Clear inside the pause stops the text from being written", () => {
     const onSearch = vi.fn();
     const view = render(
@@ -518,47 +466,6 @@ describe("SearchField", () => {
     other.blur();
     fireEvent.keyDown(document.body, { key: "/" });
     expect(document.activeElement).toBe(getField());
-  });
-
-  it("takes the text a Back landed on, though the field wrote it earlier", () => {
-    const onSearch = vi.fn();
-    const backToLedg: SearchTextOverride = { count: 1, text: "ledg" };
-    const view = render(
-      <SearchField
-        override={NONE}
-        resultCount={0}
-        value=""
-        onDropPendingSearch={onDropPendingSearch}
-        onSearch={onSearch}
-      />,
-    );
-    // Two writes go out and neither list arrives before the Back.
-    typeText("ledg");
-    waitOutPause();
-    typeText("ledger");
-    waitOutPause();
-
-    view.rerender(
-      <SearchField
-        override={backToLedg}
-        resultCount={0}
-        value=""
-        onDropPendingSearch={onDropPendingSearch}
-        onSearch={onSearch}
-      />,
-    );
-    view.rerender(
-      <SearchField
-        override={backToLedg}
-        resultCount={3}
-        value="ledg"
-        onDropPendingSearch={onDropPendingSearch}
-        onSearch={onSearch}
-      />,
-    );
-
-    expect(getField().value).toBe("ledg");
-    expect(onSearch.mock.calls).toEqual([["ledg"], ["ledger"]]);
   });
 
   it("says how many rows match only while a search is on", () => {

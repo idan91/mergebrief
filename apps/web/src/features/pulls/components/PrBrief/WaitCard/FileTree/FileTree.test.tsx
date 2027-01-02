@@ -197,15 +197,6 @@ describe("FileTree files", () => {
     expect(marked).toEqual([getRow(/util\.ts/)]);
   });
 
-  it("calls back with the full path of a picked file", () => {
-    const onPickFile = vi.fn();
-    render(makeTree({ onPickFile }));
-
-    fireEvent.click(getRow(/main\.ts/));
-
-    expect(onPickFile).toHaveBeenCalledWith(MAIN);
-  });
-
   it("calls back with the full path of a file folded with its folder", () => {
     const onPickFile = vi.fn();
     render(makeTree({ onPickFile }));

@@ -226,16 +226,19 @@ describe("PrBriefBody state cards under a timeline", () => {
     expect(getPageRegion().textContent).toBe("Brief generation failed.");
   });
 
-  it("announces the wait once a queued run swaps the failed card", async () => {
-    const view = render(makeBody({ status: "failed" }, TIMELINE));
-    const { changes, observer } = watchLiveRegion();
+  it.each(["failed", "awaiting-trigger"] as const)(
+    "announces the wait once a queued run swaps the %s card",
+    async (status) => {
+      const view = render(makeBody({ status }, TIMELINE));
+      const { changes, observer } = watchLiveRegion();
 
-    view.rerender(makeBody({ waitReason: WaitReasons.DEBOUNCING }, TIMELINE));
-    await Promise.resolve();
-    observer.disconnect();
+      view.rerender(makeBody({ waitReason: WaitReasons.DEBOUNCING }, TIMELINE));
+      await Promise.resolve();
+      observer.disconnect();
 
-    expect(changes).toEqual([DEBOUNCING_LINE]);
-  });
+      expect(changes).toEqual([DEBOUNCING_LINE]);
+    },
+  );
 });
 
 describe("PrBriefBody awaiting trigger", () => {
@@ -244,17 +247,6 @@ describe("PrBriefBody awaiting trigger", () => {
 
     expect(screen.getByTestId("brief-awaiting-trigger-card")).toBeTruthy();
     expect(getPageRegion().textContent).toBe("Brief available on demand.");
-  });
-
-  it("announces the wait once a Generate click swaps the card", async () => {
-    const view = render(makeBody({ status: "awaiting-trigger" }, TIMELINE));
-    const { changes, observer } = watchLiveRegion();
-
-    view.rerender(makeBody({ waitReason: WaitReasons.DEBOUNCING }, TIMELINE));
-    await Promise.resolve();
-    observer.disconnect();
-
-    expect(changes).toEqual([DEBOUNCING_LINE]);
   });
 });
 

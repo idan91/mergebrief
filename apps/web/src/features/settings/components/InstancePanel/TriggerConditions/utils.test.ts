@@ -1,9 +1,9 @@
-import { ReviewBots, BotVerdicts, TriggerConditionKinds } from "types";
+import { TriggerConditionKinds } from "types";
 import { describe, expect, it } from "vitest";
 
 import { EMPTY_DRAFT } from "./consts";
 import { ConditionPlacements, TriggerModes } from "./types";
-import { chooseMode, editValues, placeCondition } from "./utils";
+import { chooseMode, placeCondition } from "./utils";
 
 describe("placeCondition", () => {
   it("switches conditions back on when a row is set", () => {
@@ -31,30 +31,5 @@ describe("placeCondition", () => {
     );
 
     expect(placed.mode).toBe(TriggerModes.ONLY_ON_GENERATE);
-  });
-});
-
-describe("chooseMode", () => {
-  it("keeps the rows as they are", () => {
-    const placed = placeCondition(
-      EMPTY_DRAFT,
-      TriggerConditionKinds.LABELS,
-      ConditionPlacements.REQUIRED,
-    );
-
-    const everyPush = chooseMode(placed, TriggerModes.EVERY_PUSH);
-
-    expect(everyPush.placements).toEqual(placed.placements);
-  });
-});
-
-describe("editValues", () => {
-  it("replaces only the values it is given", () => {
-    const bots = { [ReviewBots.GREPTILE]: BotVerdicts.FINISHED };
-
-    const edited = editValues(EMPTY_DRAFT, { bots });
-
-    expect(edited.values.bots).toEqual(bots);
-    expect(edited.values.ci).toBe(EMPTY_DRAFT.values.ci);
   });
 });

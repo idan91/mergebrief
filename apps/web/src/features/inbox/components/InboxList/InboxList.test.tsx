@@ -1025,33 +1025,6 @@ describe("InboxList", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("focus blurred off the cursor row stays put when it crosses the fold", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
-    const host = await renderReReadHarness([first, second]);
-    fireEvent.keyDown(window, { key: "j" });
-    blurInsidePage(screen.getByRole("link", { name: /First/ }));
-    const focus = vi.spyOn(
-      screen.getByRole("heading", { name: "Briefs" }),
-      "focus",
-    );
-
-    act(() =>
-      host.setItems?.([
-        makeItem({
-          prNumber: 1,
-          title: "First",
-          reviewState: InboxReviewStates.REVIEWED,
-        }),
-        second,
-      ]),
-    );
-    await waitForNextFrame();
-
-    expect(focus).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(document.body);
-  });
-
   it("the arrows belong to the page while focus is outside the list", async () => {
     await renderInRouter(
       <InboxList

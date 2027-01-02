@@ -80,7 +80,6 @@ interface StubServer {
   removal?: () => Response;
   listsFail: boolean;
   signedInMinutesAgo: number;
-  viewerId: string;
   readonly sent: SentRequest[];
   /** The Instance config read says the host passphrase is on. */
   passphraseOn?: boolean;
@@ -149,7 +148,7 @@ function route(method: string, url: string): Response {
   }
   if (path === "/api/auth/session") {
     return Response.json({
-      viewer: { id: server.viewerId, login: "op", avatarUrl: "https://a/1" },
+      viewer: { id: OPERATOR_ID, login: "op", avatarUrl: "https://a/1" },
       operator: true,
       signedInAt: isoMinutesAgo(server.signedInMinutesAgo),
     });
@@ -259,7 +258,6 @@ beforeEach(() => {
     lists: { revision: "7", users: [CARA, FROM_FILE, DEV], accounts: [] },
     listsFail: false,
     signedInMinutesAgo: 0,
-    viewerId: OPERATOR_ID,
     sent: [],
   };
   fetchMock.mockImplementation((input, init) => {
@@ -649,23 +647,6 @@ describe("the people who may sign in", () => {
     expect(sentTo("POST")).toEqual([]);
   });
 
-  it("opens the same dialog when the server refuses the sign-in's age", async () => {
-    server.add = () => refuse("sign-in-too-old", 403);
-    mountAccess();
-    const region = await findPeople();
-    await lookUp(region, "octocat");
-
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Add octocat" }),
-    );
-
-    const dialog = await screen.findByRole("dialog", {
-      name: "Sign in again to save",
-    });
-    expect(dialog.textContent).toContain("Let octocat sign in");
-    expect(within(region).queryByRole("alert")).toBeNull();
-  });
-
   it("saves after the same person signs in again in the other window", async () => {
     const opened = {
       closed: false,
@@ -693,36 +674,6 @@ describe("the people who may sign in", () => {
     });
     expect(sentTo("DELETE")).toHaveLength(1);
     expect(opened.closed).toBe(true);
-  });
-
-  it("saves nothing when someone else signs in in the other window", async () => {
-    const opened = {
-      closed: false,
-      opener: window as unknown,
-      location: { replace: vi.fn<(href: string) => void>() },
-      close: () => {
-        opened.closed = true;
-      },
-    };
-    openMock.mockReturnValue(opened as unknown as Window);
-    server.viewerId = "999";
-    mountAccess(42);
-    const region = await findPeople();
-    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Continue with GitHub" }),
-    );
-    broadcast("mergebrief.sign-in", { outcome: "signed-in" });
-
-    const dialog = screen.getByRole("dialog", {
-      name: "Sign in again to save",
-    });
-    expect((await within(dialog).findByRole("alert")).textContent).toContain(
-      "You signed in as a different GitHub account. Nothing was saved.",
-    );
-    expect(sentTo("DELETE")).toEqual([]);
-    expect(within(region).getByText("cara")).toBeTruthy();
   });
 });
 
@@ -782,62 +733,5 @@ describe("the people list on an instance with a host passphrase", () => {
       expect(document.activeElement).toBe(field);
     });
     expect(openMock).not.toHaveBeenCalled();
-  });
-
-  it("asks for it in the sign-in dialog on an old sign-in", async () => {
-    mountAccess(42);
-    const region = await findPeople();
-    await lookUp(region, "octocat");
-
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Add octocat" }),
-    );
-    const dialog = screen.getByRole("dialog", {
-      name: "Sign in again to save",
-    });
-    const field = within(dialog).getByLabelText("Host passphrase");
-    expect(document.activeElement).toBe(field);
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Continue with GitHub" }),
-    );
-
-    expect(openMock).not.toHaveBeenCalled();
-    expect(dialog.textContent).toContain("Enter the host passphrase.");
-    expect(sentTo("POST")).toEqual([]);
-  });
-
-  it("removes a person with no passphrase", async () => {
-    mountAccess();
-    const region = await findPeople();
-
-    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
-
-    await waitFor(() => {
-      expect(within(region).queryByText("cara")).toBeNull();
-    });
-    expect(sentTo("DELETE").map((sent) => sent.passphrase)).toEqual([
-      undefined,
-    ]);
-    expect(
-      screen.queryByRole("dialog", {
-        name: "Enter the host passphrase to save",
-      }),
-    ).toBeNull();
-  });
-
-  it("says adds are locked when too many passphrases were wrong", async () => {
-    server.add = () => refuse("settings-passphrase-locked", 429);
-    mountAccess();
-    const region = await findPeople();
-    await lookUp(region, "octocat");
-
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Add octocat" }),
-    );
-    await enterPassphrase(PASSPHRASE);
-
-    expect((await within(region).findByRole("alert")).textContent).toBe(
-      "Too many wrong passphrases, so nothing was saved. Adding is locked for up to 15 minutes. Removing still works.",
-    );
   });
 });

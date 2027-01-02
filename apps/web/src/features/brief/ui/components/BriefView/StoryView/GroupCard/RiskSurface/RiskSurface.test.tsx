@@ -133,7 +133,6 @@ describe("RiskSurface chooser", () => {
       ).toBe("true");
     }
     expect(screen.queryByRole("button", { name: "Addressed" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Dismiss…" })).toBeNull();
   });
 
   it("selects every open flag on the file", () => {

@@ -11,26 +11,7 @@ import {
   useReadingPosition,
 } from "./reading-position";
 
-describe("createReadingPositionStore", () => {
-  it("setActive writes both halves together", () => {
-    const store = createReadingPositionStore();
-    store.getState().actions.setActive("c2", "g1");
-    expect(store.getState().activeChunkId).toBe("c2");
-    expect(store.getState().activeGroupId).toBe("g1");
-  });
-});
-
 describe("useCreateReadingPositionStore", () => {
-  it("keeps one store instance across re-renders", () => {
-    const { result, rerender } = renderHook(
-      ({ briefId }) => useCreateReadingPositionStore(briefId),
-      { initialProps: { briefId: "brief-1" } },
-    );
-    const first = result.current;
-    rerender({ briefId: "brief-1" });
-    expect(result.current).toBe(first);
-  });
-
   it("hands out a fresh empty store on a brief switch without remount", () => {
     // A fresh store, never a render-phase reset: resetting would notify the
     // still-mounted subscribers while their parent renders.

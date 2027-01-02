@@ -35,22 +35,6 @@ describe("useBodyScrollLock", () => {
     expect(document.body.style.overflow).toBe("auto");
   });
 
-  it("frees the page only when the last of two locks lets go", () => {
-    const first = renderHook(() => useBodyScrollLock(true));
-    const second = renderHook(() => useBodyScrollLock(true));
-
-    first.unmount();
-    expect(document.body.style.overflow).toBe("hidden");
-
-    second.unmount();
-    expect(document.body.style.overflow).toBe("");
-  });
-
-  it("leaves the body alone while inactive", () => {
-    renderHook(() => useBodyScrollLock(false));
-    expect(document.body.style.overflow).toBe("");
-  });
-
   it("keeps the scrollbar's width as a gutter while locked", () => {
     stubRootWidth(CLASSIC_SCROLLBAR_PX);
     const { unmount } = renderHook(() => useBodyScrollLock(true));
@@ -67,15 +51,17 @@ describe("useBodyScrollLock", () => {
     expect(document.documentElement.style.scrollbarGutter).toBe("");
   });
 
-  it("keeps the gutter until the last of two locks lets go", () => {
+  it("keeps the lock and gutter until the last of two locks lets go", () => {
     stubRootWidth(CLASSIC_SCROLLBAR_PX);
     const first = renderHook(() => useBodyScrollLock(true));
     const second = renderHook(() => useBodyScrollLock(true));
 
     first.unmount();
+    expect(document.body.style.overflow).toBe("hidden");
     expect(document.documentElement.style.scrollbarGutter).toBe("stable");
 
     second.unmount();
+    expect(document.body.style.overflow).toBe("");
     expect(document.documentElement.style.scrollbarGutter).toBe("");
   });
 });

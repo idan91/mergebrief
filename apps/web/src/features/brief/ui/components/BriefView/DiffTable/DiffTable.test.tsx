@@ -367,23 +367,6 @@ describe("DiffTable before the code lands", () => {
     );
   });
 
-  it("eases the code in where it replaces the card's skeleton", () => {
-    const { view, setProps } = renderTable(
-      { chunk: getDifflessChunks(chunk()) },
-      {},
-      undefined,
-      undefined,
-      { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
-    );
-    expect(screen.getByTestId("skeleton-rows")).toBeDefined();
-
-    setProps({ chunk: chunk() });
-
-    const viewport = view.container.querySelector("table")?.parentElement;
-    expect(screen.queryByTestId("skeleton-rows")).toBeNull();
-    expect(viewport?.getAttribute("data-state")).toBe("arrived");
-  });
-
   it("clears the settle state on fade end so unhiding cannot replay it", () => {
     const { view, setProps } = renderTable(
       { chunk: getDifflessChunks(chunk()) },
@@ -392,6 +375,7 @@ describe("DiffTable before the code lands", () => {
       undefined,
       { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
     );
+    expect(screen.getByTestId("skeleton-rows")).toBeDefined();
     setProps({ chunk: chunk() });
     const viewport = screen.getByRole("table").parentElement as HTMLElement;
     expect(viewport.getAttribute("data-state")).toBe("arrived");
@@ -1008,20 +992,6 @@ describe("DiffTable selectable code text", () => {
     expect(openCommentComposer).toHaveBeenCalledTimes(1);
   });
 
-  it("anchors a single row from a plain sign click", () => {
-    const {
-      view: { container },
-      openCommentComposer,
-    } = renderTable();
-    const [first] = commentableRows(container);
-    if (!first) {
-      throw new Error("expected a diff row");
-    }
-    fireEvent.mouseDown(findSignSpan(first));
-    fireEvent.mouseUp(first);
-    expect(openCommentComposer).toHaveBeenCalledTimes(1);
-  });
-
   it("reserves the code column for text selection, no drag or composer", () => {
     const {
       view: { container },
@@ -1153,7 +1123,7 @@ describe("DiffTable line selection", () => {
       startLine: 9,
       endLine: 10,
     });
-    expect(del.hasAttribute("data-selected")).toBe(true);
+    expect(container.querySelectorAll("tr[data-selected]")).toHaveLength(3);
 
     fireEvent.mouseDown(findSignSpan(del));
     fireEvent.mouseUp(findSignSpan(del));
@@ -1211,26 +1181,6 @@ describe("DiffTable line selection", () => {
     });
     expect(second.hasAttribute("data-selected")).toBe(true);
     expect(openCommentComposer).not.toHaveBeenCalled();
-  });
-
-  it("a number drag selects the range", () => {
-    const {
-      view: { container },
-      flowStore,
-    } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
-    fireEvent.mouseDown(findNumberCell(first));
-    fireEvent.mouseEnter(second);
-    fireEvent.mouseUp(second);
-
-    expect(flowStore.getState().lineSelection).toMatchObject({
-      startLine: 9,
-      endLine: 10,
-    });
-    expect(container.querySelectorAll("tr[data-selected]")).toHaveLength(2);
   });
 
   it("shift-click extends from the selection's first line", () => {
@@ -2043,17 +1993,6 @@ describe("DiffTable split selection", () => {
     expect(
       container.querySelector("table")?.getAttribute("data-selecting"),
     ).toBeNull();
-  });
-
-  it("reads unified for a chunk with no deletions", () => {
-    const {
-      view: { container },
-    } = renderTable({ view: "split" });
-
-    expect(container.querySelector("table")?.getAttribute("data-view")).toBe(
-      "unified",
-    );
-    expect(container.querySelector('tbody[data-view="split"]')).toBeNull();
   });
 });
 

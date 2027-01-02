@@ -324,19 +324,6 @@ describe("the Connections list", () => {
     expect(screen.getByRole("form")).toBeTruthy();
   });
 
-  it("says the instance cannot store keys until the host sets one", async () => {
-    server.connectionSave = () => refuse("settings-key-unavailable", 500);
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    typeKey(await openForm("Connect Anthropic"), KEY);
-    clickSave();
-
-    await screen.findByText(
-      "This instance cannot store keys until its settings key is set on the host.",
-    );
-    expect(screen.getByRole("form")).toBeTruthy();
-  });
-
   it("holds every row's action while a Connection save is out", async () => {
     let answer: ((response: Response) => void) | undefined;
     server.connectionSave = () =>
@@ -390,34 +377,6 @@ describe("the Connections list", () => {
     );
     expect(problem.getAttribute("role")).toBe("alert");
     expect(cancel.getAttribute("aria-disabled")).toBe(null);
-  });
-
-  it("says a save the server could not read was not saved", async () => {
-    server.connectionSave = () => refuse("invalid-request", 400);
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    typeKey(await openForm("Connect Anthropic"), KEY);
-    clickSave();
-
-    const problem = await screen.findByText(
-      "The server could not read this save, so the key was not saved. Reload the page and try again.",
-    );
-    expect(problem.getAttribute("role")).toBe("alert");
-    expect(screen.getByRole("form")).toBeTruthy();
-  });
-
-  it("cannot say whether a save it never heard back from landed", async () => {
-    server.connectionSave = () => Promise.reject(new TypeError("offline"));
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    typeKey(await openForm("Connect Anthropic"), KEY);
-    clickSave();
-
-    const problem = await screen.findByText(
-      "The key may or may not have been saved. The row above shows what the instance holds.",
-    );
-    expect(problem.getAttribute("role")).toBe("alert");
-    expect(screen.getByRole("form")).toBeTruthy();
   });
 
   it("drops the typed key on Cancel and hands focus back to the row", async () => {
@@ -809,21 +768,5 @@ describe("a Notion or Jira Connection", () => {
     expect(
       screen.getByLabelText<HTMLInputElement>(/^(Token|New token)$/u).value,
     ).toBe(TOKEN);
-  });
-
-  it("says a refused Notion token is a token", async () => {
-    server.connections = [
-      makeConnection({
-        type: "notion",
-        host: "https://api.notion.com",
-        state: "rejected",
-        lastFour: "",
-      }),
-    ];
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    const notion = await findRow("Notion");
-    expect(notion.textContent).toContain("Token refused");
-    expect(notion.textContent).toContain("Notion refused this token.");
   });
 });

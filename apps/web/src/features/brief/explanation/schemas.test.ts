@@ -16,32 +16,23 @@ import {
   type buildEvidenceSchema,
 } from "./schemas";
 
-const schemas = {
-  view: true satisfies Equals<
-    z.output<ReturnType<typeof buildExplanationSchema>>,
-    ExplanationView
-  >,
-  attempt: true satisfies Equals<
-    z.output<typeof attemptSchema>,
-    ExplanationAttempt
-  >,
-  estimate: true satisfies Equals<
-    z.output<typeof estimateSchema>,
-    ExplanationEstimateResponse
-  >,
-  history: true satisfies Equals<
-    z.output<ReturnType<typeof buildHistorySchema>>,
-    ExplanationHistoryResponse
-  >,
-  evidence: true satisfies Equals<
-    z.output<ReturnType<typeof buildEvidenceSchema>>,
-    ExplanationResult
-  >,
-};
-
-it("keeps the web reader aligned with the shared wire contract", () => {
-  expect(Object.values(schemas)).not.toContain(false);
-});
+true satisfies Equals<
+  z.output<ReturnType<typeof buildExplanationSchema>>,
+  ExplanationView
+>;
+true satisfies Equals<z.output<typeof attemptSchema>, ExplanationAttempt>;
+true satisfies Equals<
+  z.output<typeof estimateSchema>,
+  ExplanationEstimateResponse
+>;
+true satisfies Equals<
+  z.output<ReturnType<typeof buildHistorySchema>>,
+  ExplanationHistoryResponse
+>;
+true satisfies Equals<
+  z.output<ReturnType<typeof buildEvidenceSchema>>,
+  ExplanationResult
+>;
 
 const SCOPE = { base: "a".repeat(40), head: "b".repeat(40) };
 

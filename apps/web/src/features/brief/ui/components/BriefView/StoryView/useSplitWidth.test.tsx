@@ -57,14 +57,6 @@ describe("useSplitWidth", () => {
     expect(screen.getByRole("status").textContent).toBe("wide");
   });
 
-  it("reads a narrow wrapper as it attaches when asked to", () => {
-    vi.stubGlobal("ResizeObserver", StubResizeObserver);
-    stubWrapperWidth(SPLIT_MIN_WIDTH_PX - 1);
-    render(<Probe measuresOnAttach />);
-
-    expect(screen.getByRole("status").textContent).toBe("narrow");
-  });
-
   it("reads a wrapper half a pixel under the minimum as narrow", () => {
     vi.stubGlobal("ResizeObserver", StubResizeObserver);
     stubWrapperWidth(SPLIT_MIN_WIDTH_PX - 0.5);

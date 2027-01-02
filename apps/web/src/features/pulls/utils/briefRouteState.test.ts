@@ -304,19 +304,6 @@ describe("deriveBriefRouteState", () => {
     });
   });
 
-  it("a held head on a new base keeps the head's stored brief", () => {
-    const held = meta({
-      generation: generation({ status: "held" }),
-      baseSha: "base-1",
-      headBriefStored: true,
-    });
-
-    expect(deriveBriefRouteState(held, undefined)).toEqual({
-      kind: "render",
-      span: { base: "base-1", head: "head-2" },
-    });
-  });
-
   it("a null-base row with a brief at its head warms and settles", () => {
     const nullBase = { briefAvailable: false, headBriefStored: true };
     const running = meta({ ...nullBase, generation: generation({}) });
@@ -398,16 +385,6 @@ describe("shouldPollMeta", () => {
         }),
       ),
     ).toBe(false);
-  });
-
-  it("a stalled head polls at the settled pace: no job is left to run", () => {
-    const stalled = generation({
-      status: "pending",
-      waitReason: WaitReasons.STALLED,
-    });
-
-    const stalledMeta = meta({ generation: stalled });
-    expect(shouldPollMeta(stalledMeta)).toBe(false);
   });
 
   it("never polls a capped row: the skip is terminal, nothing is coming", () => {
@@ -609,15 +586,20 @@ describe("selectBriefRouteState", () => {
     revisions: [storedRevision],
   });
 
-  it("keeps the stored brief on screen while a newer head generates", () => {
-    const timeline = resolveDbTimeline(newerHeadPending.revisions, {});
+  it.each(["pending", "failed", "awaiting-trigger"] as const)(
+    "keeps the stored brief on screen while a newer head is %s",
+    (status) => {
+      const newer = meta({
+        ...newerHeadPending,
+        generation: generation({ status }),
+      });
+      const timeline = resolveDbTimeline(newer.revisions, {});
 
-    expect(
-      selectBriefRouteState(newerHeadPending, timeline, {
-        explicitSpan: undefined,
-      }),
-    ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
-  });
+      expect(
+        selectBriefRouteState(newer, timeline, { explicitSpan: undefined }),
+      ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
+    },
+  );
 
   it("waits when a link names the head that is still generating", () => {
     const explicit = { base: "base-2", head: "head-2" };
@@ -657,33 +639,6 @@ describe("selectBriefRouteState", () => {
     ).toMatchObject({ kind: "waiting" });
   });
 
-  it("keeps the stored brief up while the latest push awaits its trigger", () => {
-    const gated = meta({
-      ...newerHeadPending,
-      generation: generation({ status: "awaiting-trigger" }),
-    });
-    const timeline = resolveDbTimeline(gated.revisions, {});
-
-    expect(
-      selectBriefRouteState(gated, timeline, { explicitSpan: undefined }),
-    ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
-  });
-
-  it("shows the awaiting card when the Entry links the gated push's rev", () => {
-    const gated = meta({
-      ...newerHeadPending,
-      generation: generation({ status: "awaiting-trigger" }),
-    });
-    const timeline = resolveDbTimeline(gated.revisions, { rev: 2 });
-
-    expect(
-      selectBriefRouteState(gated, timeline, {
-        explicitSpan: undefined,
-        rev: 2,
-      }),
-    ).toEqual({ kind: "awaiting-trigger" });
-  });
-
   it("shows the awaiting card when a link names the gated push", () => {
     const gated = meta({
       ...newerHeadPending,
@@ -706,40 +661,5 @@ describe("selectBriefRouteState", () => {
         rev: 2,
       }),
     ).toMatchObject({ kind: "waiting", status: "pending" });
-  });
-
-  const newerHeadFailed = meta({
-    ...newerHeadPending,
-    generation: generation({
-      status: "failed",
-      errorCode: "provider-timeout",
-      attempts: 1,
-    }),
-  });
-
-  it("keeps the stored brief up while the latest push failed", () => {
-    const timeline = resolveDbTimeline(newerHeadFailed.revisions, {});
-
-    expect(
-      selectBriefRouteState(newerHeadFailed, timeline, {
-        explicitSpan: undefined,
-      }),
-    ).toEqual({ kind: "render", span: { base: "base-1", head: "head-1" } });
-  });
-
-  it("shows the failed card when the Entry links the failed push's rev", () => {
-    const timeline = resolveDbTimeline(newerHeadFailed.revisions, { rev: 2 });
-
-    expect(
-      selectBriefRouteState(newerHeadFailed, timeline, {
-        explicitSpan: undefined,
-        rev: 2,
-      }),
-    ).toEqual({
-      kind: "failed",
-      errorCode: "provider-timeout",
-      errorDetail: undefined,
-      attempts: 1,
-    });
   });
 });

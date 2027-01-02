@@ -96,7 +96,11 @@ describe("planLineLink", () => {
     expect(plan).toMatchObject({
       kind: "row",
       chunk: { id: "c1" },
-      read: { edgeKey: "c1:5:down", range: { start: 33, end: 40 } },
+      read: {
+        edgeKey: "c1:5:down",
+        range: { start: 33, end: 40 },
+        coversStart: true,
+      },
     });
   });
 
@@ -141,25 +145,6 @@ describe("planLineLink", () => {
       row: { side: "new", line: 28 },
       read: { edgeKey: "c1:1:up", range: { start: 28, end: 29 } },
     });
-  });
-
-  it("marks whether the read covers the range's first line", () => {
-    expect(
-      planLineLink(CHUNKS, {
-        chunkId: "c1",
-        side: "new",
-        startLine: 31,
-        endLine: 40,
-      }),
-    ).toMatchObject({ read: { coversStart: false } });
-    expect(
-      planLineLink(CHUNKS, {
-        chunkId: "c1",
-        side: "new",
-        startLine: 40,
-        endLine: 40,
-      }),
-    ).toMatchObject({ read: { coversStart: true } });
   });
 
   it("targets the card once the rows have settled without arriving", () => {
@@ -248,7 +233,11 @@ describe("planLineLink", () => {
       }),
     ).toMatchObject({
       row: { side: "new", line: 31 },
-      read: { edgeKey: "c1:5:down", range: { start: 33, end: 40 } },
+      read: {
+        edgeKey: "c1:5:down",
+        range: { start: 33, end: 40 },
+        coversStart: false,
+      },
     });
   });
 

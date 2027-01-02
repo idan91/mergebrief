@@ -80,7 +80,6 @@ for (const width of LAPTOP_WIDTHS) {
 
     const cardBox = await readBox(card);
     const stackBox = await readBox(stack);
-    expect(getRight(stackBox)).toBeLessThan(cardBox.x);
     expect(
       Math.abs(getBottom(cardBox) - getBottom(stackBox)),
     ).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);

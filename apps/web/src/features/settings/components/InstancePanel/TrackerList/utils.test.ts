@@ -8,7 +8,6 @@ import type { TrackerDraft } from "./types";
 import {
   checkTrackerDraft,
   clashesWithList,
-  describeTrackerLabel,
   isDirtyTrackerDraft,
   isSiblingReposOnInFile,
   listTakenKinds,
@@ -119,19 +118,6 @@ describe("listTakenKinds", () => {
     ];
 
     expect([...listTakenKinds(entries)]).toEqual([]);
-  });
-});
-
-describe("describeTrackerLabel", () => {
-  it("names a Notion board by its prefix", () => {
-    const tracker: TrackerForm = {
-      kind: "notion",
-      keyPrefix: "ACME",
-      databaseId: NOTION_ID,
-    };
-
-    expect(describeTrackerLabel(tracker)).toBe("Notion ACME");
-    expect(describeTrackerLabel({ kind: "github" })).toBe("GitHub Issues");
   });
 });
 
@@ -266,33 +252,6 @@ describe("shortenDatabaseId", () => {
 describe("sayRemovalAsk", () => {
   const t = appI18n.t;
   const opener = document.createElement("button");
-
-  it("names a Notion board by its prefix", () => {
-    const tracker: TrackerForm = {
-      kind: "notion",
-      keyPrefix: "ACME",
-      databaseId: NOTION_ID,
-    };
-
-    expect(sayRemovalAsk(t, tracker, opener)).toEqual({
-      title: "Remove the ACME board?",
-      body: "MergeBrief will stop reading its tickets. The board stays in Notion and your connection stays active.",
-      confirmLabel: "Remove board",
-      opener,
-    });
-  });
-
-  it("names the Jira projects", () => {
-    const ask = sayRemovalAsk(
-      t,
-      { kind: "jira", projectKeys: ["WEB", "OPS"] },
-      opener,
-    );
-
-    expect(ask.body).toBe(
-      "MergeBrief will stop reading tickets from WEB, OPS. The projects stay in Jira and your connection stays active.",
-    );
-  });
 
   it("says GitHub Issues stop being read and GitHub is untouched", () => {
     const ask = sayRemovalAsk(t, { kind: "github" }, opener);

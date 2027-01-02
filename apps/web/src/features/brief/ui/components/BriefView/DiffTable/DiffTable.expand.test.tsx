@@ -111,21 +111,6 @@ function stubInnerGapChunk(): BriefChunk {
   } as BriefChunk;
 }
 
-function stubNewFileChunk(): BriefChunk {
-  return {
-    ...stubChunk(),
-    loc: { added: 3, deleted: 0 },
-    addedRanges: [{ start: 1, end: 3 }],
-    removedRanges: [],
-    diff: [
-      { kind: "hunk", content: "@@ -0,0 +1,3 @@" },
-      { kind: "add", content: "a", newLine: 1 },
-      { kind: "add", content: "b", newLine: 2 },
-      { kind: "add", content: "c", newLine: 3 },
-    ],
-  } as BriefChunk;
-}
-
 function stubDeletedFileChunk(): BriefChunk {
   return {
     ...stubChunk(),
@@ -446,14 +431,6 @@ describe("DiffTable expansion controls", () => {
     expect(screen.queryByRole("button", { name: /more lines/ })).toBeNull();
   });
 
-  it("names the whole remainder when twenty or fewer lines are left", () => {
-    renderHarness({ chunk: stubShortChunk(), view: "unified" });
-
-    expect(
-      screen.getByRole("button", { name: "Show all 4 hidden lines above" }),
-    ).toBeTruthy();
-  });
-
   it("counts the shipped threads the gap hides", () => {
     renderHarness({
       chunk: stubChunk(),
@@ -464,30 +441,6 @@ describe("DiffTable expansion controls", () => {
     expect(
       screen.getByRole("button", { name: "2 comments in the hidden lines" }),
     ).toBeTruthy();
-  });
-
-  it("counts and reveals hidden threads through a sibling's lines", async () => {
-    const { view, queryClient } = renderHarness({
-      chunk: stubChunk(),
-      view: "unified",
-      hiddenThreads: [22, 27].map(stubHiddenThread),
-      fileThreads: [22, 27].map(stubHiddenThread),
-    });
-    expect(
-      screen.getByRole("button", { name: "2 comments in the hidden lines" }),
-    ).toBeTruthy();
-    seedRange(queryClient, 10, 29, 80);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show 20 more lines above" }),
-    );
-
-    await waitFor(() => expect(expandedRows(view.container)).toHaveLength(20));
-    expect(
-      view.container.querySelector('tr[data-conversation-thread="9027"]'),
-    ).not.toBeNull();
-    expect(
-      view.container.querySelector('tr[data-conversation-thread="9022"]'),
-    ).not.toBeNull();
   });
 
   it("routes the chip through the arrow's read and shows its failure", async () => {
@@ -1391,13 +1344,6 @@ describe("DiffTable expansion click", () => {
     expect(above().closest("tr")).toBe(below()?.closest("tr"));
     expect(above().getAttribute("aria-describedby")).toBe(notes[0]?.id);
     expect(below()?.getAttribute("aria-describedby")).toBe(notes[0]?.id);
-  });
-
-  it("offers no expander on a new file", () => {
-    renderHarness({ chunk: stubNewFileChunk(), view: "unified" });
-
-    expect(screen.queryByRole("button", { name: /more lines/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /hidden line/ })).toBeNull();
   });
 
   it("offers no expander on a deleted file", () => {

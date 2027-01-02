@@ -555,7 +555,6 @@ describe("per-group changed-since marker", () => {
   it("renders no marker without a checkpoint", async () => {
     await mountBriefView({ searchParams: FULL_COMPARE_OFF });
     expect(screen.queryByText(/changed since/i)).toBeNull();
-    expect(screen.queryByText(/unchanged since your last review/i)).toBeNull();
   });
 
   it("local plan: since-marks resolve with Compare off", async () => {

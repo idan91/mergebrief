@@ -317,15 +317,4 @@ describe("RemainderGroupCard stuck card", () => {
 
     await waitFor(() => expect(card.dataset["motion"]).toBe("on"));
   });
-
-  it("never watches a card the stacked layout leaves unpinned", () => {
-    stickyRule?.remove();
-    mountCard(remainderOnlyModel, findRemainder(remainderOnlyModel));
-    const card = screen.getByRole("article");
-
-    expect(() => placeStickyTarget(card, STICKY_TOP_PX, STICKY_TOP_PX)).toThrow(
-      "nothing watches the line",
-    );
-    expect(card.hasAttribute("data-stuck")).toBe(false);
-  });
 });

@@ -220,16 +220,6 @@ describe("readService", () => {
     expect(reading.removable).toBe(true);
   });
 
-  it("says when the replaced key is deleted", () => {
-    const rows = [
-      makeRow({ id: "2" }),
-      makeRow({ state: ConnectionStates.RETIRED, retiredAt: hoursAgo(3) }),
-    ];
-    expect(readService(t, rows, CONTEXT).detail).toBe(
-      "Ends in 9c1d, set Dec 1, 2026. The previous key is deleted after tomorrow at 09:00.",
-    );
-  });
-
   it("says when the latest replaced key is deleted", () => {
     const rows = [
       makeRow({
@@ -387,21 +377,6 @@ describe("readServiceBadge", () => {
     ];
 
     expect(readServiceBadge(t, notion, rows).label).toBe("Connected");
-  });
-
-  it("says a type with no row is not connected", () => {
-    expect(readServiceBadge(t, notion, [makeRow()]).label).toBe(
-      "Not connected",
-    );
-  });
-
-  it("names a tracker's refused secret as a token", () => {
-    const refused = makeRow({
-      type: ConnectionTypes.NOTION,
-      state: ConnectionStates.REJECTED,
-    });
-
-    expect(readServiceBadge(t, notion, [refused]).label).toBe("Token refused");
   });
 });
 

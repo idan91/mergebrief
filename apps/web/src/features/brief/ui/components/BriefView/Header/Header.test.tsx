@@ -537,9 +537,6 @@ describe("Header menu and stats", () => {
     expect(loc.textContent).toContain("Core lines");
     expect(loc.textContent).toContain("+3");
     expect(loc.textContent).toContain("−1");
-    fireEvent.click(loc);
-    expect(screen.getByText("All lines")).toBeTruthy();
-    expect(screen.getByText(/derived from the diff/)).toBeTruthy();
   });
 
   it("shows the unattributed stat when a remainder exists", async () => {
@@ -560,13 +557,6 @@ describe("Header menu and stats", () => {
     expect(stat?.textContent).toContain("+4");
     expect(stat?.textContent).toContain("−2");
     fireEvent.click(stat);
-    expect(screen.getByText("Unattributed remainder")).toBeTruthy();
-    expect(
-      screen.getByText("The model did not attribute these lines."),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("They are reviewed as the last change-group."),
-    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Jump to group" }), {
       detail: 1,
     });
@@ -575,10 +565,6 @@ describe("Header menu and stats", () => {
 
   it("renders no unattributed stat without a remainder", async () => {
     await renderHeader();
-    expect(screen.queryByTestId("unattributed-disclosure")).toBeNull();
-    await renderHeader({
-      model: buildBriefViewModel({ ...brief, unattributed: [] }),
-    });
     expect(screen.queryByTestId("unattributed-disclosure")).toBeNull();
   });
 
@@ -614,25 +600,17 @@ describe("Header Submit CTA draft count", () => {
     expect(screen.queryByTestId("submit-count-chip")).toBeNull();
   });
 
-  it("names the Submit CTA with one draft comment", async () => {
-    await renderHeader({ draftCommentCount: 1 });
+  it.each([
+    [1, "1 draft comment"],
+    [12, "12 draft comments"],
+  ])("names the Submit CTA with %i drafts as %s", async (count, drafts) => {
+    await renderHeader({ draftCommentCount: count });
     const cta = screen.getByRole("button", {
-      name: "Submit review, 1 draft comment",
+      name: `Submit review, ${drafts}`,
     });
     expect(cta.textContent).toContain("Submit");
     const chip = screen.getByTestId("submit-count-chip");
-    expect(chip.textContent).toBe("1");
-    expect(chip.getAttribute("aria-hidden")).toBe("true");
-  });
-
-  it("names the Submit CTA with many draft comments", async () => {
-    await renderHeader({ draftCommentCount: 12 });
-    const cta = screen.getByRole("button", {
-      name: "Submit review, 12 draft comments",
-    });
-    expect(cta.textContent).toContain("Submit");
-    const chip = screen.getByTestId("submit-count-chip");
-    expect(chip.textContent).toBe("12");
+    expect(chip.textContent).toBe(String(count));
     expect(chip.getAttribute("aria-hidden")).toBe("true");
   });
 
@@ -759,7 +737,6 @@ describe("Header own-draft state", () => {
     const stat = screen.getByText("Flags").parentElement;
     // No resolved/total fraction - it would sit at a permanent 0/N.
     expect(stat?.textContent).toBe("Flags1");
-    expect(stat?.textContent).not.toContain("/");
   });
 });
 

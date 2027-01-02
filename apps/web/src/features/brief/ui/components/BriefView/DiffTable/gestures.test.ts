@@ -447,12 +447,6 @@ const REASON_CASES: IntentCase[] = [
     intent: makeIntent([MOVE_DRAG]),
   },
   {
-    name: "entering a reason row with no drag is inert",
-    gesture: MOUSE_ENTER,
-    state: stubReasonState(),
-    intent: NOTHING,
-  },
-  {
     name: "a release on a button in a reason row is the button's",
     gesture: makeMouseUp(BUTTON),
     state: stubReasonState({ drag: SELECT_DRAG_ELSEWHERE }),

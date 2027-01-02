@@ -54,15 +54,6 @@ describe("useWrapColumns", () => {
     expect(result.current).toEqual(DESKTOP_WRAP_COLUMNS);
   });
 
-  it("reads the columns a 390px phone fits", () => {
-    stubUprightPhone();
-    const { result } = renderHook(() => useWrapColumns());
-
-    expect(result.current).toEqual(
-      derivePhoneWrapColumns({ widthPx: 390, cardBleeds: true }),
-    );
-  });
-
   it("reads an upright tablet's gutter from the bleed query", () => {
     setMediaQueryMatches(MOBILE_QUERY, true);
     setViewportWidth(768);

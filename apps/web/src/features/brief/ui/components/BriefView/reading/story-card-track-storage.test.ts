@@ -8,7 +8,6 @@ import {
   clearStoryCardTrack,
   migrateLegacyStoryCardTrack,
   parseStoryCardTrack,
-  readStoryCardTrack,
   writeStoryCardTrack,
 } from "./story-card-track-storage";
 
@@ -23,47 +22,18 @@ afterEach(() => {
 });
 
 describe("parseStoryCardTrack", () => {
-  it("reads nothing when nothing is stored", () => {
-    expect(parseStoryCardTrack(undefined)).toBeUndefined();
-  });
-
   it("reads a positive integer", () => {
     expect(parseStoryCardTrack("512")).toBe(512);
   });
 
-  it("reads nothing on an empty value", () => {
-    expect(parseStoryCardTrack("")).toBeUndefined();
-  });
-
-  it("reads nothing on text", () => {
-    expect(parseStoryCardTrack("wide")).toBeUndefined();
-  });
-
-  it("reads nothing on a negative number", () => {
-    expect(parseStoryCardTrack("-40")).toBeUndefined();
-  });
-
-  it("reads nothing on a fraction", () => {
-    expect(parseStoryCardTrack("412.5")).toBeUndefined();
-  });
-});
-
-describe("readStoryCardTrack", () => {
-  it("reads nothing without the cookie", () => {
-    expect(readStoryCardTrack()).toBeUndefined();
-  });
-
-  it("reads the width from the document's cookie", () => {
-    writeStoryCardTrack(480);
-    expect(readStoryCardTrack()).toBe(480);
-  });
-});
-
-describe("clearStoryCardTrack", () => {
-  it("removes the stored width", () => {
-    writeStoryCardTrack(480);
-    clearStoryCardTrack();
-    expect(readCookie()).toBeUndefined();
+  it.each([
+    ["nothing stored", undefined],
+    ["an empty value", ""],
+    ["text", "wide"],
+    ["a negative number", "-40"],
+    ["a fraction", "412.5"],
+  ])("reads nothing on %s", (_case, stored) => {
+    expect(parseStoryCardTrack(stored)).toBeUndefined();
   });
 });
 

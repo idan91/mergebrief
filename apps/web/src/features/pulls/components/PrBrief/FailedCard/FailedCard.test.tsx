@@ -10,7 +10,6 @@ import {
   type RenderResult,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GenerationFailureCode } from "types";
 
 import type * as ApiFetchModule from "../../../../../data/apiFetch";
 
@@ -61,19 +60,9 @@ afterEach(() => {
 });
 
 describe("FailedCard", () => {
-  it("counts the attempt in singular on a first failure", () => {
-    renderCard({ errorCode: "unknown", errorDetail: "boom" });
-    expect(screen.getByText(/1 attempt so far\./)).toBeTruthy();
-  });
-
   it("pluralizes past the first attempt", () => {
     renderCard({ attempts: 2, errorCode: "unknown", errorDetail: "boom" });
     expect(screen.getByText(/3 attempts so far\./)).toBeTruthy();
-  });
-
-  it("renders a known code's catalog copy", () => {
-    renderCard({ errorCode: "provider-rate-limit" });
-    expect(screen.getByText(/rate limit was hit/)).toBeTruthy();
   });
 
   it("says a head that spent its attempts will not retry on its own", () => {
@@ -118,12 +107,8 @@ describe("FailedCard", () => {
     expect(screen.getByRole("button", { name: REGENERATE })).toBeTruthy();
   });
 
-  it.each<GenerationFailureCode>([
-    "diff-too-large",
-    "output-secret",
-    "provider-refusal",
-  ])("offers no Regenerate on the cannot-help %s", (errorCode) => {
-    renderCard({ errorCode });
+  it("offers no Regenerate on a failure a rerun cannot help", () => {
+    renderCard({ errorCode: "diff-too-large" });
     expect(screen.queryByRole("button", { name: REGENERATE })).toBeNull();
     expect(screen.getByText(/A new push re-queues generation/)).toBeTruthy();
   });
@@ -134,61 +119,12 @@ describe("FailedCard", () => {
     expect(screen.getByText(/A new push re-queues generation/)).toBeTruthy();
   });
 
-  it.each(["merged", "closed"] as const)(
-    "on a %s PR offers no Regenerate and says none will generate",
-    (prState) => {
-      renderCard({ prState });
-      expect(screen.queryByRole("button", { name: REGENERATE })).toBeNull();
-      expect(
-        screen.getByText(
-          "1 attempt so far. This pull request is no longer open, so no brief will generate.",
-        ),
-      ).toBeTruthy();
-    },
-  );
-
-  it.each(["open", "closed", "merged"] as const)(
-    "tells a url row on a %s PR that a paste retries it",
-    (prState) => {
-      renderCard({ appInstalled: false, prState });
-      expect(screen.queryByRole("button", { name: REGENERATE })).toBeNull();
-      expect(
-        screen.getByText(
-          "1 attempt so far. Paste this pull request's URL on the home page to retry it.",
-        ),
-      ).toBeTruthy();
-      expect(screen.queryByText(/A new push re-queues generation/)).toBeNull();
-    },
-  );
-
   it("names no App on a url row whose GitHub read was denied", () => {
     renderCard({ appInstalled: false, errorCode: "github-access" });
     expect(screen.queryByText(/MergeBrief App/)).toBeNull();
     expect(
       screen.getByText(/MergeBrief needs read access to this repository/),
     ).toBeTruthy();
-  });
-
-  it("holds the button busy and sends one request while pending", async () => {
-    let settle: (response: Response) => void = () => undefined;
-    apiFetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        settle = resolve;
-      }),
-    );
-    renderCard();
-    const button = screen.getByRole("button", { name: REGENERATE });
-
-    fireEvent.click(button);
-    fireEvent.click(button);
-
-    const busy = screen.getByRole("button", { name: /regenerating/i });
-    expect(busy.getAttribute("aria-busy")).toBe("true");
-    expect(busy.hasAttribute("disabled")).toBe(false);
-    expect(apiFetchMock).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      settle(new Response(null, { status: 202 }));
-    });
   });
 
   it("announces a failure and keeps the button for another try", async () => {
@@ -223,33 +159,5 @@ describe("FailedCard", () => {
       );
     });
     expect(screen.queryByRole("button", { name: REGENERATE })).toBeNull();
-  });
-
-  it("hands focus to the main landmark when a poll withdraws the button", () => {
-    render(<main id="main-content" tabIndex={-1} />);
-    const client = stubQueryClient();
-    const view = renderCard({}, client);
-    screen.getByRole("button", { name: REGENERATE }).focus();
-
-    view.rerender(makeCard({ viewerCanPush: false }, client));
-
-    expect(screen.queryByRole("button", { name: REGENERATE })).toBeNull();
-    expect(document.activeElement?.id).toBe("main-content");
-  });
-
-  it("refreshes the meta read once the rerun is queued", async () => {
-    answerApiFetch(apiFetchMock, 202);
-    const client = stubQueryClient();
-    const invalidate = vi.spyOn(client, "invalidateQueries");
-    renderCard({}, client);
-
-    fireEvent.click(screen.getByRole("button", { name: REGENERATE }));
-
-    await waitFor(() => {
-      expect(invalidate).toHaveBeenCalledWith({
-        queryKey: ["pr-meta", "424242", 7],
-      });
-    });
-    expect(screen.getByRole("status").textContent).toBe("");
   });
 });

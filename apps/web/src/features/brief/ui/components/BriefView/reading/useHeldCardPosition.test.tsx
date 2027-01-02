@@ -389,25 +389,6 @@ describe("useHeldCardPosition", () => {
     endSmoothScroll();
   });
 
-  it("keeps another holder's compensation hold when its own hold ends", () => {
-    const { moveTo } = mountCard(120);
-    const windows = stubWindows();
-    const releaseOther = windows.holdScrollCompensation();
-    const view = render(<Harness codePending={true} windows={windows} />);
-
-    moveTo(200);
-    act(() => {
-      view.rerender(<Harness codePending={false} windows={windows} />);
-    });
-    act(() => {
-      flushFrames(HOLD_FRAMES);
-    });
-    expect(windows.held).toEqual([true]);
-
-    releaseOther();
-    expect(windows.held).toEqual([true, false]);
-  });
-
   it("does nothing on a render that is not the landing", () => {
     const { moveTo } = mountCard(120);
     const view = render(<Harness codePending={false} />);

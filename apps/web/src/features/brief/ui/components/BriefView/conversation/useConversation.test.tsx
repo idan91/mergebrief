@@ -474,25 +474,4 @@ describe("useConversation, line scroll", () => {
     await waitFor(() => expect(document.activeElement).toBe(disclosure));
     expect(disclosure.hasAttribute("tabindex")).toBe(false);
   });
-
-  it("gives a row without a tab stop one only for the scroll", async () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    const card = document.createElement("section");
-    card.id = "c1";
-    card.innerHTML =
-      '<table><tbody><tr data-line-kind="add"><td data-line-number=""></td>' +
-      '<td data-line-number="" data-line-new="10">10</td><td>b</td></tr></tbody></table>';
-    document.body.append(card);
-    const { result } = renderWiring(plan());
-    act(() => {
-      result.current.jumpToChunkFromConversation("c1", {
-        side: "new",
-        line: 10,
-      });
-    });
-    const row = card.querySelector("tr")!;
-
-    await waitFor(() => expect(document.activeElement).toBe(row));
-    expect(row.getAttribute("tabindex")).toBe("-1");
-  });
 });

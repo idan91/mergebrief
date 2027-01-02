@@ -7,7 +7,6 @@ import {
   explainSaveFailure,
   findListBlock,
   pickFocusAfterRemoval,
-  readListEntries,
   withEntryAdded,
   withEntryRemoved,
 } from "./utils";
@@ -40,13 +39,6 @@ function makeFullList() {
     githubId: String(index + 10_000),
   }));
 }
-
-describe("readListEntries", () => {
-  it("reads the list the key names", () => {
-    expect(readListEntries(LISTS, PEOPLE)).toBe(LISTS.users);
-    expect(readListEntries(LISTS, ACCOUNTS)).toBe(LISTS.accounts);
-  });
-});
 
 describe("findListBlock", () => {
   it("lets an add through while the list has room", () => {

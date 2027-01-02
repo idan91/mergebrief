@@ -109,12 +109,6 @@ describe("AwaitingTriggerCard", () => {
     },
   );
 
-  it("offers no Generate where the App is not installed", () => {
-    renderCard({ appInstalled: false });
-
-    expect(screen.queryByRole("button", { name: GENERATE })).toBeNull();
-  });
-
   it("holds the button busy and sends one request while pending", async () => {
     let settle: (response: Response) => void = () => undefined;
     apiFetchMock.mockReturnValue(

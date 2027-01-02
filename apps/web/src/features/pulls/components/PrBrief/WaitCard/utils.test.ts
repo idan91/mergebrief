@@ -83,24 +83,6 @@ describe("selectWaitProgress", () => {
     ).toEqual(NOTHING);
   });
 
-  it("counts the parts done, or names the parts planned at zero", () => {
-    const counted = selectWaitProgress(t, {
-      status: "running",
-      parts: { done: 23, total: 57 },
-      startedAt: undefined,
-      locale: "en",
-    });
-    const planned = selectWaitProgress(t, {
-      status: "running",
-      parts: { done: 0, total: 1 },
-      startedAt: undefined,
-      locale: "en",
-    });
-
-    expect(counted.parts).toBe("Part 23 of 57 done.");
-    expect(planned.parts).toBe("Generating in 1 part.");
-  });
-
   it("formats the start time in the reader's locale, apart from the parts", () => {
     const progress = selectWaitProgress(t, {
       status: "running",

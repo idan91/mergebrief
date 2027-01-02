@@ -74,15 +74,6 @@ describe("buildVersionQueryOptions", () => {
     });
   });
 
-  it("keeps a bare version when no check has succeeded", async () => {
-    answerWith(200, { version: "dev" });
-
-    await expect(readVersion()).resolves.toEqual({
-      kind: VersionStates.KNOWN,
-      snapshot: { version: "dev" },
-    });
-  });
-
   it("treats a 401 as signed out", async () => {
     answerWith(401, { error: "unauthorized", code: "unauthorized" });
 

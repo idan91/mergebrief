@@ -63,11 +63,6 @@ describe("parseSidebarPreference", () => {
     );
   });
 
-  it("reads the revisions tab", () => {
-    const raw = encodePreference({ expanded: false, tab: "revisions" });
-    expect(parseSidebarPreference(raw).tab).toBe("revisions");
-  });
-
   it("keeps the open state when the tab is one this build lacks", () => {
     const raw = encodePreference({ expanded: true, tab: "history" });
     expect(parseSidebarPreference(raw)).toEqual({

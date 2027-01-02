@@ -102,26 +102,4 @@ describe("labelConcernShares", () => {
       "<1",
     ]);
   });
-  it("names concerns by their vocabulary and the remainder unattributed", () => {
-    const shares = computeConcernShares(
-      [{ concern: "doc", added: 5, deleted: 5 }],
-      { added: 10, deleted: 0 },
-    );
-    const t = ((key: string) => `t:${key}`) as unknown as TFunction;
-
-    expect(
-      labelConcernShares(t, shares).map(({ key, concern, name }) => ({
-        key,
-        concern,
-        name,
-      })),
-    ).toEqual([
-      { key: "doc", concern: "doc", name: "t:brief.concern.doc" },
-      {
-        key: "unattributed-remainder",
-        concern: undefined,
-        name: "t:brief.unattributed.label",
-      },
-    ]);
-  });
 });

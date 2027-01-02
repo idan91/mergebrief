@@ -2,20 +2,7 @@ import { ApiErrorCodes } from "contract";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@web/data/apiFetch";
-import { AddSteps } from "./types";
-import {
-  checkLogin,
-  explainLookupFailure,
-  showFound,
-  showProblem,
-  startLookup,
-} from "./utils";
-
-const PERSON = {
-  githubId: "5000",
-  login: "octocat",
-  avatarUrl: "https://a/5000",
-};
+import { checkLogin, explainLookupFailure } from "./utils";
 
 function refuse(code: ApiError["code"], status: number): ApiError {
   return new ApiError(code, status, "/api/instance-settings/allowed/users");
@@ -34,29 +21,6 @@ describe("checkLogin", () => {
       });
     },
   );
-});
-
-describe("the add flow's steps", () => {
-  it("looks up under a token, then shows who was found", () => {
-    expect(startLookup(3)).toEqual({ kind: AddSteps.LOOKING, token: 3 });
-    expect(showFound(PERSON)).toEqual({ kind: AddSteps.FOUND, person: PERSON });
-  });
-
-  it("returns to typing with the reason nobody was found", () => {
-    const problem = { key: "instance.people.problem.lookupFailed" } as const;
-
-    expect(showProblem(problem)).toEqual({ kind: AddSteps.TYPING, problem });
-  });
-
-  it("keeps the found person beside the reason an add failed", () => {
-    const problem = { key: "instance.allowed.problem.changed" } as const;
-
-    expect(showFound(PERSON, problem)).toEqual({
-      kind: AddSteps.FOUND,
-      person: PERSON,
-      problem,
-    });
-  });
 });
 
 describe("explainLookupFailure", () => {

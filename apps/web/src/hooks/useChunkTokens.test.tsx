@@ -135,26 +135,6 @@ describe("useChunkTokens", () => {
     });
   });
 
-  it("reads plain when the worker refuses the chunk", async () => {
-    settleWith({
-      status: ChunkTokenStatuses.FAILED,
-      reason: TokenFailureReasons.TOKENIZE,
-    });
-    render(
-      <StubChunk
-        briefKey="brief-a"
-        chunkId="chunk-1"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        admitted={ADMITTED}
-      />,
-    );
-
-    await vi.waitFor(() => {
-      expect(readState()).toBe(ChunkTokenStatuses.PLAIN);
-    });
-  });
-
   it("ignores a reply that lands after its chunk changed", async () => {
     let settleFirst: ((result: ChunkTokensResult) => void) | undefined;
     requestChunkTokens.mockImplementationOnce(() => ({

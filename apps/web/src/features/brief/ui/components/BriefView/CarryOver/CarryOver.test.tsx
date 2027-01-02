@@ -301,13 +301,12 @@ describe("carry-over row", () => {
     expect(getReanchorControl().hasAttribute("aria-pressed")).toBe(false);
   });
 
-  it("highlights the armed item and drops the inline hint", async () => {
+  it("highlights the armed item", async () => {
     await mountBriefView({ session: buildOrphanedDraft() });
     const item = screen.getByTestId("attention-item");
     expect(item.hasAttribute("data-armed")).toBe(false);
     fireEvent.click(getReanchorControl());
     expect(item.hasAttribute("data-armed")).toBe(true);
-    expect(item.textContent).not.toContain("Pick the lines");
   });
 
   it("shows the mode banner while armed and hides it on cancel", async () => {

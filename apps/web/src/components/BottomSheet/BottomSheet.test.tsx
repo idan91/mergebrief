@@ -50,5 +50,9 @@ describe("BottomSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /full height/i }));
 
     expect(dialog.dataset["height"]).toBe(BottomSheetHeights.FULL);
+
+    fireEvent.click(screen.getByRole("button", { name: /half height/i }));
+
+    expect(dialog.dataset["height"]).toBe(BottomSheetHeights.HALF);
   });
 });

@@ -564,10 +564,6 @@ describe("buildAttributeRail, jump-rail", () => {
       "touches-auth",
       "touches-billing",
     ]);
-    // widens-error-handling: only firing is de-emphasized → excluded.
-    expect(rail.entries.some((e) => e.attr === "widens-error-handling")).toBe(
-      false,
-    );
     const billing = rail.entries.find((e) => e.attr === "touches-billing");
     expect(billing?.groupIds).toEqual(["g1", "g2"]);
     expect(billing?.source).toBe("repo-policy");

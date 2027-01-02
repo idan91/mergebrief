@@ -56,7 +56,6 @@ describe("parseTokensView", () => {
 
   it("parses the list body and reads its null timestamps as absent", () => {
     const parsed = parseTokensView({ tokens: [WIRE_TOKEN] });
-    expect(parsed.ok).toBe(true);
     if (!parsed.ok) {
       throw new Error("unreachable");
     }

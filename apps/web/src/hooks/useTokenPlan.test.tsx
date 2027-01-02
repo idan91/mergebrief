@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GrammarNames, type BriefChunkSize } from "@web/utils/diffTokens/types";
@@ -13,7 +13,6 @@ vi.mock("@web/utils/diffTokens/client", async (importOriginal) => {
 });
 
 afterEach(() => {
-  cleanup();
   warmDiffTokenWorker.mockClear();
 });
 
