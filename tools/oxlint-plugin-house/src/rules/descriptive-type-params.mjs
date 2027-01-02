@@ -1,15 +1,4 @@
-/**
- * @param {unknown} value
- * @returns {value is import("../types").RuleNode}
- */
-function isNode(value) {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    typeof value.type === "string"
-  );
-}
+import { isRuleNode } from "./rule-nodes.mjs";
 
 /**
  * A type parameter's name: the parser hands an Identifier node, not a string.
@@ -19,7 +8,7 @@ function isNode(value) {
 function readNameNode(parameter) {
   /** @type {unknown} */
   const name = parameter.name;
-  return isNode(name) ? name : undefined;
+  return isRuleNode(name) ? name : undefined;
 }
 
 /** @type {import("../types").RuleDefinition} */

@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { isRuleNode } from "./rule-nodes.mjs";
 
 const BARREL_NAMES = new Set(["index.ts", "index.tsx"]);
 const SELF_EXTENSIONS = new Set(["", ".ts", ".tsx"]);
@@ -121,16 +122,6 @@ function unwrapTypeWrappers(node) {
     expression = expression.expression;
   }
   return undefined;
-}
-
-/**
- * @param {unknown} value
- * @returns {value is RuleNode}
- */
-function isRuleNode(value) {
-  const isObject = typeof value === "object" && value !== null;
-  const typed = isObject && "type" in value && typeof value.type === "string";
-  return typed;
 }
 
 /**
