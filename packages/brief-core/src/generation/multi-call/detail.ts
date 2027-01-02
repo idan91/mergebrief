@@ -8,11 +8,8 @@ import type { ChangeGroup, LineRange } from "../../types";
 import {
   DATA_REMINDER,
   readPrimary,
-  renderBranchFacts,
-  renderLinked,
-  renderPrDescription,
   renderPrimaryTicket,
-  renderPrTitle,
+  renderPrText,
   REPO_REMINDER,
 } from "../categorize";
 import { buildDetailSystemPrompt } from "../prompt";
@@ -72,16 +69,7 @@ export function buildDetailPrefix(input: DetailPrefixInput): string {
   const { pr } = input;
   const primary = readPrimary(pr.primaryTicket);
 
-  return `PR: ${pr.meta.url}
-Repo: ${pr.locator.owner}/${pr.locator.repo}
-Number: ${pr.locator.number}
-Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
-
-## Description
-${renderPrDescription(pr.meta)}
-
-${renderPrimaryTicket(primary)}## Linked context
-${renderLinked(pr.links)}${input.attributesBlock}
+  return `${renderPrText(pr, renderPrimaryTicket(primary))}${input.attributesBlock}
 
 ## Grouping (shared by every batch)
 ${renderGrouping(input)}`;

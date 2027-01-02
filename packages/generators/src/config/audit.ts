@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
-import { renderKey } from "./render-key";
+import { describeBlockIssues } from "./render-key";
 
 /**
  * The instance `audit` block. Writes that reach GitHub and every denial are
@@ -24,18 +24,7 @@ export function validateAuditBlock(
 ): Result<AuditSettings, ConfigError> {
   const parsed = auditBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        if (issue.code === "unrecognized_keys") {
-          return `audit: unrecognized key${issue.keys.length > 1 ? "s" : ""} ${issue.keys
-            .map(renderKey)
-            .join(", ")}`;
-        }
-        const path = issue.path.map(String).join(".");
-        const where = path.length > 0 ? `${path}: ` : "";
-        return `audit: ${where}${issue.message}`;
-      }),
-    );
+    return configError(describeBlockIssues("audit", parsed.error));
   }
 
   return {

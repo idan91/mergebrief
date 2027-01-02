@@ -513,6 +513,19 @@ index 1111111..2222222 100644
   });
 
   it.each([
+    ["old", "rename from missing\nrename to new"],
+    ["new", "rename from old\nrename to missing"],
+  ])("refuses a move that names another %s file", (_side, move) => {
+    const header = "diff --git a/old b/new\nsimilarity index 100%";
+    const diff = `${header}\n${move}\n${DIFF}`;
+    const result = build({ diff, expectedFileCount: 2 });
+    expect(result).toEqual({
+      ok: false,
+      error: PacketFailures.INVALID_COMPARISON,
+    });
+  });
+
+  it.each([
     ["fix: Keep the place", "bug-fix"],
     ["[APP-1] feat(reader)!: Keep the place", "feature"],
     ["CI: Cache the build", "chore"],

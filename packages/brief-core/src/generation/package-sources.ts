@@ -17,10 +17,7 @@ import {
 } from "../diff/hunk-index/types";
 import { RiskSurfaceAttributes, type UnattributedFile } from "../types";
 import { detectLockfile } from "./shortened";
-import type {
-  PackageChanges,
-  PackageVersion,
-} from "./shortened/lockfiles/types";
+import type { PackageChanges } from "./shortened/lockfiles/types";
 import { REGISTRY_HOST, toRegistryIdentity } from "./shortened/lockfiles/utils";
 import {
   LockfileFormats,
@@ -71,25 +68,9 @@ export interface PackageSourceFlags<Chunk extends FiledChunk> {
   readonly unattributed: UnattributedFile[];
 }
 
-/** Whether two host lists name the same hosts; an unknown host matches none. */
-function isSameHostSet(
-  left: readonly string[] | undefined,
-  right: readonly string[] | undefined,
-): boolean {
-  if (left === undefined || right === undefined) {
-    return false;
-  }
-  const leftHosts = new Set(left);
-  const rightHosts = new Set(right);
-  const sameHosts =
-    leftHosts.size === rightHosts.size &&
-    [...rightHosts].every((host) => leftHosts.has(host));
-  return sameHosts;
-}
-
-/** A version's hosts as one comparable key; absent when one is unknown. */
-function readHostKey(pkg: PackageVersion): string | undefined {
-  return pkg.hosts?.join(" ");
+/** Hosts, listed sorted, as one comparable key; absent when one is unknown. */
+function readHostKey(hosts: readonly string[] | undefined): string | undefined {
+  return hosts?.join(" ");
 }
 
 /**
@@ -101,7 +82,7 @@ function movesUnpairedVersion(changes: PackageChanges): boolean {
   const droppedKeys = new Map<string, Set<string | undefined>>();
   for (const pkg of changes.removed) {
     const keys = droppedKeys.get(pkg.name) ?? new Set<string | undefined>();
-    keys.add(readHostKey(pkg));
+    keys.add(readHostKey(pkg.hosts));
     droppedKeys.set(pkg.name, keys);
   }
   return changes.added.some((pkg) => {
@@ -109,18 +90,21 @@ function movesUnpairedVersion(changes: PackageChanges): boolean {
     if (keys === undefined) {
       return false;
     }
-    const key = readHostKey(pkg);
+    const key = readHostKey(pkg.hosts);
     const keepsDroppedHosts =
       key !== undefined && keys.size === 1 && keys.has(key);
     return !keepsDroppedHosts;
   });
 }
 
-/** Whether a version change moves a package to another host. */
+/** Whether a version change moves a package to another host; an unknown host counts as a move. */
 function movesPackageHost(changes: PackageChanges): boolean {
-  const updateMoves = changes.updated.some(
-    (update) => !isSameHostSet(update.fromHosts, update.toHosts),
-  );
+  const updateMoves = changes.updated.some((update) => {
+    const fromKey = readHostKey(update.fromHosts);
+    const keepsHosts =
+      fromKey !== undefined && fromKey === readHostKey(update.toHosts);
+    return !keepsHosts;
+  });
   const movesHost = updateMoves || movesUnpairedVersion(changes);
   return movesHost;
 }

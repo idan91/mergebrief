@@ -2,11 +2,8 @@ import {
   buildPrimaryTicketText,
   DATA_REMINDER,
   readPrimary,
-  renderBranchFacts,
-  renderLinked,
-  renderPrDescription,
   renderPrimaryTicket,
-  renderPrTitle,
+  renderPrText,
   REPO_REMINDER,
 } from "../categorize";
 import type { Outline } from "../outline/types";
@@ -40,16 +37,7 @@ export function buildGroupingRequest(
   const anchorBlock =
     anchor === undefined ? "" : `\n\n${renderGroupingAnchorView(anchor)}`;
 
-  const user = `PR: ${pr.meta.url}
-Repo: ${pr.locator.owner}/${pr.locator.repo}
-Number: ${pr.locator.number}
-Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
-
-## Description
-${renderPrDescription(pr.meta)}
-
-${primaryBlock}## Linked context
-${renderLinked(pr.links)}${repoBlocks}${anchorBlock}
+  const user = `${renderPrText(pr, primaryBlock)}${repoBlocks}${anchorBlock}
 
 ${describeDiff(fileCount, outline, hunkCount)}
 <pr_diff>

@@ -36,6 +36,7 @@ import {
   type HarnessTimeouts,
 } from "../harness/run";
 import { parseStdoutObject } from "../harness/stdout-line";
+import type { HarnessProbeProfile } from "../harness/probe";
 import type { CliVersionPolicy } from "../harness/version-floor";
 import {
   createHarnessWorkDir,
@@ -516,23 +517,27 @@ export const CURSOR_CWD_FILES: readonly HarnessCwdFile[] = [
   },
 ];
 
-export const CURSOR_PROBE = {
-  versionArgv: ["--version"],
-  /** `status` exits 0 even logged out; `about --format json` carries the verdict. */
-  authArgv: ["about", "--format", "json"],
-  authFailureHint:
-    "run `cursor-agent login` interactively on this machine (or set CURSOR_API_KEY — it bills the same subscription pool)",
-} as const;
-
 /**
  * The cursor-agent version the hardening was last checked on; it also
  * clears the 2026.08.25 headless contract (plan-mode lockdown, envelope
  * shape, stderr taxonomy). Date-versioned, build-hash suffix ignored.
  */
-export const CURSOR_VERSION_POLICY: CliVersionPolicy = {
+const CURSOR_VERSION_POLICY: CliVersionPolicy = {
   cli: "cursor-agent",
   tested: "2026.10.19",
   updateHint: "update the CLI (`cursor-agent update`)",
+};
+
+export const CURSOR_PROBE: HarnessProbeProfile = {
+  versionArgv: ["--version"],
+  /** `status` exits 0 even logged out; `about --format json` carries the verdict. */
+  authArgv: ["about", "--format", "json"],
+  authFailureHint:
+    "run `cursor-agent login` interactively on this machine (or set CURSOR_API_KEY — it bills the same subscription pool)",
+  cliEnv: CURSOR_CLI_ENV,
+  cwdFiles: CURSOR_CWD_FILES,
+  versionPolicy: CURSOR_VERSION_POLICY,
+  interpretAuthOutput: interpretCursorAbout,
 };
 
 /**

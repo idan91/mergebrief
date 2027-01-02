@@ -65,6 +65,16 @@ describe("changesPackageSource", () => {
     expect(changesPackageSource(summary, NO_CONFIG_CHANGE)).toBe(true);
   });
 
+  it.each([
+    ["both sides", UNKNOWN_HOST, UNKNOWN_HOST],
+    ["the base side", UNKNOWN_HOST, REGISTRY],
+    ["the head side", REGISTRY, UNKNOWN_HOST],
+  ])("fires on a bump whose host is unknown on %s", (_label, from, to) => {
+    const summary = summarizePnpm({ "foo@1.0.0": from }, { "foo@1.1.0": to });
+
+    expect(changesPackageSource(summary, NO_CONFIG_CHANGE)).toBe(true);
+  });
+
   it("fires on a new source at the same version", () => {
     const summary = summarizePnpm(
       { "foo@1.0.0": REGISTRY },

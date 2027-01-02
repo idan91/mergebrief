@@ -2,7 +2,8 @@ import {
   CONTAINER_PREFIX,
   type TextRange,
 } from "../../generation/untrusted-text";
-import { PARAGRAPH_END, NOT_FOUND, SPACE_CHARS } from "./consts";
+import { NOT_FOUND } from "../utils";
+import { PARAGRAPH_END, SPACE_CHARS } from "./consts";
 
 export function isSpace(char: string | undefined): boolean {
   const space = char !== undefined && SPACE_CHARS.has(char);

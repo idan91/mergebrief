@@ -28,6 +28,7 @@ import {
   type HarnessTimeouts,
 } from "../harness/run";
 import { parseStdoutObject } from "../harness/stdout-line";
+import type { HarnessProbeProfile } from "../harness/probe";
 import type { CliVersionPolicy } from "../harness/version-floor";
 import {
   createHarnessWorkDir,
@@ -356,18 +357,21 @@ export function buildCodexConfigArgs(
 }
 
 /** The codex version the hardening was last checked on. */
-export const CODEX_VERSION_POLICY: CliVersionPolicy = {
+const CODEX_VERSION_POLICY: CliVersionPolicy = {
   cli: "codex",
   tested: "0.163.0",
   updateHint: "update the CLI (`npm install -g @openai/codex`)",
 };
 
-export const CODEX_PROBE = {
+export const CODEX_PROBE: HarnessProbeProfile = {
   versionArgv: ["--version"],
   authArgv: ["login", "status"],
   authFailureHint:
     "run `codex login` interactively (or `codex login --device-auth` headless)",
-} as const;
+  cliEnv: CODEX_CLI_ENV,
+  versionPolicy: CODEX_VERSION_POLICY,
+  interpretAuthOutput: interpretCodexLoginStatus,
+};
 
 const CODEX_SUBSCRIPTION_LOGIN = "Logged in using ChatGPT";
 const CODEX_API_KEY_LOGIN = "Logged in using an API key";
@@ -378,7 +382,7 @@ const CODEX_API_KEY_LOGIN = "Logged in using an API key";
  * operator's OpenAI account while the provider promises the subscription),
  * and wording it cannot read warns.
  */
-export function interpretCodexLoginStatus(
+function interpretCodexLoginStatus(
   stdout: string,
   stderr: string,
 ): Result<string | null, ConfigError> {

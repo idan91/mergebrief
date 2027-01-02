@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../contract/errors";
+import { describeBlockIssues } from "./render-key";
 
 /**
  * The instance `operators` block: the GitHub user ids of the people who run
@@ -29,14 +30,7 @@ export function validateOperatorsBlock(
 ): Result<OperatorIds, ConfigError> {
   const parsed = operatorsBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        const path = issue.path.map(String).join(".");
-        const where = path.length > 0 ? `${path}: ` : "";
-        const line = `operators: ${where}${issue.message}`;
-        return line;
-      }),
-    );
+    return configError(describeBlockIssues("operators", parsed.error));
   }
 
   const operatorIds: OperatorIds = new Set(parsed.data.map((id) => BigInt(id)));

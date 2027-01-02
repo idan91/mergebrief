@@ -608,6 +608,17 @@ describe("claude-code registry entry", () => {
     expect(issues).toContain("older");
   });
 
+  it("warns but constructs when the version is unreadable", async () => {
+    const warnings: string[] = [];
+    const deps = makeDeps({ SHIM_SCENARIO: "valid", SHIM_VERSION: "dev" });
+    const result = await createGenerator(
+      { provider: Providers.CLAUDE_CODE, command: deps.command },
+      { ...deps, log: (m) => warnings.push(m) },
+    );
+    expect(result.ok).toBe(true);
+    expect(warnings.join("; ")).toContain("could not read a version");
+  });
+
   it("warns unverifiable but constructs on pre-JSON auth-status output", async () => {
     const warnings: string[] = [];
     const deps = makeDeps({

@@ -2,7 +2,7 @@ import type { z } from "zod/v4";
 import { LinkFetchModes, type LinkFetchPolicy } from "types/link-fetch";
 import type { Result } from "types/utils";
 import { configError, type ConfigError } from "../../contract/errors";
-import { renderKey } from "../render-key";
+import { renderKey, renderPathSegment } from "../render-key";
 import { DEFAULT_MAX_TOTAL_CHARS, linkFetchBlockSchema } from "./schemas";
 
 export {
@@ -23,11 +23,7 @@ function describeIssue(issue: ZodIssue): string {
   if (issue.code === "unrecognized_keys") {
     return `linkFetch: unrecognized key ${issue.keys.map(renderKey).join(", ")}`;
   }
-  const path = issue.path
-    .map((segment) =>
-      typeof segment === "string" ? renderKey(segment) : String(segment),
-    )
-    .join(".");
+  const path = issue.path.map(renderPathSegment).join(".");
   if (path === "") {
     return `linkFetch: ${issue.message}`;
   }

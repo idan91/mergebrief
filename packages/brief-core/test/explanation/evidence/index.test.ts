@@ -162,9 +162,7 @@ it("rejects a changed packet, wrong digest or mutable ref", () => {
 it.each([
   ["row numbering", "5 +++", "6 +++"],
   ["prompt", "Explain this", "Describe this"],
-  ["side path", "+++ b/new.ts", "+++ b/other.ts"],
-  ["source marker", " last();", "!last();"],
-  ["hunk count", "-1,4", "-1,3"],
+  ["file header", "--git a/old.ts b/new.ts", "--git old.ts new.ts"],
 ])(
   "rejects inconsistent %s even with a matching digest",
   (_reason, before, after) => {
@@ -451,18 +449,33 @@ it("never cites a newline marker or bridges the next hunk", () => {
   });
 });
 
-it("rejects a false absent side or conflicting rename", () => {
-  for (const patch of [
-    PATCH.replace("--- a/old.ts", "--- /dev/null"),
-    PATCH.replace("+++ b/new.ts", "+++ new.ts"),
-    PATCH.replace("rename from old.ts", "rename from missing.ts"),
-    PATCH.replace("@@ -1,4", "@@ -0,4"),
-  ]) {
-    expect(readExplanationAnswer(makeInput(patch))).toEqual({
-      ok: false,
-      error: "invalid-packet",
-    });
-  }
+it("numbers hunks past a file with several and one with none", () => {
+  const patch = `${PATCH}
+@@ -6 +6 @@
+-final();
++done();
+@@ -9 +9 @@
+-wait();
++rest();
+diff --git a/run.sh b/run.sh
+old mode 100644
+new mode 100755
+diff --git a/last.ts b/last.ts
+--- a/last.ts
++++ b/last.ts
+@@ -1 +1 @@
+-stop();
++go();`;
+  const added = { ref: HEAD, path: "last.ts", text: "go();\n" };
+  const response = makeReply([makeRows("new", 26)]);
+  const result = readExplanationAnswer({
+    ...makeInput(patch, response),
+    files: [...FILES, added],
+  });
+  expect(result.ok && result.value.outcomes[0]?.first).toMatchObject({
+    path: "last.ts",
+    hunk: 4,
+  });
 });
 
 it("names the checked outcome by its final id and verifies smaller changes", () => {

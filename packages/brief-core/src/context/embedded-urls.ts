@@ -1,5 +1,5 @@
 import type { TextRange } from "../generation/untrusted-text";
-import { NOT_FOUND } from "./visible-text/consts";
+import { NOT_FOUND } from "./utils";
 
 /**
  * A pattern source that holds a URL pattern to where a link starts: at the

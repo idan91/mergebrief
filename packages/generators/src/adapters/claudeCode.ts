@@ -38,6 +38,7 @@ import {
   type HarnessTimeouts,
 } from "../harness/run";
 import { parseStdoutObject } from "../harness/stdout-line";
+import type { HarnessProbeProfile } from "../harness/probe";
 import type { CliVersionPolicy } from "../harness/version-floor";
 import {
   createHarnessWorkDir,
@@ -542,23 +543,26 @@ export const CLAUDE_CLI_ENV: HarnessCliEnv = {
   requestVars: [OUTPUT_CAP_VAR],
 };
 
-export const CLAUDE_PROBE = {
-  versionArgv: ["--version"],
-  /** `--json` is the default output format of `auth status`. */
-  authArgv: ["auth", "status"],
-  authFailureHint:
-    "run `claude /login` interactively on this machine (or set CLAUDE_CODE_OAUTH_TOKEN; an ANTHROPIC_API_KEY cannot authenticate this provider — the harness strips it)",
-} as const;
-
 /**
  * The claude version the hardening was last checked on. It also clears the
  * 2.1.226 floor below which the CLI billed subscription OAuth runs to the
  * Console API account.
  */
-export const CLAUDE_VERSION_POLICY: CliVersionPolicy = {
+const CLAUDE_VERSION_POLICY: CliVersionPolicy = {
   cli: "claude",
   tested: "2.1.307",
   updateHint: "update the CLI (`claude update`)",
+};
+
+export const CLAUDE_PROBE: HarnessProbeProfile = {
+  versionArgv: ["--version"],
+  /** `--json` is the default output format of `auth status`. */
+  authArgv: ["auth", "status"],
+  authFailureHint:
+    "run `claude /login` interactively on this machine (or set CLAUDE_CODE_OAUTH_TOKEN; an ANTHROPIC_API_KEY cannot authenticate this provider — the harness strips it)",
+  cliEnv: CLAUDE_CLI_ENV,
+  versionPolicy: CLAUDE_VERSION_POLICY,
+  interpretAuthOutput: interpretClaudeAuthStatus,
 };
 
 /**

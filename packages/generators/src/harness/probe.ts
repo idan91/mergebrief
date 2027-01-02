@@ -15,6 +15,7 @@ import {
   type HarnessRunResult,
   type HarnessTimeouts,
 } from "./run";
+import type { CliVersionPolicy } from "./version-floor";
 import {
   createHarnessWorkDir,
   removeHarnessWorkDir,
@@ -72,6 +73,17 @@ export interface HarnessProbeArgs {
     stdout: string,
     stderr: string,
   ) => Result<string | null, ConfigError>;
+}
+
+/** What checking one CLI takes, whoever asks: the startup check or the explanation preflight. */
+export interface HarnessProbeProfile extends Pick<
+  HarnessProbeArgs,
+  "versionArgv" | "authArgv" | "authFailureHint" | "cliEnv" | "cwdFiles"
+> {
+  readonly versionPolicy: CliVersionPolicy;
+  readonly interpretAuthOutput: NonNullable<
+    HarnessProbeArgs["interpretAuthOutput"]
+  >;
 }
 
 /** Both probe steps share a cwd shaped like generation's, so they read the same CLI config. */

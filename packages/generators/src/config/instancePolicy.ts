@@ -29,7 +29,7 @@ import {
   resolveEnvConfigPath,
   type ConfigRoot,
 } from "./readRoot";
-import { renderKey } from "./render-key";
+import { describeBlockIssues } from "./render-key";
 import {
   DEFAULT_SPEND_POLICY,
   validateSpendBlock,
@@ -107,19 +107,7 @@ export function validateDraftsBlock(
 
   const parsed = draftsBlockSchema.safeParse(block);
   if (!parsed.success) {
-    return configError(
-      parsed.error.issues.map((issue) => {
-        // Zod's unrecognized_keys message interpolates the raw key text.
-        // A pasted credential used as a stray key must not echo (same
-        // token-gated posture as the root-key strictness in the loader).
-        if (issue.code === "unrecognized_keys") {
-          return `drafts: unrecognized key${issue.keys.length > 1 ? "s" : ""} ${issue.keys
-            .map(renderKey)
-            .join(", ")}`;
-        }
-        return `drafts: ${issue.path.length > 0 ? `${issue.path.join(".")}: ` : ""}${issue.message}`;
-      }),
-    );
+    return configError(describeBlockIssues("drafts", parsed.error));
   }
   return { ok: true, value: parsed.data };
 }
@@ -182,7 +170,7 @@ export function loadInstancePolicy(
 /** Parse the policy blocks of a root `readConfigRoot` read from `source`. */
 export function parseInstancePolicyRoot(
   root: ConfigRoot,
-  source: string,
+  source: string | null,
 ): Result<LoadedInstancePolicy, ConfigError> {
   const blocks = root ?? {};
   const draftPolicy = readBlock(
