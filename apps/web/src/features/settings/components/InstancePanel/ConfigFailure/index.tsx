@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FailureBlock } from "@web/components/FailureBlock";
 import { FailureBlockScales } from "@web/components/FailureBlock/types";
+import { useFocusHandOff } from "@web/hooks/useFocusHandOff";
 import styles from "./ConfigFailure.module.scss";
 
 export interface ConfigFailureProps {
@@ -22,16 +22,7 @@ export function ConfigFailure({
   onFocusHandOff,
 }: ConfigFailureProps) {
   const { t } = useTranslation();
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    return () => {
-      if (root?.contains(document.activeElement)) {
-        onFocusHandOff();
-      }
-    };
-  }, [onFocusHandOff]);
+  const rootRef = useFocusHandOff(onFocusHandOff);
 
   return (
     <div ref={rootRef}>

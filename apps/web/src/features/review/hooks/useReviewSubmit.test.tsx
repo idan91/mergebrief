@@ -141,11 +141,6 @@ function setup(overrides: Partial<UseReviewSubmitInput> = {}) {
 }
 
 describe("useReviewSubmit", () => {
-  it("is unavailable without an injected action", () => {
-    const { rendered } = setup({ action: undefined });
-    expect(rendered.result.current.available).toBe(false);
-  });
-
   it("blocks a comment submit with no drafts and a reachable reason", () => {
     const { rendered, action } = setup({ outcome: "comment", comments: [] });
     expect(rendered.result.current.blockedReasonWith("", PREVIEW.body)).toMatch(

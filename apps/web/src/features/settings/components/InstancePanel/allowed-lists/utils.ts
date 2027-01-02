@@ -19,7 +19,6 @@ import {
 } from "./consts";
 import type { AllowedListKey, EntryRow, ListNotice } from "./types";
 
-/** The entries of the list `listKey` names. */
 export function readListEntries(
   lists: AllowedListsView,
   listKey: AllowedListKey,
@@ -41,14 +40,19 @@ function withEntries(
   return { ...lists, revision, accounts: entries };
 }
 
-/** The lists as a saved add leaves them, at the revision the save answered. */
+/** The lists as a saved add leaves them, at the revision the save answered; a read that already holds the entry stands. */
 export function withEntryAdded(
   lists: AllowedListsView,
   listKey: AllowedListKey,
   answer: AllowedEntryAddedResponse,
 ): AllowedListsView {
-  const entries = [...readListEntries(lists, listKey), answer.entry];
-  return withEntries(lists, listKey, entries, answer.revision);
+  const entries = readListEntries(lists, listKey);
+  const listed = entries.some((entry) => entry.id === answer.entry.id);
+  if (listed) {
+    return lists;
+  }
+  const added = [...entries, answer.entry];
+  return withEntries(lists, listKey, added, answer.revision);
 }
 
 /** The lists as a saved removal leaves them, at the revision the save answered. */
@@ -156,19 +160,6 @@ export function explainSaveFailure(
         : SAVE_UNCONFIRMED;
     }
   }
-}
-
-/** The row whose Remove takes focus once `entryId` is gone: the next, else the one before; none sends focus past the list. */
-export function pickFocusAfterRemoval(
-  entries: readonly AllowedEntryView[],
-  entryId: string,
-): string | undefined {
-  const index = entries.findIndex((entry) => entry.id === entryId);
-  if (index === -1) {
-    return undefined;
-  }
-  const neighbour = entries[index + 1] ?? entries[index - 1];
-  return neighbour?.id;
 }
 
 /** An entry by the login it was added by, or by its id for one copied from the config file. */

@@ -18,6 +18,11 @@ import type { RiskEvidence } from "../utils/state";
 import type { SessionAttentionItem } from "./attention";
 import type { BulkDisposition, Disposition } from "./disposition";
 import { createSessionLedger } from "./ledger";
+import {
+  createOverlappingWrites,
+  type OverlappingWrites,
+  type ValueChange,
+} from "./overlapping-writes";
 import type { SessionCarriedFrom, SessionDraftComment } from "./serverState";
 import { DispositionKinds } from "./types";
 import type { SessionWriteGateway } from "./writeGateway";
@@ -132,6 +137,8 @@ export interface ReviewSessionStore extends StoreApi<ReviewSessionStoreValue> {
   subscribeReadRequests: (listener: () => void) => () => void;
 }
 
+const OUTCOME_SUBJECT = "outcome";
+
 function toggle<T>(set: ReadonlySet<T>, value: T): Set<T> {
   const next = new Set(set);
   if (next.has(value)) {
@@ -220,6 +227,9 @@ export function createReviewSessionStore(
   getGateway: () => SessionWriteGateway | null = () => null,
 ): ReviewSessionStore {
   const ledger = createSessionLedger();
+  const readMarkWrites = createOverlappingWrites<boolean>();
+  const draftBodyWrites = createOverlappingWrites<string>();
+  const outcomeWrites = createOverlappingWrites<ReviewOutcome | undefined>();
   const api = createStore<ReviewSessionStoreValue>((set, get) => {
     /**
      * Fire one operation; true when it landed. A failure reverts and records
@@ -244,6 +254,34 @@ export function createReviewSessionStore(
       });
     }
 
+    /** `landed` for a value a second write can change before this one settles. */
+    function landedValue<Value>(
+      writes: OverlappingWrites<Value>,
+      change: ValueChange<Value>,
+      operation: (gateway: SessionWriteGateway) => Promise<SessionWriteResult>,
+      show: (value: Value) => void,
+    ): Promise<boolean> {
+      if (getGateway() === null) {
+        return Promise.resolve(true);
+      }
+      const write = writes.start(change);
+      return landed(
+        async (gateway) => {
+          const result = await operation(gateway);
+          if (result.ok) {
+            write.land();
+          }
+          return result;
+        },
+        () => {
+          const reverted = write.fail();
+          if (reverted !== undefined) {
+            show(reverted.value);
+          }
+        },
+      );
+    }
+
     return {
       ...initial,
       frozen: false,
@@ -255,23 +293,18 @@ export function createReviewSessionStore(
           set((state) => ({
             reviewedChunks: toggle(state.reviewedChunks, chunkId),
           }));
-          void landed(
+          void landedValue(
+            readMarkWrites,
+            { subject: chunkId, shown: wasRead, next: !wasRead },
             (gateway) => gateway.setRead(chunkId, !wasRead),
-            () =>
-              set((state) =>
-                // Revert only what this action still owns: a newer write on
-                // the same subject has already replaced it, and restoring the
-                // captured value would put the screen behind the server.
-                state.reviewedChunks.has(chunkId) === wasRead
-                  ? {}
-                  : {
-                      reviewedChunks: withMembership(
-                        state.reviewedChunks,
-                        chunkId,
-                        wasRead,
-                      ),
-                    },
-              ),
+            (read) =>
+              set((state) => ({
+                reviewedChunks: withMembership(
+                  state.reviewedChunks,
+                  chunkId,
+                  read,
+                ),
+              })),
           );
         },
         disposeFlag(flagIds, disposition) {
@@ -409,13 +442,15 @@ export function createReviewSessionStore(
                 : comment,
             ),
           }));
-          return landed(
+          return landedValue(
+            draftBodyWrites,
+            { subject: id, shown: before.body, next: body },
             (gateway) => gateway.updateComment(id, body),
-            () =>
+            (shownBody) =>
               set((state) => ({
                 reviewComments: state.reviewComments.map((comment) =>
-                  // A newer edit that already landed owns the body now.
-                  comment.id === id && comment.body === body ? before : comment,
+                  // Only the text: a re-placed draft keeps its new anchor.
+                  comment.id === id ? { ...comment, body: shownBody } : comment,
                 ),
               })),
           );
@@ -441,7 +476,11 @@ export function createReviewSessionStore(
             () =>
               set((state) => ({
                 reviewComments: state.reviewComments.map((comment) =>
-                  comment.id === id ? before : comment,
+                  // Only the anchor this write put there: the body may have been
+                  // edited and saved meanwhile.
+                  comment.id === id && comment.anchor === anchor
+                    ? { ...comment, anchor: before.anchor }
+                    : comment,
                 ),
               })),
           );
@@ -530,14 +569,11 @@ export function createReviewSessionStore(
         setOutcome(outcome) {
           const before = get().reviewOutcome;
           set({ reviewOutcome: outcome });
-          void landed(
+          void landedValue(
+            outcomeWrites,
+            { subject: OUTCOME_SUBJECT, shown: before, next: outcome },
             (gateway) => gateway.setOutcome(outcome),
-            () =>
-              set((state) =>
-                state.reviewOutcome === outcome
-                  ? { reviewOutcome: before }
-                  : {},
-              ),
+            (reviewOutcome) => set({ reviewOutcome }),
           );
         },
         reportWriteFailure(failure) {

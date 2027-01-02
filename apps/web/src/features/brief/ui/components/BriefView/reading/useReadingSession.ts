@@ -118,23 +118,19 @@ export interface UseReadingSessionInput {
 }
 
 export interface UseReadingSessionValue {
-  // store surface the screen still wires directly,
   actions: ReviewSessionActions;
   reviewComments: ReviewComment[];
   submittedReviewIds: number[];
   reviewOutcome: ReviewOutcome | undefined;
-  // progress / receipt derivation,
   totals: ProgressTotals;
   progress: number;
   unresolvedItems: UnresolvedItem[];
   receipt: Receipt;
-  // reading order,
   /** Chunks in the RENDERED (grouped) order, the sequence J/K walks, with their rows. */
   readingOrderedChunks: GroupView["chunks"];
   chunkIds: string[];
   /** Index into `chunkIds` where each group starts (Shift+J/Shift+K). */
   groupBoundaries: number[];
-  // view / focus state,
   focusMode: boolean;
   /** The focus pill's measurement target (publishes --focus-indicator-h). */
   focusIndicatorRef: RefObject<HTMLDivElement | null>;
@@ -149,7 +145,6 @@ export interface UseReadingSessionValue {
   chunkActionsFor: string | undefined;
   openChunkActions: (chunkId: string) => void;
   closeChunkActions: () => void;
-  // navigation,
   toggleChunk: (chunkId: string) => void;
   markReviewed: (chunkId: string) => void;
   /** `focus` moves focus onto the card once the scroll finds it mounted. */
@@ -263,13 +258,9 @@ export function useReadingSession(
 
   // Derived, never stored: mirrors openChunks, so collapse-on-review and
   // manual toggles keep it honest.
-  const supportingChunkIds = useMemo(
-    () =>
-      groupedChunks
-        .filter((chunk) => chunk.role === "supporting")
-        .map((chunk) => chunk.id),
-    [groupedChunks],
-  );
+  const supportingChunkIds = groupedChunks
+    .filter((chunk) => chunk.role === "supporting")
+    .map((chunk) => chunk.id);
   const collapsedSupportingCount = supportingChunkIds.filter(
     (id) => !openChunks.has(id),
   ).length;
@@ -281,7 +272,7 @@ export function useReadingSession(
         ? SupportingCollapseStates.ALL
         : SupportingCollapseStates.SOME;
   }
-  const toggleCollapseSupporting = useCallback(() => {
+  const toggleCollapseSupporting = () => {
     updateOpenChunks((current) => {
       const next = new Set(current);
       const allCollapsed =
@@ -296,7 +287,7 @@ export function useReadingSession(
       }
       return next;
     });
-  }, [supportingChunkIds, updateOpenChunks]);
+  };
   const focusModeRef = useLatestRef(focusMode);
   // The one write path into the reading-position store: chunk and derived
   // group land together, so subscribers never see them disagree.
@@ -342,7 +333,6 @@ export function useReadingSession(
   const progress = deriveBriefProgress({
     ownDraftActive,
     totals,
-    flagCount: model.flags.length,
   });
   const unresolvedItems = useMemo(() => {
     const remainderGroup = model.groups.find(
@@ -531,7 +521,7 @@ export function useReadingSession(
   );
   // Plain handlers from here down: no consumer memoizes on their identity
   // (the memo boundaries live at ChunkCard/GroupCard, whose props stay the
-  // stable callbacks above). closeShortcuts is the one exception below.
+  // stable callbacks above). The exceptions below are wrapped in useCallback.
   const jumpToChunkFromShortcut = (chunkId: string) => {
     // Move the keyboard cursor with a jump out of a diff. Otherwise the next
     // arrow key moves the old row back into view.
@@ -605,63 +595,44 @@ export function useReadingSession(
   const groupHistory = compareViewFull
     ? ScrollHistories.NONE
     : ScrollHistories.PUSH;
-  // The TOC bar jumps by Change-group; scroll to the group's first chunk.
-  const jumpToGroup = useCallback(
-    (groupId: string, history: ScrollHistory = groupHistory) => {
-      const group = model.groups.find((candidate) => candidate.id === groupId);
-      const target = group?.chunks[0];
-      if (target) {
-        jumpToChunk(
-          target.id,
-          "smooth",
-          ScrollPlacements.VIEWPORT_TOP,
-          history,
-        );
-      }
-    },
-    [groupHistory, jumpToChunk, model.groups],
-  );
+  const jumpToGroup = (
+    groupId: string,
+    history: ScrollHistory = groupHistory,
+  ) => {
+    const group = model.groups.find((candidate) => candidate.id === groupId);
+    const target = group?.chunks[0];
+    if (target) {
+      jumpToChunk(target.id, "smooth", ScrollPlacements.VIEWPORT_TOP, history);
+    }
+  };
 
   // The section is in flow at every width where the card can be sticky, so
   // it is the target; the heading only takes focus. A parked jump runs once
   // the story pane renders, whose group card shows the heading outside focus
   // mode.
-  const jumpToGroupHeading = useCallback(
-    (groupId: string, history: ScrollHistory = groupHistory) => {
-      const group = model.groups.find((candidate) => candidate.id === groupId);
-      const target = group?.chunks[0];
-      if (!target) {
-        return;
-      }
-      const parks = !compareViewFull && history !== ScrollHistories.NONE;
-      const headingShown =
-        parks ||
-        document.getElementById(deriveGroupHeadingId(groupId)) !== null;
-      if (!headingShown) {
-        jumpToChunk(
-          target.id,
-          "smooth",
-          ScrollPlacements.VIEWPORT_TOP,
-          history,
-        );
-        return;
-      }
+  const jumpToGroupHeading = (
+    groupId: string,
+    history: ScrollHistory = groupHistory,
+  ) => {
+    const group = model.groups.find((candidate) => candidate.id === groupId);
+    const target = group?.chunks[0];
+    if (!target) {
+      return;
+    }
+    const parks = !compareViewFull && history !== ScrollHistories.NONE;
+    const headingShown =
+      parks || document.getElementById(deriveGroupHeadingId(groupId)) !== null;
+    if (!headingShown) {
+      jumpToChunk(target.id, "smooth", ScrollPlacements.VIEWPORT_TOP, history);
+      return;
+    }
 
-      setActivePosition(target.id);
-      scrollToTarget(
-        { kind: ScrollTargetKinds.GROUP, groupId },
-        { ...SMOOTH_UNDER_STACK, focus: true, history },
-      );
-    },
-    [
-      compareViewFull,
-      groupHistory,
-      jumpToChunk,
-      scrollToTarget,
-      model.groups,
-      setActivePosition,
-    ],
-  );
+    setActivePosition(target.id);
+    scrollToTarget(
+      { kind: ScrollTargetKinds.GROUP, groupId },
+      { ...SMOOTH_UNDER_STACK, focus: true, history },
+    );
+  };
 
   // The intent bar lives in the full-compare story view, so leave focus
   // mode first.

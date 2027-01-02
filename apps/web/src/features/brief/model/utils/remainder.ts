@@ -1,12 +1,8 @@
 import type { ValueOf } from "types/utils";
 import { forwardDiff } from "./diff-slicing";
+import { countRangeLines } from "./line-ranges";
 
-import {
-  Concerns,
-  RiskSurfaceAttributes,
-  Roles,
-  type LineRange,
-} from "brief-core/types";
+import { Concerns, RiskSurfaceAttributes, Roles } from "brief-core/types";
 import { type BriefChunk, type UnattributedFile } from "../types";
 
 export const GroupViewKinds = {
@@ -66,8 +62,8 @@ export function hydrateRemainderGroup(
   let deleted = 0;
 
   for (const file of leftover) {
-    const fileAdded = sumRanges(file.addedRanges);
-    const fileDeleted = sumRanges(file.removedRanges);
+    const fileAdded = countRangeLines(file.addedRanges);
+    const fileDeleted = countRangeLines(file.removedRanges);
     const id = getRemainderChunkId(file.file, taken);
     taken.add(id);
 
@@ -113,13 +109,8 @@ export function hasNoChangedLines(chunk: BriefChunk): boolean {
 }
 
 function countLeftoverLines(file: UnattributedFile): number {
-  return sumRanges(file.addedRanges) + sumRanges(file.removedRanges);
-}
-
-function sumRanges(ranges: LineRange[]): number {
-  return ranges.reduce(
-    (total, range) => total + (range.end - range.start + 1),
-    0,
+  return (
+    countRangeLines(file.addedRanges) + countRangeLines(file.removedRanges)
   );
 }
 

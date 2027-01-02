@@ -1,6 +1,3 @@
-// An Operator works the Instance settings over the real API. A ticket tracker
-// is set up, changed and removed with one write each, a cancelled removal and
-// a malformed key send nothing, and every step leaves focus on a named control.
 import { expect, test, type Page } from "@playwright/test";
 
 import { buildStorageState, E2E_OPERATOR } from "../harness/env";

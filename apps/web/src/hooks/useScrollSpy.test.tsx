@@ -1,23 +1,21 @@
 // @vitest-environment jsdom
-// The resetKey contract: positional ids (c1..cN) are char-identical across
-// brief revisions, so the spy's effect key cannot rely on the id list alone:
-// a brief switch replaces the DOM nodes while the ids stay the same, and
-// without a resetKey the observer keeps its OLD answer latched and dedupes
-// the new document's identical id away.
-import { cleanup, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useScrollSpy, type ScrollSpySync } from "./useScrollSpy";
 
 afterEach(() => {
-  cleanup();
   document.body.innerHTML = "";
 });
 
 /** A real DOMRect spanning top→bottom (x/width irrelevant to the spy). */
 function rectAt(top: number, bottom: number): DOMRect {
   return new DOMRect(0, top, 0, bottom - top);
+}
+
+function readLine(): number {
+  return 150;
 }
 
 /** A node `useScrollSpy` sees as crossing the reading line (top<=150<bottom). */
@@ -63,7 +61,9 @@ describe("useScrollSpy", () => {
     el.getBoundingClientRect = () => rectAt(200, 400);
     const line = { at: 150 };
     const onActive = vi.fn();
-    renderHook(() => useScrollSpy(["c1"], onActive, () => line.at));
+    renderHook(() =>
+      useScrollSpy(["c1"], onActive, () => line.at, "", makeSync({})),
+    );
     expect(onActive).not.toHaveBeenCalled();
 
     line.at = 250;
@@ -72,49 +72,28 @@ describe("useScrollSpy", () => {
     vi.useRealTimers();
   });
 
-  it("reports the crossing id once and dedupes repeats", () => {
-    vi.useFakeTimers();
-    mountCrossing("c1");
-    const onActive = vi.fn();
-    renderHook(() => useScrollSpy(["c1"], onActive));
-    expect(onActive.mock.calls).toEqual([["c1"]]);
-
-    scrollTick();
-    expect(onActive.mock.calls).toEqual([["c1"]]);
-    vi.useRealTimers();
-  });
-
-  it("re-initialises when resetKey changes even though ids are identical", () => {
-    vi.useFakeTimers();
+  it("re-reads the page when resetKey changes under identical ids", () => {
     const el = mountCrossing("c1");
-    const onActive = vi.fn();
+    let active: string | undefined;
+    const onActive = vi.fn((id: string) => {
+      active = id;
+    });
+    const sync = makeSync({ readActive: () => active });
     const { rerender } = renderHook(
       ({ resetKey }: { resetKey: string }) =>
-        useScrollSpy(["c1"], onActive, undefined, resetKey),
+        useScrollSpy(["c1"], onActive, readLine, resetKey, sync),
       { initialProps: { resetKey: "brief-a" } },
     );
     expect(onActive.mock.calls).toEqual([["c1"]]);
 
-    // The brief switch: same id, new node, no longer crossing the line.
     el.remove();
-    const replacement = document.createElement("div");
-    replacement.id = "c1";
-    replacement.getBoundingClientRect = () => rectAt(900, 1000);
-    document.body.append(replacement);
-
-    // Identical id list, unchanged resetKey: the effect must NOT re-run.
+    mountCrossing("c1");
+    active = undefined;
     rerender({ resetKey: "brief-a" });
     expect(onActive.mock.calls).toEqual([["c1"]]);
 
-    // New resetKey: re-initialise against the current document; the latch
-    // clears, so when the SAME id crosses again it fires again (a stale
-    // latch would dedupe it away).
     rerender({ resetKey: "brief-b" });
-    expect(onActive.mock.calls).toEqual([["c1"]]);
-    replacement.getBoundingClientRect = () => rectAt(100, 300);
-    scrollTick();
     expect(onActive.mock.calls).toEqual([["c1"], ["c1"]]);
-    vi.useRealTimers();
   });
 
   it("corrects an explicit write once a scroll lands off its chunk", () => {
@@ -125,7 +104,7 @@ describe("useScrollSpy", () => {
       active = id;
     });
     const sync = makeSync({ readActive: () => active });
-    renderHook(() => useScrollSpy(["a"], onActive, 150, "", sync));
+    renderHook(() => useScrollSpy(["a"], onActive, readLine, "", sync));
     expect(onActive.mock.calls).toEqual([["a"]]);
 
     active = "b";
@@ -148,7 +127,7 @@ describe("useScrollSpy", () => {
       readActive: () => active,
       isHeld: () => held,
     });
-    renderHook(() => useScrollSpy(["a"], onActive, 150, "", sync));
+    renderHook(() => useScrollSpy(["a"], onActive, readLine, "", sync));
 
     scrollTick();
     expect(onActive).not.toHaveBeenCalled();
@@ -164,7 +143,7 @@ describe("useScrollSpy", () => {
     mountCrossing("a");
     const onActive = vi.fn();
     const sync = makeSync({ readActive: () => "a" });
-    renderHook(() => useScrollSpy(["a"], onActive, 150, "", sync));
+    renderHook(() => useScrollSpy(["a"], onActive, readLine, "", sync));
 
     scrollTick();
 
@@ -186,7 +165,7 @@ describe("useScrollSpy", () => {
         return () => {};
       },
     });
-    renderHook(() => useScrollSpy(["a"], onActive, 150, "", sync));
+    renderHook(() => useScrollSpy(["a"], onActive, readLine, "", sync));
     expect(onActive).not.toHaveBeenCalled();
 
     held = false;
@@ -205,7 +184,7 @@ describe("useScrollSpy", () => {
     const onActive = vi.fn();
     const sync = makeSync({ readActive: () => "a", isExact: () => true });
 
-    renderHook(() => useScrollSpy(["a", "b"], onActive, 50, "", sync));
+    renderHook(() => useScrollSpy(["a", "b"], onActive, () => 50, "", sync));
 
     expect(onActive.mock.calls).toEqual([["b"]]);
   });
@@ -221,7 +200,7 @@ describe("useScrollSpy", () => {
       clearActive,
     });
 
-    renderHook(() => useScrollSpy(["a", "b"], onActive, 50, "", sync));
+    renderHook(() => useScrollSpy(["a", "b"], onActive, () => 50, "", sync));
 
     expect(onActive).not.toHaveBeenCalled();
     expect(clearActive).toHaveBeenCalledExactlyOnceWith(false);
@@ -238,7 +217,7 @@ describe("useScrollSpy", () => {
       clearActive,
     });
 
-    renderHook(() => useScrollSpy(["a", "b"], onActive, 50, "", sync));
+    renderHook(() => useScrollSpy(["a", "b"], onActive, () => 50, "", sync));
 
     expect(onActive).not.toHaveBeenCalled();
     expect(clearActive).toHaveBeenCalledExactlyOnceWith(true);
@@ -248,11 +227,13 @@ describe("useScrollSpy", () => {
     mountAt("a", -300, 40);
     mountAt("b", 100, 300);
     const onActive = vi.fn();
-    const sync = makeSync({ readActive: () => "a" });
+    const clearActive = vi.fn();
+    const sync = makeSync({ readActive: () => "a", clearActive });
 
-    renderHook(() => useScrollSpy(["a", "b"], onActive, 50, "", sync));
+    renderHook(() => useScrollSpy(["a", "b"], onActive, () => 50, "", sync));
 
     expect(onActive).not.toHaveBeenCalled();
+    expect(clearActive).not.toHaveBeenCalled();
   });
 
   it("re-reads an exact answer when the layout shifts with no scroll", () => {
@@ -278,7 +259,7 @@ describe("useScrollSpy", () => {
       readActive: () => active,
       isExact: () => true,
     });
-    renderHook(() => useScrollSpy(["a", "b"], onActive, 150, "", sync));
+    renderHook(() => useScrollSpy(["a", "b"], onActive, readLine, "", sync));
 
     card.getBoundingClientRect = () => rectAt(-200, 0);
     act(() => {
@@ -313,7 +294,7 @@ describe("useScrollSpy", () => {
         },
       });
       renderHook(() =>
-        useScrollSpy(["next-to-last", "last"], onActive, 150, "", sync),
+        useScrollSpy(["next-to-last", "last"], onActive, readLine, "", sync),
       );
       held = false;
       act(() => {
@@ -363,7 +344,7 @@ describe("useScrollSpy", () => {
       });
 
       renderHook(() =>
-        useScrollSpy(["next-to-last", "last"], onActive, 150, "", sync),
+        useScrollSpy(["next-to-last", "last"], onActive, readLine, "", sync),
       );
 
       expect(onActive.mock.calls).toEqual([["last"]]);

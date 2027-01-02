@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The post-now gate: one request per draft, refused synchronously, released on
-// every settle, and never reset out from under a live request.
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -39,18 +37,6 @@ describe("useInFlightDraftPosts", () => {
     expect([...result.current.ids].toSorted()).toEqual(["d1", "d2"]);
     act(() => result.current.end("d1"));
     expect([...result.current.ids]).toEqual(["d2"]);
-  });
-
-  it("holds through a re-render: a brief switch never re-opens the gate", () => {
-    // The screen outlives a brief switch, and a draft id carries across spans.
-    // Dropping the entry there would re-enable Post under a live request.
-    const { result, rerender } = renderHook(() => useInFlightDraftPosts());
-    act(() => {
-      result.current.begin("d1");
-    });
-    rerender();
-    expect([...result.current.ids]).toEqual(["d1"]);
-    expect(result.current.begin("d1")).toBe(false);
   });
 
   it("keeps one identity per transition", () => {

@@ -7,7 +7,6 @@ export const CountTailKeys = {
 } as const;
 export type CountTailKey = ValueOf<typeof CountTailKeys>;
 
-/** The count line's second half on a capped Instance. */
 export interface CountTail {
   readonly key: CountTailKey;
   readonly runs: number;

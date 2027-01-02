@@ -2,10 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ExplanationViewStates } from "contract";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  buildExplanationQueryOptions,
-  buildSavedExplanationQueryOptions,
-} from "../queries";
+import { buildExplanationQueryOptions } from "../queries";
 import { isTurnedOff, lostAccess } from "../utils";
 import type { ExplanationPanelProps } from ".";
 import { useExplanationRun } from "./hooks/useExplanationRun";
@@ -28,12 +25,7 @@ export function useExplanationPanelFacade({
   });
 
   const outdated = view?.state === ExplanationViewStates.HISTORICAL;
-  const delivered = outdated ? view.outdatedResult : undefined;
-  // An API one release behind says only that there is one.
-  const missing = outdated && !delivered;
-  const saved = useQuery(buildSavedExplanationQueryOptions(scope, missing));
-  const readable = missing && !lostAccess(saved.error);
-  const older = readable ? (saved.data ?? undefined) : delivered;
+  const older = outdated ? view.outdatedResult : undefined;
   const result = view?.result ?? older;
 
   const off = isTurnedOff(view);

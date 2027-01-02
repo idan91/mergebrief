@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  PassphraseProblems,
   SaveFlowKinds,
   type HeldChange,
   type PassphraseFlow,
@@ -116,7 +115,7 @@ describe("PassphraseDialog", () => {
   });
 
   it("opens on a wrong passphrase with the field empty and the error read", () => {
-    renderDialog({ ...ASKED, problem: PassphraseProblems.WRONG });
+    renderDialog({ ...ASKED, wrong: true });
 
     expect(screen.getByRole("alert").textContent).toBe(
       "That passphrase is wrong. Check it and try again.",
@@ -136,7 +135,7 @@ describe("PassphraseDialog", () => {
     fireEvent.change(readField(), { target: { value: "not it" } });
 
     showFlow(undefined);
-    showFlow({ ...ASKED, problem: PassphraseProblems.WRONG });
+    showFlow({ ...ASKED, wrong: true });
 
     expect(readField().value).toBe("");
   });

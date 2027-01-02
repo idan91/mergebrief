@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useMediaQuery } from "@web/hooks/useMediaQuery";
 import { changeLocale } from "../../../../i18n/I18nProvider";
 import {
   findActiveLocaleIndex,
@@ -17,11 +18,7 @@ import {
   type ViewerState,
 } from "../../types";
 import { postLogout, revokeSessions } from "../../writes";
-import {
-  readHoverless,
-  readServerHoverless,
-  subscribeHoverless,
-} from "./utils";
+import { HOVERLESS_QUERY } from "./utils";
 
 const HOME_PATH = "/";
 const SETTINGS_PATH = "/settings";
@@ -56,14 +53,9 @@ async function runSignOut(
   setFlow({ open: true, pending: undefined, failed: true });
 }
 
-/** The viewer, the rows the device can use, and the flow actions the rows fire. */
 export function useAccountMenuFacade() {
   const { i18n } = useTranslation();
-  const hoverless = useSyncExternalStore(
-    subscribeHoverless,
-    readHoverless,
-    readServerHoverless,
-  );
+  const hoverless = useMediaQuery(HOVERLESS_QUERY);
   const [signOutFlow, setSignOutFlow] = useState<SignOutFlow>(SIGN_OUT_CLOSED);
   const viewerQuery = useQuery(buildViewerQueryOptions());
   const viewer: ViewerState = viewerQuery.data ?? {

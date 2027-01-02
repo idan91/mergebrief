@@ -27,15 +27,6 @@ export interface ConditionRowProps {
   onPlace: (kind: InstanceConditionKind, placement: ConditionPlacement) => void;
 }
 
-/**
- * One condition: its name, one line under it, an Edit button on a row that
- * takes a value, and where it sits in the block. A One of row carries a bar
- * on its leading edge, so the group reads as one down the list. A fault the
- * server would refuse takes the line's place, so every row keeps one height.
- * With a pull request tried, the row carries its mark: a check where the
- * condition is met, the waiting mark and what held it in the line's place
- * where it is not.
- */
 export function ConditionRow({
   row,
   placementOptions,
@@ -58,6 +49,7 @@ export function ConditionRow({
           {row.mark === undefined ? null : <ConditionMark mark={row.mark} />}
           {row.name}
         </span>
+        {/* A fault takes the line's place, so every row keeps one height. */}
         {row.fault === undefined ? (
           <span className={styles["line"]}>{line}</span>
         ) : (

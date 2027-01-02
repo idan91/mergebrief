@@ -467,7 +467,6 @@ export type Catalog = typeof en & {
   };
   tokens: (typeof en)["tokens"] & {
     ariaLabelRevoke: "Revoke {{name}}";
-    nameTooLong: "Token names are capped at {{max}} characters.";
     rowRevoked: "Revoked {{when}}";
     rowActive: "Expires {{expires}} · last used {{lastUsed}}";
     revokedAnnouncement: "{{name}} revoked";
@@ -687,8 +686,10 @@ export type Catalog = typeof en & {
       detail: (typeof en)["instance"]["connections"]["detail"] & {
         checking: "Checking the key with {{name}}.";
         checkingNew: "Checking the new key with {{name}}. The key ending {{lastFour}} stays in use until it passes.";
+        checkingNewNoFour: "Checking the new key with {{name}}. The current key stays in use until it passes.";
         refused: "{{name}} refused this key.";
         newKeyRefused: "{{name}} refused the new key. The key ending {{lastFour}} is still in use.";
+        newKeyRefusedNoFour: "{{name}} refused the new key. The current key is still in use.";
         replaced: "Ends in {{lastFour}}, set {{date}}. The previous key is deleted after {{when}}.";
         replacedNoFour: "Set {{date}}. The previous key is deleted after {{when}}.";
         removed: "Removed. The key is deleted after {{when}}.";
@@ -748,8 +749,10 @@ export type Catalog = typeof en & {
         detail: (typeof en)["instance"]["connections"]["token"]["detail"] & {
           checking: "Checking the token with {{name}}.";
           checkingNew: "Checking the new token with {{name}}. The token ending {{lastFour}} stays in use until it passes.";
+          checkingNewNoFour: "Checking the new token with {{name}}. The current token stays in use until it passes.";
           refused: "{{name}} refused this token.";
           newRefused: "{{name}} refused the new token. The token ending {{lastFour}} is still in use.";
+          newRefusedNoFour: "{{name}} refused the new token. The current token is still in use.";
           replaced: "Ends in {{lastFour}}, set {{date}}. The previous token is deleted after {{when}}.";
           replacedNoFour: "Set {{date}}. The previous token is deleted after {{when}}.";
           removed: "Removed. The token is deleted after {{when}}.";
@@ -971,6 +974,7 @@ export type Catalog = typeof en & {
         unarchivedIndeterminate: "Unarchived {{done}} of {{total}}; we could not confirm the rest";
         deletedMany_one: "Deleted {{count}}";
         deletedMany_other: "Deleted {{count}}";
+        deletedIndeterminate: "Deleted {{done}} of {{total}}; we could not confirm the rest";
         deletedSome: "Deleted {{done}} of {{total}}; {{failed}} failed";
         archivedMany_one: "Archived {{count}}";
         archivedMany_other: "Archived {{count}}";

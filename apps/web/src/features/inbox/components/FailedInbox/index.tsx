@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FailureBlock } from "@web/components/FailureBlock";
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
+import { useFocusHandOff } from "@web/hooks/useFocusHandOff";
 import type { ApiErrorCode } from "../../../../data/apiFetch";
 import { FailureSides } from "../../types";
 import { readFailureSide } from "../../utils";
@@ -24,32 +25,17 @@ export function FailedInbox({ code, onRetry }: FailedInboxProps) {
   const { t } = useTranslation();
   const announcer = useAnnouncer();
   const [pending, setPending] = useState(false);
-  const blockRef = useRef<HTMLDivElement>(null);
+  const blockRef = useFocusHandOff(focusMainContent);
   const side = readFailureSide(code);
   const detail =
     side === FailureSides.GITHUB
       ? t("home.failed.github")
       : t("home.failed.server");
 
-  useLayoutEffect(() => {
-    const block = blockRef.current;
-    return () => {
-      if (block?.contains(document.activeElement)) {
-        focusMainContent();
-      }
-    };
-  }, []);
-
   async function retry(): Promise<void> {
     setPending(true);
-    let arrived = false;
-    try {
-      arrived = await onRetry();
-    } catch {
-      arrived = false;
-    } finally {
-      setPending(false);
-    }
+    const arrived = await onRetry();
+    setPending(false);
     if (!arrived) {
       announcer.announce(detail);
     }

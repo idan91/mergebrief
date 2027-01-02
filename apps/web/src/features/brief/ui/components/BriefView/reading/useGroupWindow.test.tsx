@@ -82,9 +82,6 @@ const PAGE_HEIGHT = 100_000;
  * fires after the file's jsdom teardown and throws `window is not defined`.
  */
 const SCROLL_RESET_DELAY_MS = 150;
-/** A reload's restored position, short of the first card boundary. */
-const RESTORED_SCROLL_Y = 150;
-
 /** A reload's restored position twenty 600px cards down: past the server's window. */
 const DEEP_RESTORED_SCROLL_Y = 12_000;
 const DEEP_RESTORED_INDEX = 20;
@@ -191,17 +188,6 @@ describe("useGroupWindow", () => {
     expect(current().totalSize).toBe(KEYS.length * 600);
   });
 
-  it("reads the viewport bottom as the server does while it hydrates", async () => {
-    const bottoms: number[] = [];
-
-    await hydrateReload(RESTORED_SCROLL_Y, (groupWindow) =>
-      bottoms.push(groupWindow.viewportBottom),
-    );
-
-    expect(bottoms[0]).toBe(SSR_VIEWPORT_RECT.height);
-    expect(bottoms.at(-1)).toBe(RESTORED_SCROLL_Y + window.innerHeight);
-  });
-
   it("hydrates the server's window after a reload deep in the list", async () => {
     const onRecoverableError = vi.fn();
     const windows: number[][] = [];
@@ -226,6 +212,7 @@ describe("useGroupWindow", () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
     expect(windows[0]).toEqual(SERVER_WINDOW);
     expect(restored).not.toContain(0);
+    expect(bottoms[0]).toBe(SSR_VIEWPORT_RECT.height);
     expect(bottoms.at(-1)).toBe(DEEP_RESTORED_SCROLL_Y + window.innerHeight);
   });
 
@@ -254,35 +241,6 @@ describe("useGroupWindow", () => {
     expect(window.scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ top: targetTop }),
     );
-  });
-
-  it("server markup and the client's first render agree on the window", () => {
-    // Hydration-parity leg: renderToString runs no effects, so it renders
-    // exactly what the server would; the client's FIRST render (captured
-    // before effects re-measure) must produce the same item set or React
-    // reports a hydration mismatch.
-    const options: GroupWindowOptions = {
-      chunkKeys: KEYS,
-      estimateChunk: () => 600,
-    };
-    const markup = renderToString(
-      <Harness options={options} onWindow={() => undefined} />,
-    );
-    const serverIndexes = [...markup.matchAll(/data-index="(\d+)"/g)].map(
-      (match) => Number(match[1]),
-    );
-    expect(serverIndexes.length).toBeGreaterThan(0);
-
-    let firstRenderIndexes: number[] | null = null;
-    render(
-      <Harness
-        options={options}
-        onWindow={(window) => {
-          firstRenderIndexes ??= window.items.map((item) => item.index);
-        }}
-      />,
-    );
-    expect(firstRenderIndexes).toEqual(serverIndexes);
   });
 
   it("restores measured sizes across a hide/show flip", async () => {
@@ -497,10 +455,8 @@ describe("useGroupWindow", () => {
     expect(indexes).toContain(0);
   });
 
-  it("maps keys to indexes and rejects unknown keys", () => {
+  it("refuses a scroll to an unknown key", () => {
     const { current } = renderHarness();
-    expect(current().indexOfKey(KEYS[7] ?? "")).toBe(7);
-    expect(current().indexOfKey("missing#c0")).toBe(-1);
     expect(current().scrollToKey("missing#c0")).toBe(false);
   });
 

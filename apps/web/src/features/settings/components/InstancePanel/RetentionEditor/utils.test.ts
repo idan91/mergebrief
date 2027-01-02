@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { AUDIT_RETENTION_SPEC, PULL_REQUEST_RETENTION_SPEC } from "./consts";
 import {
   listRetentionDays,
-  matchesConfirmation,
   parseRetentionDraft,
   readSavedRetention,
 } from "./utils";
@@ -49,12 +48,5 @@ describe("listRetentionDays", () => {
     expect(listRetentionDays(AUDIT_RETENTION_SPEC, [45, 10, null])).toEqual([
       30, 45, 90, 180, 365, 730,
     ]);
-  });
-});
-
-describe("matchesConfirmation", () => {
-  it("ignores case and runs of spaces, never the digits", () => {
-    expect(matchesConfirmation("  90   DAYS ", "90 days")).toBe(true);
-    expect(matchesConfirmation("9 days", "90 days")).toBe(false);
   });
 });

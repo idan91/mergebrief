@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Button, ButtonVariants } from "@web/components/Button";
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { buildBriefViewModel, type Brief } from "@web/features/brief/model";
 import { type CommentAnchor } from "../../utils/comments";
 import { appI18n } from "../../../../i18n/I18nProvider";
@@ -216,13 +216,13 @@ describe("CommentComposer line count", () => {
 describe("CommentComposer navigation-guard registration", () => {
   it("registers while holding never-saved text, releases on unmount", () => {
     renderComposer([]);
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
     fireEvent.change(screen.getByLabelText("Comment"), {
       target: { value: "wip thought" },
     });
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
     cleanup();
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 });
 
@@ -608,7 +608,7 @@ describe("CommentComposer unsaved text", () => {
     typeComment("only here");
 
     expect(readComposerText()).toBe("only here");
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
   });
 
   it("drops an upload placeholder that will never land and says so", () => {
@@ -686,6 +686,6 @@ describe("CommentComposer unsaved text", () => {
 
     typeComment("persisted as typed");
 
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
   });
 });

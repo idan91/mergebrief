@@ -14,6 +14,7 @@ import {
 } from "../fixtures/inbox";
 import { EDGE_TOLERANCE_PX, getBottom, readBox } from "../support/geometry";
 import {
+  holdResponses,
   waitForFirstLoad,
   waitForShortcutsBound,
   waitForSettledDiffs,
@@ -24,18 +25,6 @@ const PHONE = { width: 390, height: 844 };
 const MEDIA_ROUTE = `/repos/${String(MEDIA_REPO_ID)}/pulls/${String(MEDIA_PR_NUMBER)}?rev=2`;
 const API_PATH = `/api${FIXTURE_PR_PATH}`;
 const SPAN = `base=${FIXTURE_BASE_SHA}&head=${FIXTURE_REV2_HEAD}`;
-
-async function holdResponses(page: Page, pattern: RegExp) {
-  let release = (): void => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(pattern, async (route) => {
-    await held;
-    await route.continue();
-  });
-  return release;
-}
 
 test("a settled Brief has its colours when the highlighter starts late", async ({
   page,

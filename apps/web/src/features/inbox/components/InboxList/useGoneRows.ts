@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, type RefObject } from "react";
+import type { RefObject } from "react";
 import type { InboxArchivedFilter } from "types/inbox";
 
 import { useCommittedRef } from "@web/hooks/useCommittedRef";
@@ -44,21 +44,18 @@ export function useGoneRows({
   const { recordPress, recordRowsMoved, stopSecondClick } =
     useSecondClickGuard();
 
-  const dropRows = useCallback(
-    (gone: readonly InboxItem[]): void => {
-      dropInboxRowsFromLateReads(queryClient, gone, archived);
-      dropInboxRows(queryClient, gone, archived);
-      recordRowsMoved();
-    },
-    [archived, queryClient, recordRowsMoved],
-  );
-  const restoreRows = useCallback(
-    (restored: readonly InboxItem[], before: InboxListSnapshot): void => {
-      restoreInboxRows(queryClient, restored, before);
-      recordRowsMoved();
-    },
-    [queryClient, recordRowsMoved],
-  );
+  function dropRows(gone: readonly InboxItem[]): void {
+    dropInboxRowsFromLateReads(queryClient, gone, archived);
+    dropInboxRows(queryClient, gone, archived);
+    recordRowsMoved();
+  }
+  function restoreRows(
+    restored: readonly InboxItem[],
+    before: InboxListSnapshot,
+  ): void {
+    restoreInboxRows(queryClient, restored, before);
+    recordRowsMoved();
+  }
 
   return { shownList, recordPress, stopSecondClick, dropRows, restoreRows };
 }

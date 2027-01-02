@@ -15,7 +15,6 @@ import styles from "./FileFacts.module.scss";
 export interface FileFactsProps {
   chunk: BriefChunk;
   riskMeta: ReadonlyMap<string, AttributeDisplayMeta> | undefined;
-  /** The remainder group has no risk section. */
   showRisks: boolean;
 }
 

@@ -1,7 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { MockedFunction } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type { apiFetch } from "../../data/apiFetch";
+import type { PrSummary } from "./types";
 
 /** Answers the mocked `apiFetch` with `status`, and a refusal body naming `code` when one is given. */
 export function answerApiFetch(
@@ -28,9 +30,27 @@ export interface HeldRead {
 }
 
 export function holdRead(): HeldRead {
-  let answer!: HeldRead["answer"];
-  const reply = new Promise<Response>((resolve) => {
-    answer = resolve;
-  });
+  const { promise: reply, resolve: answer } = makeDeferred<Response>();
   return { reply, answer };
+}
+
+/** An open pull request with no brief and no known commits; a test names those itself. */
+export function makePrSummary(overrides: Partial<PrSummary>): PrSummary {
+  return {
+    repoId: "424242",
+    repoSlug: "octo/hello",
+    prNumber: 7,
+    title: "t",
+    state: "open",
+    briefAvailable: false,
+    draft: false,
+    viewerIsAuthor: false,
+    viewerCanResolve: false,
+    viewerCanPush: false,
+    generateEveryPush: false,
+    appInstalled: true,
+    behind: false,
+    updatedAt: "2026-07-06T12:00:00.000Z",
+    ...overrides,
+  };
 }

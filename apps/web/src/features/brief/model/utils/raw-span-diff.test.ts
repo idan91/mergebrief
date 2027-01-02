@@ -104,9 +104,6 @@ describe("buildRawSpanDiffChunks", () => {
   });
 
   it("renders a rename-with-edits patch as notes then hunks, never code", () => {
-    // The mixed shape: rename metadata followed by real hunks. The metadata
-    // must come out as note rows ahead of the parsed hunk, never as context
-    // rows wearing 0-based line numbers.
     const diff = [
       "diff --git a/old.ts b/new.ts",
       "similarity index 90%",

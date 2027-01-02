@@ -3,12 +3,9 @@ import type { BriefSearchParams } from "@web/features/brief/model";
 import type { ThreadRevisionJump } from "@web/features/conversation";
 import type { ConversationFilter } from "@web/features/conversation/utils";
 import type { PrBriefSearch } from "../../search/types";
-import type { PrSummary } from "../../types";
+import type { PrSummary, RevisionSummary } from "../../types";
 import type { BriefRouteState } from "../../utils/briefRouteState";
-import type {
-  DbTimelinePoint,
-  DbTimelineSelection,
-} from "../../utils/dbTimeline";
+import type { DbTimelineSelection } from "../../utils/dbTimeline";
 
 export interface UsePrBriefPageInput {
   repoId: string;
@@ -55,7 +52,7 @@ export interface PrBriefPage {
   conversationFilter: ConversationFilter;
   onConversationFilterChange: (next: ConversationFilter) => void;
   conversationFocusThreadId: number | undefined;
-  onSelectRevision: (point: DbTimelinePoint) => void;
+  onSelectRevision: (point: RevisionSummary) => void;
   revisionJump: ThreadRevisionJump | undefined;
   /** Present only when a newer briefed revision exists to move to. */
   onGoToNewest: (() => void) | undefined;
@@ -76,7 +73,7 @@ export interface ConversationFilterParams {
 
 export interface RevisionWrites {
   goToNewest: () => void;
-  selectRevision: (point: DbTimelinePoint) => void;
+  selectRevision: (point: RevisionSummary) => void;
   /** Outdated-thread jumps; absent when there is no timeline. */
   revisionJump: ThreadRevisionJump | undefined;
 }

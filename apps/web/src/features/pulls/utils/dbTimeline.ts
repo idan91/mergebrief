@@ -1,27 +1,16 @@
 // Timeline points represent brief heads; a Delta is a comparison.
 // The selected revision's own base drives the brief GET because bases can drift.
-import type { PrComparisons, RevisionSummary } from "../types";
-import type { Mutable } from "types/utils";
+import type { RevisionSummary } from "../types";
 import {
   buildRevisionTimeline,
   type RevisionPoint,
   type RevisionTimelineView,
 } from "@web/features/brief/model";
 
-export interface DbTimelinePoint {
-  readonly headSha: string;
-  /** This revision's OWN base, the brief GET is an exact (pr, base, head). */
-  readonly baseSha: string;
-  readonly headIndex: number;
-  /** This revision's generation start, the conversation cutoff. */
-  readonly generatedAt?: string;
-  readonly comparisons: PrComparisons;
-}
-
 export interface DbTimelineSelection {
   /** All browsable points, ordered by `headIndex` ascending (latest last). */
-  readonly points: readonly DbTimelinePoint[];
-  readonly selected: DbTimelinePoint;
+  readonly points: readonly RevisionSummary[];
+  readonly selected: RevisionSummary;
   /** Index of `selected` within `points`. */
   readonly selectedIndex: number;
   /**
@@ -32,21 +21,6 @@ export interface DbTimelineSelection {
   readonly degraded: boolean;
 }
 
-function toPoint(revision: RevisionSummary): DbTimelinePoint {
-  const point: Mutable<DbTimelinePoint> = {
-    headSha: revision.headSha,
-    baseSha: revision.baseSha,
-    headIndex: revision.headIndex,
-    comparisons: revision.comparisons,
-  };
-
-  if (revision.generatedAt !== undefined) {
-    point.generatedAt = revision.generatedAt;
-  }
-
-  return point;
-}
-
 /** What the URL asked for: `rev` names a brief index, `head`/`base` a legacy span. */
 export interface RevisionRequest {
   readonly rev?: number;
@@ -55,7 +29,7 @@ export interface RevisionRequest {
 }
 
 function findRequestedIndex(
-  points: readonly DbTimelinePoint[],
+  points: readonly RevisionSummary[],
   request: RevisionRequest,
 ): number {
   if (request.rev !== undefined) {
@@ -91,9 +65,7 @@ export function resolveDbTimeline(
   }
   // Stable sort: duplicate-head rows keep the server's (headIndex) order, so
   // findLastIndex above matches the backend's `at(-1)` pick.
-  const points = revisions
-    .map(toPoint)
-    .toSorted((a, b) => a.headIndex - b.headIndex);
+  const points = revisions.toSorted((a, b) => a.headIndex - b.headIndex);
   const latestIndex = points.length - 1;
   const requested = request.rev !== undefined || request.head !== undefined;
   const requestedIndex = findRequestedIndex(points, request);
@@ -114,7 +86,7 @@ export function resolveDbTimeline(
 }
 
 /** A DB revision's key in the timeline: its brief index, which `rev` names. */
-export function formatRevisionKey(point: DbTimelinePoint): string {
+export function formatRevisionKey(point: RevisionSummary): string {
   return String(point.headIndex);
 }
 
@@ -141,6 +113,6 @@ export function buildRevisionTimelineViewFromDb(
 export function findDbTimelinePoint(
   selection: DbTimelineSelection,
   key: string,
-): DbTimelinePoint | undefined {
+): RevisionSummary | undefined {
   return selection.points.find((point) => formatRevisionKey(point) === key);
 }

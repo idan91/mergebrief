@@ -2,12 +2,13 @@
 // panel that mounts it: the real save, its dialogs and the reads the editor
 // follows.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
+import { CONNECTIONS_PATH } from "@web/features/settings/test-utils";
 import {
   buildConnectionsQueryOptions,
   buildInstanceConfigQueryOptions,
@@ -23,7 +24,6 @@ export const EXPLANATION_PATH = "/api/instance-settings/explanation-policy";
 export const CONFIG_PATH = "/api/instance-config";
 export const DAILY_CAP_PATH = "/api/instance-settings/daily-cap";
 export const DRAFT_WAIT_PATH = "/api/instance-settings/draft-debounce";
-export const CONNECTIONS_PATH = "/api/instance-settings/connections";
 export const GENERATOR_PATH = "/api/instance-settings/generator";
 export const MODELS_PATH = "/api/instance-settings/models";
 export const TRIGGER_CONDITIONS_PATH =
@@ -196,9 +196,7 @@ export function buildKnobPath(key: string): string {
 
 function listKnobKeys(server: StubSettingsServer): object[] {
   return Object.entries(server.knobs).map(([key, scalar]) =>
-    scalar === null
-      ? { key, livesIn: "database" }
-      : { key, livesIn: "database", value: { type: "scalar", scalar } },
+    toStubScalarKey(key, scalar),
   );
 }
 
@@ -206,14 +204,6 @@ function readConfig(server: StubSettingsServer): Response {
   if (server.configFails) {
     return refuse("internal-error", 500);
   }
-  const wait =
-    server.wait === null
-      ? { key: "draft-debounce", livesIn: "database" }
-      : {
-          key: "draft-debounce",
-          livesIn: "database",
-          value: { type: "scalar", scalar: server.wait },
-        };
   const keys = [
     {
       key: "daily-cap",
@@ -230,7 +220,7 @@ function readConfig(server: StubSettingsServer): Response {
     ...(server.triggersListed
       ? [{ key: "trigger-conditions", livesIn: "database" }]
       : []),
-    wait,
+    toStubScalarKey("draft-debounce", server.wait),
     {
       key: "settings-passphrase",
       livesIn: "environment",
@@ -248,7 +238,10 @@ function readConfig(server: StubSettingsServer): Response {
   });
 }
 
-function toStubScalarKey(key: string, scalar: number | null): object {
+function toStubScalarKey(
+  key: string,
+  scalar: string | number | boolean | null,
+): object {
   return scalar === null
     ? { key, livesIn: "database" }
     : { key, livesIn: "database", value: { type: "scalar", scalar } };
@@ -750,7 +743,7 @@ export interface MountedInstance {
   readonly showSection: (shown: InstanceSectionId) => void;
   /** Reads the Connections again, as the list's poll would. */
   readonly rereadConnections: () => Promise<void>;
-  /** Reads the config again, as a refocused window would. */
+  /** Reads the config again, as a refocused window would, and waits until the page has drawn it. */
   readonly rereadConfig: () => Promise<void>;
 }
 
@@ -778,7 +771,7 @@ export function mountInstance(
   function buildPanel(shown: InstanceSectionId) {
     return (
       <QueryClientProvider client={queryClient}>
-        <InstancePanel active namedByRail section={shown} {...address} />
+        <InstancePanel active section={shown} {...address} />
       </QueryClientProvider>
     );
   }
@@ -793,8 +786,11 @@ export function mountInstance(
         queryKey: buildConnectionsQueryOptions().queryKey,
       }),
     rereadConfig: () =>
-      queryClient.refetchQueries({
-        queryKey: buildInstanceConfigQueryOptions().queryKey,
+      act(async () => {
+        await queryClient.refetchQueries({
+          queryKey: buildInstanceConfigQueryOptions().queryKey,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }),
   };
 }

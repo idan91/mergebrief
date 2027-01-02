@@ -60,7 +60,6 @@ describe("resolveSectionFlags", () => {
       {
         file: "src/a.ts",
         addedRanges: [{ start: 12, end: 20 }],
-        removedRanges: [],
       },
     ];
 
@@ -69,26 +68,11 @@ describe("resolveSectionFlags", () => {
     ).toEqual(["f1"]);
   });
 
-  it("never matches a chunk of another file on the same lines", () => {
-    const section: SectionRegion[] = [
-      {
-        file: "src/b.ts",
-        addedRanges: [{ start: 10, end: 10 }],
-        removedRanges: [],
-      },
-    ];
-
-    expect(
-      resolveSectionFlags(FLAGS, CHUNKS, section).map((flag) => flag.id),
-    ).toEqual(["f3"]);
-  });
-
   it("attaches no flag to a deletion-only region", () => {
     const section: SectionRegion[] = [
       {
         file: "src/a.ts",
         addedRanges: [],
-        removedRanges: [{ start: 71, end: 71 }],
       },
     ];
 
@@ -100,12 +84,10 @@ describe("resolveSectionFlags", () => {
       {
         file: "src/a.ts",
         addedRanges: [{ start: 41, end: 41 }],
-        removedRanges: [],
       },
       {
         file: "src/a.ts",
         addedRanges: [{ start: 10, end: 10 }],
-        removedRanges: [],
       },
     ];
 

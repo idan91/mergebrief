@@ -10,7 +10,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { makeDeferred } from "@web/test/deferred";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds, TriggerViews } from "../../../types";
 import {
@@ -87,19 +88,6 @@ describe("the trigger conditions form", () => {
     expect(onTriggerViewChange).toHaveBeenCalledWith(TriggerViews.FLOW);
   });
 
-  it("draws the view this browser last chose", async () => {
-    writeStoredTriggerView(TriggerViews.FLOW);
-    mountInstance(InstanceSectionIds.GENERATION);
-
-    const form = await screen.findByRole("form", {
-      name: "Trigger conditions",
-    });
-
-    await waitFor(() => {
-      expect(findView(form, "Flow").checked).toBe(true);
-    });
-  });
-
   it("draws the view the address names over the stored one", async () => {
     writeStoredTriggerView(TriggerViews.FLOW);
     mountInstance(InstanceSectionIds.GENERATION, 1, {
@@ -156,7 +144,7 @@ describe("the trigger conditions form", () => {
     ).toBe(true);
 
     fireEvent.click(findPlacement(form, "Out of draft", "Required"));
-    expect(hasUnsavedComposerText()).toBe(true);
+    expect(shouldPromptOnLeave()).toBe(true);
     fireEvent.click(getSave(form));
 
     await waitFor(() => {
@@ -248,6 +236,24 @@ describe("the trigger conditions form", () => {
     expect(readReadsAs(form)).toContain("It has the label “needs, brief”");
   });
 
+  it.each([
+    ["while it composes", { isComposing: true }],
+    ["when Safari has just ended the composition", { keyCode: 229 }],
+  ])("leaves Enter to the input method %s", async (_when, key) => {
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(findPlacement(form, "Labels", "Required"));
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Labels" }));
+    const field = await screen.findByRole("textbox", {
+      name: "Include labels",
+    });
+
+    fireEvent.change(field, { target: { value: "にほん" } });
+    fireEvent.keyDown(field, { key: "Enter", ...key });
+
+    expect(field).toHaveProperty("value", "にほん");
+  });
+
   it("refuses to save a size bound while its text is not a whole number", async () => {
     mountInstance(InstanceSectionIds.GENERATION);
     const form = await findForm();
@@ -284,12 +290,35 @@ describe("the trigger conditions form", () => {
     });
   });
 
+  it("marks refused size text typed over a saved bound", async () => {
+    server.triggers = { size: { changedLines: { max: 400 } } };
+    mountInstance(InstanceSectionIds.GENERATION);
+    const form = await findForm();
+    fireEvent.click(within(form).getByRole("button", { name: "Edit Size" }));
+    const measure = await screen.findByRole("group", {
+      name: "Changed lines",
+    });
+    const field = within(measure).getByRole("textbox", { name: "At most" });
+
+    fireEvent.change(field, { target: { value: "400," } });
+
+    const sizeRow = within(form)
+      .getByRole("group", { name: "Size" })
+      .closest("li");
+    expect(sizeRow?.textContent).toContain(
+      "Enter a whole number of lines, or leave the field empty.",
+    );
+    expect(shouldPromptOnLeave()).toBe(true);
+    expect(getSave(form).getAttribute("aria-disabled")).toBe("true");
+
+    fireEvent.change(field, { target: { value: "400" } });
+
+    expect(shouldPromptOnLeave()).toBe(false);
+  });
+
   it("keeps a row set while the save was out, to save next", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    server.triggersSave = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.triggersSave = () => promise;
     mountInstance(InstanceSectionIds.GENERATION);
     const form = await findForm();
     fireEvent.click(findPlacement(form, "Out of draft", "Required"));

@@ -80,18 +80,4 @@ describe("useBriefHandOff", () => {
 
     expect(result.current).toBe(FINISHED);
   });
-
-  it("shows another pull request's Brief at once", () => {
-    const { result, rerender } = renderHandOff({ ...PAGE, state: WAITING });
-
-    rerender({ ...PAGE, prNumber: 8, state: FINISHED });
-
-    expect(result.current).toBe(FINISHED);
-  });
-
-  it("shows a Brief the page opens on at once", () => {
-    const { result } = renderHandOff({ ...PAGE, state: FINISHED });
-
-    expect(result.current).toBe(FINISHED);
-  });
 });

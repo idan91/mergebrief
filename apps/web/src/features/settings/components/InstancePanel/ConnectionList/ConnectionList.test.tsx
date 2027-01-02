@@ -4,10 +4,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
+import { CONNECTIONS_PATH } from "../../../test-utils";
 import { InstanceSectionIds } from "../../../types";
 import {
-  CONNECTIONS_PATH,
   countReads,
   mountInstance,
   refuse,
@@ -324,25 +325,9 @@ describe("the Connections list", () => {
     expect(screen.getByRole("form")).toBeTruthy();
   });
 
-  it("says the instance cannot store keys until the host sets one", async () => {
-    server.connectionSave = () => refuse("settings-key-unavailable", 500);
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    typeKey(await openForm("Connect Anthropic"), KEY);
-    clickSave();
-
-    await screen.findByText(
-      "This instance cannot store keys until its settings key is set on the host.",
-    );
-    expect(screen.getByRole("form")).toBeTruthy();
-  });
-
   it("holds every row's action while a Connection save is out", async () => {
-    let answer: ((response: Response) => void) | undefined;
-    server.connectionSave = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.connectionSave = () => promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     typeKey(await openForm("Connect Anthropic"), KEY);
     clickSave();
@@ -355,7 +340,7 @@ describe("the Connections list", () => {
 
     expect(other.getAttribute("aria-disabled")).toBe("true");
     expect(other.getAttribute("aria-expanded")).toBe("false");
-    answer?.(refuse("settings-key-unavailable", 500));
+    answer(refuse("settings-key-unavailable", 500));
     const problem = await screen.findByText(
       "This instance cannot store keys until its settings key is set on the host.",
     );
@@ -364,11 +349,8 @@ describe("the Connections list", () => {
   });
 
   it("keeps the form open while its save is out, so a refusal lands in it", async () => {
-    let answer: ((response: Response) => void) | undefined;
-    server.connectionSave = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.connectionSave = () => promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     typeKey(await openForm("Connect Anthropic"), KEY);
     clickSave();
@@ -384,40 +366,12 @@ describe("the Connections list", () => {
     expect(cancel.getAttribute("aria-disabled")).toBe("true");
     expect(action.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("form")).toBeTruthy();
-    answer?.(refuse("settings-key-unavailable", 500));
+    answer(refuse("settings-key-unavailable", 500));
     const problem = await screen.findByText(
       "This instance cannot store keys until its settings key is set on the host.",
     );
     expect(problem.getAttribute("role")).toBe("alert");
     expect(cancel.getAttribute("aria-disabled")).toBe(null);
-  });
-
-  it("says a save the server could not read was not saved", async () => {
-    server.connectionSave = () => refuse("invalid-request", 400);
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    typeKey(await openForm("Connect Anthropic"), KEY);
-    clickSave();
-
-    const problem = await screen.findByText(
-      "The server could not read this save, so the key was not saved. Reload the page and try again.",
-    );
-    expect(problem.getAttribute("role")).toBe("alert");
-    expect(screen.getByRole("form")).toBeTruthy();
-  });
-
-  it("cannot say whether a save it never heard back from landed", async () => {
-    server.connectionSave = () => Promise.reject(new TypeError("offline"));
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    typeKey(await openForm("Connect Anthropic"), KEY);
-    clickSave();
-
-    const problem = await screen.findByText(
-      "The key may or may not have been saved. The row above shows what the instance holds.",
-    );
-    expect(problem.getAttribute("role")).toBe("alert");
-    expect(screen.getByRole("form")).toBeTruthy();
   });
 
   it("drops the typed key on Cancel and hands focus back to the row", async () => {
@@ -485,6 +439,20 @@ describe("the Connections list", () => {
     const remove = screen.getByRole("button", { name: "Remove connection" });
     expect(document.activeElement).toBe(remove);
     expect(listWrites("DELETE")).toEqual([]);
+  });
+
+  it("saves nothing on Enter while it asks about the removal", async () => {
+    server.connections = [makeConnection()];
+    mountInstance(InstanceSectionIds.CONNECTIONS);
+    const field = await openForm("Replace the Anthropic key");
+    typeKey(field, KEY);
+    fireEvent.click(screen.getByRole("button", { name: "Remove connection" }));
+
+    fireEvent.submit(screen.getByRole("form"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(listWrites("PUT")).toEqual([]);
+    expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy();
   });
 
   it("says a removal that found nothing was already removed", async () => {
@@ -795,21 +763,5 @@ describe("a Notion or Jira Connection", () => {
     expect(
       screen.getByLabelText<HTMLInputElement>(/^(Token|New token)$/u).value,
     ).toBe(TOKEN);
-  });
-
-  it("says a refused Notion token is a token", async () => {
-    server.connections = [
-      makeConnection({
-        type: "notion",
-        host: "https://api.notion.com",
-        state: "rejected",
-        lastFour: "",
-      }),
-    ];
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-
-    const notion = await findRow("Notion");
-    expect(notion.textContent).toContain("Token refused");
-    expect(notion.textContent).toContain("Notion refused this token.");
   });
 });

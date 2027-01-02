@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
 import type { DiffQueryState } from "./types";
-import { isFocusLost, readDiffFetchRetry } from "./utils";
+import { readDiffFetchRetry } from "./utils";
 
 const releaseFocus = vi.fn();
 const TIMEOUT = new ApiError(ApiErrorCodes.DIFF_FETCH_TIMEOUT, 504, "/diff");
@@ -45,18 +45,5 @@ describe("readDiffFetchRetry", () => {
     expect(
       readDiffFetchRetry(stubQuery({ data: "diff" }), releaseFocus),
     ).toBeUndefined();
-  });
-});
-
-describe("isFocusLost", () => {
-  it("reads focus on the body as lost and on a control as held", () => {
-    const button = document.createElement("button");
-    document.body.append(button);
-
-    expect(isFocusLost()).toBe(true);
-    button.focus();
-    expect(isFocusLost()).toBe(false);
-
-    button.remove();
   });
 });

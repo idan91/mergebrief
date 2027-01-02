@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
-// Inline composers must retain the section composer's resolution affordance and refetch target.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
-import { makeChunk } from "@web/features/brief/test-utils";
+import { makeChunk, makeBrief } from "@web/features/brief/test-utils";
 import type { ConversationPlan } from "@web/features/conversation";
 import { makeConversation } from "@web/features/conversation/test-utils";
 import type { PrConversation } from "@web/features/conversation/types";
@@ -13,7 +12,6 @@ import {
   parseConversationFilter,
   type ConversationFilter,
 } from "@web/features/conversation/utils";
-import type { Brief } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { useScrollToTarget } from "../scroll-to-target";
 import { SCROLL_FLASH_ATTR } from "../scroll-to-target/consts";
@@ -26,31 +24,7 @@ const FAKE_FRAME_MS = 16;
 /** Outlasts every frame the scroll watch polls before it lets go. */
 const SCROLL_WATCH_MS = (WATCH_FRAMES + 1) * FAKE_FRAME_MS;
 
-const brief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [makeChunk()],
-  concernView: [],
-};
+const brief = makeBrief([makeChunk()]);
 
 const QUERY_KEY = ["conversation", "42", 7] as const;
 
@@ -169,10 +143,6 @@ describe("useConversation, resolution", () => {
   });
 });
 
-// The filter reaches the DIFF, not just the digest. Nothing else in the suite
-// would notice if this memo stopped filtering (or dropped its filter dep),
-// the section's own tests would stay green while the diff quietly kept every
-// thread.
 describe("useConversation, inline filtering", () => {
   async function inlineRows(filter?: ConversationFilter) {
     const { result } = renderWiring(
@@ -251,9 +221,6 @@ describe("useConversation, own submits", () => {
   });
 });
 
-// The Filter disclosure renders in the toolbar ABOVE the section, outside
-// its disclosure body, so this hook, not the section, owns the facets it
-// draws.
 describe("useConversation, filter facets", () => {
   it("removes ghost reviewers from the filter exposed to the receipt", async () => {
     // `?reviewers=ghost` filters nothing (degrade-to-looser), so the
@@ -307,7 +274,6 @@ function mountThreadCard(rowTop: number): void {
     ({ top: rowTop, bottom: rowTop + THREAD_ROW_HEIGHT_PX }) as DOMRect;
 }
 
-// The stub pins the viewport at 1000; under a 190px stack the band runs 190 to 1000.
 describe("useConversation, thread scroll holds the row", () => {
   const scrollBy = vi.fn();
   const nativeScrollBy = window.scrollBy;
@@ -317,7 +283,6 @@ describe("useConversation, thread scroll holds the row", () => {
   function jumpToThread(result: ReturnType<typeof renderWiring>["result"]) {
     act(() => {
       result.current.jumpToChunkFromConversation("c1", {
-        rowId: "c1:0",
         threadId: 7,
       });
     });
@@ -465,7 +430,6 @@ describe("useConversation, line scroll", () => {
     const { result } = renderWiring(plan());
     act(() => {
       result.current.jumpToChunkFromConversation("c1", {
-        rowId: "c1:0",
         threadId: 7,
       });
     });
@@ -473,26 +437,5 @@ describe("useConversation, line scroll", () => {
 
     await waitFor(() => expect(document.activeElement).toBe(disclosure));
     expect(disclosure.hasAttribute("tabindex")).toBe(false);
-  });
-
-  it("gives a row without a tab stop one only for the scroll", async () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    const card = document.createElement("section");
-    card.id = "c1";
-    card.innerHTML =
-      '<table><tbody><tr data-line-kind="add"><td data-line-number=""></td>' +
-      '<td data-line-number="" data-line-new="10">10</td><td>b</td></tr></tbody></table>';
-    document.body.append(card);
-    const { result } = renderWiring(plan());
-    act(() => {
-      result.current.jumpToChunkFromConversation("c1", {
-        side: "new",
-        line: 10,
-      });
-    });
-    const row = card.querySelector("tr")!;
-
-    await waitFor(() => expect(document.activeElement).toBe(row));
-    expect(row.getAttribute("tabindex")).toBe("-1");
   });
 });

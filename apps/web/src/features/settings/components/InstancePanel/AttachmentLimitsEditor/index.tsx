@@ -23,12 +23,6 @@ export interface AttachmentLimitsEditorProps {
   refreshConfig: () => Promise<boolean>;
 }
 
-/**
- * The attachment limits as one form: files and megabytes per reviewer per
- * window, the window's length, and the largest media file shown, under one
- * Save that stays in view and is off while nothing changed. Enter in a
- * field saves.
- */
 export function AttachmentLimitsEditor({
   saved,
   saver,

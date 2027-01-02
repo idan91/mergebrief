@@ -14,13 +14,6 @@ export function forwardDiff(
     enumerable: true,
     configurable: true,
     get: () => source.diff,
-    set: (next: DiffLine[] | undefined) => {
-      if (next === undefined) {
-        delete source.diff;
-        return;
-      }
-      source.diff = next;
-    },
   });
 }
 

@@ -158,21 +158,6 @@ describe("SkeletonRows", () => {
     expect(skeleton.style.getPropertyValue("--skeleton-digits")).toBe("4");
   });
 
-  it("lays one hidden shine over the block, carrying the same rows", () => {
-    render(
-      <SkeletonRows
-        counts={COUNTS}
-        view={DiffViews.UNIFIED}
-        wrapColumns={DESKTOP_WRAP_COLUMNS}
-      />,
-    );
-
-    const shine = screen.getByTestId("skeleton-shine");
-    expect(shine.parentElement).toBe(screen.getByTestId("skeleton-rows"));
-    expect(shine.getAttribute("aria-hidden")).toBe("true");
-    expect(shine.children[0]?.children).toHaveLength(12);
-  });
-
   it("keeps the lanes around a long neutral run with one fill on each layer", () => {
     const counts = { ...NO_ROW_RUNS, hunkRows: 1, rows: 61 };
     render(

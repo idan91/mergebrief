@@ -152,10 +152,7 @@ export function ThreadDetail({
     if (placement.kind !== ThreadPlacementKinds.CHUNK) {
       return;
     }
-    jumpToChunk(placement.chunkId, {
-      rowId: placement.rowId,
-      threadId: thread.rootCommentId,
-    });
+    jumpToChunk(placement.chunkId, { threadId: thread.rootCommentId });
   };
   return (
     <div className={rowStyles["detail"]} ref={detailRef}>

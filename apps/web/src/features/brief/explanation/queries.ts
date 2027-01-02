@@ -1,18 +1,9 @@
 import { queryOptions, type QueryFunctionContext } from "@tanstack/react-query";
-import {
-  ProductQueryIds,
-  EXPECTED_VIEWER_HEADER,
-  type ExplanationResult,
-} from "contract";
+import { ProductQueryIds, EXPECTED_VIEWER_HEADER } from "contract";
 import { HttpStatuses } from "types/http";
 import { ApiError } from "@web/data/apiFetch";
 import { request } from "@web/data/request";
-import {
-  buildHistorySchema,
-  buildEvidenceSchema,
-  buildExplanationSchema,
-  attemptSchema,
-} from "./schemas";
+import { buildExplanationSchema, attemptSchema } from "./schemas";
 import {
   deriveAutomaticPollInterval,
   derivePollInterval,
@@ -122,44 +113,5 @@ export function buildExplanationStatusQueryOptions(
         schema,
       );
     },
-  });
-}
-
-async function readSavedExplanation(
-  scope: ExplanationScope,
-  signal: AbortSignal,
-): Promise<ExplanationResult | null> {
-  const args = buildRead(scope, signal);
-  const { results } = await request(
-    ProductQueryIds.READ_EXPLANATION_HISTORY,
-    args,
-    buildHistorySchema(scope),
-  );
-  const [newest] = results;
-  if (!newest) {
-    return null;
-  }
-  const { id: resultId } = newest;
-  return request(
-    ProductQueryIds.READ_EXPLANATION_EVIDENCE,
-    { ...args, params: { ...args.params, resultId } },
-    buildEvidenceSchema(scope, resultId),
-  );
-}
-
-/** The newest saved explanation when none is current; `null` when nothing can be read. */
-export function buildSavedExplanationQueryOptions(
-  scope: ExplanationScope,
-  enabled: boolean,
-) {
-  return queryOptions({
-    queryKey: [ProductQueryIds.READ_EXPLANATION_HISTORY, scope],
-    enabled,
-    retry: shouldRetryRead,
-    gcTime: 0,
-    queryFn: (context) =>
-      readKeepingRefusal(context, (signal) =>
-        readSavedExplanation(scope, signal),
-      ),
   });
 }

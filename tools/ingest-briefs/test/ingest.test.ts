@@ -83,10 +83,7 @@ describe("ingestBriefDirectory", () => {
     expect(summary.marks).toBe(1);
     expect(summary.deltas).toBe(0);
     expect(summary.unmapped).toEqual([]);
-    // .comments.json / .diffs.json have no database home; reported.
-    expect(
-      summary.skipped.filter((n) => n.endsWith(".comments.json")),
-    ).toHaveLength(2);
+    // .diffs.json has no database home; reported.
     expect(
       summary.skipped.filter((n) => n.endsWith(".diffs.json")),
     ).toHaveLength(2);

@@ -28,11 +28,9 @@ export interface StackView {
   atGeneration?: true;
 }
 
-/** Where a stack member's link goes: the app route, GitHub, or nowhere. */
 export const NeighbourTargetKinds = {
   ROUTE: "route",
   GITHUB: "github",
-  NONE: "none",
 } as const;
 
 export interface NeighbourRouteParams {
@@ -46,10 +44,8 @@ export type NeighbourTarget =
       params: NeighbourRouteParams;
       search: BriefSearchParams;
     }
-  | { kind: typeof NeighbourTargetKinds.GITHUB; href: string }
-  | { kind: typeof NeighbourTargetKinds.NONE };
+  | { kind: typeof NeighbourTargetKinds.GITHUB; href: string };
 
-/** One line of the stack list, in display order. */
 export interface StackRow {
   member: PrStackMember;
   /** 1-based place in the chain, counted from its base; a fork's rows have none. */
@@ -70,10 +66,8 @@ export const StackDirections = {
 
 export type StackDirection = ValueOf<typeof StackDirections>;
 
-/** One arrow's accessible name and where it goes. */
 export interface StackArrowView {
   label: string;
-  target: NeighbourTarget;
-  /** Nowhere to go: an end of the stack, or a URL that cannot be rewritten. */
-  disabled: boolean;
+  /** Absent at an end of the stack. */
+  target?: NeighbourTarget;
 }

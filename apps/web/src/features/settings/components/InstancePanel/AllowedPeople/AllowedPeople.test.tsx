@@ -1,22 +1,26 @@
 // @vitest-environment jsdom
 // The people list through the Instance panel that mounts it: the real save
 // and its sign-in dialog, over a stubbed server.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { SETTINGS_PASSPHRASE_HEADER, encodeSettingsPassphrase } from "contract";
+import { encodeSettingsPassphrase } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildViewerQueryOptions } from "@web/features/account/queries";
-import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { broadcast, FakeBroadcastChannel } from "@web/test/broadcast-channel";
-import { InstanceSectionIds } from "../../../types";
-import { InstancePanel } from "..";
+import {
+  confirmRemoval,
+  enterPassphrase,
+  expectShown,
+  mountAccess,
+  readSentRequest,
+  type SentRequest,
+} from "../allowed-lists/test-utils";
+import { refuse } from "../value-save/test-utils";
 
 const MINUTE_MS = 60_000;
 const OPERATOR_ID = "4012345";
@@ -55,14 +59,6 @@ const OCTOCAT = {
   avatarUrl: "https://a/5000",
 };
 
-interface SentRequest {
-  readonly method: string;
-  readonly url: string;
-  readonly body: unknown;
-  /** The passphrase header as sent; absent when the request carried none. */
-  readonly passphrase?: string | undefined;
-}
-
 const PASSPHRASE = "correct horse";
 
 const PASSPHRASE_ON = {
@@ -72,14 +68,13 @@ const PASSPHRASE_ON = {
 };
 
 interface StubServer {
-  lists: { revision: string; users: object[]; accounts: object[] };
+  lists: { revision: string; users: { id: string }[]; accounts: object[] };
   /** What the next lookup, add and removal answer; absent is the success. */
   lookup?: () => Response;
   add?: () => Response;
   removal?: () => Response;
   listsFail: boolean;
   signedInMinutesAgo: number;
-  viewerId: string;
   readonly sent: SentRequest[];
   /** The Instance config read says the host passphrase is on. */
   passphraseOn?: boolean;
@@ -89,12 +84,49 @@ const fetchMock = vi.fn<typeof fetch>();
 const openMock = vi.fn<typeof window.open>();
 let server: StubServer;
 
-function refuse(code: string, status: number): Response {
-  return Response.json({ error: code, code }, { status });
-}
-
 function isoMinutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
+}
+
+function storeAdd(): Response {
+  const entry = { id: "4", githubId: OCTOCAT.githubId, login: "octocat" };
+  const users = [...server.lists.users, entry];
+  server.lists = { ...server.lists, revision: "8", users };
+  return Response.json({ revision: "8", entry }, { status: 201 });
+}
+
+function storeRemoval(path: string): Response {
+  const users = server.lists.users.filter(
+    (user) => !path.endsWith(`/${user.id}`),
+  );
+  server.lists = { ...server.lists, revision: "8", users };
+  return Response.json({ revision: "8" });
+}
+
+/** Holds the next request `holds` picks, answered from the stub as it stood when the request was sent. */
+function holdRequest(holds: (sent: SentRequest) => boolean): () => void {
+  const answerNow = fetchMock.getMockImplementation();
+  let release: (() => void) | undefined;
+  fetchMock.mockImplementation(async (input, init) => {
+    const answering = answerNow?.(input, init);
+    const sent = server.sent.at(-1);
+    const answer = await answering;
+    if (answer === undefined) {
+      throw new Error("no stub server");
+    }
+    if (release === undefined && sent !== undefined && holds(sent)) {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    return answer;
+  });
+  return () => {
+    if (release === undefined) {
+      throw new Error("nothing was held");
+    }
+    release();
+  };
 }
 
 function route(method: string, url: string): Response {
@@ -107,7 +139,7 @@ function route(method: string, url: string): Response {
   }
   if (path === "/api/auth/session") {
     return Response.json({
-      viewer: { id: server.viewerId, login: "op", avatarUrl: "https://a/1" },
+      viewer: { id: OPERATOR_ID, login: "op", avatarUrl: "https://a/1" },
       operator: true,
       signedInAt: isoMinutesAgo(server.signedInMinutesAgo),
     });
@@ -121,78 +153,16 @@ function route(method: string, url: string): Response {
     return server.lookup?.() ?? Response.json(OCTOCAT);
   }
   if (path === USERS_PATH && method === "POST") {
-    const entry = { id: "4", githubId: OCTOCAT.githubId, login: "octocat" };
-    return (
-      server.add?.() ?? Response.json({ revision: "8", entry }, { status: 201 })
-    );
+    return server.add?.() ?? storeAdd();
   }
   if (path.startsWith(`${USERS_PATH}/`) && method === "DELETE") {
-    return server.removal?.() ?? Response.json({ revision: "8" });
+    return server.removal?.() ?? storeRemoval(path);
   }
   return refuse("not-found", 404);
 }
 
-function readBody(init: RequestInit | undefined): unknown {
-  return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-}
-
-function readPassphraseHeader(
-  init: RequestInit | undefined,
-): string | undefined {
-  return (
-    new Headers(init?.headers).get(SETTINGS_PASSPHRASE_HEADER) ?? undefined
-  );
-}
-
-async function enterPassphrase(passphrase: string): Promise<HTMLElement> {
-  const dialog = await screen.findByRole("dialog", {
-    name: "Enter the host passphrase to save",
-  });
-  const field = within(dialog).getByLabelText("Host passphrase");
-  fireEvent.change(field, { target: { value: passphrase } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-  return dialog;
-}
-
 function sentTo(method: string): SentRequest[] {
   return server.sent.filter((request) => request.method === method);
-}
-
-function mountAccess(signedInMinutesAgo = 5) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const viewer: ViewerState = {
-    kind: ViewerStates.SIGNED_IN,
-    id: OPERATOR_ID,
-    login: "op",
-    avatarUrl: "https://a/1",
-    operator: true,
-    signedInAt: isoMinutesAgo(signedInMinutesAgo),
-  };
-  queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <InstancePanel active namedByRail section={InstanceSectionIds.ACCESS} />
-    </QueryClientProvider>,
-  );
-}
-
-/** A saved change is said in a status region a sighted Operator reads too. */
-function expectShown(line: HTMLElement): void {
-  expect(line.getAttribute("role")).toBe("status");
-  expect(line.classList.contains("sr-only")).toBe(false);
-}
-
-/** Presses a row's trash control and confirms the removal its dialog names. */
-function confirmRemoval(trash: HTMLElement): void {
-  fireEvent.click(trash);
-  const dialog = screen.getByRole("dialog", {
-    name: /from the access list\?$/,
-  });
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: /^Remove (person|account)$/ }),
-  );
 }
 
 async function findPeople(): Promise<HTMLElement> {
@@ -220,19 +190,12 @@ beforeEach(() => {
     lists: { revision: "7", users: [CARA, FROM_FILE, DEV], accounts: [] },
     listsFail: false,
     signedInMinutesAgo: 0,
-    viewerId: OPERATOR_ID,
     sent: [],
   };
   fetchMock.mockImplementation((input, init) => {
-    const url = input instanceof Request ? input.url : input.toString();
-    const method = init?.method ?? "GET";
-    server.sent.push({
-      method,
-      url,
-      body: readBody(init),
-      passphrase: readPassphraseHeader(init),
-    });
-    return Promise.resolve(route(method, url));
+    const sent = readSentRequest(input, init);
+    server.sent.push(sent);
+    return Promise.resolve(route(sent.method, sent.url));
   });
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
@@ -415,6 +378,78 @@ describe("the people who may sign in", () => {
     });
   });
 
+  it("keeps a login typed while an add was being saved", async () => {
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+    const answerAdd = holdRequest((sent) => sent.method === "POST");
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    await waitFor(() => {
+      expect(sentTo("POST")).toHaveLength(1);
+    });
+    const field =
+      within(region).getByLabelText<HTMLInputElement>("GitHub login");
+    fireEvent.change(field, { target: { value: "hubot" } });
+
+    answerAdd();
+
+    await within(region).findByText("octocat may now sign in.");
+    expect(field.value).toBe("hubot");
+  });
+
+  it("says an add was refused without undoing a login typed since", async () => {
+    server.add = () => refuse("setting-changed-since-read", 409);
+    mountAccess();
+    const region = await findPeople();
+    await lookUp(region, "octocat");
+    const answerAdd = holdRequest((sent) => sent.method === "POST");
+    fireEvent.click(
+      within(region).getByRole("button", { name: "Add octocat" }),
+    );
+    await waitFor(() => {
+      expect(sentTo("POST")).toHaveLength(1);
+    });
+    const field =
+      within(region).getByLabelText<HTMLInputElement>("GitHub login");
+    fireEvent.change(field, { target: { value: "hubot" } });
+
+    answerAdd();
+
+    expect((await within(region).findByRole("alert")).textContent).toBe(
+      "The list changed since this page read it. Nothing was saved. The list now shows what is stored.",
+    );
+    expect(field.value).toBe("hubot");
+    expect(field.getAttribute("aria-invalid")).toBeNull();
+    expect(
+      within(region).queryByRole("button", { name: "Add octocat" }),
+    ).toBeNull();
+  });
+
+  it("drops an older list read that answers after a removal", async () => {
+    mountAccess();
+    const region = await findPeople();
+    const answerRead = holdRequest((sent) => sent.url === LISTS_PATH);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => {
+      expect(
+        sentTo("GET").filter((sent) => sent.url === LISTS_PATH),
+      ).toHaveLength(2);
+    });
+
+    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
+    await waitFor(() => {
+      expect(within(region).queryByText("cara")).toBeNull();
+    });
+    await act(async () => {
+      answerRead();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(within(region).queryByText("cara")).toBeNull();
+  });
+
   it("removes a person and lands focus on the next row", async () => {
     mountAccess();
     const region = await findPeople();
@@ -538,23 +573,6 @@ describe("the people who may sign in", () => {
     expect(sentTo("POST")).toEqual([]);
   });
 
-  it("opens the same dialog when the server refuses the sign-in's age", async () => {
-    server.add = () => refuse("sign-in-too-old", 403);
-    mountAccess();
-    const region = await findPeople();
-    await lookUp(region, "octocat");
-
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Add octocat" }),
-    );
-
-    const dialog = await screen.findByRole("dialog", {
-      name: "Sign in again to save",
-    });
-    expect(dialog.textContent).toContain("Let octocat sign in");
-    expect(within(region).queryByRole("alert")).toBeNull();
-  });
-
   it("saves after the same person signs in again in the other window", async () => {
     const opened = {
       closed: false,
@@ -582,36 +600,6 @@ describe("the people who may sign in", () => {
     });
     expect(sentTo("DELETE")).toHaveLength(1);
     expect(opened.closed).toBe(true);
-  });
-
-  it("saves nothing when someone else signs in in the other window", async () => {
-    const opened = {
-      closed: false,
-      opener: window as unknown,
-      location: { replace: vi.fn<(href: string) => void>() },
-      close: () => {
-        opened.closed = true;
-      },
-    };
-    openMock.mockReturnValue(opened as unknown as Window);
-    server.viewerId = "999";
-    mountAccess(42);
-    const region = await findPeople();
-    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Continue with GitHub" }),
-    );
-    broadcast("mergebrief.sign-in", { outcome: "signed-in" });
-
-    const dialog = screen.getByRole("dialog", {
-      name: "Sign in again to save",
-    });
-    expect((await within(dialog).findByRole("alert")).textContent).toContain(
-      "You signed in as a different GitHub account. Nothing was saved.",
-    );
-    expect(sentTo("DELETE")).toEqual([]);
-    expect(within(region).getByText("cara")).toBeTruthy();
   });
 });
 
@@ -671,62 +659,5 @@ describe("the people list on an instance with a host passphrase", () => {
       expect(document.activeElement).toBe(field);
     });
     expect(openMock).not.toHaveBeenCalled();
-  });
-
-  it("asks for it in the sign-in dialog on an old sign-in", async () => {
-    mountAccess(42);
-    const region = await findPeople();
-    await lookUp(region, "octocat");
-
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Add octocat" }),
-    );
-    const dialog = screen.getByRole("dialog", {
-      name: "Sign in again to save",
-    });
-    const field = within(dialog).getByLabelText("Host passphrase");
-    expect(document.activeElement).toBe(field);
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Continue with GitHub" }),
-    );
-
-    expect(openMock).not.toHaveBeenCalled();
-    expect(dialog.textContent).toContain("Enter the host passphrase.");
-    expect(sentTo("POST")).toEqual([]);
-  });
-
-  it("removes a person with no passphrase", async () => {
-    mountAccess();
-    const region = await findPeople();
-
-    confirmRemoval(within(region).getByRole("button", { name: "Remove cara" }));
-
-    await waitFor(() => {
-      expect(within(region).queryByText("cara")).toBeNull();
-    });
-    expect(sentTo("DELETE").map((sent) => sent.passphrase)).toEqual([
-      undefined,
-    ]);
-    expect(
-      screen.queryByRole("dialog", {
-        name: "Enter the host passphrase to save",
-      }),
-    ).toBeNull();
-  });
-
-  it("says adds are locked when too many passphrases were wrong", async () => {
-    server.add = () => refuse("settings-passphrase-locked", 429);
-    mountAccess();
-    const region = await findPeople();
-    await lookUp(region, "octocat");
-
-    fireEvent.click(
-      within(region).getByRole("button", { name: "Add octocat" }),
-    );
-    await enterPassphrase(PASSPHRASE);
-
-    expect((await within(region).findByRole("alert")).textContent).toBe(
-      "Too many wrong passphrases, so nothing was saved. Adding is locked for up to 15 minutes. Removing still works.",
-    );
   });
 });

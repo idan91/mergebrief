@@ -47,7 +47,6 @@ export function isScrolledToEnd(): boolean {
   return reachedEnd;
 }
 
-/** Where the reader is, as the indicator says it. */
 export function deriveChunkPosition(input: ChunkPositionInput): ChunkPosition {
   if (input.scope === "changes") {
     return { kind: ChunkPositionKinds.CHANGES };
@@ -73,7 +72,6 @@ export function deriveChunkPosition(input: ChunkPositionInput): ChunkPosition {
   };
 }
 
-/** The indicator's text for a position. */
 export function describeChunkPosition(
   t: TFunction,
   position: ChunkPosition,

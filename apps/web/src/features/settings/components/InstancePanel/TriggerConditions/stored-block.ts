@@ -5,7 +5,6 @@ import {
   CONFIG_KEYS,
   formatTriggerConditions,
   parseInstanceTriggerConditions,
-  type SizeBounds,
   type SizeSetting,
   type TriggerConditionSetting,
   type TriggerConditionsIssue,
@@ -15,7 +14,6 @@ import {
   type ReviewBot,
   type BotVerdict,
   type StoredTriggerConditions,
-  type TriggerConditionKind,
 } from "types";
 
 import {
@@ -38,9 +36,7 @@ import {
 const EVERY_PUSH_BLOCK = "off";
 const ONLY_ON_GENERATE_BLOCK: StoredTriggerConditions = { never: "on" };
 
-function isInstanceKind(
-  kind: TriggerConditionKind,
-): kind is InstanceConditionKind {
+export function isInstanceKind(kind: string): kind is InstanceConditionKind {
   return INSTANCE_CONDITION_KINDS.some((rowKind) => rowKind === kind);
 }
 
@@ -126,21 +122,11 @@ export function readStoredDraft(
   return placeSettings(required, block.any, ConditionPlacements.ANY_GROUP);
 }
 
-function writeBounds(bounds: SizeBounds): SizeBounds | undefined {
-  const written: { min?: number; max?: number } = {};
-  if (bounds.min !== undefined) {
-    written.min = bounds.min;
-  }
-  if (bounds.max !== undefined) {
-    written.max = bounds.max;
-  }
-  return Object.keys(written).length === 0 ? undefined : written;
-}
-
 function writeSize(size: ConditionValues["size"]): SizeSetting {
   const entries = MEASURE_ORDER.flatMap((measure) => {
-    const bounds = writeBounds(size[measure]);
-    return bounds === undefined ? [] : [[measure, bounds] as const];
+    const bounds = size[measure];
+    const empty = Object.keys(bounds).length === 0;
+    return empty ? [] : [[measure, bounds] as const];
   });
   return Object.fromEntries(entries);
 }
@@ -225,12 +211,6 @@ function findIssueKind(
   return isInstanceKind(kind) ? kind : undefined;
 }
 
-const NO_FAULTS: ConditionFaults = {
-  empty: false,
-  anyGroup: false,
-  kinds: new Set(),
-};
-
 const WHOLE_NUMBER = /^\d+$/;
 
 /** A size field's text as a bound: empty is no bound, a whole number is one, anything else is refused. */
@@ -266,10 +246,6 @@ export function findConditionFaults(
 ): ConditionFaults {
   const parsed = parseInstanceTriggerConditions(writeStoredBlock(draft));
   const refusedSize = holdsRefusedSize(draft);
-  const saves = parsed.ok && !refusedSize;
-  if (saves) {
-    return NO_FAULTS;
-  }
   const kinds = new Set<InstanceConditionKind>();
   if (refusedSize) {
     kinds.add(TriggerConditionKinds.SIZE);
@@ -289,7 +265,6 @@ export function findConditionFaults(
   return { empty, anyGroup, kinds };
 }
 
-/** Whether the draft holds any fault the save would refuse. */
 export function hasFaults(faults: ConditionFaults): boolean {
   return faults.empty || faults.anyGroup || faults.kinds.size > 0;
 }

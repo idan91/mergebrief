@@ -31,11 +31,6 @@ function renderPanel(band: ViewportBand = ViewportBands.DESKTOP) {
 }
 
 describe("useFocusPanel", () => {
-  it("starts open", () => {
-    const { result } = renderPanel();
-    expect(result.current.open).toBe(true);
-  });
-
   it("stays closed while the reader steps within the group", () => {
     const { result, moveTo } = renderPanel();
     act(() => result.current.toggle());

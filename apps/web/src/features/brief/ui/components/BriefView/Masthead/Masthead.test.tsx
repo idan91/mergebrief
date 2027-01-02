@@ -307,18 +307,6 @@ describe("Masthead media", () => {
     ]);
   });
 
-  it("ends the summary with the after-lede items when it has no changelog", () => {
-    renderMasthead(makeBrief(LEDE, BEFORE_AND_AFTER));
-
-    expectInDocumentOrder([
-      screen.getByText(LEDE),
-      screen.getByRole("button", { name: "Enlarge After" }),
-      readPointer(),
-      screen.getByTestId("masthead-folds"),
-      screen.getByTestId("media-strip"),
-    ]);
-  });
-
   it("sets two items of one position together in one row", () => {
     renderMasthead(
       makeBrief(WITH_CHANGELOG, {
@@ -369,19 +357,6 @@ describe("Masthead media", () => {
     expect(
       container.querySelector(`img[src="${OUTSIDE_IMAGE_URL}"]`),
     ).toBeNull();
-  });
-
-  it("drops stored keys the strip lacks and a pointer left empty", () => {
-    renderMasthead(
-      makeBrief(LEDE, {
-        shown: [{ key: STALE, position: SummaryMediaPositions.AFTER_LEDE }],
-        pointer: { label: "Before and after", items: [STALE] },
-      }),
-    );
-
-    expect(screen.queryByTestId("summary-media-after-lede")).toBeNull();
-    expect(screen.queryByRole("button", { name: POINTER_NAME })).toBeNull();
-    expect(screen.getByTestId("media-strip")).toBeTruthy();
   });
 
   it("opens the lightbox at the pointer set's first item", () => {

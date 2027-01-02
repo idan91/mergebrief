@@ -40,7 +40,6 @@ export function SettingsTabs({
     return (
       <ActivePanel
         active
-        namedByRail={false}
         section={section}
         triggerView={triggerView}
         onSectionChange={onSectionChange}
@@ -80,7 +79,6 @@ export function SettingsTabs({
           <Tabs.Panel key={tab.id} value={tab.id}>
             <tab.Panel
               active={shown}
-              namedByRail
               section={section}
               triggerView={triggerView}
               onSectionChange={onSectionChange}

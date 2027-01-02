@@ -155,8 +155,6 @@ function useConversationComposer(
         }),
     };
 
-    // Resolution rides the inline (at-chunk) threads too: same
-    // thread, same capability, same shared query key.
     if (conversation.resolution !== undefined) {
       composer.resolution = {
         ...conversation.resolution,

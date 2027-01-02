@@ -23,17 +23,9 @@ const LINES_STYLE: LinesStyle = {
 };
 
 export interface ListSkeletonProps {
-  /** The view the list will draw its diffs in. */
   view: DiffView;
 }
 
-/**
- * The list while its diff loads: a few open files, where the real ones
- * land. A file's lines are the diff rows the Brief's
- * skeleton draws, in the colourless ink: nothing says yet where the changes
- * sit. A list too narrow for two sides draws a split row unified, before its
- * width is measured too.
- */
 export function ListSkeleton({ view }: ListSkeletonProps) {
   const { t } = useTranslation();
   const split = view === DiffViews.SPLIT;

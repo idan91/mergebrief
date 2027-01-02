@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
@@ -38,8 +38,7 @@ function mapLoaderError(error: unknown): never {
 
 export const Route = createFileRoute("/briefs/$briefId")({
   validateSearch: parseBriefAddressSearch,
-  // A Delta artifact id is no longer a route target. Redirect before the
-  // loader runs so the old URL never renders the superseded shape.
+  // Before the loader, so a bound Delta link never renders on its own first.
   beforeLoad: async ({ context, params }) => {
     // The file surface is development-only. A production build refuses at the
     // route rather than letting the readers throw, so the answer is an
@@ -76,7 +75,6 @@ export const Route = createFileRoute("/briefs/$briefId")({
       context.queryClient.ensureQueryData(
         buildLocalBriefDiffsQueryOptions(params.briefId),
       ),
-      context.queryClient.ensureQueryData(buildLocalBriefsQueryOptions()),
     ]);
     // First in array order, not first to settle: a missing Brief's diffs read
     // fails too, and the Brief's own refusal decides the screen.
@@ -115,15 +113,12 @@ function BriefRoute() {
 
   // Keeps View and Compare for the new brief to re-normalise; drops only the
   // link, whose chunk id means nothing in another brief.
-  const selectRevision = useCallback(
-    (targetBriefId: string) => {
-      void navigate({
-        params: { briefId: targetBriefId },
-        search: ({ l: _link, ...rest }) => rest,
-      });
-    },
-    [navigate],
-  );
+  const selectRevision = (targetBriefId: string) => {
+    void navigate({
+      params: { briefId: targetBriefId },
+      search: ({ l: _link, ...rest }) => rest,
+    });
+  };
   return (
     <BriefPage
       artifacts={artifacts}

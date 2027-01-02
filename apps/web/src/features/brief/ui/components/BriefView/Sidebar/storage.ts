@@ -11,9 +11,6 @@ import { SidebarTabs, type SidebarPreference } from "./types";
 /** The cookie the preference lives in: the server renders the sidebar with it. */
 export const SIDEBAR_COOKIE = "mergebrief.sidebar";
 
-/** The preference's localStorage home before the cookie, read once to seed it. */
-export const LEGACY_SIDEBAR_STORAGE_KEY = "mergebrief.sidebar";
-
 /**
  * Whether the last load found the viewport in the range where an open panel
  * overlays the story. The server cannot measure the viewport, so it renders
@@ -36,15 +33,6 @@ const sidebarPreferenceSchema = z.object({
   tab: z.enum(SidebarTabs).catch(DEFAULT_SIDEBAR_PREFERENCE.tab),
 });
 
-function parseStoredJson(json: string): SidebarPreference {
-  try {
-    const parsed = sidebarPreferenceSchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : DEFAULT_SIDEBAR_PREFERENCE;
-  } catch {
-    return DEFAULT_SIDEBAR_PREFERENCE;
-  }
-}
-
 /** The cookie's value is the preference as URI-encoded JSON. */
 export function parseSidebarPreference(
   raw: string | undefined,
@@ -53,7 +41,9 @@ export function parseSidebarPreference(
     return DEFAULT_SIDEBAR_PREFERENCE;
   }
   try {
-    return parseStoredJson(decodeURIComponent(raw));
+    const decoded: unknown = JSON.parse(decodeURIComponent(raw));
+    const parsed = sidebarPreferenceSchema.safeParse(decoded);
+    return parsed.success ? parsed.data : DEFAULT_SIDEBAR_PREFERENCE;
   } catch {
     return DEFAULT_SIDEBAR_PREFERENCE;
   }
@@ -105,31 +95,4 @@ export function resolveShownPreference(
   overlaysStory: boolean,
 ): SidebarPreference {
   return overlaysStory ? { ...stored, expanded: false } : stored;
-}
-
-/**
- * Moves a preference stored before the cookie into it, once: what it held,
- * or absent when the cookie is already set or nothing was stored.
- */
-export function migrateLegacySidebarPreference():
-  | SidebarPreference
-  | undefined {
-  const hasCookie =
-    readCookieValue(document.cookie, SIDEBAR_COOKIE) !== undefined;
-  if (hasCookie) {
-    return undefined;
-  }
-
-  try {
-    const raw = window.localStorage.getItem(LEGACY_SIDEBAR_STORAGE_KEY);
-    if (raw === null) {
-      return undefined;
-    }
-    window.localStorage.removeItem(LEGACY_SIDEBAR_STORAGE_KEY);
-    const preference = parseStoredJson(raw);
-    writeSidebarPreference(preference);
-    return preference;
-  } catch {
-    return undefined;
-  }
 }

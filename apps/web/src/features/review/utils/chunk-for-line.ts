@@ -13,7 +13,7 @@ function holdsLine(chunk: BriefChunk, side: DiffSide, line: number): boolean {
  * The chunk of a file a line belongs to. A changed range holding the line
  * wins, so disjoint ranges cannot claim another chunk's leftover line; the
  * envelope is the fallback for context, then the nearest chunk above, then
- * the file's first. The read side and the write side both resolve through
+ * the file's first. Callers pass chunks in reading order, not file order. The read side and the write side both resolve through
  * here so a draft lands where the row that made it says it should.
  */
 export function resolveChunkForLine(
@@ -36,9 +36,12 @@ export function resolveChunkForLine(
     return envelope;
   }
 
-  const preceding = inFile.filter(
-    (chunk) => getChunkRegion(chunk).start <= line,
+  const inFileOrder = inFile.toSorted(
+    (one, other) => getChunkRegion(one).start - getChunkRegion(other).start,
   );
 
-  return preceding.at(-1) ?? inFile[0];
+  return (
+    inFileOrder.findLast((chunk) => getChunkRegion(chunk).start <= line) ??
+    inFileOrder[0]
+  );
 }

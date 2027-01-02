@@ -20,6 +20,15 @@ import {
 const DEFAULT_DRAFT: ParsedDraft<undefined> = { ok: true, value: undefined };
 const REFUSED: ParsedDraft<never> = { ok: false };
 
+/** The draft of a control that offers only valid values. */
+export function takeChoice<Value>(draft: Value): ParsedDraft<Value> {
+  return { ok: true, value: draft };
+}
+
+export function keepDraft<Value>(value: Value): Value {
+  return value;
+}
+
 /** A number as its field holds it; the default is an empty field. */
 export function toNumberDraft(value: number | undefined): string {
   return value === undefined ? "" : String(value);
@@ -89,43 +98,32 @@ export function parseTimerDraft(
   return valid ? { ok: true, value: ms } : REFUSED;
 }
 
-function readScalar(
+function readSavedScalar<Value>(
   entry: InstanceConfigEntry,
-): SavedValue<string | number | boolean | undefined> | undefined {
+  isValue: (scalar: unknown) => scalar is Value,
+): SavedValue<Value | undefined> | undefined {
   if (entry.value === undefined) {
     return { value: undefined };
   }
-  return entry.value.type === ConfigValueTypes.SCALAR
-    ? { value: entry.value.scalar }
-    : undefined;
+  if (entry.value.type !== ConfigValueTypes.SCALAR) {
+    return undefined;
+  }
+  const { scalar } = entry.value;
+  return isValue(scalar) ? { value: scalar } : undefined;
 }
 
 /** A number knob's entry: no value is the default; absent for a value this bundle cannot read as a number. */
 export function readSavedNumber(
   entry: InstanceConfigEntry,
 ): SavedValue<number | undefined> | undefined {
-  const saved = readScalar(entry);
-  if (saved === undefined) {
-    return undefined;
-  }
-  const { value } = saved;
-  return value === undefined || typeof value === "number"
-    ? { value }
-    : undefined;
+  return readSavedScalar(entry, (scalar) => typeof scalar === "number");
 }
 
 /** An on or off knob's entry: no value is the default; absent for a value this bundle cannot read as on or off. */
 export function readSavedSwitch(
   entry: InstanceConfigEntry,
 ): SavedValue<boolean | undefined> | undefined {
-  const saved = readScalar(entry);
-  if (saved === undefined) {
-    return undefined;
-  }
-  const { value } = saved;
-  return value === undefined || typeof value === "boolean"
-    ? { value }
-    : undefined;
+  return readSavedScalar(entry, (scalar) => typeof scalar === "boolean");
 }
 
 export function isFullRegeneration(value: unknown): value is FullRegeneration {
@@ -136,14 +134,7 @@ export function isFullRegeneration(value: unknown): value is FullRegeneration {
 export function readSavedRegeneration(
   entry: InstanceConfigEntry,
 ): SavedValue<FullRegeneration | undefined> | undefined {
-  const saved = readScalar(entry);
-  if (saved === undefined) {
-    return undefined;
-  }
-  const { value } = saved;
-  return value === undefined || isFullRegeneration(value)
-    ? { value }
-    : undefined;
+  return readSavedScalar(entry, isFullRegeneration);
 }
 
 /** A knob's value as the config read answers it; the default sends none. */

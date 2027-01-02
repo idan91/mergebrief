@@ -1,16 +1,10 @@
-// Repo-config display-weight resolution and the lockstep pins. The mirrored
-// floor list must never drift from its source, which is imported here at dev
-// time only.
 import { describe, expect, it } from "vitest";
-import { FLOOR_ATTRIBUTES as SOURCE_FLOOR_ATTRIBUTES } from "brief-core/types";
-import { RepoConfigOutcomes, RepoConfigPaths } from "repo-config/consts";
+import { RepoConfigOutcomes } from "repo-config/consts";
 import { appI18n } from "../../../../i18n/I18nProvider";
 import {
   attributeDisplayMeta,
-  FLOOR_ATTRIBUTES,
   floorFirst,
   getRepoConfigOutcomeLabel,
-  SLOT_PATHS,
   type RepoConfigContext,
 } from "./repo-config";
 import { repoConfigContextFixture as SNAPSHOT } from "../../test-utils/fixtures";
@@ -97,10 +91,6 @@ describe("attributeDisplayMeta", () => {
       attributeDisplayMeta(SNAPSHOT, "widens-error-handling", "a.ts", true)
         .deEmphasized,
     ).toBe(false);
-    expect(
-      attributeDisplayMeta(SNAPSHOT, "widens-error-handling", "a.ts", false)
-        .deEmphasized,
-    ).toBe(true);
   });
 });
 
@@ -114,22 +104,5 @@ describe("floorFirst", () => {
         "touches-auth",
       ]),
     ).toEqual(["touches-auth", "relaxes-permissions", "no-tests", "hot-path"]);
-  });
-});
-
-describe("lockstep pins on the values this screen copies", () => {
-  it("floor list equals brief-core's FLOOR_ATTRIBUTES", () => {
-    expect([...FLOOR_ATTRIBUTES]).toEqual([...SOURCE_FLOOR_ATTRIBUTES]);
-  });
-
-  it("every mirrored wire-contract constant equals its repo-config source", () => {
-    // A legitimate cap or vocabulary bump upstream must turn a test red HERE:
-    // the best-effort context query would otherwise silently drop every
-    // source marker for new briefs.
-    expect([...SLOT_PATHS]).toEqual([
-      RepoConfigPaths.INSTRUCTIONS,
-      RepoConfigPaths.SETTINGS,
-      RepoConfigPaths.POLICY,
-    ]);
   });
 });

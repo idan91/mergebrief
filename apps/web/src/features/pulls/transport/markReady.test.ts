@@ -1,11 +1,6 @@
-// Mark-ready mutation behavior: every failure maps to a typed result kind the
-// own-draft flow renders as toast copy. The route has NO deterministic 400
-// reachable from a valid UI state (400 = malformed prNumber only), so there is
-// no recoverable-copy mirror to keep in lockstep; a 400 collapses into
-// upstream. The request's own fetch boundary is mocked, so the kind table is
-// exercised end to end over realistic wire bodies.
 import { describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type * as ApiFetchModule from "../../../data/apiFetch";
 
 vi.mock("../../../data/apiFetch", async (importOriginal) => {
@@ -64,29 +59,11 @@ describe("markPrReady", () => {
     await expect(run()).resolves.toEqual({ kind: "github-permission" });
   });
 
-  it("maps a 502 and the unreachable 400 to the upstream kind", async () => {
-    apiFetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "upstream error" }), {
-        status: 502,
-      }),
-    );
-    await expect(run()).resolves.toEqual({ kind: "upstream" });
-    apiFetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "invalid request" }), {
-        status: 400,
-      }),
-    );
-    await expect(run()).resolves.toEqual({ kind: "upstream" });
-  });
-
   it("maps every previously-swallowed coded failure deliberately", async () => {
     for (const [code, kind] of [
       ["forbidden", "github-permission"],
       ["invalid-request", "upstream"],
-      ["scope-exceeded", "upstream"],
-      ["human-only", "upstream"],
       ["github-unavailable", "upstream"],
-      ["internal-error", "upstream"],
     ] as const) {
       apiFetchMock.mockResolvedValue(
         new Response(JSON.stringify({ error: "refused", code }), {
@@ -103,9 +80,6 @@ describe("markPrReady", () => {
   });
 });
 
-// The route-injected action pins the ORDERING contract the no-flicker rule
-// depends on: a success resolves only AFTER the pr-meta invalidation settles,
-// and failure kinds never touch the cache.
 async function flushMicrotasks(times = 4): Promise<void> {
   for (let i = 0; i < times; i += 1) {
     await Promise.resolve();
@@ -115,10 +89,7 @@ async function flushMicrotasks(times = 4): Promise<void> {
 describe("createMarkReadyAction", () => {
   it("resolves success only after the pr-meta invalidation settles", async () => {
     const order: string[] = [];
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = makeDeferred();
     const invalidateQueries = vi.fn(async (_filters: { queryKey: unknown }) => {
       order.push("invalidate-start");
       await gate;

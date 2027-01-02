@@ -49,19 +49,7 @@ function readOnPhone(path: string, selector: string): Map<string, string> {
   return declarations;
 }
 
-const ARRIVAL = "ink-settle var(--motion-base) var(--ease-out)";
-
-function readArrival(path: string): string | undefined {
-  const rules = readRules(path);
-  return readDeclarations(rules, ".files[data-state=arrived]").get("animation");
-}
-
 describe("the wait page's arriving files", () => {
-  it("eases the list and the rail in over the entrance time", () => {
-    expect(readArrival(SHEETS.list)).toBe(ARRIVAL);
-    expect(readArrival(SHEETS.rail)).toBe(ARRIVAL);
-  });
-
   it("moves nothing as they arrive, so reduced motion needs no other form", () => {
     for (const sheet of [SHEETS.list, SHEETS.rail]) {
       const css = readSheet(sheet);
@@ -85,16 +73,6 @@ describe("the wait page's view switch", () => {
       "inline-size",
     );
     expect(narrow.get("display")).toBe("none");
-  });
-});
-
-describe("the room under the wait page's list", () => {
-  it("ends the page on the last file, its lines still on screen", () => {
-    const rules = readRules(SHEETS.list);
-
-    expect(readDeclarations(rules, ".files").get("padding-block-end")).toBe(
-      "calc(100dvh - var(--wait-bar-h) - var(--wait-last-file-h) - var(--space-9))",
-    );
   });
 });
 

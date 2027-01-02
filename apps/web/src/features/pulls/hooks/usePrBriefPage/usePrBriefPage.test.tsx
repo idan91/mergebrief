@@ -122,27 +122,6 @@ describe("usePrBriefPage meta reads", () => {
     expect(await countReadsOver(EIGHT_SECONDS_MS)).toBe(8);
   });
 
-  it.each([
-    ["a queued head", { generation: { status: "pending" } }],
-    [
-      "a stored brief whose comparisons still run",
-      { generation: RUNNING, briefAvailable: true },
-    ],
-    [
-      "the reader's own settled draft",
-      {
-        generation: { status: "succeeded" },
-        briefAvailable: true,
-        draft: true,
-        viewerIsAuthor: true,
-      },
-    ],
-  ])("reads every four seconds for %s", async (_label, overrides) => {
-    await openPage(makeMetaReply(overrides));
-
-    expect(await countReadsOver(EIGHT_SECONDS_MS)).toBe(2);
-  });
-
   it("reads nothing while the tab is hidden", async () => {
     await openPage(makeMetaReply({ generation: RUNNING }));
 

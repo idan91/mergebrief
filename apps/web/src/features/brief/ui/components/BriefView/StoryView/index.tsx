@@ -181,7 +181,6 @@ export function StoryView(props: StoryViewProps) {
               <GroupCard
                 id={cardId}
                 group={group}
-                brief={props.brief}
                 model={props.model}
                 jumpToChunk={props.jumpToChunk}
                 sinceBaselineShortSha={props.sinceMarkers?.baselineShortSha}
@@ -415,8 +414,6 @@ function WindowedChunkList({
     });
   }, [holdScrollCompensation, keyByChunkId, registry, scrollToKey]);
 
-  // Focus-pin bookkeeping: focusin bubbles, so the list container sees every
-  // focus landing inside a card; the pin lifts when focus leaves the list.
   const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
     const target = event.target;
     const holder =

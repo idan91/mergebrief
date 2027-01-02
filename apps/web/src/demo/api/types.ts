@@ -33,7 +33,6 @@ export interface DemoRead {
   answer(query: URLSearchParams): Response;
 }
 
-/** A pull request the demo answers for: its meta and its conversation. */
 export interface DemoPull {
   readonly prNumber: number;
   readonly meta: PullMetaView;

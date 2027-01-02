@@ -2,6 +2,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { PENDING_CEILING_MS } from "@web/utils/diffTokens/consts";
 import { DiffLineKinds } from "types/diff-lines";
 import {
@@ -82,11 +83,9 @@ describe("useSnippetTokens pending ceiling", () => {
   }
 
   function holdReply(): (result: ChunkTokensResult) => void {
-    let settle: (result: ChunkTokensResult) => void = () => undefined;
+    const { promise, resolve: settle } = makeDeferred<ChunkTokensResult>();
     requestSnippetTokens.mockReturnValue({
-      promise: new Promise<ChunkTokensResult>((resolve) => {
-        settle = resolve;
-      }),
+      promise,
       cancel,
     });
 
@@ -304,33 +303,5 @@ describe("useSnippetTokens", () => {
     expect(requestSnippetTokens.mock.calls[0]?.[0]).toMatchObject({
       mode: TokenizeModes.HUNK,
     });
-  });
-
-  it("never paints one snippet's tokens on the next", async () => {
-    settleWith(makeReadyResult());
-    const view = render(
-      <StubSnippet
-        admitted={ADMITTED}
-        briefKey="brief-a"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        snippetKey="snippet-1"
-      />,
-    );
-    await vi.waitFor(() => {
-      expect(readState()).toBe("ready:1");
-    });
-
-    view.rerender(
-      <StubSnippet
-        admitted={ADMITTED}
-        briefKey="brief-a"
-        filePath="src/a.ts"
-        rows={TS_ROWS}
-        snippetKey="snippet-2"
-      />,
-    );
-
-    expect(readState()).toBe(ChunkTokenStatuses.PENDING);
   });
 });

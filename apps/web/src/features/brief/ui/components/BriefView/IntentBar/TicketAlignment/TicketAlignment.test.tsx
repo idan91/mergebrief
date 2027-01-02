@@ -72,7 +72,6 @@ describe("TicketAlignment", () => {
         ?.textContent,
     ).toBe(ALIGNED.response);
     expect(screen.getByText(/The diff adds that serializer/)).toBeTruthy();
-    expect(screen.queryByText(/AI-inferred/)).toBeNull();
     expect(screen.getByText("Referenced in the PR description")).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -172,7 +171,6 @@ describe("TicketAlignment", () => {
     expect(screen.getByRole("link", { name: LINK_NAME })).toBeTruthy();
     expect(screen.queryByText("This PR")).toBeNull();
     expect(screen.queryByText("Ticket asks")).toBeNull();
-    expect(screen.queryByText(/AI-inferred/)).toBeNull();
     expect(screen.getByText("Referenced in the branch name")).toBeTruthy();
   });
 

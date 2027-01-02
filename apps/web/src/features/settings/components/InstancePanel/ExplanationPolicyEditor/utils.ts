@@ -20,14 +20,12 @@ import {
   type ReadBack,
   type ReadBackLine,
 } from "../setting-save/types";
-import type { StaleValues } from "../SaveOutcome";
 import type { ParsedDraft } from "../value-save/types";
 import type {
   DraftContext,
   NoteContext,
   PolicyDraft,
   RouteDraft,
-  StalePolicies,
 } from "./types";
 
 /** The installed repositories, then those only a pull request's URL brought in; absent until the installed ones are read. */
@@ -70,10 +68,6 @@ export function toPolicyDraft(
   };
 }
 
-function parseRoute(route: RouteDraft): ExplanationPolicyRoute | undefined {
-  return explanationRouteSchema.safeParse(route).data;
-}
-
 export function isModelInvalid(draft: PolicyDraft): boolean {
   return (
     !draft.followsGenerator &&
@@ -86,7 +80,9 @@ export function parsePolicyDraft(
   draft: PolicyDraft,
 ): ParsedDraft<ExplanationPolicy> {
   const { followsGenerator, route: typed, ...kept } = draft;
-  const route = followsGenerator ? undefined : parseRoute(typed);
+  const route = followsGenerator
+    ? undefined
+    : explanationRouteSchema.safeParse(typed).data;
   const off = draft.mode === ExplanationModes.OFF;
   const unfinished = !followsGenerator && route === undefined;
   if (unfinished && !off) {
@@ -177,7 +173,6 @@ export function needsCustomAddress(
   return origin === undefined || !matchesExplanationOrigin(provider, origin);
 }
 
-/** Which model writes explanations, in one sentence. */
 export function describeModel(
   t: TFunction,
   followsGenerator: boolean,
@@ -193,7 +188,6 @@ export function describeModel(
       });
 }
 
-/** A policy in words, for the lines that name a change. */
 export function describePolicy(
   t: TFunction,
   policy: ExplanationPolicy,
@@ -244,16 +238,4 @@ export function describeRepositoryChange(
   return lines.length === 0
     ? undefined
     : { lead: t("instance.explanation.changes"), lines };
-}
-
-/** Both policies of a save refused as stale, and what saving the form's own would change. */
-export function describeStale(
-  t: TFunction,
-  { theirs, mine, generator, nameRepository }: StalePolicies,
-): StaleValues {
-  return {
-    theirs: describePolicy(t, theirs, generator),
-    mine: describePolicy(t, mine, generator),
-    detail: describeRepositoryChange(t, theirs, mine, nameRepository),
-  };
 }

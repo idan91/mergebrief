@@ -166,7 +166,6 @@ function IntentBucket({
   );
 }
 
-/** One frozen default so the prop keeps its identity across renders. */
 const NO_GROUP_TITLES: Readonly<Record<string, string>> = {};
 
 /**
@@ -181,8 +180,6 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
 
-    // Stable handle: `setOpen` is referentially fixed, so the empty dep
-    // array keeps the ref identity constant across renders.
     useImperativeHandle(ref, () => ({ expand: () => setOpen(true) }), []);
 
     const { specificity, scopeNote, primaryTicket, alignment } = intentCheck;

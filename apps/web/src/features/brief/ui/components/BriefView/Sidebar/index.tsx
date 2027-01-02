@@ -56,7 +56,7 @@ export interface SidebarProps {
    * Scrolls a chunk's header under the sticky stack, for the Sidebar sheet's rows;
    * `focus` lands focus on the card once the scroll finds it.
    */
-  jumpToChunk?: ((chunkId: string, focus: boolean) => void) | undefined;
+  jumpToChunk: (chunkId: string, focus: boolean) => void;
   scrollToTop: () => void;
   groupThreadCounts?: ReadonlyMap<string, number> | undefined;
   state: SidebarState;
@@ -138,7 +138,6 @@ export function Sidebar({
     },
   };
 
-  // A pointer click keeps focus put; keyboard and AT activation land on the heading.
   const selectTab = (value: string) => {
     if (isSidebarTab(value)) {
       state.selectTab(value);
@@ -160,19 +159,17 @@ export function Sidebar({
   };
 
   const jumpInventoryChunk = useCallback<JumpChunkFromSidebar>(
-    (id, event) => jumpToChunk?.(id, event.detail === 0),
+    (id, event) => jumpToChunk(id, event.detail === 0),
     [jumpToChunk],
   );
   const jumpChunkFromSheet: JumpChunkFromSidebar = (chunkId, event) => {
     state.collapse();
     const byKeyboard = event.detail === 0;
-    jumpToChunk?.(chunkId, byKeyboard);
+    jumpToChunk(chunkId, byKeyboard);
     if (!byKeyboard) {
       triggerRef.current?.focus();
     }
   };
-  const sheetChunkJump =
-    jumpToChunk === undefined ? undefined : jumpChunkFromSheet;
 
   const collapseToChevron = () => {
     state.collapse();
@@ -253,7 +250,7 @@ export function Sidebar({
             groupThreadCounts={groupThreadCounts}
             groups={groups}
             jumpToGroup={jumpFromSidebar}
-            jumpToChunk={sheetChunkJump}
+            jumpToChunk={jumpChunkFromSheet}
             afterRevision={afterRevision}
             revisions={revisionPlan}
             selectTab={state.selectTab}

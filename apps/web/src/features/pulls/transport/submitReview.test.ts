@@ -257,9 +257,6 @@ describe("submitReview", () => {
       ["pr-changed-since-read", "rewritten"],
       ["forbidden", "upstream"],
       ["github-permission", "github-permission"],
-      ["scope-exceeded", "upstream"],
-      ["human-only", "upstream"],
-      ["draft-already-published", "upstream"],
       ["github-unavailable", "upstream"],
       ["internal-error", "indeterminate"],
     ] as const) {

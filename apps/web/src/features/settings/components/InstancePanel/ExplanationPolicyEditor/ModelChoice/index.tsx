@@ -11,9 +11,7 @@ import { describeModel, needsCustomAddress } from "../utils";
 import styles from "./ModelChoice.module.scss";
 
 export interface ModelChoiceProps {
-  /** The brief generator, which the sentence names. */
   generator: StoredChoice;
-  /** The custom address briefs reach their provider at, when the host sets one. */
   providerAddress: string | undefined;
   followsGenerator: boolean;
   /** The route the fields hold while explanations have their own. */
@@ -25,7 +23,6 @@ export interface ModelChoiceProps {
   onEdit: (change: Partial<RouteDraft>) => void;
 }
 
-/** Which model writes explanations: the brief model in a sentence, or another one in fields. */
 export function ModelChoice({
   generator,
   providerAddress,

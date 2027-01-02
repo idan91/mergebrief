@@ -1,20 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
-  clearPreferenceCookie,
-  readCookieValue,
-} from "@web/utils/preference-cookie";
-import {
   DEFAULT_SIDEBAR_PREFERENCE,
-  LEGACY_SIDEBAR_STORAGE_KEY,
-  migrateLegacySidebarPreference,
   parseSidebarPreference,
   readSidebarOverlayHint,
   readSidebarPreference,
   resolveShownPreference,
-  SIDEBAR_COOKIE,
-  SIDEBAR_OVERLAY_COOKIE,
   writeSidebarOverlayHint,
   writeSidebarPreference,
 } from "./storage";
@@ -22,13 +14,6 @@ import {
 function encodePreference(value: unknown): string {
   return encodeURIComponent(JSON.stringify(value));
 }
-
-afterEach(() => {
-  clearPreferenceCookie(SIDEBAR_COOKIE);
-  clearPreferenceCookie(SIDEBAR_OVERLAY_COOKIE);
-  window.localStorage.clear();
-  vi.restoreAllMocks();
-});
 
 describe("parseSidebarPreference", () => {
   it("defaults to collapsed on This PR when nothing is stored", () => {
@@ -61,11 +46,6 @@ describe("parseSidebarPreference", () => {
     expect(parseSidebarPreference(encodePreference(42))).toEqual(
       DEFAULT_SIDEBAR_PREFERENCE,
     );
-  });
-
-  it("reads the revisions tab", () => {
-    const raw = encodePreference({ expanded: false, tab: "revisions" });
-    expect(parseSidebarPreference(raw).tab).toBe("revisions");
   });
 
   it("keeps the open state when the tab is one this build lacks", () => {
@@ -130,46 +110,5 @@ describe("resolveShownPreference", () => {
       expanded: false,
       tab: "revisions",
     });
-  });
-});
-
-describe("migrateLegacySidebarPreference", () => {
-  it("moves a preference stored before the cookie into it, once", () => {
-    window.localStorage.setItem(
-      LEGACY_SIDEBAR_STORAGE_KEY,
-      JSON.stringify({ expanded: true, tab: "revisions" }),
-    );
-
-    expect(migrateLegacySidebarPreference()).toEqual({
-      expanded: true,
-      tab: "revisions",
-    });
-    expect(readSidebarPreference()).toEqual({
-      expanded: true,
-      tab: "revisions",
-    });
-    expect(window.localStorage.getItem(LEGACY_SIDEBAR_STORAGE_KEY)).toBeNull();
-    expect(migrateLegacySidebarPreference()).toBeUndefined();
-  });
-
-  it("leaves a cookie already set alone", () => {
-    writeSidebarPreference({ expanded: false, tab: "this-pr" });
-    window.localStorage.setItem(
-      LEGACY_SIDEBAR_STORAGE_KEY,
-      JSON.stringify({ expanded: true, tab: "revisions" }),
-    );
-
-    expect(migrateLegacySidebarPreference()).toBeUndefined();
-    expect(readCookieValue(document.cookie, SIDEBAR_COOKIE)).toBe(
-      encodePreference({ expanded: false, tab: "this-pr" }),
-    );
-  });
-
-  it("migrates nothing when storage throws", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("denied");
-    });
-
-    expect(migrateLegacySidebarPreference()).toBeUndefined();
   });
 });

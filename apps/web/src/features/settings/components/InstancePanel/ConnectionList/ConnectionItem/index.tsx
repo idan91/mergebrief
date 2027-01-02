@@ -5,7 +5,6 @@ import type { ServiceItemActions } from "../types";
 import type { ServiceItem } from "../useConnectionListFacade";
 
 export interface ConnectionItemProps {
-  /** The service's Connection and its form. */
   item: ServiceItem;
   actions: ServiceItemActions;
 }

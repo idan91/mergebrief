@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   compileScss,
   compileStylesheet,
+  isWidthConditionMatching,
   normalizeMediaQuery,
   parseCompiledRules,
   readDeclarations,
@@ -15,7 +16,6 @@ import { StackedQueries } from "./StoryView/StorySplitter/types";
 import { resolveStackedQuery } from "./StoryView/StorySplitter/utils";
 import { SidebarLayouts, type SidebarLayout } from "./utils";
 
-const WIDTH_CONDITION = /^width(<=|<|>=|>)(\d+)px$/;
 const COVERED_WIDTH = "var(--sidebar-covered-w)";
 const ROOT_FONT_PX = 16;
 const EXPANDED_RESERVE = "var(--sidebar-w-expanded)";
@@ -46,18 +46,6 @@ function readRules(path: string): CompiledRule[] {
   return parseCompiledRules(compileStylesheet(file));
 }
 
-function isConditionMatching(condition: string, width: number): boolean {
-  const [, operator, limit] = WIDTH_CONDITION.exec(condition) ?? [];
-  const bound = Number(limit);
-  const comparisons: Record<string, boolean> = {
-    "<=": width <= bound,
-    "<": width < bound,
-    ">=": width >= bound,
-    ">": width > bound,
-  };
-  return operator === undefined ? false : comparisons[operator] === true;
-}
-
 /** Width-only media; a query on any other feature never sets the sidebar's widths. */
 function isMediaMatching(media: string | undefined, width: number): boolean {
   if (media === undefined) {
@@ -66,7 +54,7 @@ function isMediaMatching(media: string | undefined, width: number): boolean {
   return normalizeMediaQuery(media).some((branch) =>
     branch
       .split("and")
-      .every((condition) => isConditionMatching(condition, width)),
+      .every((condition) => isWidthConditionMatching(condition, width)),
   );
 }
 

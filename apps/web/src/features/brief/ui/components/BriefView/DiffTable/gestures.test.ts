@@ -76,8 +76,12 @@ function makeKeyDown(
   return { kind: RowGestureKinds.KEY_DOWN, key, shift, target };
 }
 
-function makeMouseDown(target: RowTarget, shift = false): RowGesture {
-  return { kind: RowGestureKinds.MOUSE_DOWN, shift, target };
+function makeMouseDown(
+  target: RowTarget,
+  shift = false,
+  primary = true,
+): RowGesture {
+  return { kind: RowGestureKinds.MOUSE_DOWN, primary, shift, target };
 }
 
 function makeMouseUp(
@@ -121,6 +125,18 @@ interface IntentCase {
 }
 
 const LINE_CASES: IntentCase[] = [
+  ...[NUMBERS, SIGN, CODE].map((target) => ({
+    name: `a secondary press on the ${target} is the browser's`,
+    gesture: makeMouseDown(target, false, false),
+    state: stubLineState({ hasSelection: true }),
+    intent: NOTHING,
+  })),
+  {
+    name: "a secondary release on the sign is the browser's",
+    gesture: makeMouseUp(SIGN, { primary: false }),
+    state: stubLineState(),
+    intent: NOTHING,
+  },
   {
     name: "a key on a button inside the row is the button's",
     gesture: makeKeyDown(ENTER, false, BUTTON),
@@ -431,12 +447,6 @@ const REASON_CASES: IntentCase[] = [
     intent: makeIntent([MOVE_DRAG]),
   },
   {
-    name: "entering a reason row with no drag is inert",
-    gesture: MOUSE_ENTER,
-    state: stubReasonState(),
-    intent: NOTHING,
-  },
-  {
     name: "a release on a button in a reason row is the button's",
     gesture: makeMouseUp(BUTTON),
     state: stubReasonState({ drag: SELECT_DRAG_ELSEWHERE }),
@@ -465,6 +475,12 @@ const REASON_CASES: IntentCase[] = [
     gesture: makeMouseUp(SIGN),
     state: stubReasonState(),
     intent: makeIntent([CLEAR_DRAG, TOGGLE_REASON]),
+  },
+  {
+    name: "a secondary press on a reason row is the browser's",
+    gesture: makeMouseDown(NUMBERS, false, false),
+    state: stubReasonState(),
+    intent: NOTHING,
   },
   {
     name: "a secondary release on a reason row only clears the drag",

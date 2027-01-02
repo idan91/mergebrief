@@ -12,6 +12,7 @@ import {
 import { SETTINGS_PASSPHRASE_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
@@ -154,7 +155,6 @@ function startNotionAdd(): void {
   fireEvent.click(screen.getByRole("button", { name: "Add board" }));
 }
 
-/** Opens a stored tracker's form from its row in its service's region. */
 function startEdit(row: HTMLElement, service: string, name: string): void {
   openManage(service);
   fireEvent.click(within(row).getByRole("button", { name: `Edit ${name}` }));
@@ -167,7 +167,6 @@ function confirmRemoval(trash: HTMLElement, confirm: string): void {
   fireEvent.click(within(dialog).getByRole("button", { name: confirm }));
 }
 
-/** Removes the GitHub Issues tracker through its region's trash control and the confirmation. */
 async function removeGithubIssues(): Promise<void> {
   const github = await findRow("GitHub Issues");
   openManage("GitHub Issues");
@@ -449,7 +448,6 @@ describe("the trackers on Connections", () => {
       "Uses the GitHub App installation. No separate token required.",
     );
     openManage("Jira");
-    openManage("Jira");
     fireEvent.click(within(jira).getByRole("button", { name: "Add projects" }));
 
     expect(
@@ -722,11 +720,8 @@ describe("the trackers on Connections", () => {
   });
 
   it("keeps Edit and Add off while a save is out", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    trackers.save = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    trackers.save = () => promise;
     mountInstance(InstanceSectionIds.CONNECTIONS);
     const jira = await findRow("Jira");
     const github = await findRow("GitHub Issues");
@@ -760,25 +755,6 @@ describe("the trackers on Connections", () => {
     });
   });
 
-  it("keeps an open form and its draft when the Connections read recovers", async () => {
-    server.connectionsFail = true;
-    mountInstance(InstanceSectionIds.CONNECTIONS);
-    await screen.findByText("The connections could not be read");
-    await findTrackers();
-    startNotionAdd();
-    typeInto("Key prefix", "ACME");
-    const prefix = screen.getByRole("textbox", { name: "Key prefix" });
-    prefix.focus();
-    server.connectionsFail = false;
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect((await findRow("Notion")).textContent).toContain("Connected");
-    expect(screen.getByRole("textbox", { name: "Key prefix" })).toBe(prefix);
-    expect(prefix).toHaveProperty("value", "ACME");
-    expect(document.activeElement).toBe(prefix);
-  });
-
   it("keeps an open form and its draft while a Connections retry is out", async () => {
     server.connectionsFail = true;
     mountInstance(InstanceSectionIds.CONNECTIONS);
@@ -787,11 +763,9 @@ describe("the trackers on Connections", () => {
     startNotionAdd();
     typeInto("Key prefix", "ACME");
     const prefix = screen.getByRole("textbox", { name: "Key prefix" });
-    let answer: (response: Response) => void = () => undefined;
-    server.connectionsRead = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    prefix.focus();
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    server.connectionsRead = () => promise;
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {
@@ -808,6 +782,7 @@ describe("the trackers on Connections", () => {
     expect((await findRow("Notion")).textContent).toContain("Connected");
     expect(screen.getByRole("textbox", { name: "Key prefix" })).toBe(prefix);
     expect(prefix).toHaveProperty("value", "ACME");
+    expect(document.activeElement).toBe(prefix);
   });
 
   it("offers no add while the trackers cannot be read, and keeps the rows", async () => {
@@ -825,11 +800,8 @@ describe("the trackers on Connections", () => {
     trackers.read = () => refuse("internal-error", 500);
     mountInstance(InstanceSectionIds.CONNECTIONS);
     await screen.findByText("The trackers could not be read.");
-    let answer: (response: Response) => void = () => undefined;
-    trackers.read = () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      });
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    trackers.read = () => promise;
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {

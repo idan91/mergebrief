@@ -19,7 +19,6 @@ export interface SearchFieldProps {
   onSearch: (text: string) => void;
   /** The reviewer typed past a write whose list is still loading; stop waiting for it. */
   onDropPendingSearch: () => void;
-  /** The input, for a caller that hands focus to it. */
   fieldRef?: RefObject<HTMLInputElement | null> | undefined;
 }
 

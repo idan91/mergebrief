@@ -17,7 +17,6 @@ import {
   SIDEBAR_SLIDE_OUT_MS,
 } from "./consts";
 import {
-  migrateLegacySidebarPreference,
   readSidebarOverlayHint,
   readSidebarPreference,
   resolveShownPreference,
@@ -43,7 +42,6 @@ export interface SidebarState {
   slide: SidebarSlide | undefined;
   toggle: () => void;
   toggleInstantly: () => void;
-  expand: () => void;
   collapse: () => void;
   collapseInstantly: () => void;
   selectTab: (tab: SidebarTab) => void;
@@ -120,16 +118,14 @@ export function useSidebarState(
   }
 
   // Before paint: the real viewport corrects a first render that went by the
-  // last load's, and a preference from before the cookie is adopted.
+  // last load's.
   useLayoutEffect(() => {
-    const read = migrateLegacySidebarPreference() ?? stored.current;
     const overlaysStory = window.matchMedia(SIDEBAR_OVERLAY_QUERY).matches;
     writeSidebarOverlayHint(overlaysStory);
-    const shown = resolveShownPreference(read, overlaysStory);
+    const shown = resolveShownPreference(stored.current, overlaysStory);
     const unchanged =
       shown.expanded === latest.current.expanded &&
       shown.tab === latest.current.tab;
-    stored.current = read;
     if (!unchanged) {
       latest.current = shown;
       setPreference(shown);
@@ -139,26 +135,23 @@ export function useSidebarState(
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
-  const update = useCallback((patch: Partial<SidebarPreference>) => {
+  const update = (patch: Partial<SidebarPreference>) => {
     const next = { ...latest.current, ...patch };
     latest.current = next;
     stored.current = { ...stored.current, ...patch };
     setPreference(next);
     writeSidebarPreference(stored.current);
-  }, []);
+  };
 
-  const setExpanded = useCallback(
-    (expanded: boolean, instantly = false) => {
-      if (temporary) {
-        setSheetOpenFor(expanded ? briefId : undefined);
-        return;
-      }
+  const setExpanded = (next: boolean, instantly = false) => {
+    if (temporary) {
+      setSheetOpenFor(next ? briefId : undefined);
+      return;
+    }
 
-      setSliding(motionReady && !instantly && !prefersReducedMotion());
-      update({ expanded });
-    },
-    [briefId, motionReady, temporary, update],
-  );
+    setSliding(motionReady && !instantly && !prefersReducedMotion());
+    update({ expanded: next });
+  };
 
   const expanded = temporary ? sheetOpen : preference.expanded;
 
@@ -173,32 +166,20 @@ export function useSidebarState(
     return () => window.clearTimeout(slideEnd);
   }, [expanded, sliding]);
 
-  const readNextExpanded = useCallback(
-    () => !(temporary ? sheetOpen : latest.current.expanded),
-    [temporary, sheetOpen],
-  );
-  const toggle = useCallback(
-    () => setExpanded(readNextExpanded()),
-    [readNextExpanded, setExpanded],
-  );
-  const toggleInstantly = useCallback(
-    () => setExpanded(readNextExpanded(), true),
-    [readNextExpanded, setExpanded],
-  );
-  const expand = useCallback(() => setExpanded(true), [setExpanded]);
-  const collapse = useCallback(() => setExpanded(false), [setExpanded]);
-  const collapseInstantly = useCallback(
-    () => setExpanded(false, true),
-    [setExpanded],
-  );
-  const selectTab = useCallback((tab: SidebarTab) => update({ tab }), [update]);
+  const readNextExpanded = () =>
+    !(temporary ? sheetOpen : latest.current.expanded);
+  const toggle = () => setExpanded(readNextExpanded());
+  const toggleInstantly = () => setExpanded(readNextExpanded(), true);
+  const collapse = () => setExpanded(false);
+  const collapseInstantly = () => setExpanded(false, true);
+  const selectTab = (tab: SidebarTab) => update({ tab });
 
   // A ref, not state: the screen keys the Sidebar per brief, and only this
   // hook outlives the remount a revision pick causes.
   const revisionRefocus = useRef(false);
-  const requestRevisionRefocus = useCallback(() => {
+  const requestRevisionRefocus = () => {
     revisionRefocus.current = true;
-  }, []);
+  };
   const takeRevisionRefocus = useCallback(() => {
     const due = revisionRefocus.current || sheetClosedByBrief;
     revisionRefocus.current = false;
@@ -215,7 +196,6 @@ export function useSidebarState(
     tab: compactTab ?? preference.tab,
     toggle,
     toggleInstantly,
-    expand,
     collapse,
     collapseInstantly,
     selectTab: compact ? setCompactTab : selectTab,

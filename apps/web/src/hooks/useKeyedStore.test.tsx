@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { Suspense, use, useEffect, useState, useTransition } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { useKeyedStore } from "./useKeyedStore";
 
@@ -50,8 +50,6 @@ function SwitchingHost({ onCommit }: SwitchingHostProps) {
     </Suspense>
   );
 }
-
-afterEach(cleanup);
 
 describe("useKeyedStore", () => {
   it("keeps one store while the key holds", () => {

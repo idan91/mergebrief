@@ -19,23 +19,8 @@
       "count": 1
     }
   },
-  "apps/web/src/i18n/I18nProvider.tsx": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "apps/web/src/i18n/locale.test.ts": {
     "house/test-title": {
-      "count": 1
-    }
-  },
-  "apps/web/src/i18n/locale.ts": {
-    "house/no-em-dash": {
-      "count": 4
-    }
-  },
-  "apps/web/src/server/health.test.ts": {
-    "house/no-em-dash": {
       "count": 1
     }
   },

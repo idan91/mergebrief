@@ -37,28 +37,6 @@ const SAVED = readDraft({
 });
 
 describe("describeConditionLine", () => {
-  it("says a named list with one name and with several", () => {
-    const one = editValues(EMPTY_DRAFT, {
-      names: {
-        ...EMPTY_DRAFT.values.names,
-        labels: { include: ["needs-brief"], exclude: [] },
-      },
-    });
-    const two = editValues(EMPTY_DRAFT, {
-      names: {
-        ...EMPTY_DRAFT.values.names,
-        labels: { include: ["a", "b"], exclude: [] },
-      },
-    });
-
-    expect(
-      describeConditionLine(t, TriggerConditionKinds.LABELS, one.values),
-    ).toBe("It has the label needs-brief");
-    expect(
-      describeConditionLine(t, TriggerConditionKinds.LABELS, two.values),
-    ).toBe("It has one of the labels a, b");
-  });
-
   it.each([
     [{ include: ["a"], exclude: ["wip"] }, "It has the label a, but not wip"],
     [

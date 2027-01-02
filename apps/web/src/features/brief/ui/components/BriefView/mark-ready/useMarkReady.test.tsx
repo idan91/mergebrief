@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// The mark-ready facade hook owns pending/copy state for the own-draft terminal
-// action. Success stays QUIET about state: the affordances vanish only when
-// the refreshed PrView lands; the hook never clears anything optimistically.
-// Failures re-enable the CTA and announce toast copy.
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,6 +12,7 @@ const MARK_READY_COPY = {
   UNAUTHORIZED: t("pulls.markReady.unauthorized"),
   NOT_FOUND: t("pulls.markReady.notFound"),
   GITHUB_PERMISSION: t("pulls.markReady.githubPermission"),
+  NO_WRITE_ACCESS: t("pulls.briefError.no-repo-write-access"),
   UPSTREAM: t("pulls.markReady.upstream"),
   FAILED: t("pulls.markReady.failed"),
 } as const;
@@ -77,7 +74,9 @@ describe("useMarkReady", () => {
       ["unauthorized", MARK_READY_COPY.UNAUTHORIZED],
       ["not-found", MARK_READY_COPY.NOT_FOUND],
       ["github-permission", MARK_READY_COPY.GITHUB_PERMISSION],
+      ["no-write-access", MARK_READY_COPY.NO_WRITE_ACCESS],
       ["upstream", MARK_READY_COPY.UPSTREAM],
+      ["indeterminate", MARK_READY_COPY.FAILED],
     ] as const) {
       const announce = vi.fn();
       const action = vi.fn(() => Promise.resolve<MarkReadyResult>({ kind }));

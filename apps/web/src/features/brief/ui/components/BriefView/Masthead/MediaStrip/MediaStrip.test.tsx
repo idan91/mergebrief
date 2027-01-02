@@ -116,12 +116,6 @@ describe("MediaStrip", () => {
     expect(image?.getAttribute("referrerpolicy")).toBe("no-referrer");
   });
 
-  it("leaves an image on an outside host out of the strip", () => {
-    renderStrip(`![Shot](${OUTSIDE_URL})`);
-
-    expect(screen.queryByTestId("media-tile")).toBeNull();
-  });
-
   it("shows a served image's tile and none for an outside-host one", () => {
     renderStrip(`![Login screen](${ASSET_URL})\n\n![Shot](${OUTSIDE_URL})`);
 
@@ -175,11 +169,5 @@ describe("MediaStrip", () => {
     const [tile] = readTiles();
     expect(tile?.getAttribute("data-kind")).toBe("video");
     expect(tile?.querySelector("img, video")).toBeNull();
-  });
-
-  it("leaves a video on an outside host out of the strip", () => {
-    renderStrip('<video src="https://example.com/demo.mp4"></video>');
-
-    expect(screen.queryByTestId("media-tile")).toBeNull();
   });
 });

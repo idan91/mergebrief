@@ -543,12 +543,8 @@ describe("ConversationSection", () => {
     fireEvent.click(row);
     expect(row.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Jump to comment" }));
-    // The jump carries the thread's diff-row target so the page can land on
-    // the comment's row, not the chunk top (post-smoke fix).
-    expect(props.jumpToChunk).toHaveBeenCalledWith("c1", {
-      rowId: "c1:1",
-      threadId: 9001,
-    });
+    // The thread lets the page land on the comment's row, not the chunk top.
+    expect(props.jumpToChunk).toHaveBeenCalledWith("c1", { threadId: 9001 });
   });
 
   it("keeps expansion across a refetch from state, not entry path", async () => {

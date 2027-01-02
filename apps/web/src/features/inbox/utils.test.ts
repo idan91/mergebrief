@@ -167,11 +167,11 @@ describe("pickAgeAt under the created sort", () => {
 describe("formatAge", () => {
   const now = new Date("2026-09-20T12:00:00Z");
 
-  it("older than two weeks is a date", () => {
-    expect(formatAge("2026-08-01T12:00:00Z", now)).toEqual({
-      unit: "date",
-      count: 50,
-    });
+  it.each([
+    ["the day before today", "2026-09-19T00:00:00Z", "yesterday", 1],
+    ["two days back, under 48 hours", "2026-09-18T13:00:00Z", "days", 2],
+  ])("reads a stamp from %s", (_when, stamp, unit, count) => {
+    expect(formatAge(stamp, now)).toEqual({ unit, count });
   });
 
   it("a future or unparsable stamp reads as now", () => {

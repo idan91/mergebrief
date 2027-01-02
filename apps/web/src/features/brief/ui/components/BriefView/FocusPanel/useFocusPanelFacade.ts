@@ -59,7 +59,11 @@ export function useFocusPanelFacade({
       activeGroupId !== null && state.reclassifiedGroups.has(activeGroupId),
   );
   const trapFocus = useFocusTrap(panelRef);
-  useBodyScrollLock(sheet && open);
+  const group = model.groups.find(
+    (candidate) => candidate.id === activeGroupId,
+  );
+  const sheetShown = sheet && open && group !== undefined;
+  useBodyScrollLock(sheetShown);
 
   // Before paint: an inert panel sheds focus at the next rendering update.
   useLayoutEffect(() => {
@@ -95,9 +99,6 @@ export function useFocusPanelFacade({
     }
   }, [open, sheet]);
 
-  const group = model.groups.find(
-    (candidate) => candidate.id === activeGroupId,
-  );
   const chunk =
     group?.chunks.find((candidate) => candidate.id === activeChunkId) ??
     group?.chunks[0];

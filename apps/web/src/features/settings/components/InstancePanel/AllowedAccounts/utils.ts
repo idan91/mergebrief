@@ -1,6 +1,5 @@
 import type { AllowedAccountCandidateView, AllowedEntryView } from "contract";
 
-/** The installed accounts the list does not hold yet, by GitHub id, in GitHub's order. */
 export function listUnlistedCandidates(
   candidates: readonly AllowedAccountCandidateView[],
   listed: readonly AllowedEntryView[],

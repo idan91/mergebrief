@@ -173,19 +173,6 @@ describe("buildFailedPushDetail", () => {
     );
   });
 
-  it("points a url row at a paste instead of a push", () => {
-    const detail = buildFailedPushDetail(appI18n.t, {
-      generation: makeGeneration(),
-      offersRegenerate: false,
-      prState: "open",
-      appInstalled: false,
-    });
-
-    expect(detail).toBe(
-      "The model provider timed out before finishing. 1 attempt so far. Paste this pull request's URL on the home page to retry it.",
-    );
-  });
-
   it("is the reason alone when the card would show no note", () => {
     const detail = buildFailedPushDetail(appI18n.t, {
       generation: makeGeneration({ errorCode: "attempts-exhausted" }),

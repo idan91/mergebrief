@@ -529,4 +529,16 @@ describe("answerDemoRequest writes", () => {
 
     expect(response.status).toBe(HttpStatuses.NO_CONTENT);
   });
+
+  it("lets signing out everywhere succeed too", () => {
+    const response = answerDemoRequest(
+      {
+        method: HttpMethods.DELETE,
+        url: new URL("/api/auth/sessions", ORIGIN),
+      },
+      createDemoSessionStore(),
+    );
+
+    expect(response.status).toBe(HttpStatuses.OK);
+  });
 });

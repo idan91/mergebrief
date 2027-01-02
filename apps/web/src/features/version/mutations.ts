@@ -1,7 +1,3 @@
-// The dismiss write: one POST naming the release, then the cached snapshot
-// takes the dismissal so the band leaves without a refetch. A failure throws
-// its `ApiError` and keeps the band and its button where the same action is
-// still available.
 import {
   useMutation,
   useQueryClient,

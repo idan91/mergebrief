@@ -7,7 +7,7 @@ import { hasStoredHeadBrief } from "../../../../../utils/briefRouteState";
 import { draftPolicyNotice } from "../../../../../utils/ownDraft";
 import {
   isNoLongerOpen,
-  readSupersededStop,
+  isSupersededForGood,
 } from "../../../../../utils/pr-state";
 import { isPastDailyCap, readCapReset } from "../../../capped-head";
 import { isRerunHopeless } from "@web/utils/failure-class";
@@ -103,7 +103,7 @@ function describeGenerating(
         status: generation.status,
         phase: generation.phase,
         waitReason: generation.waitReason,
-        pendingNotice: pendingNotice?.text,
+        pendingNotice,
       }),
     );
   }
@@ -393,7 +393,7 @@ function describeNoBrief(t: TFunction, input: NewerCommitsInput): StateCopy {
 /** A superseded head with nothing stopping it hands over to the newest push. */
 function isHandedToNewerPush(meta: PrSummary): boolean {
   const superseded = meta.generation?.status === GenerationStatuses.SUPERSEDED;
-  const handedOver = superseded && readSupersededStop(meta) === undefined;
+  const handedOver = superseded && !isSupersededForGood(meta);
   return handedOver;
 }
 

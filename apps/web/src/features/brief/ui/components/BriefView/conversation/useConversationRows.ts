@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 
+import {
+  buildLineThreadsByFile,
+  buildThreadsOutsideChunks,
+} from "@web/features/conversation/utils";
 import type { UseConversationRowsValue } from "../types";
 import type { UseConversationRowsInput } from "./types";
 import {
   deriveConversationByChunk,
   deriveConversationFilterFacets,
-  deriveHiddenThreadsByFile,
-  deriveLineThreadsByFile,
   deriveUnfilteredDigestInput,
 } from "./utils";
 
@@ -56,12 +58,12 @@ export function useConversationRows(
   );
 
   const hiddenThreadsByFile = useMemo(
-    () => deriveHiddenThreadsByFile(unfilteredInput),
+    () => unfilteredInput && buildThreadsOutsideChunks(unfilteredInput),
     [unfilteredInput],
   );
 
   const lineThreadsByFile = useMemo(
-    () => deriveLineThreadsByFile(unfilteredInput),
+    () => unfilteredInput && buildLineThreadsByFile(unfilteredInput),
     [unfilteredInput],
   );
 

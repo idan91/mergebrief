@@ -27,8 +27,8 @@ export interface ExpansionActions {
   expandEdge: (
     edgeKey: string,
     range: LineRange,
+    path: string,
     totalLines?: number,
-    path?: string,
   ) => void;
 }
 
@@ -38,32 +38,18 @@ export interface ExpansionStoreValue extends ExpansionState {
 
 export type ExpansionStore = StoreApi<ExpansionStoreValue>;
 
-/** What one hunk edge has expanded so far; absent until its first click. */
-export function readExpansion(
-  state: ExpansionState,
-  edgeKey: string,
-): EdgeExpansion | undefined {
-  return state.expandedEdges.get(edgeKey);
-}
-
 function widenEdge(
   current: EdgeExpansion | undefined,
   range: LineRange,
-  totalLines: number | undefined,
 ): EdgeExpansion {
   const ranges = current?.ranges ?? [];
   const seen = ranges.some(
     (read) => read.start === range.start && read.end === range.end,
   );
-  const widened: EdgeExpansion = {
+  return {
     range: unionExpanded(current?.range, range),
     ranges: seen ? ranges : [...ranges, range],
   };
-  const fileEnd = totalLines ?? current?.totalLines;
-  if (fileEnd !== undefined) {
-    widened.totalLines = fileEnd;
-  }
-  return widened;
 }
 
 export function createExpansionStore(): ExpansionStore {
@@ -71,16 +57,16 @@ export function createExpansionStore(): ExpansionStore {
     expandedEdges: new Map(),
     fileEnds: new Map(),
     actions: {
-      expandEdge(edgeKey, range, totalLines, path) {
+      expandEdge(edgeKey, range, path, totalLines) {
         set((state) => {
           let fileEnds = state.fileEnds;
-          if (totalLines !== undefined && path !== undefined) {
+          if (totalLines !== undefined) {
             fileEnds = new Map(state.fileEnds).set(path, totalLines);
           }
           const current = state.expandedEdges.get(edgeKey);
           const expandedEdges = new Map(state.expandedEdges).set(
             edgeKey,
-            widenEdge(current, range, totalLines),
+            widenEdge(current, range),
           );
           return { expandedEdges, fileEnds };
         });

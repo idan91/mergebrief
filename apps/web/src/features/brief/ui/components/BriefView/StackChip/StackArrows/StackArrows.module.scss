@@ -2,9 +2,6 @@
 @use "mixins";
 
 @layer components {
-  // One pill on the chip's own skin, keys inside with no dividers: fill and
-  // an unbroken body are what set it apart from the keycap badges beside it.
-  // The frame never changes with the ends' state; a disabled end dims inside.
   .stackArrows {
     --stepper-inner-radius: #{functions.inner-radius(var(--radius-chip), 1px)};
 
@@ -50,7 +47,6 @@
       border-end-end-radius: var(--stepper-inner-radius);
     }
 
-    // A focused key rings whole, above its neighbours.
     &:focus-visible {
       position: relative;
       z-index: 1;

@@ -1,14 +1,17 @@
-// The Regenerate write's hook: pending, the re-entry guard, the outcome
-// announcement and the meta refresh. Nothing else calls the write.
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
+import { useCommittedRef } from "@web/hooks/useCommittedRef";
 
 import { buildPrMetaQueryOptions } from "../../queries";
 import { regenerateBrief } from "../../transport/regenerate";
 import { RegenerateResultKinds, type RegenerateNoticeKeys } from "../../types";
+import {
+  buildPullRequestKey,
+  type PullRequestKey,
+} from "../../utils/pull-request-key";
 import {
   useArrivalAnnouncement,
   type RunArrival,
@@ -39,6 +42,7 @@ export interface RegenerateBrief {
   readonly regenerate: () => void;
 }
 
+/** The page can move to another pull request mid-run, so the run is tagged with its own. */
 export function useRegenerateBrief({
   repoId,
   prNumber,
@@ -50,24 +54,32 @@ export function useRegenerateBrief({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const announcer = useAnnouncer();
-  const announce = announceElsewhere ?? announcer.announce;
-  const markQueued = useArrivalAnnouncement(arrival, announce);
-  const [pending, setPending] = useState(false);
-  const inFlight = useRef(false);
+  const speak = announceElsewhere ?? announcer.announce;
+  const pullRequest = buildPullRequestKey(repoId, prNumber);
+  const shownPullRequest = useCommittedRef(pullRequest);
+  const markQueued = useArrivalAnnouncement(pullRequest, arrival, speak);
+  const [pendingOn, setPendingOn] = useState<PullRequestKey>();
+  const inFlight = useRef<PullRequestKey | undefined>(undefined);
+
+  function announce(text: string): void {
+    if (shownPullRequest.current === pullRequest) {
+      speak(text);
+    }
+  }
 
   function regenerate(): void {
-    if (inFlight.current) {
+    if (inFlight.current === pullRequest) {
       return;
     }
-    inFlight.current = true;
-    setPending(true);
+    inFlight.current = pullRequest;
+    setPendingOn(pullRequest);
     const requestedHead = arrival?.head;
 
     void (async () => {
       try {
         const { kind } = await regenerateBrief(repoId, prNumber);
         if (kind === RegenerateResultKinds.QUEUED) {
-          markQueued(requestedHead);
+          markQueued(pullRequest, requestedHead);
         }
         if (refreshesMeta(kind)) {
           const metaKey = buildPrMetaQueryOptions(repoId, prNumber).queryKey;
@@ -95,11 +107,17 @@ export function useRegenerateBrief({
           announce(notice);
         }
       } finally {
-        inFlight.current = false;
-        setPending(false);
+        if (inFlight.current === pullRequest) {
+          inFlight.current = undefined;
+          setPendingOn(undefined);
+        }
       }
     })();
   }
 
-  return { pending, announcement: announcer.text, regenerate };
+  return {
+    pending: pendingOn === pullRequest,
+    announcement: announcer.text,
+    regenerate,
+  };
 }

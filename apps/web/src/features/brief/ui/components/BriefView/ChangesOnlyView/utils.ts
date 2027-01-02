@@ -14,6 +14,7 @@ import { DiffLineKinds, DiffSides } from "types";
 import { type DiffLine, DiffRowOrigins } from "@web/utils/diffTokens/types";
 
 import type { Brief, BriefChunk } from "../../../../model/types";
+import { isLineInRanges } from "../../../../model/utils/line-ranges";
 import type { GuestRowOrigin } from "../../../utils/guest-rows";
 
 /** A narrative card's rows and, per row, the owner row each came from; a gap note has none. */
@@ -47,20 +48,6 @@ export function isCodeRow(row: DiffLine): boolean {
     row.kind === DiffLineKinds.ADD ||
     row.kind === DiffLineKinds.DEL ||
     row.kind === DiffLineKinds.CTX
-  );
-}
-
-function lineInRanges(line: number | undefined, ranges: LineRange[]): boolean {
-  return (
-    typeof line === "number" &&
-    ranges.some((range) => line >= range.start && line <= range.end)
-  );
-}
-
-export function countLines(ranges: LineRange[]): number {
-  return ranges.reduce(
-    (total, range) => total + (range.end - range.start + 1),
-    0,
   );
 }
 
@@ -169,7 +156,7 @@ function ownsLine(
 
   return (
     chunk !== undefined &&
-    lineInRanges(candidate.row.newLine, chunk.addedRanges)
+    isLineInRanges(candidate.row.newLine, chunk.addedRanges)
   );
 }
 
@@ -222,7 +209,7 @@ function collectRemovedRows(
     }
     const wanted =
       row.kind === DiffLineKinds.DEL &&
-      lineInRanges(row.oldLine, chunk.removedRanges);
+      isLineInRanges(row.oldLine, chunk.removedRanges);
     if (wanted) {
       removed.push({ row, origin: undefined, headSeat: lastHead + 1 });
     }
@@ -254,7 +241,7 @@ export function collectNarrativeRows(
     briefChunk.diff?.forEach((row, index) => {
       const shown =
         (row.kind === DiffLineKinds.ADD || row.kind === DiffLineKinds.CTX) &&
-        lineInRanges(row.newLine, chunk.addedRanges);
+        isLineInRanges(row.newLine, chunk.addedRanges);
       if (shown && row.newLine !== undefined) {
         const origin = { chunkId: briefChunk.id, index };
         candidates.push({ row, origin, headSeat: row.newLine });

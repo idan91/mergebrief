@@ -5,7 +5,6 @@ export interface GroupJump {
   label: string;
 }
 
-/** One jump per change-group a row names, labelled with the group's title when the brief has one. */
 export function listGroupJumps(
   t: TFunction,
   groupIds: readonly string[],

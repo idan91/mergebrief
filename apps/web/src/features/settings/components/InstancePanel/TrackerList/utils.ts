@@ -109,13 +109,11 @@ export function checkTrackerDraft(draft: TrackerDraft): CheckedTrackerDraft {
     : { ok: false, badFields: new Set([TrackerFields.ISSUES_REPO]) };
 }
 
-/** Whether the draft differs from the fields it began as. */
 export function isDirtyTrackerDraft(
   draft: TrackerDraft,
   base: TrackerDraft,
 ): boolean {
   return (
-    draft.kind !== base.kind ||
     draft.keyPrefix !== base.keyPrefix ||
     draft.databaseId !== base.databaseId ||
     draft.projectKeys !== base.projectKeys ||
@@ -195,23 +193,6 @@ function sayTrackerLine(
   };
 }
 
-/** What a removal's confirmation names: a Notion board's prefix, or the Jira projects; a kind says only the one it has. */
-interface RemovalTarget {
-  readonly board: string;
-  readonly projects: string;
-}
-
-function readRemovalTarget(tracker: TrackerForm): RemovalTarget {
-  if (tracker.kind === TicketTrackers.NOTION) {
-    return { board: tracker.keyPrefix, projects: "" };
-  }
-  if (tracker.kind === TicketTrackers.JIRA) {
-    const projects = tracker.projectKeys.join(PROJECT_KEYS_JOINER);
-    return { board: "", projects };
-  }
-  return { board: "", projects: "" };
-}
-
 /** The confirmation a tracker's removal asks: the board or projects by name, and that the service itself is untouched. */
 export function sayRemovalAsk(
   t: TFunction,
@@ -219,7 +200,11 @@ export function sayRemovalAsk(
   opener: HTMLElement,
 ): RemovalAsk {
   const copy = REMOVAL_COPY[tracker.kind];
-  const { board, projects } = readRemovalTarget(tracker);
+  const board = tracker.kind === TicketTrackers.NOTION ? tracker.keyPrefix : "";
+  const projects =
+    tracker.kind === TicketTrackers.JIRA
+      ? tracker.projectKeys.join(PROJECT_KEYS_JOINER)
+      : "";
   return {
     title: t(copy.title, { board, projects }),
     body: t(copy.body, { board, projects }),

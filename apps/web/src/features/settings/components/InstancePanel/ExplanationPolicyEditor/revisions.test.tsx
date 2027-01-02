@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { makeDeferred } from "@web/test/deferred";
 import { InstanceSectionIds } from "../../../types";
 import {
   EXPLANATION_PATH,
@@ -74,10 +75,7 @@ it.each(["8", "9"])(
     panel.showSection(InstanceSectionIds.OVERVIEW);
     server.revision = 9;
     await panel.rereadConfig();
-    let release: ((response: Response) => void) | undefined;
-    const hold = new Promise<Response>((resolve) => {
-      release = resolve;
-    });
+    const { promise: hold, resolve: release } = makeDeferred<Response>();
     server.explanation = () => hold;
     panel.showSection(InstanceSectionIds.GENERATION);
     const form = await findForm();
@@ -87,7 +85,7 @@ it.each(["8", "9"])(
       method === "PUT"
         ? Response.json({ revision: "10", value: next })
         : Response.json({ revision: "9", value: LISTED });
-    release?.(Response.json({ revision, value: LISTED }));
+    release(Response.json({ revision, value: LISTED }));
     await waitFor(() => expect(isSaveOff(form)).toBe(false));
     expect(countReads(server, EXPLANATION_PATH)).toBe(revision === "9" ? 2 : 3);
     fireEvent.click(form.getByRole("button", { name: "Save" }));

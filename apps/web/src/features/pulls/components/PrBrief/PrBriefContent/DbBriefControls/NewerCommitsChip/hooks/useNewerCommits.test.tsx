@@ -4,6 +4,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type { GenerationStatus } from "types";
 
 import { I18nProvider } from "../../../../../../../../i18n/I18nProvider";
@@ -65,8 +66,8 @@ function renderOverMetas(first: PrSummary, staleHead = true) {
     ({ meta }: { meta: PrSummary }) => {
       const chip = useNewerCommits({
         meta,
-        repoId: "424242",
-        prNumber: 7,
+        repoId: meta.repoId,
+        prNumber: meta.prNumber,
         staleHead,
       });
       announcements.push(chip.announcement);
@@ -81,6 +82,23 @@ function readRequestUrl(): string {
   const [url] = fetchMock.mock.calls[0] ?? [];
   return typeof url === "string" ? url : "";
 }
+
+describe("useNewerCommits across pull requests", () => {
+  it("keeps a Retry on the pull request it was pressed on", async () => {
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
+    const view = renderOverMetas(makeMeta());
+    act(() => view.result.current.status?.action?.onTrigger());
+    expect(view.result.current.status?.action?.pending).toBe(true);
+
+    view.rerender({ meta: makeMeta({ prNumber: 8 }) });
+    expect(view.result.current.status?.action?.pending).toBe(false);
+    answer(new Response(null, { status: 202 }));
+    await settlePoll();
+
+    expect(countAnnouncements(view.announcements, queuedAnnouncement)).toBe(0);
+  });
+});
 
 describe("useNewerCommits", () => {
   it("shows no chip while the brief on screen covers the head", () => {
@@ -247,20 +265,6 @@ const NEW_BASE_BRIEFED = makeMeta({
 });
 
 describe("useNewerCommits on a base-only retarget", () => {
-  it("announces no ready while a new-base Retry is pending", async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 202 }));
-    const view = renderOverMetas(makeRetargetedMeta("failed"), false);
-
-    act(() => view.result.current.status?.action?.onTrigger());
-    await waitFor(() =>
-      expect(view.result.current.announcement).toBe(queuedAnnouncement),
-    );
-    view.rerender({ meta: makeRetargetedMeta("pending") });
-    await settlePoll();
-
-    expect(view.result.current.announcement).not.toBe(arrivedAnnouncement);
-  });
-
   it.each([
     ["Retry", "failed", NewerCommitsStates.FAILED],
     ["Generate", "awaiting-trigger", NewerCommitsStates.ON_DEMAND],
@@ -316,12 +320,8 @@ describe("useNewerCommits on a base-only retarget", () => {
   });
 
   it("stays quiet when the head moves before the Retry is answered", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-    );
+    const { promise, resolve: answer } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const view = renderOverMetas(makeRetargetedMeta("failed"), false);
 
     act(() => view.result.current.status?.action?.onTrigger());

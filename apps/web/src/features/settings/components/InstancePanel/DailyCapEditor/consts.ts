@@ -4,12 +4,12 @@ import {
   type DailyCap,
 } from "types";
 
+import { toKnobConfigValue } from "../knob-save/utils";
 import type { ValueCodec, ValueSaveCopy } from "../value-save/types";
 import { buildKeyCodec } from "../value-save/utils";
 import {
   parseCapDraft,
   readSavedCap,
-  toCapConfigValue,
   toCapDraft,
   type CapDraft,
 } from "./utils";
@@ -17,7 +17,7 @@ import {
 export const DAILY_CAP_CODEC: ValueCodec<CapDraft, DailyCap> = buildKeyCodec({
   configKey: InstanceConfigKeys.DAILY_CAP,
   readEntry: readSavedCap,
-  toConfigValue: toCapConfigValue,
+  toConfigValue: toKnobConfigValue,
   toDraft: toCapDraft,
   parseDraft: parseCapDraft,
 });

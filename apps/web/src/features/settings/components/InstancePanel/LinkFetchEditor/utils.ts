@@ -249,7 +249,6 @@ export function describeHostProblem(
     : undefined;
 }
 
-/** A form in words, for the lines that name a change. */
 export function describeLinkFetch(
   t: TFunction,
   policy: LinkFetchPolicy,

@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { useIdleFileDownloads } from "./useIdleFileDownloads";
 
 const FILES = ["/assets/brief.css", "/assets/brief.js"];
@@ -71,13 +72,10 @@ describe("useIdleFileDownloads", () => {
 
   it("requests nothing while a read is running", async () => {
     const queryClient = new QueryClient();
-    let answer = (_rows: string): void => undefined;
+    const { promise, resolve: answer } = makeDeferred<string>();
     const read = queryClient.fetchQuery({
       queryKey: ["inbox"],
-      queryFn: () =>
-        new Promise<string>((resolve) => {
-          answer = resolve;
-        }),
+      queryFn: () => promise,
     });
     renderDownloads(queryClient);
     await settle();

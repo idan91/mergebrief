@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { Specificities, type IntentCheck } from "brief-core/types";
 import type { ExplanationResult } from "contract";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -12,6 +11,8 @@ import type { Brief } from "../../../model/types";
 import {
   briefFixture,
   makeExplanationResult,
+  makeIntentCheck,
+  makeIntentItems,
 } from "../../../test-utils/fixtures";
 import {
   mountBriefView,
@@ -27,25 +28,7 @@ const SCOPE: ExplanationScope = {
   head: "b".repeat(40),
 };
 
-const intentCheck: IntentCheck = {
-  ticketUrls: [],
-  ticketTitles: [],
-  specificity: Specificities.PRECISE,
-  scopeNote: "",
-  accomplished: [
-    {
-      intent: "Poll sooner",
-      quote: "",
-      sourceUrl: "",
-      groupIds: [],
-      acknowledged: false,
-    },
-  ],
-  statedButMissing: [],
-  doneButUnstated: [],
-  deviations: [],
-  maskedFixes: [],
-};
+const intentCheck = makeIntentCheck({ accomplished: makeIntentItems(1) });
 
 afterEach(() => {
   vi.restoreAllMocks();

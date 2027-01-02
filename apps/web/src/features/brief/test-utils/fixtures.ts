@@ -6,6 +6,9 @@ import {
   ProductChangeAreas,
   ProductDiffAvailabilities,
   Roles,
+  Specificities,
+  type IntentCheck,
+  type IntentItem,
   type ProductChange,
   type ProductDiff,
 } from "brief-core/types";
@@ -128,6 +131,35 @@ export function makeChunk(): BriefChunk {
   };
 }
 
+/** A Brief of one Change Group, `g1`, holding `chunks`. */
+export function makeBrief(chunks: BriefChunk[]): Brief {
+  return {
+    artifactKind: "brief",
+    pr: {
+      repo: "acme/widgets",
+      number: 7,
+      title: "t",
+      url: "https://example.com/pr/7",
+      sha: "head1234",
+      description: "",
+    },
+    summary: "s",
+    changeGroups: [
+      {
+        id: "g1",
+        title: "g",
+        summary: "g",
+        dominantCategory: "bugfix",
+        secondaryCategories: [],
+        uncertain: false,
+        uncertainBetween: [],
+      },
+    ],
+    chunks,
+    concernView: [],
+  };
+}
+
 export const repoConfigContextFixture: RepoConfigContext = {
   files: [
     { path: ".mergebrief/instructions.md", blobSha: "i", outcome: "applied" },
@@ -216,6 +248,39 @@ export function makeComparisonState(
   };
 }
 
+/** This many unacknowledged intent items, numbered from 0. */
+export function makeIntentItems(
+  count: number,
+  overrides: Partial<IntentItem> = {},
+): IntentItem[] {
+  return Array.from({ length: count }, (_, index) => ({
+    intent: `goal ${index}`,
+    quote: "",
+    sourceUrl: "",
+    groupIds: [],
+    acknowledged: false,
+    ...overrides,
+  }));
+}
+
+/** An Intent check of a precise description that found nothing. */
+export function makeIntentCheck(
+  overrides: Partial<IntentCheck> = {},
+): IntentCheck {
+  return {
+    ticketUrls: [],
+    ticketTitles: [],
+    specificity: Specificities.PRECISE,
+    scopeNote: "",
+    accomplished: [],
+    maskedFixes: [],
+    deviations: [],
+    statedButMissing: [],
+    doneButUnstated: [],
+    ...overrides,
+  };
+}
+
 /** One Product change with a before the diff shows, overridden where a test cares. */
 export function makeProductChange(
   overrides: Partial<ProductChange> = {},
@@ -268,7 +333,7 @@ export function makeExplanationResult(
     ],
     answer: {
       headline: "Polling changes.",
-      summary: "Answers arrive sooner.",
+      summary: "",
       outcomes: [
         {
           id: "1",

@@ -23,10 +23,6 @@ export interface MissingRowsProps {
   onSearchMissAction: () => void;
 }
 
-/**
- * What stands where the rows would be: why a search shows none, with the
- * way to its matches; else why the filters or the view show none.
- */
 export function MissingRows({
   page,
   search,

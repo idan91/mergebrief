@@ -65,7 +65,6 @@ export function getActionCopyKey(
   return ATTENTION_ACTION_COPY[action];
 }
 
-/** The runnable operations an item names, in the order the server named them. */
 export function getRunnableActions(item: CarriedItem): AttentionActionId[] {
   return item.clearedBy.filter(isRunnableAction);
 }

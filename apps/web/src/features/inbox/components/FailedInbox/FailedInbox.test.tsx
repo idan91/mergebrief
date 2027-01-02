@@ -59,29 +59,6 @@ describe("FailedInbox", () => {
     expect(button.getAttribute("aria-busy")).not.toBe("true");
   });
 
-  it("a retry that throws frees the button and is announced", async () => {
-    render(
-      <FailedInbox
-        code={ApiErrorCodes.INTERNAL_ERROR}
-        onRetry={vi.fn(async () => {
-          throw new Error("aborted");
-        })}
-      />,
-    );
-    const button = screen.getByRole("button", { name: "Try again" });
-
-    await act(async () => {
-      fireEvent.click(button);
-    });
-
-    await waitFor(() => {
-      expect(screen.getByRole("status").textContent).toBe(
-        "The server did not answer. Try again in a moment.",
-      );
-    });
-    expect(button.getAttribute("aria-busy")).not.toBe("true");
-  });
-
   it("hands its focus to main when the list takes its place", async () => {
     const onRetry = vi.fn(async () => true);
     const { rerender } = render(

@@ -77,7 +77,6 @@ export function parseAddressedReviewComments(
   return parseWithSchema(z.array(addressedReviewCommentSchema), value);
 }
 
-/** A `.comparison.json` marks sidecar: header fields plus per-file changed-line ranges. */
 export function parseComparisonMarks(
   value: unknown,
 ): Result<ComparisonMarks, string> {

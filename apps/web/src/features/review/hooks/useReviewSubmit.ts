@@ -1,5 +1,5 @@
 // Owns pending/blocked/error/note state and the result-kind copy. The action
-// is injected by the DB route; absent action = the local demo path.
+// is injected by the DB route; the file route has none and submits nothing.
 import { CONFIRM_FAILURE_KEYS } from "../publication/consts";
 import type { PreviewResult, PreviewReviewAction } from "../publication/types";
 import { useTranslation } from "react-i18next";
@@ -31,7 +31,7 @@ type SubmittedReview = Extract<
 >;
 
 export interface UseReviewSubmitInput {
-  /** The DB route's transport; `undefined` on the local demo path. */
+  /** The DB route's transport; `undefined` on the file route. */
   action: SubmitReviewAction | undefined;
   /** The DB route's preview; `undefined` where there is nothing to submit to. */
   previewAction: PreviewReviewAction | undefined;
@@ -66,8 +66,6 @@ export interface UseReviewSubmitInput {
 }
 
 export interface UseReviewSubmitValue {
-  /** False on the local demo path, the caller keeps its mock behavior. */
-  available: boolean;
   pending: boolean;
   /**
    * Why Submit is disabled (reachable text, not hover-only), evaluated
@@ -283,7 +281,6 @@ export function useReviewSubmit(
     });
 
   return {
-    available: action !== undefined,
     pending,
     blockedReasonWith,
     error: submitError === "" ? null : submitError,

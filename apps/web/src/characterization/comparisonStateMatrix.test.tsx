@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
 import type { LocalBriefSummary } from "contract";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -29,7 +23,7 @@ import type {
   BriefChunk,
   ComparisonMarks,
 } from "../features/brief/model";
-import { routeTree } from "../routeTree.gen";
+import { mountRoute } from "@web/test/route-tree";
 import {
   LANDSCAPE_PHONE_QUERY,
   MOBILE_QUERY,
@@ -313,30 +307,20 @@ function buildQueryClient() {
   return queryClient;
 }
 
+async function waitForTitle(title = PR.title): Promise<void> {
+  await screen.findAllByRole("heading", { level: 1, name: title });
+}
+
 async function renderAt(
   initialPath: string,
   prepare?: (queryClient: QueryClient) => Promise<void>,
 ) {
   const queryClient = buildQueryClient();
   await prepare?.(queryClient);
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [initialPath] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, initialPath);
   return { queryClient, router };
 }
 
-/**
- * Characterization coverage for the full View/Compare state matrix:
- * route-level behavior through the actual routed screen, not store internals.
- */
 describe("comparison state matrix characterization", () => {
   afterEach(() => {
     cleanup();
@@ -354,11 +338,7 @@ describe("comparison state matrix characterization", () => {
         );
       },
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
     // The same region must stay mounted across the pick: a remounted one
     // starts with its text and announces nothing.
     const status = screen.getByText("Viewing brief 2 of 2.");
@@ -433,11 +413,7 @@ describe("comparison state matrix characterization", () => {
 
   it("renders the full Brief unchanged at compare=off when one is available", async () => {
     await renderAt("/briefs/head-brief-2?view=full&compare=off");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     expect(screen.getByText("Tighten validation")).toBeTruthy();
     expect(screen.queryByText(/Changes since /)).toBeNull();
@@ -447,11 +423,7 @@ describe("comparison state matrix characterization", () => {
 
   it("offers Previous Brief on a later Brief and overlays it on selection", async () => {
     await renderAt("/briefs/head-brief-2?view=full&compare=off");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     const previousBriefButton = screen.getByRole("radio", {
       name: "Previous brief",
@@ -469,11 +441,7 @@ describe("comparison state matrix characterization", () => {
 
   it("offers Your last review as a compare option when a local Delta exists", async () => {
     await renderAt("/briefs/head-brief-2?view=full&compare=off");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     const lastReviewButton = screen.getByRole("radio", {
       name: "Your last review",
@@ -578,18 +546,8 @@ describe("comparison state matrix characterization", () => {
 
   it("cannot select Changes Only without an available comparison", async () => {
     await renderAt("/briefs/lonely-brief-1");
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", {
-          level: 1,
-          name: lonelyBrief.pr.title,
-        }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle(lonelyBrief.pr.title);
 
-    // No comparison is available for this Brief, so both Compare options are
-    // unavailable (focusable, with a reason), and Full Brief is the only
-    // View with product meaning.
     expect(
       screen
         .getByRole("radio", { name: "Previous brief" })
@@ -605,8 +563,6 @@ describe("comparison state matrix characterization", () => {
     expect(changes.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(changes);
 
-    // Changes+off has no product meaning and there's nothing to fall back to,
-    // normalization keeps the page on Full Brief.
     expect(screen.getByText("Lonely group")).toBeTruthy();
     expect(screen.queryByText(/Changes since /)).toBeNull();
     expect(
@@ -619,11 +575,7 @@ describe("comparison state matrix characterization", () => {
     const { router } = await renderAt(
       "/briefs/head-brief-2?view=full&compare=previous-brief&diff=split",
     );
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("heading", { level: 1, name: PR.title }),
-      ).toBeTruthy(),
-    );
+    await waitForTitle();
 
     fireEvent.click(screen.getByRole("radio", { name: "Changes only" }));
 

@@ -25,6 +25,7 @@ import { stubFileRowsCache } from "../../../../test-utils/fixtures";
 import { buildLineOwnersByFile } from "../../../../model/utils/line-owner";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { type DeltaSpanStatus, DeltaSpanStatuses } from "../types";
+import { findGuestRow } from "./test-utils";
 import type { ChangesReviewWiring } from "./types";
 import { CHUNK_WINDOW_INDEX_ATTR } from "../reading/useGroupWindow";
 import { ChangesOnlyView } from ".";
@@ -368,26 +369,6 @@ function findGutterSign(row: HTMLElement): HTMLElement {
   return sign;
 }
 
-function findCardRow(container: HTMLElement, content: string): HTMLElement {
-  const rows = Array.from(
-    container.querySelectorAll<HTMLElement>(
-      '[data-line-origin="guest"][data-line-kind]',
-    ),
-  );
-  const row = rows.find((candidate) =>
-    candidate.textContent?.includes(content),
-  );
-  if (row === undefined) {
-    throw new Error(`no card row shows ${content}`);
-  }
-  return row;
-}
-
-// CSS module class names carry a per-stylesheet hash.
-function stripStyleHashes(html: string): string {
-  return html.replace(/_([A-Za-z][\w-]*)_[0-9a-z]{6}/g, "$1");
-}
-
 beforeEach(() => {
   // jsdom implements scrollTo as a loud not-implemented warning; the
   // virtualizer's scroll anchoring calls it on measurement changes.
@@ -402,7 +383,7 @@ beforeEach(() => {
 describe("Previous Brief narrative cards take comments", () => {
   it("anchors a comment on a card row to the owner with its exact row id", () => {
     const { view, openCommentComposer } = renderChanges();
-    const row = findCardRow(view.container, "validate(a);");
+    const row = findGuestRow(view.container, "validate(a);");
 
     expect(row.hasAttribute("data-commentable")).toBe(true);
     fireEvent.keyDown(row, { key: "Enter" });
@@ -438,8 +419,8 @@ describe("Previous Brief narrative cards take comments", () => {
 
   it("refuses a range dragged across the lines the card skips", () => {
     const { view, openCommentComposer } = renderChanges();
-    const first = findCardRow(view.container, "validate(a);");
-    const last = findCardRow(view.container, "validate(b);");
+    const first = findGuestRow(view.container, "validate(a);");
+    const last = findGuestRow(view.container, "validate(b);");
 
     fireEvent.mouseDown(findGutterSign(first));
     fireEvent.mouseEnter(last);
@@ -487,14 +468,14 @@ describe("Previous Brief narrative cards take comments", () => {
 
   it("renders a draft made in Full on the card row that shows its line", () => {
     const { view } = renderChanges({ session: stubFullDraft() });
-    const row = findCardRow(view.container, "validate(a);");
+    const row = findGuestRow(view.container, "validate(a);");
 
     expect(row.nextElementSibling?.textContent).toContain("full draft");
   });
 
   it("sits a live thread under the card row showing its line", () => {
     const { view } = renderChanges({ threads: [stubThread(11)] });
-    const row = findCardRow(view.container, "validate(a);");
+    const row = findGuestRow(view.container, "validate(a);");
 
     expect(
       row.nextElementSibling?.getAttribute("data-conversation-thread"),
@@ -504,7 +485,7 @@ describe("Previous Brief narrative cards take comments", () => {
 
   it("renders both line gutters like Full and keeps the removed-lines note", () => {
     const { view } = renderChanges();
-    const row = findCardRow(view.container, "validate(a);");
+    const row = findGuestRow(view.container, "validate(a);");
 
     expect(row.querySelectorAll("[data-line-number]")).toHaveLength(2);
     expect(screen.getByText("−2 lines removed")).toBeTruthy();
@@ -533,11 +514,11 @@ describe("Previous Brief narrative cards take comments", () => {
     );
   });
 
-  it("matches the card markup snapshot", () => {
-    const { view } = renderChanges();
-    const card = view.container.querySelector("[data-index='0']");
+  it("counts the card's added and removed lines in its head", () => {
+    renderChanges();
+    const path = screen.getByText("src/a.ts", { selector: "div" });
 
-    expect(stripStyleHashes(card?.innerHTML ?? "")).toMatchSnapshot();
+    expect(path.nextElementSibling?.textContent).toBe("+2 −2");
   });
 
   it("shows the lines this revision removed as inert rows from the span diff", () => {
@@ -570,8 +551,12 @@ describe("Previous Brief narrative cards lead back to Full", () => {
     fireEvent.click(jump);
 
     expect(jumpToChunk).toHaveBeenCalledWith("chunk-a");
-    expect(jump.getAttribute("aria-describedby")).toBe(
-      "narrative:src/a.ts#rc1-summary",
+    expect(jump.dataset["changeReturn"]).toBe("narrative:src/a.ts#rc1");
+    const summary = document.getElementById(
+      jump.getAttribute("aria-describedby") ?? "",
+    );
+    expect(summary?.textContent).toBe(
+      "Adds the validate(a) guard on the shared path.",
     );
   });
 
@@ -593,7 +578,7 @@ describe("Your last review delta cards take comments", () => {
     const { view, openCommentComposer } = renderChanges({
       compare: "last-review",
     });
-    const row = findCardRow(view.container, "validate(a);");
+    const row = findGuestRow(view.container, "validate(a);");
 
     expect(row.hasAttribute("data-commentable")).toBe(true);
     fireEvent.keyDown(row, { key: "Enter" });
@@ -639,18 +624,6 @@ describe("Your last review cards show code", () => {
   const { diff: _rows, ...deltaCore } = DELTA_CHUNK;
   const rowless: Brief = { ...DELTA, chunks: [deltaCore] };
 
-  it("shows the summary alone while the span diff loads", () => {
-    const { view } = renderChanges({
-      compare: "last-review",
-      delta: rowless,
-      deltaSpan: DeltaSpanStatuses.LOADING,
-    });
-
-    expect(screen.getByText("Delta chunk: adds the guard.")).toBeTruthy();
-    expect(view.container.querySelector("[data-line-kind]")).toBeNull();
-    expect(screen.queryByRole("note")).toBeNull();
-  });
-
   it("keeps the summary and says the diff is not viewable when it fails", () => {
     renderChanges({
       compare: "last-review",
@@ -670,7 +643,9 @@ describe("Your last review cards show code", () => {
       delta: rowless,
       deltaSpan: DeltaSpanStatuses.LOADING,
     });
+    expect(screen.getByText("Delta chunk: adds the guard.")).toBeTruthy();
     expect(view.container.querySelector("[data-line-kind]")).toBeNull();
+    expect(screen.queryByRole("note")).toBeNull();
 
     rerender({ compare: "last-review", deltaSpan: DeltaSpanStatuses.READY });
 
@@ -742,7 +717,7 @@ describe("Changes Only cards whose diff cannot render", () => {
     guestFault.thrown = false;
     rerender({ briefId: "next-brief" });
 
-    expect(findCardRow(view.container, "validate(a);")).toBeTruthy();
+    expect(findGuestRow(view.container, "validate(a);")).toBeTruthy();
     expect(screen.queryByTestId("failure-block")).toBeNull();
   });
 

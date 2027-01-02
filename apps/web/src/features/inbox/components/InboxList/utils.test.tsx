@@ -2,6 +2,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { parseInboxResponse } from "../../schemas";
 import type { InboxItem } from "../../types";
@@ -29,16 +30,6 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.mockReset();
 });
-
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
-}
 
 function makeWireItem(prNumber: number) {
   return {
@@ -130,21 +121,11 @@ describe("listMatchingRows", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("a page that fails ends the read with the rows so far", async () => {
-    answerPages({ "1": makeWirePage(1, [1, 2], 4) });
-
-    const rows = await listMatchingRows(makeClient(), {
-      params: {},
-      total: 4,
-      pageSize: 2,
-      cap: 200,
-    });
-
-    expect(rows.map((row) => row.prNumber)).toEqual([1, 2]);
-  });
-
-  it("a page that will not parse ends the read too", async () => {
-    answerPages({ "1": makeWirePage(1, [1, 2], 4), "2": { items: "no" } });
+  it.each([
+    ["fails", {}],
+    ["will not parse", { "2": { items: "no" } }],
+  ])("a page that %s ends the read with the rows so far", async (_, rest) => {
+    answerPages({ "1": makeWirePage(1, [1, 2], 4), ...rest });
 
     const rows = await listMatchingRows(makeClient(), {
       params: {},

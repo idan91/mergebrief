@@ -50,7 +50,6 @@ export function DiffTimeoutNotice({ retry, retryRef }: DiffTimeoutNoticeProps) {
         onClick={retry.retry}
         ref={retryRef}
         size={ButtonSizes.SM}
-        type="button"
       >
         {label}
       </Button>

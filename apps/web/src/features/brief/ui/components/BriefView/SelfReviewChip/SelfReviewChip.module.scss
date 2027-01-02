@@ -2,7 +2,6 @@
 @use "mixins";
 
 @layer components {
-  /* The own-draft state label: non-dismissible, informational. */
   .selfReviewChip {
     display: inline-flex;
     flex: none;

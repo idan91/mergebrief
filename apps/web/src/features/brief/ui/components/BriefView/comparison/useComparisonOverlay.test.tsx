@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import type { StoredRevisionNarrative } from "brief-core/artifact";
 import type { RevisionNarrative } from "brief-core/types";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiError, ApiErrorCodes } from "@web/data/apiFetch";
 
-import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
 import type { BriefComparisonPlan } from "../../../../model/comparison/types";
 import type { Brief, ComparisonMarks } from "../../../../model/types";
 import { DeltaSpanStatuses } from "../types";
@@ -114,7 +117,7 @@ const ADDED_ONLY_NARRATIVE: RevisionNarrative = {
 function stubQuery<T>(
   key: string,
   value: () => Promise<T>,
-): ComparisonQuery<T> {
+): UseQueryOptions<T> {
   return { queryKey: [key], queryFn: value, retry: false };
 }
 

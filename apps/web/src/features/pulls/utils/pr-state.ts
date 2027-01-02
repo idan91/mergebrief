@@ -1,7 +1,7 @@
 import { PrStates, type PrState } from "types";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 
-import { SupersededStops, type PrSummary, type SupersededStop } from "../types";
+import type { PrSummary } from "../types";
 
 /** The PR-meta fields the superseded stop reads. */
 export type SupersededStopSource = Pick<PrSummary, "state" | "appInstalled">;
@@ -12,19 +12,10 @@ export function isNoLongerOpen(prState: PrState | UnknownValue): boolean {
 }
 
 /**
- * Why a superseded row has nothing coming after it, or `undefined` while a
- * newer push is on its way. An installation run on a closed PR stands down
- * as superseded. A url row never stops: it supersedes only when its head
- * moved, and the worker queues that head.
+ * Whether a superseded row has nothing coming after it. An installation run
+ * on a closed PR stands down as superseded. A url row never stops: it
+ * supersedes only when its head moved, and the worker queues that head.
  */
-export function readSupersededStop(
-  meta: SupersededStopSource,
-): SupersededStop | undefined {
-  if (!meta.appInstalled) {
-    return undefined;
-  }
-  if (isNoLongerOpen(meta.state)) {
-    return SupersededStops.CLOSED;
-  }
-  return undefined;
+export function isSupersededForGood(meta: SupersededStopSource): boolean {
+  return meta.appInstalled && isNoLongerOpen(meta.state);
 }

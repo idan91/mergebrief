@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, ButtonSizes, ButtonVariants } from "@web/components/Button";
-import { ChoiceGroup } from "../ChoiceGroup";
+import { ChoiceGroup } from "../../ChoiceGroup";
 import { SCOPE_HINT_KEYS, SCOPE_LABEL_KEYS, SCOPE_ORDER } from "../consts";
 import type { RepositorySearch } from "../hooks/useRepositorySearch";
 import { RepositoryScopes, type RepositoryScope } from "../types";
@@ -19,7 +19,6 @@ export interface RepositoriesProps {
   onEdit: (repoIds: readonly string[]) => void;
 }
 
-/** Which repositories explanations cover: all of them, or the ones added by name. */
 export function Repositories({
   allRepositories,
   repoIds,
@@ -44,9 +43,6 @@ export function Repositories({
   }, [repos, repoIds]);
 
   function add({ repoId }: RepoView) {
-    if (full || repoIds.includes(repoId)) {
-      return;
-    }
     onEdit([...repoIds, repoId]);
     search.type("");
   }

@@ -25,12 +25,9 @@ interface WaitOptions {
  * list flips the mark from a timer its own mount effect starts, and Home
  * hydrates in one commit, so every Home key listener is bound by then.
  */
-export async function waitForFirstLoad(
-  page: Page,
-  { timeout = HYDRATION_BUDGET_MS }: WaitOptions = {},
-): Promise<void> {
+export async function waitForFirstLoad(page: Page): Promise<void> {
   await expect(page.locator('[data-first-load="false"]')).toBeAttached({
-    timeout,
+    timeout: HYDRATION_BUDGET_MS,
   });
 }
 
@@ -41,12 +38,11 @@ export async function waitForFirstLoad(
 export async function clickUntilLanded(
   target: Locator,
   landed: () => Promise<void>,
-  { timeout = HYDRATION_BUDGET_MS }: WaitOptions = {},
 ): Promise<void> {
   await expect(async () => {
     await target.click();
     await landed();
-  }).toPass({ timeout });
+  }).toPass({ timeout: HYDRATION_BUDGET_MS });
 }
 
 /** How long one press waits for the shortcuts dialog before pressing again. */
@@ -108,10 +104,7 @@ export async function waitForColours(
  * after first paint and move the rows below them, so a click aimed before
  * then can land on whatever moved under the pointer.
  */
-export async function waitForSettledDiffs(
-  page: Page,
-  { timeout = HYDRATION_BUDGET_MS }: WaitOptions = {},
-): Promise<void> {
+export async function waitForSettledDiffs(page: Page): Promise<void> {
   await page.waitForFunction(
     (uncolouredTable) => {
       const loading = document.querySelector("main [aria-busy='true']");
@@ -119,7 +112,7 @@ export async function waitForSettledDiffs(
       return loading === null && uncoloured === null;
     },
     UNCOLOURED_TABLE_SELECTOR,
-    { timeout },
+    { timeout: HYDRATION_BUDGET_MS },
   );
 }
 
@@ -175,4 +168,20 @@ export async function gotoSettledBrief(
 ): Promise<void> {
   await gotoBrief(page, path);
   await waitForSettledDiffs(page);
+}
+
+/** Holds every matching request until the returned function is called. */
+export async function holdResponses(
+  page: Page,
+  pattern: string | RegExp,
+): Promise<() => void> {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(pattern, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
 }

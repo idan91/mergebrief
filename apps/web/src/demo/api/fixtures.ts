@@ -161,28 +161,32 @@ const latestRevision: RevisionView = {
 };
 
 /** The viewer can push nothing and resolve nothing: the affordances stay off. */
-export const pullMetaAnswer: PullMetaView = {
+const sharedPullMeta = {
   repoId: DEMO_PR.repoId,
   repoSlug: DEMO_PR.repoSlug,
-  prNumber: DEMO_PR.prNumber,
-  title: pullTitle,
   state: PrStates.OPEN,
   baseSha: DEMO_BASE_SHA,
-  headSha: DEMO_REV2_HEAD,
-  briefAvailable: true,
-  headBriefStored: true,
-  draft: false,
   authorLogin: DEMO_PR.authorLogin,
   viewerIsAuthor: false,
   viewerCanResolve: false,
   viewerCanPush: false,
   generateEveryPush: false,
-  generation,
-  updatedAt: REV2_CREATED_AT,
   behind: false,
-  comparisons: latestRevision.comparisons,
   appInstalled: true,
   draftPolicy: { debounceSeconds: null },
+} satisfies Partial<PullMetaView>;
+
+export const pullMetaAnswer: PullMetaView = {
+  ...sharedPullMeta,
+  prNumber: DEMO_PR.prNumber,
+  title: pullTitle,
+  headSha: DEMO_REV2_HEAD,
+  briefAvailable: true,
+  headBriefStored: true,
+  draft: false,
+  generation,
+  updatedAt: REV2_CREATED_AT,
+  comparisons: latestRevision.comparisons,
   revisions: [firstRevision, latestRevision],
 };
 
@@ -234,27 +238,16 @@ const HELD_TITLE = "Read trigger conditions from the instance config";
 
 /** A draft whose newest push trigger conditions hold; no brief is stored for it. */
 export const heldPullMetaAnswer: PullMetaView = {
-  repoId: DEMO_PR.repoId,
-  repoSlug: DEMO_PR.repoSlug,
+  ...sharedPullMeta,
   prNumber: DEMO_HELD_PR_NUMBER,
   title: HELD_TITLE,
-  state: PrStates.OPEN,
-  baseSha: DEMO_BASE_SHA,
   headSha: HELD_HEAD,
   briefAvailable: false,
   headBriefStored: false,
   draft: true,
-  authorLogin: DEMO_PR.authorLogin,
-  viewerIsAuthor: false,
-  viewerCanResolve: false,
-  viewerCanPush: false,
-  generateEveryPush: false,
   generation: heldGeneration,
   updatedAt: HELD_PUSHED_AT,
-  behind: false,
   comparisons: {},
-  appInstalled: true,
-  draftPolicy: { debounceSeconds: null },
 };
 
 /** The newest push waits for a review bot; the first push's brief stays on screen. */
@@ -283,31 +276,19 @@ const heldBehindGeneration: GenerationSummaryView = {
 
 /** The first revision's brief is the one stored; the push after it is held. */
 export const heldBehindPullMetaAnswer: PullMetaView = {
-  repoId: DEMO_PR.repoId,
-  repoSlug: DEMO_PR.repoSlug,
+  ...sharedPullMeta,
   prNumber: DEMO_HELD_BEHIND_PR_NUMBER,
   title: readPullTitle(briefRev1Text),
-  state: PrStates.OPEN,
-  baseSha: DEMO_BASE_SHA,
   headSha: HELD_BEHIND_HEAD,
   briefAvailable: false,
   headBriefStored: false,
   draft: false,
-  authorLogin: DEMO_PR.authorLogin,
-  viewerIsAuthor: false,
-  viewerCanResolve: false,
-  viewerCanPush: false,
-  generateEveryPush: false,
   generation: heldBehindGeneration,
   updatedAt: HELD_PUSHED_AT,
-  behind: false,
   comparisons: firstRevision.comparisons,
-  appInstalled: true,
-  draftPolicy: { debounceSeconds: null },
   revisions: [firstRevision],
 };
 
-/** The held pull requests drew no review threads. */
 export const emptyConversationAnswer: ConversationResponse = {
   threads: [],
   reviews: [],
@@ -366,7 +347,6 @@ const inboxItems: readonly InboxItem[] = [
   },
 ];
 
-/** The held view: the inbox narrowed to the rows whose newest head is held. */
 const heldItems = inboxItems.filter(
   (item) => item.generation?.status === GenerationStatuses.HELD,
 );
@@ -614,7 +594,6 @@ export const briefTextByHead: Readonly<Record<string, string>> = {
   [DEMO_REV2_HEAD]: briefRev2Text,
 };
 
-/** The stored explanation per span, keyed like the briefs. */
 export const explanationTextByHead: Readonly<Record<string, string>> = {
   [DEMO_REV1_HEAD]: explanationRev1Text,
   [DEMO_REV2_HEAD]: explanationRev2Text,

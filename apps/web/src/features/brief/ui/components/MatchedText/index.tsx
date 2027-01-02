@@ -1,3 +1,4 @@
+import { findMatchRange } from "./utils";
 import styles from "./MatchedText.module.scss";
 
 export interface MatchedTextProps {
@@ -8,12 +9,12 @@ export interface MatchedTextProps {
 
 /** Text with the first place a search found marked in it. */
 export function MatchedText({ text, match }: MatchedTextProps) {
-  const start = match === "" ? -1 : text.toLowerCase().indexOf(match);
-  if (start === -1) {
+  const range = findMatchRange(text, match);
+  if (range === undefined) {
     return text;
   }
 
-  const end = start + match.length;
+  const { start, end } = range;
   return (
     <>
       {text.slice(0, start)}

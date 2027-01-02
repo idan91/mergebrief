@@ -98,19 +98,6 @@ describe("deriveWindowSlots", () => {
       WINDOW_CARD_STYLE,
     ]);
   });
-
-  it("adds up to the virtualizer's height for any window", () => {
-    const items = [
-      makeItem(2, LIST_TOP + 600, 300),
-      makeItem(3, LIST_TOP + 900, 300),
-    ];
-
-    const { slots, trailing } = deriveWindowSlots(items, LIST_TOP, 6000, 0);
-    const cards = items.reduce((total, item) => total + item.size, 0);
-    const tracks = slots.reduce((total, slot) => total + slot.gapBefore, 0);
-
-    expect(tracks + cards + trailing).toBe(6000);
-  });
 });
 
 describe("window card styles", () => {

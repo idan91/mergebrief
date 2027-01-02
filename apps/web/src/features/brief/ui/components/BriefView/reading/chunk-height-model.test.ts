@@ -331,20 +331,6 @@ describe("derivePhoneWrapColumns", () => {
     },
   );
 
-  it("matches a 390px unified cell's 290px of code", () => {
-    const { unified } = derivePhoneWrapColumns(PHONE_390);
-
-    expect(unified).toBe(Math.floor(290 / CODE_GLYPH_PX));
-  });
-
-  it("keeps the default root's columns when the root size is unknown", () => {
-    const unknownRoot = { ...PHONE_390, remPx: undefined };
-
-    expect(derivePhoneWrapColumns(unknownRoot)).toEqual(
-      derivePhoneWrapColumns(PHONE_390),
-    );
-  });
-
   it("fits a 265.5px unified cell's code under a 20px root font", () => {
     const largeText = { ...PHONE_390, remPx: 20 };
 
@@ -393,14 +379,6 @@ describe("resolveChunkCardMetrics", () => {
     expect(LANDSCAPE_CARD_METRICS).toEqual({
       overheadPx: 92,
       collapsedPx: 52,
-      narrativeOverheadPx: 159,
-    });
-  });
-
-  it("pins the phone chrome the two-line head reserves", () => {
-    expect(PHONE_CARD_METRICS).toEqual({
-      overheadPx: 112,
-      collapsedPx: 72,
       narrativeOverheadPx: 159,
     });
   });

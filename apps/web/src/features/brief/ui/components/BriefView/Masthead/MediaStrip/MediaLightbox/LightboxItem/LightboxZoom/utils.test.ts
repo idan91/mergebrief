@@ -24,6 +24,19 @@ describe("readFittedSize", () => {
       readFittedSize({ width: 400, height: 300 }, { width: 1000, height: 600 }),
     ).toEqual({ width: 400, height: 300 });
   });
+
+  it("keeps a sliver of a very wide or very tall item", () => {
+    const box = { width: 1000, height: 600 };
+
+    expect(readFittedSize({ width: 4000, height: 2 }, box)).toEqual({
+      width: 1000,
+      height: 1,
+    });
+    expect(readFittedSize({ width: 2, height: 2400 }, box)).toEqual({
+      width: 1,
+      height: 600,
+    });
+  });
 });
 
 describe("readZoomAnchor", () => {

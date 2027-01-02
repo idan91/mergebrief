@@ -1,21 +1,10 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { useUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
-import { routeTree } from "../../routeTree.gen";
 import { buildViewerQueryOptions } from "./queries";
 import { ViewerStates, type ViewerState } from "./types";
 
@@ -26,7 +15,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
   fetchMock.mockReset();
 });
 
@@ -48,17 +36,7 @@ async function loadSettings(viewer?: ViewerState, path = "/settings") {
     Promise.resolve(Response.json({ code: "internal-error" }, { status: 500 })),
   );
 
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
   return {
     readAddress: () => new URLSearchParams(router.state.location.searchStr),
     router,
@@ -212,14 +190,6 @@ describe("the settings route", () => {
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "MergeBrief" })).toBeTruthy();
-  });
-
-  it("keeps the Settings tab title when the viewer read fails", async () => {
-    await loadSettings();
-
-    await waitFor(() => {
-      expect(document.title).toBe("Settings · MergeBrief");
-    });
   });
 
   it("returns a signed-out viewer to the tab they asked for", async () => {

@@ -280,11 +280,6 @@ export interface RepoConfigSectionProps {
 
 function RepoConfigSection({ repoConfig }: RepoConfigSectionProps) {
   const { t } = useTranslation();
-  const anyPresent =
-    repoConfig !== null &&
-    repoConfig !== undefined &&
-    (repoConfig.files.some((file) => file.outcome !== "absent") ||
-      repoConfig.collisions.length > 0);
   const presentFiles =
     repoConfig?.files.filter((file) => file.outcome !== "absent") ?? [];
   const presentRows = presentFiles.map((file) => {
@@ -293,6 +288,7 @@ function RepoConfigSection({ repoConfig }: RepoConfigSectionProps) {
     return { file, displayPath, outcomeLabel };
   });
   const collisions = repoConfig?.collisions ?? [];
+  const anyPresent = presentFiles.length > 0 || collisions.length > 0;
   const collisionsLine =
     collisions.length > 0
       ? t("brief.details.collisionsLine", {
@@ -308,8 +304,6 @@ function RepoConfigSection({ repoConfig }: RepoConfigSectionProps) {
       {!anyPresent ? (
         <p className={styles["caveat"]}>{t("brief.details.noRepoConfig")}</p>
       ) : (
-        // Slimmed on purpose: bytes-of-budget and per-file blob SHAs stay
-        // out; the warning-state chip's own callout keeps the full table.
         <ul className={styles["configList"]}>
           {presentRows.map(({ file, displayPath, outcomeLabel }) => (
             <li key={file.path}>

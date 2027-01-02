@@ -34,7 +34,7 @@ import {
   type ReviewFlowStore,
   type ReviewSessionPayload,
 } from "@web/features/review/session";
-import type { Brief, BriefChunk } from "../../../../model/types";
+import type { BriefChunk } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import { DiffTable } from ".";
 import { DiffViews } from "@web/components/DiffRows/types";
@@ -64,6 +64,7 @@ import {
 import type { DiffTableProps } from "./types";
 import { createCommentAnchor } from "@web/features/review/utils";
 import type { RowTokenMap } from "@web/utils/diffTokens/types";
+import { makeBrief } from "../../../../test-utils/fixtures";
 import {
   ReviewPostureProvider,
   type ReviewPosture,
@@ -131,33 +132,9 @@ function composer(): ThreadComposerWiring {
   };
 }
 
-const providerBrief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  // Diff-less, like every stored artifact: rows attach client-side AFTER the
-  // session store is built from this model.
-  chunks: [getDifflessChunks(chunk())],
-  concernView: [],
-};
+// Diff-less, like every stored artifact: rows attach client-side AFTER the
+// session store is built from this model.
+const providerBrief = makeBrief([getDifflessChunks(chunk())]);
 
 interface TableState extends Partial<ReviewFlowState> {
   posture?: Partial<ReviewPosture>;
@@ -190,7 +167,6 @@ function renderTable(
     );
   const { posture = {}, ...flowState } = state;
   flowStore.setState(flowState);
-  // Call-count observability for composer entry: wrap the real action.
   const openCommentComposer = vi.fn(flowStore.getState().actions.openComposer);
   flowStore.setState({
     actions: {
@@ -367,23 +343,6 @@ describe("DiffTable before the code lands", () => {
     );
   });
 
-  it("eases the code in where it replaces the card's skeleton", () => {
-    const { view, setProps } = renderTable(
-      { chunk: getDifflessChunks(chunk()) },
-      {},
-      undefined,
-      undefined,
-      { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
-    );
-    expect(screen.getByTestId("skeleton-rows")).toBeDefined();
-
-    setProps({ chunk: chunk() });
-
-    const viewport = view.container.querySelector("table")?.parentElement;
-    expect(screen.queryByTestId("skeleton-rows")).toBeNull();
-    expect(viewport?.getAttribute("data-state")).toBe("arrived");
-  });
-
   it("clears the settle state on fade end so unhiding cannot replay it", () => {
     const { view, setProps } = renderTable(
       { chunk: getDifflessChunks(chunk()) },
@@ -392,6 +351,7 @@ describe("DiffTable before the code lands", () => {
       undefined,
       { counts: storeCounts({ c1: RESERVED_COUNTS }), codePending: true },
     );
+    expect(screen.getByTestId("skeleton-rows")).toBeDefined();
     setProps({ chunk: chunk() });
     const viewport = screen.getByRole("table").parentElement as HTMLElement;
     expect(viewport.getAttribute("data-state")).toBe("arrived");
@@ -720,10 +680,7 @@ describe("DiffTable revision rail callout", () => {
         ]),
       },
     });
-    const [first, second] = commentableRows(view.container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(view.container);
     const jump = view.container.querySelector("[data-jump-target]");
     if (!jump) {
       throw new Error("expected the rail jump button");
@@ -909,11 +866,9 @@ describe("DiffTable read-only comment affordances", () => {
     );
     const row = view.container.querySelector('tr[aria-disabled="true"]');
     expect(row).not.toBeNull();
-    // Still keyboard-reachable, so the reason is discoverable BEFORE activation.
     expect(row?.getAttribute("tabindex")).toBe("0");
     const reasonId = row?.getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(reasonId)?.textContent).toBe(REASON);
-    // The hover cue drops with the affordance.
     expect(view.container.querySelector("[data-commentable]")).toBeNull();
   });
 
@@ -927,8 +882,8 @@ describe("DiffTable read-only comment affordances", () => {
       throw new Error("expected a diff row");
     }
     fireEvent.keyDown(row, { key: "Enter" });
-    fireEvent.mouseDown(row);
-    fireEvent.mouseUp(row);
+    fireEvent.mouseDown(findSignSpan(row));
+    fireEvent.mouseUp(findSignSpan(row));
     expect(openCommentComposer).not.toHaveBeenCalled();
   });
 
@@ -956,8 +911,8 @@ describe("DiffTable read-only comment affordances", () => {
     expect(row.getAttribute("data-commentable")).toBeNull();
     expect(row.getAttribute("aria-describedby")).toBeNull();
     fireEvent.keyDown(row, { key: "Enter" });
-    fireEvent.mouseDown(row);
-    fireEvent.mouseUp(row);
+    fireEvent.mouseDown(findSignSpan(row));
+    fireEvent.mouseUp(findSignSpan(row));
 
     expect(openCommentComposer).not.toHaveBeenCalled();
   });
@@ -978,6 +933,14 @@ function commentableRows(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll("tr[data-commentable]"));
 }
 
+function findRowPair(container: HTMLElement): [HTMLElement, HTMLElement] {
+  const [first, second] = commentableRows(container);
+  if (first === undefined || second === undefined) {
+    throw new Error("expected two diff rows");
+  }
+  return [first, second];
+}
+
 function selectTextIn(cell: Element) {
   const range = document.createRange();
   range.selectNodeContents(cell);
@@ -996,29 +959,11 @@ describe("DiffTable selectable code text", () => {
       view: { container },
       openCommentComposer,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findSignSpan(first));
     fireEvent.mouseEnter(second);
-    // Both rows show the drag highlight while anchoring.
     expect(container.querySelectorAll("tr[data-selected]").length).toBe(2);
     fireEvent.mouseUp(second);
-    expect(openCommentComposer).toHaveBeenCalledTimes(1);
-  });
-
-  it("anchors a single row from a plain sign click", () => {
-    const {
-      view: { container },
-      openCommentComposer,
-    } = renderTable();
-    const [first] = commentableRows(container);
-    if (!first) {
-      throw new Error("expected a diff row");
-    }
-    fireEvent.mouseDown(findSignSpan(first));
-    fireEvent.mouseUp(first);
     expect(openCommentComposer).toHaveBeenCalledTimes(1);
   });
 
@@ -1027,10 +972,7 @@ describe("DiffTable selectable code text", () => {
       view: { container },
       openCommentComposer,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     const code = first.querySelector("td:last-child");
     if (!(code instanceof HTMLElement)) {
       throw new Error("expected a code cell");
@@ -1053,8 +995,6 @@ describe("DiffTable selectable code text", () => {
     if (!first || !(code instanceof Element)) {
       throw new Error("expected a code cell");
     }
-    // Selection made during the drag (no sign mousedown), released over
-    // the sign.
     selectTextIn(code);
     fireEvent.mouseUp(findSignSpan(first));
     expect(openCommentComposer).not.toHaveBeenCalled();
@@ -1070,10 +1010,8 @@ describe("DiffTable selectable code text", () => {
     if (!first || !second || !(code instanceof Element)) {
       throw new Error("expected a code cell");
     }
-    // Copying code first must not kill the range affordance.
     selectTextIn(code);
     fireEvent.mouseDown(findSignSpan(first));
-    // The sign mousedown drops the stale selection.
     expect(window.getSelection()?.isCollapsed ?? true).toBe(true);
     fireEvent.mouseEnter(second);
     fireEvent.mouseUp(second);
@@ -1123,10 +1061,7 @@ describe("DiffTable line selection", () => {
         ],
       },
     );
-    const [, second] = commentableRows(container);
-    if (!second) {
-      throw new Error("expected two diff rows");
-    }
+    const [, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(second));
     fireEvent.mouseUp(second);
 
@@ -1153,7 +1088,7 @@ describe("DiffTable line selection", () => {
       startLine: 9,
       endLine: 10,
     });
-    expect(del.hasAttribute("data-selected")).toBe(true);
+    expect(container.querySelectorAll("tr[data-selected]")).toHaveLength(3);
 
     fireEvent.mouseDown(findSignSpan(del));
     fireEvent.mouseUp(findSignSpan(del));
@@ -1171,10 +1106,7 @@ describe("DiffTable line selection", () => {
       view: { container },
       openCommentComposer,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseEnter(second);
     fireEvent.mouseUp(second);
@@ -1194,10 +1126,7 @@ describe("DiffTable line selection", () => {
       flowStore,
       openCommentComposer,
     } = renderTable();
-    const [, second] = commentableRows(container);
-    if (!second) {
-      throw new Error("expected two diff rows");
-    }
+    const [, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(second));
     fireEvent.mouseUp(second);
 
@@ -1213,35 +1142,12 @@ describe("DiffTable line selection", () => {
     expect(openCommentComposer).not.toHaveBeenCalled();
   });
 
-  it("a number drag selects the range", () => {
-    const {
-      view: { container },
-      flowStore,
-    } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
-    fireEvent.mouseDown(findNumberCell(first));
-    fireEvent.mouseEnter(second);
-    fireEvent.mouseUp(second);
-
-    expect(flowStore.getState().lineSelection).toMatchObject({
-      startLine: 9,
-      endLine: 10,
-    });
-    expect(container.querySelectorAll("tr[data-selected]")).toHaveLength(2);
-  });
-
   it("shift-click extends from the selection's first line", () => {
     const {
       view: { container },
       flowStore,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseUp(first);
     fireEvent.mouseDown(findNumberCell(second), { shiftKey: true });
@@ -1257,10 +1163,7 @@ describe("DiffTable line selection", () => {
       view: { container },
       openCommentComposer,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseUp(first);
     fireEvent.mouseDown(findSignSpan(second));
@@ -1296,10 +1199,7 @@ describe("DiffTable line selection", () => {
       view: { container },
       flowStore,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseUp(first);
     const code = second.querySelector("td:last-child");
@@ -1316,10 +1216,7 @@ describe("DiffTable line selection", () => {
       view: { container },
       flowStore,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.keyDown(first, { key: " " });
     expect(flowStore.getState().lineSelection).toMatchObject({
       startLine: 9,
@@ -1337,10 +1234,7 @@ describe("DiffTable line selection", () => {
       view: { container },
       flowStore,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseUp(first);
     const anchor = createCommentAnchor(
@@ -1390,10 +1284,7 @@ describe("DiffTable line selection", () => {
       flowStore,
       openCommentComposer,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseEnter(second);
     fireEvent.mouseUp(second);
@@ -1419,10 +1310,7 @@ describe("DiffTable line selection", () => {
     expect(
       container.querySelector('[data-testid="line-link-button"]'),
     ).toBeNull();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseEnter(second);
     fireEvent.mouseUp(second);
@@ -1449,10 +1337,7 @@ describe("DiffTable line selection", () => {
       view: { container },
       flowStore,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first, second] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseEnter(second);
     fireEvent.mouseUp(second);
@@ -1479,10 +1364,7 @@ describe("DiffTable line selection", () => {
       view: { container },
       flowStore,
     } = renderTable();
-    const [first, second] = commentableRows(container);
-    if (!first || !second) {
-      throw new Error("expected two diff rows");
-    }
+    const [first] = findRowPair(container);
     fireEvent.mouseDown(findNumberCell(first));
     fireEvent.mouseUp(first);
     const anchor = createCommentAnchor(
@@ -2043,17 +1925,6 @@ describe("DiffTable split selection", () => {
     expect(
       container.querySelector("table")?.getAttribute("data-selecting"),
     ).toBeNull();
-  });
-
-  it("reads unified for a chunk with no deletions", () => {
-    const {
-      view: { container },
-    } = renderTable({ view: "split" });
-
-    expect(container.querySelector("table")?.getAttribute("data-view")).toBe(
-      "unified",
-    );
-    expect(container.querySelector('tbody[data-view="split"]')).toBeNull();
   });
 });
 

@@ -1,15 +1,11 @@
 import type {
   ExplanationMode,
-  ExplanationPolicy,
   ExplanationPolicyRoute,
 } from "brief-core/explanation-policy";
 import type { TranslationKey } from "i18n";
 import type { Provider } from "types/generator-config";
 import type { ValueOf } from "types/utils";
 
-import type { StoredChoice } from "../GeneratorForm/types";
-
-/** The two answers to which repositories explanations cover. */
 export const RepositoryScopes = {
   ALL: "all",
   SELECTED: "selected",
@@ -36,13 +32,6 @@ export interface DraftContext {
   readonly hasGenerator: boolean;
   /** The repository search holds text that picked nothing. */
   readonly searching: boolean;
-}
-
-export interface StalePolicies {
-  readonly theirs: ExplanationPolicy;
-  readonly mine: ExplanationPolicy;
-  readonly generator: StoredChoice;
-  readonly nameRepository: (repoId: string) => string;
 }
 
 export interface NoteContext {

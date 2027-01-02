@@ -1,5 +1,4 @@
 import { Trans, useTranslation } from "react-i18next";
-import { memo } from "react";
 import { SavedItemTargetKinds } from "types/reviews";
 
 import { Button } from "@web/components/Button";
@@ -26,7 +25,7 @@ export interface AttributedGroupCardProps extends Omit<
   group: AttributedGroupView;
 }
 
-export const AttributedGroupCard = memo(function AttributedGroupCard({
+export function AttributedGroupCard({
   id,
   group,
   model,
@@ -36,24 +35,12 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
   openComparison,
 }: AttributedGroupCardProps) {
   const { t } = useTranslation();
-  const {
-    groupFlags,
-    dominant,
-    isReclassified,
-    dispositions,
-    flagsReadOnly,
-    flagsReadOnlyReason,
-    selectedFlagSet,
-    reopenFlag,
-    chooseDominant,
-    setDismissTarget,
-    setEvidenceTarget,
-    toggleRiskGroup,
-  } = useAttributedGroupCardFacade({ group, model });
+  const { groupFlags, dominant, isReclassified, flagSurface, chooseDominant } =
+    useAttributedGroupCardFacade({ group, model });
   const { cardRef, fits } = useGroupCardPosition();
   const headingId = deriveGroupHeadingId(group.id);
   const showReclassify =
-    group.group.uncertain && !isReclassified && !flagsReadOnly;
+    group.group.uncertain && !isReclassified && !flagSurface.flagsReadOnly;
   const uncertainOptions = group.group.uncertainBetween.map((category) => ({
     category,
     label: getCategoryLabel(t, category),
@@ -125,19 +112,12 @@ export const AttributedGroupCard = memo(function AttributedGroupCard({
         />
       </div>
       <RiskSurface
-        dispositions={dispositions}
-        flagsReadOnly={flagsReadOnly}
-        flagsReadOnlyReason={flagsReadOnlyReason}
         followsReader
         group={group}
         groupFlags={groupFlags}
         jumpToChunk={jumpToChunk}
-        reopenFlag={reopenFlag}
-        selectedFlagSet={selectedFlagSet}
-        setDismissTarget={setDismissTarget}
-        setEvidenceTarget={setEvidenceTarget}
-        toggleRiskGroup={toggleRiskGroup}
+        surface={flagSurface}
       />
     </article>
   );
-});
+}

@@ -1,6 +1,5 @@
 import { useState, type FocusEvent } from "react";
 
-/** Whether focus sits inside an element, with the handlers that track it. */
 export interface FocusWithin {
   focusWithin: boolean;
   handleFocus: () => void;

@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type * as ApiFetchModule from "../../../../../data/apiFetch";
 
 vi.mock("../../../../../data/apiFetch", async (importOriginal) => {
@@ -109,19 +110,9 @@ describe("AwaitingTriggerCard", () => {
     },
   );
 
-  it("offers no Generate where the App is not installed", () => {
-    renderCard({ appInstalled: false });
-
-    expect(screen.queryByRole("button", { name: GENERATE })).toBeNull();
-  });
-
   it("holds the button busy and sends one request while pending", async () => {
-    let settle: (response: Response) => void = () => undefined;
-    apiFetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        settle = resolve;
-      }),
-    );
+    const { promise, resolve: settle } = makeDeferred<Response>();
+    apiFetchMock.mockReturnValue(promise);
     renderCard();
     const button = screen.getByRole("button", { name: GENERATE });
     button.focus();

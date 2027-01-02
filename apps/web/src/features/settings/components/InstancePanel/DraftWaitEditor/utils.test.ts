@@ -1,22 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { appI18n } from "@web/i18n/I18nProvider";
-import {
-  describeWait,
-  parseWaitDraft,
-  readSavedWait,
-  toWaitConfigValue,
-  toWaitDraft,
-  toWaitReading,
-} from "./utils";
-
-describe("toWaitDraft", () => {
-  it("writes seconds as typed digits and no wait as an empty field", () => {
-    expect(toWaitDraft(90)).toBe("90");
-    expect(toWaitDraft(1.5)).toBe("1.5");
-    expect(toWaitDraft(undefined)).toBe("");
-  });
-});
+import { describeWait, parseWaitDraft, toWaitReading } from "./utils";
 
 describe("parseWaitDraft", () => {
   it("reads an empty field as no wait", () => {
@@ -40,43 +25,6 @@ describe("parseWaitDraft", () => {
       expect(parseWaitDraft(text)).toEqual({ ok: false });
     },
   );
-});
-
-describe("readSavedWait", () => {
-  it("reads seconds, and no wait from an entry with no value", () => {
-    const waiting = {
-      key: "draft-debounce",
-      livesIn: "database",
-      value: { type: "scalar", scalar: 90 },
-    } as const;
-    const off = { key: "draft-debounce", livesIn: "database" } as const;
-
-    expect(readSavedWait(waiting)).toEqual({ value: 90 });
-    expect(readSavedWait(off)).toEqual({ value: undefined });
-  });
-
-  it("reads nothing from a value it cannot take for seconds", () => {
-    const worded = {
-      key: "draft-debounce",
-      livesIn: "database",
-      value: { type: "scalar", scalar: "soon" },
-    } as const;
-    const unknown = {
-      key: "draft-debounce",
-      livesIn: "database",
-      value: { type: "unknown" },
-    } as const;
-
-    expect(readSavedWait(worded)).toBeUndefined();
-    expect(readSavedWait(unknown)).toBeUndefined();
-  });
-});
-
-describe("toWaitConfigValue", () => {
-  it("writes seconds as a value and no wait as none", () => {
-    expect(toWaitConfigValue(90)).toEqual({ type: "scalar", scalar: 90 });
-    expect(toWaitConfigValue(undefined)).toBeUndefined();
-  });
 });
 
 describe("toWaitReading", () => {

@@ -9,7 +9,6 @@ import { countWords } from "./utils";
 import styles from "./OriginalDescription.module.scss";
 
 export interface OriginalDescriptionProps {
-  /** The PR description as the author wrote it. */
   description: string;
 }
 

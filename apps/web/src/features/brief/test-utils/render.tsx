@@ -18,6 +18,10 @@ import {
 
 import type { ConversationPlan } from "@web/features/conversation";
 import type { ConversationFilter } from "@web/features/conversation/utils";
+import {
+  SubmitReviewResultKinds,
+  type SubmitReviewAction,
+} from "@web/features/review/utils";
 import { I18nProvider } from "@web/i18n/I18nProvider";
 import { renderInRouter } from "@web/test/router";
 import type { BriefSearchParams } from "../model/comparison/compare-state";
@@ -87,6 +91,9 @@ export function useFixtureComparisonOverlay(
 
 function ignoreWrite(): void {}
 
+const refuseSubmit: SubmitReviewAction = () =>
+  Promise.resolve({ kind: SubmitReviewResultKinds.UPSTREAM });
+
 function buildFixtureAddress(overrides: BriefViewOverrides): BriefAddress {
   return {
     searchParams: overrides.searchParams ?? NO_SEARCH_PARAMS,
@@ -101,7 +108,7 @@ function buildFixtureAddress(overrides: BriefViewOverrides): BriefAddress {
 
 function buildFixtureReview(overrides: BriefViewOverrides): ReviewCapability {
   return {
-    submitReview: overrides.submitReview,
+    submitReview: overrides.submitReview ?? refuseSubmit,
     previewReview: overrides.previewReview,
     readOnly: overrides.readOnly,
     staleHead: overrides.staleHead ?? false,

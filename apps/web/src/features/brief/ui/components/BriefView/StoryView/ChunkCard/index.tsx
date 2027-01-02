@@ -183,9 +183,6 @@ export const ChunkCard = memo(function ChunkCard({
   useStuckAttributes(headRef);
   const large = isLargeChunk(chunk);
   const changedLines = countChangedLines(chunk);
-  // Selected per chunk so this card re-renders only when ITS slice changes,
-  // instead of trusting a parent-built map whose array identities churn on
-  // every comment interaction anywhere.
   const comments = useChunkReviewComments(chunk.id);
   const fileComposer = useFileCommentComposer({
     chunk,
@@ -334,11 +331,7 @@ export const ChunkCard = memo(function ChunkCard({
               toggleChunk(chunk.id);
             }}
             onDoubleClick={() => {
-              // A double-click pair that netted exactly ONE unsuppressed
-              // toggle (its first click preceded the word selection, the
-              // second was suppressed) toggles again so the pair nets to
-              // zero. Pairs that netted zero (both suppressed) or two (no
-              // selection change, already net zero) are left alone.
+              // A pair that toggled once toggles again, so it nets to zero.
               if (togglesThisPair.current === 1) {
                 toggleChunk(chunk.id);
               }

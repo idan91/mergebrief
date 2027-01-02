@@ -7,9 +7,11 @@ import {
   buildVideoAssetsQueryOptions,
   refetchVideoAssetsForMissing,
 } from "../../queries";
+import {
+  buildPullRequestKey,
+  type PullRequestKey,
+} from "../../utils/pull-request-key";
 import { readVideoAssetIdSet } from "./utils";
-
-type PullRequestKey = `${string}/${number}`;
 
 /** The ids already asked again by name, for the one pull request they were asked on. */
 interface ReAskedAssetIds {
@@ -28,7 +30,7 @@ export function useVideoAssetLookup(
   repoId: string,
   prNumber: number,
 ): VideoAssets {
-  const pullRequest: PullRequestKey = `${repoId}/${prNumber}`;
+  const pullRequest = buildPullRequestKey(repoId, prNumber);
   const [requestedFor, setRequestedFor] = useState<PullRequestKey>();
   const reAsked = useRef<ReAskedAssetIds | undefined>(undefined);
   const queryClient = useQueryClient();

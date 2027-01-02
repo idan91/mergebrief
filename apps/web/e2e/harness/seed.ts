@@ -16,9 +16,7 @@ import {
   createTenantRepository,
   createEnvKeyProvider,
   ensureAppSchema,
-  isBriefRowId,
   isInstallationId,
-  isPullRequestRowId,
   isRepoId,
   isReviewerId,
   type AppDatabase,
@@ -44,6 +42,7 @@ import {
   InboxSeedStates,
   type InboxFixtureRow,
 } from "../fixtures/inbox";
+import { FIXTURE_BASE_SHA } from "../fixtures/ids";
 import {
   E2E_DATABASE_URL,
   E2E_HIDDEN_INSTALLATION,
@@ -65,7 +64,6 @@ import { buildSeedBrief, MEDIA_REPO_CONFIG, SEED_ORIGIN } from "./seed-brief";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const SEED_BASE_SHA = "0000000099998888777766665555444433332222";
 const SEED_COMMIT_COUNT = 1;
 
 interface SeedPullRequest {
@@ -102,7 +100,7 @@ async function writeBrief(
     repoSlug: pullRequest.repoSlug,
     prNumber: pullRequest.prNumber,
     title: pullRequest.title,
-    baseSha: SEED_BASE_SHA,
+    baseSha: FIXTURE_BASE_SHA,
     headSha,
     headIndex,
     commitCount: SEED_COMMIT_COUNT,
@@ -110,7 +108,7 @@ async function writeBrief(
   let input: BriefWriteInput = {
     ...SEED_ORIGIN,
     pullRequestId: pullRequest.id,
-    baseSha: SEED_BASE_SHA,
+    baseSha: FIXTURE_BASE_SHA,
     headSha,
     headIndex,
     commitCount: SEED_COMMIT_COUNT,
@@ -122,9 +120,6 @@ async function writeBrief(
     input = { ...input, repoConfig: JSON.stringify(MEDIA_REPO_CONFIG) };
   }
   const written = await createArtifactStore(handle, ctx).briefs.write(input);
-  if (!isBriefRowId(written.id)) {
-    throw new Error("bad brief id");
-  }
   return written.id;
 }
 
@@ -205,9 +200,6 @@ async function seedInboxRow(
       ...lifecycle,
     },
   );
-  if (!isPullRequestRowId(written.id)) {
-    throw new Error("bad pull request id");
-  }
   const pullRequest: SeedPullRequest = {
     id: written.id,
     repoSlug: repo.slug,
@@ -265,9 +257,6 @@ async function seedBehindRow(
       state: PrStates.OPEN,
     },
   );
-  if (!isPullRequestRowId(written.id)) {
-    throw new Error("bad pull request id");
-  }
   const pullRequest: SeedPullRequest = {
     id: written.id,
     repoSlug: E2E_REPO_SLUG,
@@ -284,22 +273,17 @@ async function seedMergedRow(
 ): Promise<void> {
   const ctx = resolveInstallationContext(E2E_HIDDEN_INSTALLATION.id);
   const [repo] = E2E_HIDDEN_INSTALLATION.repos;
-  const written = await createTenantRepository(handle, ctx).pullRequests.upsert(
-    {
-      repoId: brandRepo(repo.id),
-      prNumber: 1,
-      repoSlug: repo.slug,
-      title: "Merged before you looked",
-      authorLogin: "mira-k",
-      draft: false,
-      githubUpdatedAt: seededAt,
-      state: PrStates.MERGED,
-      closedAt: seededAt,
-    },
-  );
-  if (!isPullRequestRowId(written.id)) {
-    throw new Error("bad pull request id");
-  }
+  await createTenantRepository(handle, ctx).pullRequests.upsert({
+    repoId: brandRepo(repo.id),
+    prNumber: 1,
+    repoSlug: repo.slug,
+    title: "Merged before you looked",
+    authorLogin: "mira-k",
+    draft: false,
+    githubUpdatedAt: seededAt,
+    state: PrStates.MERGED,
+    closedAt: seededAt,
+  });
 }
 
 function brandReviewer(value: bigint): ReviewerId {

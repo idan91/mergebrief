@@ -257,7 +257,10 @@ export function buildEvidenceSnippets(
   for (const row of rows) {
     const key = `${row.side}:${row.file}`;
     const group = groups.get(key) ?? [];
-    group.push(row);
+    const cited = group.some((held) => held.line === row.line);
+    if (!cited) {
+      group.push(row);
+    }
     groups.set(key, group);
   }
   const snippets: EvidenceSnippet[] = [];

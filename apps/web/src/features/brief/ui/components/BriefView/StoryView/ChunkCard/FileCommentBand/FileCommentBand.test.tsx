@@ -31,6 +31,7 @@ import {
   ReviewSessionProvider,
   type ReviewSessionPayload,
 } from "@web/features/review/session";
+import { makeBrief } from "../../../../../../test-utils/fixtures";
 import {
   createExpansionStore,
   ExpansionProvider,
@@ -69,31 +70,7 @@ const chunk: BriefChunk = {
   diff: [{ kind: "add", content: "validate(a);", newLine: 11 }],
 };
 
-const brief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunk],
-  concernView: [],
-};
+const brief = makeBrief([chunk]);
 
 const comparison: ComparisonOverlayState = {
   compare: "off",
@@ -445,6 +422,13 @@ describe("FileCommentBand", () => {
       "file note",
     );
     expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.OPEN);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+    await act(async () => {
+      land(true);
+    });
+    expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.CLOSED);
+    expect(screen.queryByLabelText("Comment")).toBeNull();
   });
 
   it("shows no saving state under a header whose composer is not saving", () => {

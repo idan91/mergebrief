@@ -464,6 +464,9 @@ describe("deriveNewerCommitsStatus: the latest push is held", () => {
     expect(status?.state).toBe(NewerCommitsStates.NO_BRIEF);
     expect(status?.explanation).toContain(appI18n.t("pulls.notOpenCopy"));
     expect(status?.unmetConditions).toBeUndefined();
+    expect(status?.explanation).toContain(
+      "This pull request is no longer open, so its brief will not be generated.",
+    );
   });
 });
 

@@ -83,9 +83,9 @@ describe("typed keys", () => {
 
   it("rejects mistyped interpolation replacements at compile time", () => {
     const i18n = createI18n();
-    expect(i18n.t("tokens.nameTooLong", { max: 100 })).toContain("100");
-    // @ts-expect-error, the template requires max, not a mistyped replacement
-    const wrongName = i18n.t("tokens.nameTooLong", { wrong: 100 });
+    expect(i18n.t("tokens.ariaLabelRevoke", { name: "ci" })).toContain("ci");
+    // @ts-expect-error, the template requires name, not a mistyped replacement
+    const wrongName = i18n.t("tokens.ariaLabelRevoke", { wrong: "ci" });
     expect(wrongName).toBeTruthy();
     const numberFormattedKey = "review.comment.tooLongToPost";
     // @ts-expect-error, the number formatter requires a numeric max

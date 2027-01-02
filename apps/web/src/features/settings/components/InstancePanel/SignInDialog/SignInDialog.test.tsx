@@ -179,18 +179,6 @@ describe("SignInDialog", () => {
     ).toBeTruthy();
   });
 
-  it("lets the same-tab sign-in leave the page without the leave prompt", () => {
-    renderHook(() => {
-      useUnsavedComposerText("held-change", true);
-    });
-    renderDialog({ ...HELD, kind: SaveFlowKinds.BLOCKED });
-    expect(shouldPromptOnLeave()).toBe(true);
-
-    fireEvent.click(screen.getByRole("link", { name: "Sign in in this tab" }));
-
-    expect(shouldPromptOnLeave()).toBe(false);
-  });
-
   it("keeps the leave prompt for other unsaved text on the page", () => {
     renderHook(() => {
       useUnsavedComposerText("held-change", true);

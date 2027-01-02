@@ -72,14 +72,6 @@ export function resolveTextDirection(node: Element): TextDirection {
   return dir === "rtl" ? "rtl" : "ltr";
 }
 
-export function readStacked(query: string): boolean {
-  return window.matchMedia(query).matches;
-}
-
-export function readServerStacked(): boolean {
-  return false;
-}
-
 /** Border-box width, which is what the grid track and the clamp size. */
 export function readEntryWidth(entry: ResizeObserverEntry): number {
   const borderBox = entry.borderBoxSize?.[0];
@@ -96,13 +88,6 @@ export function hasMovedPastSlop(
   slop: number,
 ): boolean {
   return drag.moved || Math.abs(clientX - drag.startX) >= slop;
-}
-
-/** jsdom has no pointer capture; the guard keeps the tests on real paths. */
-export function releaseCapture(target: Element, pointerId: number): void {
-  if (typeof target.releasePointerCapture === "function") {
-    target.releasePointerCapture(pointerId);
-  }
 }
 
 export function restoreTrack(drag: StoryDrag): void {

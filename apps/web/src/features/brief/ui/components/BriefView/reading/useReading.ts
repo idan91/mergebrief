@@ -83,9 +83,7 @@ export function useReading({
     scrollToTarget: session.scrollToTarget,
   });
 
-  const scrollToTop = useCallback(() => {
-    scrollPageToTop(chunkWindowsRef.current);
-  }, []);
+  const scrollToTop = () => scrollPageToTop(chunkWindowsRef.current);
 
   return {
     chunkWindowsRef,

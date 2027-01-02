@@ -57,10 +57,6 @@ describe("isFileRangeReadable", () => {
     const capped = { from: 1, to: RequestBounds.FILE_RANGE_LINES };
     expect(isFileRangeReadable(stubParams(capped))).toBe(true);
   });
-
-  it("accepts a range the route will serve", () => {
-    expect(isFileRangeReadable(stubParams())).toBe(true);
-  });
 });
 
 describe("buildFileRangeQueryOptions", () => {

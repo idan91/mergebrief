@@ -1,10 +1,7 @@
 // The saves the Instance tab sends. Each throws its `ApiError`; the caller
 // sends one at a time. A settings save names the revision of the reading it
-// saved from; a Connection write names none, and the newest wins. A save
-// that loosens the guard (an add, a raised or lifted daily cap, a changed
-// generator provider or model, a wider link fetching, a shorter retention
-// window, every Connection write) carries the host passphrase where one is set: in its header, never
-// the address or the body.
+// saved from; a Connection write names none, and the newest wins. The host
+// passphrase travels in its header, never the address or the body.
 import type { ExplanationPolicy } from "brief-core/explanation-policy";
 import {
   AllowedListQueryKeys,

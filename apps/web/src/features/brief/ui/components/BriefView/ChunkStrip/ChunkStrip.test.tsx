@@ -173,7 +173,7 @@ describe("ChunkStrip", () => {
   it("lets a clicked mark go once the reader scrolls on", () => {
     const { position } = renderStrip("chunk-b");
     const first = getMarks()[0] as HTMLElement;
-    fireEvent.pointerDown(first);
+    fireEvent.mouseDown(first);
     act(() => first.focus());
     fireEvent.click(first);
 
@@ -181,6 +181,32 @@ describe("ChunkStrip", () => {
 
     expect(first.dataset["state"]).toBeUndefined();
     expect(getCaption()).toBe("params.ts :403 of 3");
+  });
+
+  it.each([
+    {
+      name: "a scroll that starts on a mark",
+      press: (mark: HTMLElement) => {
+        fireEvent.pointerDown(mark, { pointerType: "touch" });
+        fireEvent.pointerCancel(mark, { pointerType: "touch" });
+      },
+    },
+    {
+      name: "a press dragged off a mark",
+      press: (mark: HTMLElement) => {
+        fireEvent.pointerDown(mark, { pointerType: "mouse" });
+        fireEvent.mouseDown(mark);
+        fireEvent.pointerLeave(mark, { pointerType: "mouse" });
+      },
+    },
+  ])("names the mark the keyboard reaches after $name", ({ press }) => {
+    renderStrip("chunk-b");
+    const first = getMarks()[0] as HTMLElement;
+    press(first);
+
+    act(() => first.focus());
+
+    expect(getCaption()).toBe("leak.ts :101 of 3");
   });
 
   it("keeps one tab stop when the focused mark leaves the list", () => {

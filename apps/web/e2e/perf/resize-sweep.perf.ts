@@ -43,7 +43,6 @@ const SCENARIO_TIMEOUT_MS = 600_000;
 const FIRST_LOAD_TIMEOUT_MS = 120_000;
 const TOKENS_TIMEOUT_MS = 90_000;
 const MID_PAGE_FRACTION = 0.5;
-const UNTHROTTLED_RATE = 1;
 const VISIBLE_MOVE_PX = 0.5;
 const TRACE_CATEGORIES = [
   "devtools.timeline",
@@ -454,9 +453,6 @@ for (const mode of options.modes) {
           }
         }
 
-        await driver.client.send("Emulation.setCPUThrottlingRate", {
-          rate: UNTHROTTLED_RATE,
-        });
         const row = summarizeScenario(scenario, runs);
         console.log(`SWEEP_MEDIAN ${JSON.stringify(row)}`);
         writeFileSync(

@@ -22,6 +22,7 @@ import {
 } from "../queries";
 import type { Span } from "../utils/briefRouteState";
 import { resolveDbTimeline } from "../utils/dbTimeline";
+import { makePrSummary } from "../test-utils";
 import type { PrComparisons, PrSummary } from "../types";
 import { usePrBriefPlans } from "./usePrBriefPlans";
 
@@ -62,25 +63,27 @@ function wrapperWith(client: QueryClient) {
 }
 
 function meta(overrides: Partial<PrSummary> = {}): PrSummary {
-  return {
-    repoId: "424242",
-    repoSlug: "octo/hello",
-    prNumber: 7,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     baseSha: "base-2",
     headSha: "head-2",
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
-    updatedAt: "2026-07-06T12:00:00.000Z",
     ...overrides,
+  });
+}
+
+/** A one-revision timeline at the current head, carrying these comparisons. */
+function makeTimeline(
+  comparisons: PrComparisons,
+  baseSha = "base-2",
+): ReturnType<typeof resolveDbTimeline> {
+  const revision = {
+    headSha: "head-2",
+    baseSha,
+    headIndex: 2,
+    createdAt: "2026-07-06T12:00:00.000Z",
+    comparisons,
   };
+  return resolveDbTimeline([revision], {});
 }
 
 const currentSpan: Span = { base: "base-2", head: "head-2" };
@@ -248,8 +251,8 @@ describe("usePrBriefPlans", () => {
       client.clear();
     });
 
-    it("offers the meta comparisons at the current head on the legacy path", () => {
-      const { result } = renderPlans({ meta: meta({ comparisons }) });
+    it("offers the selected revision's comparisons", () => {
+      const { result } = renderPlans({ timeline: makeTimeline(comparisons) });
       expect(result.current.availability).toEqual({
         previousBrief: true,
         lastReview: true,
@@ -257,7 +260,6 @@ describe("usePrBriefPlans", () => {
       expect(
         result.current.comparisonPlan.previousBrief?.narrative,
       ).toBeDefined();
-      // Marks-only tier: no delta descriptor.
       expect(result.current.comparisonPlan.lastReview?.delta).toBeUndefined();
     });
 
@@ -280,8 +282,8 @@ describe("usePrBriefPlans", () => {
             deltaAvailable: true,
           },
         };
-        return renderPlans({ meta: meta({ comparisons: selected }) }).result
-          .current.comparisonPlan;
+        return renderPlans({ timeline: makeTimeline(selected) }).result.current
+          .comparisonPlan;
       }
       const before = readPlan("pending");
       const after = readPlan("available");
@@ -306,7 +308,7 @@ describe("usePrBriefPlans", () => {
     });
 
     it("reads both raw span diffs as revision spans", () => {
-      const { result } = renderPlans({ meta: meta({ comparisons }) });
+      const { result } = renderPlans({ timeline: makeTimeline(comparisons) });
       const { previousBrief, lastReview } = result.current.comparisonPlan;
 
       expect(previousBrief?.rawDiff?.queryKey.at(-1)).toBe("revision-span");
@@ -323,7 +325,7 @@ describe("usePrBriefPlans", () => {
         },
       };
 
-      const { result } = renderPlans({ meta: meta({ comparisons: skipped }) });
+      const { result } = renderPlans({ timeline: makeTimeline(skipped) });
 
       const lastReview = result.current.comparisonPlan.lastReview;
       expect(lastReview?.deltaSkipped).toBe(true);
@@ -341,7 +343,7 @@ describe("usePrBriefPlans", () => {
       };
 
       const { result } = renderPlans({
-        meta: meta({ comparisons: unchanged }),
+        timeline: makeTimeline(unchanged),
       });
 
       const lastReview = result.current.comparisonPlan.lastReview;
@@ -360,7 +362,7 @@ describe("usePrBriefPlans", () => {
       };
 
       const { result } = renderPlans({
-        meta: meta({ comparisons: unavailable }),
+        timeline: makeTimeline(unavailable),
       });
 
       expect(result.current.comparisonPlan.previousBrief).toBeUndefined();
@@ -371,9 +373,27 @@ describe("usePrBriefPlans", () => {
     });
 
     it("a pinned older span must not borrow the current head's baselines", () => {
+      const createdAt = "2026-07-06T12:00:00.000Z";
+      const revisions = [
+        {
+          headSha: "head-1",
+          baseSha: "base-1",
+          headIndex: 1,
+          createdAt,
+          comparisons: {},
+        },
+        {
+          headSha: "head-2",
+          baseSha: "base-2",
+          headIndex: 2,
+          createdAt,
+          comparisons,
+        },
+      ];
       const { result } = renderPlans({
         span: historicalSpan,
-        meta: meta({ comparisons }),
+        meta: meta({ comparisons, revisions }),
+        timeline: resolveDbTimeline(revisions, { rev: 1 }),
       });
       expect(result.current.availability).toEqual({
         previousBrief: false,
@@ -381,100 +401,94 @@ describe("usePrBriefPlans", () => {
       });
     });
 
-    describe.each(["meta", "timeline"] as const)(
-      "polled %s envelope",
-      (source) => {
-        // Every tick serves freshly parsed objects; only the query layer can
-        // hand the hook the envelope identities it held before.
-        async function renderPolledPlans(
-          serveTick: (tick: number) => PrComparisons,
-        ) {
-          const client = new QueryClient();
-          let tick = 0;
-          const options = {
-            ...buildPrMetaQueryOptions("424242", 7),
-            queryFn: async (): Promise<PrSummary> => {
-              const served = structuredClone(serveTick(tick));
-              tick += 1;
-              return meta({
-                updatedAt: `2026-07-06T12:00:0${String(tick)}.000Z`,
-                comparisons: served,
-                revisions: [
-                  {
-                    headSha: "head-2",
-                    baseSha: "base-2",
-                    headIndex: 2,
-                    createdAt: "2026-07-06T12:00:00.000Z",
-                    comparisons: served,
-                  },
-                ],
-              });
+    describe("polled envelope", () => {
+      // Every tick serves freshly parsed objects; only the query layer can
+      // hand the hook the envelope identities it held before.
+      async function renderPolledPlans(
+        serveTick: (tick: number) => PrComparisons,
+      ) {
+        const client = new QueryClient();
+        let tick = 0;
+        const options = {
+          ...buildPrMetaQueryOptions("424242", 7),
+          queryFn: async (): Promise<PrSummary> => {
+            const served = structuredClone(serveTick(tick));
+            tick += 1;
+            return meta({
+              updatedAt: `2026-07-06T12:00:0${String(tick)}.000Z`,
+              comparisons: served,
+              revisions: [
+                {
+                  headSha: "head-2",
+                  baseSha: "base-2",
+                  headIndex: 2,
+                  createdAt: "2026-07-06T12:00:00.000Z",
+                  comparisons: served,
+                },
+              ],
+            });
+          },
+        };
+        await client.ensureQueryData(options);
+        const rendered = renderHook(
+          () => {
+            const polled = useSuspenseQuery(options).data;
+            const timeline = resolveDbTimeline(polled.revisions, {});
+            const plans = usePrBriefPlans({
+              repoId: "424242",
+              prNumber: 7,
+              span: currentSpan,
+              meta: polled,
+              timeline,
+              revisionJump: undefined,
+            });
+            return { meta: polled, plans };
+          },
+          { wrapper: wrapperWith(client) },
+        );
+        async function poll() {
+          const before = rendered.result.current.meta;
+          await act(() =>
+            client.refetchQueries({ queryKey: options.queryKey }),
+          );
+          await waitFor(() => {
+            expect(rendered.result.current.meta).not.toBe(before);
+          });
+        }
+        return { result: rendered.result, poll };
+      }
+
+      it("keeps the plan's identity across poll ticks with equal envelopes", async () => {
+        const { result, poll } = await renderPolledPlans(() => comparisons);
+        const first = result.current.plans.comparisonPlan;
+        await poll();
+        expect(result.current.plans.comparisonPlan).toBe(first);
+      });
+
+      it("rebuilds the plan when a tick changes a field the plan reads", async () => {
+        const { result, poll } = await renderPolledPlans((tick) => {
+          if (tick === 0) {
+            return comparisons;
+          }
+          return {
+            ...comparisons,
+            previousBrief: {
+              kind: "available",
+              baselineSha: "head-1",
+              baselineIndex: 1,
+              narrativeAvailable: false,
             },
           };
-          await client.ensureQueryData(options);
-          const rendered = renderHook(
-            () => {
-              const polled = useSuspenseQuery(options).data;
-              const timeline =
-                source === "timeline"
-                  ? resolveDbTimeline(polled.revisions, {})
-                  : undefined;
-              const plans = usePrBriefPlans({
-                repoId: "424242",
-                prNumber: 7,
-                span: currentSpan,
-                meta: polled,
-                timeline,
-                revisionJump: undefined,
-              });
-              return { meta: polled, plans };
-            },
-            { wrapper: wrapperWith(client) },
-          );
-          async function poll() {
-            const before = rendered.result.current.meta;
-            await act(() =>
-              client.refetchQueries({ queryKey: options.queryKey }),
-            );
-            await waitFor(() => {
-              expect(rendered.result.current.meta).not.toBe(before);
-            });
-          }
-          return { result: rendered.result, poll };
-        }
-
-        it("keeps the plan's identity across poll ticks with equal envelopes", async () => {
-          const { result, poll } = await renderPolledPlans(() => comparisons);
-          const first = result.current.plans.comparisonPlan;
-          await poll();
-          expect(result.current.plans.comparisonPlan).toBe(first);
         });
-
-        it("rebuilds the plan when a tick changes a field the plan reads", async () => {
-          const { result, poll } = await renderPolledPlans((tick) => {
-            if (tick === 0) {
-              return comparisons;
-            }
-            return {
-              ...comparisons,
-              previousBrief: {
-                kind: "available",
-                baselineSha: "head-1",
-                baselineIndex: 1,
-                narrativeAvailable: false,
-              },
-            };
-          });
-          const first = result.current.plans.comparisonPlan;
-          expect(first.previousBrief?.narrative).toBeDefined();
-          await poll();
-          expect(result.current.plans.comparisonPlan).not.toBe(first);
-          expect(
-            result.current.plans.comparisonPlan.previousBrief?.narrative,
-          ).toBeUndefined();
-        });
-      },
-    );
+        const first = result.current.plans.comparisonPlan;
+        expect(first.previousBrief?.narrative).toBeDefined();
+        await poll();
+        expect(result.current.plans.comparisonPlan).not.toBe(first);
+        expect(
+          result.current.plans.comparisonPlan.previousBrief?.narrative,
+        ).toBeUndefined();
+      });
+    });
   });
 
   it("names the repo mentions search on the conversation plan", () => {
@@ -603,25 +617,22 @@ it("isolates late reads across retargets, PR switches and logout", async () => {
   const first = { prNumber: 7, base: "base-2", selection: "one" };
   const mounted = renderHook(
     ({ prNumber, base, selection }: typeof first) => {
+      const comparisons: PrComparisons = {
+        lastReview: {
+          kind: "available",
+          baselineSha: "cp",
+          deltaAvailable: true,
+          selection,
+          spanSelection: "span-" + selection,
+        },
+      };
       const { comparisonPlan } = usePrBriefPlans({
         repoId: "424242",
         prNumber,
         span: { head: pr.sha, base },
-        timeline: undefined,
+        timeline: makeTimeline(comparisons, base),
         revisionJump: undefined,
-        meta: meta({
-          prNumber,
-          baseSha: base,
-          comparisons: {
-            lastReview: {
-              kind: "available",
-              baselineSha: "cp",
-              deltaAvailable: true,
-              selection,
-              spanSelection: "span-" + selection,
-            },
-          },
-        }),
+        meta: meta({ prNumber, baseSha: base }),
       });
       return useFixtureComparisonOverlay(comparisonPlan);
     },

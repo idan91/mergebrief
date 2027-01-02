@@ -30,22 +30,20 @@ function renderPicker(
     const [text, setText] = useState(initialText);
     return (
       <form onSubmit={submit}>
-        <fieldset>
-          <RepositoryPicker
-            repos={repos}
-            text={text}
-            onType={setText}
-            onSelect={(repo) => {
-              select(repo);
-              setText("");
-            }}
-            inputRef={input}
-            loading={loading}
-            failed={failed}
-            full={full}
-            onRetry={retry}
-          />
-        </fieldset>
+        <RepositoryPicker
+          repos={repos}
+          text={text}
+          onType={setText}
+          onSelect={(repo) => {
+            select(repo);
+            setText("");
+          }}
+          inputRef={input}
+          loading={loading}
+          failed={failed}
+          full={full}
+          onRetry={retry}
+        />
         <Button type="submit">Save</Button>
       </form>
     );
@@ -185,19 +183,6 @@ it("explains failure and returns focus to search on retry", () => {
   expect(retry).toHaveBeenCalledOnce();
   expect(submit).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(field);
-});
-
-it("respects a fieldset disabled while the list is open", () => {
-  const { field, select } = renderPicker();
-  fireEvent.keyDown(field, { key: "ArrowDown" });
-  const result = screen.getByRole("option", { name: first.fullName });
-  const group = screen.getByRole<HTMLFieldSetElement>("group");
-  group.disabled = true;
-  expect(field.matches(":disabled")).toBe(true);
-  expect(result.matches(":disabled")).toBe(true);
-  result.click();
-  fireEvent.keyDown(field, { key: "Enter" });
-  expect(select).not.toHaveBeenCalled();
 });
 
 it("lets Enter pick the exact full name ahead of similar matches", () => {

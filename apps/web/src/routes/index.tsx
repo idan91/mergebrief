@@ -21,6 +21,7 @@ import { NoticeSurfaces, VersionNotice } from "@web/features/version";
 import { prefetchConnectionNotice } from "../features/settings/queries";
 import { buildVersionQueryOptions } from "../features/version/queries";
 import { buildLocalBriefsQueryOptions } from "../features/brief/queries";
+import { ReadFailurePage } from "@web/components/ReadFailurePage";
 import { briefErrorDetail } from "@web/features/brief/model";
 import {
   Controls,
@@ -77,7 +78,6 @@ import { isDemoBuild } from "@web/utils/demo-build";
 import { buildPageTitle } from "@web/utils/pageTitle";
 import { InboxLiveReads } from "types";
 import styles from "./index.module.scss";
-import sharedStyles from "./routeShared.module.scss";
 
 export const Route = createFileRoute("/")({
   // The list's state is the URL: unknown values drop, defaults are omitted.
@@ -87,8 +87,6 @@ export const Route = createFileRoute("/")({
     inbox: readInboxParams(search),
     signInFailure: search.error,
   }),
-  // The Inbox and the viewer prefetch in parallel through the in-process
-  // apiFetch interface, the same authz gate the browser meets.
   loader: async ({ context, deps, abortController }) => {
     const firstLiveRead = readFirstLiveRead();
     // The server render fails fast; the client's own refetch keeps the retries.
@@ -122,7 +120,7 @@ export const Route = createFileRoute("/")({
     ];
     // The DEV file surface, prefetched only behind a session (the readers
     // refuse without one) and never allowed to fail the page. The `if` is a
-    // build-time constant, so production keeps the two above.
+    // build-time constant, so production drops it.
     if (!import.meta.env.PROD) {
       prefetches.push(
         context.queryClient
@@ -480,7 +478,7 @@ function SignedInHome({
           />
         </div>
       )}
-      {import.meta.env.PROD ? null : <LocalBriefsSection enabled />}
+      {import.meta.env.PROD ? null : <LocalBriefsSection />}
     </>
   );
 }
@@ -492,12 +490,9 @@ export interface HomeErrorProps {
 function HomeError({ error }: HomeErrorProps) {
   const { t } = useTranslation();
   return (
-    <main className="main" id="main-content" tabIndex={-1}>
-      <section className={sharedStyles["errorState"]}>
-        <h1>{t("shell.briefListFailed")}</h1>
-        {/* Curated copy only: a raw server message would leak internals. */}
-        <p>{briefErrorDetail(t, error)}</p>
-      </section>
-    </main>
+    <ReadFailurePage
+      detail={briefErrorDetail(t, error)}
+      heading={t("shell.briefListFailed")}
+    />
   );
 }

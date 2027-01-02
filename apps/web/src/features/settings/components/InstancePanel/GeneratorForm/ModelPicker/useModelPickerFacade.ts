@@ -7,7 +7,7 @@ import type { ConnectionType } from "types";
 import type { FetchDropdownSearchPage } from "@web/components/Dropdown/types";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import {
-  buildModelListedFilter,
+  buildModelListedKeyRoot,
   buildModelListedQueryOptions,
   buildModelListStateQueryOptions,
   buildModelSearchKey,
@@ -130,15 +130,12 @@ export function useModelPickerFacade({
     return page.refreshedAt;
   }
 
-  /** The list's time before the ask: the one read, else read now; absent when that read fails, so the wait takes its own first read as the start. */
+  /** The list's time just before the ask, so a refresh someone else made since the page read it is not taken for this one. A failed read falls back to the time the page holds, if any. */
   async function readTimeBefore(): Promise<ModelListTime | undefined> {
-    if (state.data !== undefined) {
-      return { refreshedAt: state.data.refreshedAt };
-    }
     try {
       return { refreshedAt: await readTime() };
     } catch {
-      return undefined;
+      return state.data;
     }
   }
 
@@ -172,7 +169,9 @@ export function useModelPickerFacade({
     }
     if (landed) {
       await queryClient.resetQueries({ queryKey: sourceKey });
-      void queryClient.invalidateQueries(buildModelListedFilter(type));
+      void queryClient.invalidateQueries({
+        queryKey: buildModelListedKeyRoot(type),
+      });
     }
     setRefresh({ phase: landed ? RefreshPhases.LANDED : RefreshPhases.SLOW });
   }

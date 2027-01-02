@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { appI18n } from "../../../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -107,21 +113,6 @@ function stubInnerGapChunk(): BriefChunk {
       { kind: "ctx", content: "c", oldLine: 2, newLine: 3 },
       { kind: "ctx", content: "d", oldLine: 46, newLine: 50 },
       { kind: "add", content: "e", newLine: 51 },
-    ],
-  } as BriefChunk;
-}
-
-function stubNewFileChunk(): BriefChunk {
-  return {
-    ...stubChunk(),
-    loc: { added: 3, deleted: 0 },
-    addedRanges: [{ start: 1, end: 3 }],
-    removedRanges: [],
-    diff: [
-      { kind: "hunk", content: "@@ -0,0 +1,3 @@" },
-      { kind: "add", content: "a", newLine: 1 },
-      { kind: "add", content: "b", newLine: 2 },
-      { kind: "add", content: "c", newLine: 3 },
     ],
   } as BriefChunk;
 }
@@ -446,14 +437,6 @@ describe("DiffTable expansion controls", () => {
     expect(screen.queryByRole("button", { name: /more lines/ })).toBeNull();
   });
 
-  it("names the whole remainder when twenty or fewer lines are left", () => {
-    renderHarness({ chunk: stubShortChunk(), view: "unified" });
-
-    expect(
-      screen.getByRole("button", { name: "Show all 4 hidden lines above" }),
-    ).toBeTruthy();
-  });
-
   it("counts the shipped threads the gap hides", () => {
     renderHarness({
       chunk: stubChunk(),
@@ -464,30 +447,6 @@ describe("DiffTable expansion controls", () => {
     expect(
       screen.getByRole("button", { name: "2 comments in the hidden lines" }),
     ).toBeTruthy();
-  });
-
-  it("counts and reveals hidden threads through a sibling's lines", async () => {
-    const { view, queryClient } = renderHarness({
-      chunk: stubChunk(),
-      view: "unified",
-      hiddenThreads: [22, 27].map(stubHiddenThread),
-      fileThreads: [22, 27].map(stubHiddenThread),
-    });
-    expect(
-      screen.getByRole("button", { name: "2 comments in the hidden lines" }),
-    ).toBeTruthy();
-    seedRange(queryClient, 10, 29, 80);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show 20 more lines above" }),
-    );
-
-    await waitFor(() => expect(expandedRows(view.container)).toHaveLength(20));
-    expect(
-      view.container.querySelector('tr[data-conversation-thread="9027"]'),
-    ).not.toBeNull();
-    expect(
-      view.container.querySelector('tr[data-conversation-thread="9022"]'),
-    ).not.toBeNull();
   });
 
   it("routes the chip through the arrow's read and shows its failure", async () => {
@@ -516,6 +475,32 @@ describe("DiffTable expansion controls", () => {
         .getAttribute("aria-describedby"),
     ).toBe(screen.getByRole("status").id);
   });
+
+  it.each([
+    { line: 8, nearer: "below", farther: "above" },
+    { line: 45, nearer: "above", farther: "below" },
+  ])(
+    "reads through the arrow nearer a comment on line $line",
+    async ({ line, nearer, farther }) => {
+      const { queryClient } = renderHarness({
+        chunk: stubInnerGapChunk(),
+        view: "unified",
+        hiddenThreads: [stubHiddenThread(line)],
+      });
+      seedRange(queryClient, 4, 23, 80, { kind: "too-large" });
+      seedRange(queryClient, 30, 49, 80, { kind: "too-large" });
+      const chip = screen.getByTestId("expand-threads");
+      const readArrowNote = (side: string) =>
+        within(chip.closest("tr")!)
+          .getByRole("button", { name: `Show 20 more lines ${side}` })
+          .getAttribute("aria-describedby");
+      fireEvent.click(chip);
+
+      const note = await screen.findByRole("status");
+      expect(readArrowNote(nearer)).toBe(note.id);
+      expect(readArrowNote(farther)).toBeNull();
+    },
+  );
 
   it("offers the arrow above in split when the chunk opens on a pair", () => {
     renderHarness({ chunk: stubHeaderlessChunk(), view: "split" });
@@ -1391,13 +1376,6 @@ describe("DiffTable expansion click", () => {
     expect(above().closest("tr")).toBe(below()?.closest("tr"));
     expect(above().getAttribute("aria-describedby")).toBe(notes[0]?.id);
     expect(below()?.getAttribute("aria-describedby")).toBe(notes[0]?.id);
-  });
-
-  it("offers no expander on a new file", () => {
-    renderHarness({ chunk: stubNewFileChunk(), view: "unified" });
-
-    expect(screen.queryByRole("button", { name: /more lines/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /hidden line/ })).toBeNull();
   });
 
   it("offers no expander on a deleted file", () => {

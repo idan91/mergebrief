@@ -105,11 +105,7 @@ export function useTokenRequestState(
 
     let live = true;
     const handle = latestStart.current();
-    const timer = setTimeout(() => {
-      if (live) {
-        setHold(endHold);
-      }
-    }, PENDING_CEILING_MS);
+    const timer = setTimeout(() => setHold(endHold), PENDING_CEILING_MS);
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     void handle.promise.then((result) => {
@@ -133,9 +129,7 @@ export function useTokenRequestState(
     return () => {
       live = false;
       clearTimeout(timer);
-      if (retryTimer !== undefined) {
-        clearTimeout(retryTimer);
-      }
+      clearTimeout(retryTimer);
       handle.cancel();
     };
   }, [

@@ -3,12 +3,12 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent,
   type PointerEvent,
   type RefObject,
 } from "react";
 
+import { useMediaQuery } from "@web/hooks/useMediaQuery";
 import type { SidebarLayout } from "../../utils";
 import {
   STORY_CARD_FLOOR_PX,
@@ -25,9 +25,6 @@ import {
   hasMovedPastSlop,
   isSameMeasure,
   readEntryWidth,
-  readServerStacked,
-  readStacked,
-  releaseCapture,
   resolveStackedQuery,
   resolveTextDirection,
   restoreTrack,
@@ -41,21 +38,6 @@ export interface UseStorySplitterFacadeInput {
 }
 
 const UNMEASURED: GroupMeasure = { column: 0, chunks: 0, card: 0 };
-
-function useStacked(sidebar: SidebarLayout | undefined): boolean {
-  const query = resolveStackedQuery(sidebar);
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const list = window.matchMedia(query);
-      list.addEventListener("change", onChange);
-      return () => list.removeEventListener("change", onChange);
-    },
-    [query],
-  );
-  const read = useCallback(() => readStacked(query), [query]);
-
-  return useSyncExternalStore(subscribe, read, readServerStacked);
-}
 
 interface MeasuredGroup {
   measure: GroupMeasure;
@@ -136,7 +118,7 @@ export function useStorySplitterFacade({
   resetTrack,
 }: UseStorySplitterFacadeInput) {
   const [handle, setHandle] = useState<HTMLElement | null>(null);
-  const stacked = useStacked(sidebar);
+  const stacked = useMediaQuery(resolveStackedQuery(sidebar));
   const dragRef = useRef<StoryDrag | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
   const { measure, latestRef, flush } = useGroupMeasure(handle);
@@ -145,11 +127,6 @@ export function useStorySplitterFacade({
   const gap = Math.max(0, measure.column - measure.chunks - measure.card);
   const floor = STORY_CARD_FLOOR_PX;
   const ceiling = deriveCardCeiling(measure.column, gap);
-
-  const clamp = useCallback(
-    (px: number) => Math.min(ceiling, Math.max(floor, Math.round(px))),
-    [ceiling, floor],
-  );
 
   const endDrag = useCallback((): StoryDrag | undefined => {
     const drag = dragRef.current;
@@ -248,7 +225,6 @@ export function useStorySplitterFacade({
       return;
     }
     const drag = endDrag();
-    releaseCapture(event.currentTarget, event.pointerId);
     if (drag === undefined || !drag.moved) {
       return;
     }
@@ -260,7 +236,8 @@ export function useStorySplitterFacade({
       event.clientX,
       direction,
     );
-    const committed = clamp(raw);
+    const atLeastFloor = Math.max(floor, Math.round(raw));
+    const committed = Math.min(ceiling, atLeastFloor);
     drag.main.style.setProperty(STORY_CARD_TRACK_PROPERTY, `${committed}px`);
     setTrack(committed);
   };
@@ -270,7 +247,6 @@ export function useStorySplitterFacade({
       return;
     }
     const drag = endDrag();
-    releaseCapture(event.currentTarget, event.pointerId);
     if (drag !== undefined) {
       restoreTrack(drag);
     }

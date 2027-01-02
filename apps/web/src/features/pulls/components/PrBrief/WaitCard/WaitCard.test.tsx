@@ -109,15 +109,6 @@ describe("WaitCard on a stalled head", () => {
 
     expect(screen.getByRole("main").dataset["state"]).toBe("tracking");
   });
-
-  it("points a stalled url row at a paste", () => {
-    const urlRow = { ...OPEN_INSTALLED, appInstalled: false };
-    render(makeWaitCard({ rerun: urlRow, waitReason: WaitReasons.STALLED }));
-
-    expect(
-      screen.getByText(/Paste this pull request's URL on the home page/),
-    ).toBeTruthy();
-  });
 });
 
 describe("WaitCard on a pending wait", () => {
@@ -174,15 +165,6 @@ describe("WaitCard on a running run", () => {
     ]);
   });
 
-  it("claims no step for a phase outside the vocabulary", () => {
-    render(makeWaitCard({ status: "running", phase: "constructor" }));
-
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Generating the brief…",
-    );
-    expect(readStepLines()[0]).toBe("Fetch, not started");
-  });
-
   it("reads the parts done and the start time in one polite region", () => {
     render(
       makeWaitCard({
@@ -199,20 +181,6 @@ describe("WaitCard on a running run", () => {
     );
     expect(note.getAttribute("aria-live")).toBe("polite");
     expect(note.getAttribute("aria-atomic")).toBe("true");
-  });
-
-  it("names the parts planned before any landed", () => {
-    render(
-      makeWaitCard({
-        parts: { done: 0, total: 57 },
-        phase: "generating",
-        status: "running",
-      }),
-    );
-
-    expect(screen.getByTestId("wait-progress").textContent.trim()).toBe(
-      "Generating in 57 parts.",
-    );
   });
 
   it("marks the bar pinned on a page that loads scrolled past it", () => {

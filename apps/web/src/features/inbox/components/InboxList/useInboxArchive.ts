@@ -34,11 +34,11 @@ export interface UseInboxArchiveInput {
 
 export interface UseInboxArchiveValue {
   readonly pending: boolean;
-  /** Archive (or unarchive, in the archived view) every row; answers the rows that went. */
+  /** Archive (or unarchive, in the archived view) every row. */
   readonly archive: (
     items: readonly InboxItem[],
     view: InboxArchivedFilter,
-  ) => Promise<readonly InboxItem[]>;
+  ) => Promise<void>;
 }
 
 interface RowOutcome {
@@ -71,12 +71,8 @@ async function archiveRows(
     items,
     BULK_CONCURRENCY,
     async (item): Promise<RowOutcome> => {
-      try {
-        const outcome = await write(item.repoId, item.prNumber);
-        return { item, kind: outcome.kind };
-      } catch {
-        return { item, kind: RowWriteResultKinds.INDETERMINATE };
-      }
+      const { kind } = await write(item.repoId, item.prNumber);
+      return { item, kind };
     },
   );
   const gone = outcomes.filter((outcome) => outcome.kind === wanted);
@@ -122,10 +118,10 @@ export function useInboxArchive({
   async function archive(
     items: readonly InboxItem[],
     view: InboxArchivedFilter,
-  ): Promise<readonly InboxItem[]> {
+  ): Promise<void> {
     const cannotStart = items.length === 0 || inFlight.current !== undefined;
     if (cannotStart) {
-      return [];
+      return;
     }
     const restoring = view === InboxArchivedFilters.ONLY;
     const run = Symbol("archive-run");
@@ -170,7 +166,6 @@ export function useInboxArchive({
       if (listMayHaveMoved) {
         await queryClient.invalidateQueries({ queryKey: [INBOX_QUERY_ROOT] });
       }
-      return gone;
     } finally {
       release(run);
     }

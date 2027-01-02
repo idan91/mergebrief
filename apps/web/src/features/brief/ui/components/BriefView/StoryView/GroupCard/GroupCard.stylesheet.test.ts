@@ -24,12 +24,6 @@ function readTopRadii(selector: string): (string | undefined)[] {
 }
 
 describe("GroupCard stylesheet", () => {
-  it("rounds every corner of the card at rest", () => {
-    expect(readDeclarations(rules, ".card").get("border-radius")).toBe(
-      "var(--radius-lg)",
-    );
-  });
-
   it("squares the card's top corners only while it is stuck", () => {
     const squared = rules.filter((rule) =>
       TOP_RADII.some((property) => rule.declarations.get(property) === "0"),

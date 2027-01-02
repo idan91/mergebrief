@@ -1,6 +1,3 @@
-// The own-draft post-now facade hook: per-comment "post this draft NOW"
-// against GitHub, with one in-flight request per draft and the double-post
-// guards in both directions against a Submit review in flight.
 import { useTranslation } from "react-i18next";
 import type { TranslationKey } from "i18n";
 import { useCallback } from "react";
@@ -126,12 +123,8 @@ export interface UseOwnDraftFlowInput {
 
 export interface UseOwnDraftFlowValue {
   /**
-   * Posts one staged draft NOW as a standalone inline review comment and
-   * returns the post's OUTCOME (posted / deterministic reject /
-   * indeterminate), the single per-comment path reused by both the inline
-   * Post button (fire-and-forget: the return is ignored) and the mark-ready
-   * batch (awaited sequentially; the outcome branches the summary's
-   * stop-cause copy).
+   * The mark-ready batch branches on the outcome; the inline Post button ignores
+   * it. `batchOwnsMessaging` silences the per-draft announcements.
    */
   postDraftComment: (
     comment: ReviewComment,
@@ -161,7 +154,6 @@ export function useOwnDraftFlow(
       comment: ReviewComment,
       batchOwnsMessaging = false,
     ): Promise<PostDraftOutcome> => {
-      // A posted comment is server-owned/read-only.
       if (postComment === undefined || comment.status !== "draft") {
         return PostDraftOutcomes.REJECTED;
       }
@@ -175,8 +167,6 @@ export function useOwnDraftFlow(
         }
         return PostDraftOutcomes.REJECTED;
       }
-      // A Submit review in flight already CAPTURED this draft, posting now
-      // would double-post when the review lands.
       if (submitPending) {
         if (!batchOwnsMessaging) {
           announce(t(POST_COMMENT_COPY_KEYS.POST_WHILE_SUBMITTING));
@@ -199,9 +189,6 @@ export function useOwnDraftFlow(
         const result = await actions.trackWrite(async () => {
           const posted = await postComment(comment.id);
           if (posted.kind === PostCommentResultKinds.POSTED) {
-            // The external write is the commit point: flip the posted
-            // comment to server-owned and record the wrapping review id
-            // (the "yours" join key).
             actions.markCommentsSubmitted([comment.id]);
             if (posted.reviewId !== undefined) {
               actions.recordSubmittedReview(posted.reviewId);
@@ -211,7 +198,6 @@ export function useOwnDraftFlow(
         });
         if (result.kind === PostCommentResultKinds.POSTED) {
           say(POST_COMMENT_COPY_KEYS.POSTED);
-          // Conversation write, refetch so the new thread renders.
           invalidateConversation?.();
           return PostDraftOutcomes.POSTED;
         }

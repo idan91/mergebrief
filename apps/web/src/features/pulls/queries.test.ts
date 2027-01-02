@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// queryFn behavior for the session list: 401 is the EXPECTED logged-out
-// state, 200 parses, a malformed 200 throws typed.
 import {
   focusManager,
   QueryClient,
@@ -8,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import type * as ApiFetchModule from "../../data/apiFetch";
 
 vi.mock("../../data/apiFetch", async (importOriginal) => {
@@ -57,20 +56,25 @@ function resolveBodyText(body: object): void {
 }
 const getSsrWarnSinkMock = vi.mocked(getSsrWarnSink);
 
-function runMarks(): Promise<unknown> {
-  const options = buildDbComparisonMarksQueryOptions(
-    "424242",
-    7,
-    "head-0",
-    "head-1",
-    "previous-brief",
-    3,
-  );
+function runQuery(options: { readonly queryFn?: unknown }): Promise<unknown> {
   const queryFn = options.queryFn;
   if (typeof queryFn !== "function") {
     throw new Error("expected a queryFn");
   }
   return (queryFn as () => Promise<unknown>)();
+}
+
+function runMarks(): Promise<unknown> {
+  return runQuery(
+    buildDbComparisonMarksQueryOptions(
+      "424242",
+      7,
+      "head-0",
+      "head-1",
+      "previous-brief",
+      3,
+    ),
+  );
 }
 
 describe("buildDbComparisonMarksQueryOptions queryFn", () => {
@@ -103,12 +107,7 @@ describe("buildDbComparisonMarksQueryOptions queryFn", () => {
 });
 
 function runPrMeta(): Promise<unknown> {
-  const options = buildPrMetaQueryOptions("424242", 7);
-  const queryFn = options.queryFn;
-  if (typeof queryFn !== "function") {
-    throw new Error("expected a queryFn");
-  }
-  return (queryFn as () => Promise<unknown>)();
+  return runQuery(buildPrMetaQueryOptions("424242", 7));
 }
 
 // The resolve capability reaches the affordances THROUGH this queryFn, and
@@ -152,27 +151,13 @@ describe("buildPrMetaQueryOptions queryFn and the resolve capability", () => {
 });
 
 function runBrief(): Promise<unknown> {
-  const options = buildDbBriefQueryOptions("424242", 7, "base-1", "head-1");
-  const queryFn = options.queryFn;
-  if (typeof queryFn !== "function") {
-    throw new Error("expected a queryFn");
-  }
-  return (queryFn as () => Promise<unknown>)();
+  return runQuery(buildDbBriefQueryOptions("424242", 7, "base-1", "head-1"));
 }
 
 function runSession(): Promise<unknown> {
-  const options = buildSessionQueryOptions(
-    "424242",
-    7,
-    "base-1",
-    "head-1",
-    "42",
+  return runQuery(
+    buildSessionQueryOptions("424242", 7, "base-1", "head-1", "42"),
   );
-  const queryFn = options.queryFn;
-  if (typeof queryFn !== "function") {
-    throw new Error("expected a queryFn");
-  }
-  return (queryFn as () => Promise<unknown>)();
 }
 
 describe("buildSessionQueryOptions queryFn", () => {
@@ -189,12 +174,7 @@ describe("buildSessionQueryOptions queryFn", () => {
 });
 
 function runDelta(): Promise<unknown> {
-  const options = buildDbDeltaQueryOptions("424242", 7, "cp-1", "head-1");
-  const queryFn = options.queryFn;
-  if (typeof queryFn !== "function") {
-    throw new Error("expected a queryFn");
-  }
-  return (queryFn as () => Promise<unknown>)();
+  return runQuery(buildDbDeltaQueryOptions("424242", 7, "cp-1", "head-1"));
 }
 
 describe("buildDbDeltaQueryOptions queryFn", () => {
@@ -255,17 +235,14 @@ describe("buildDbBriefLayoutQueryOptions queryFn", () => {
   };
 
   function runLayout(): Promise<unknown> {
-    const options = buildDbBriefLayoutQueryOptions("424242", 7, "base", "head");
-    const queryFn = options.queryFn;
-    if (typeof queryFn !== "function") {
-      throw new Error("expected a queryFn");
-    }
-    return (queryFn as () => Promise<unknown>)();
+    return runQuery(
+      buildDbBriefLayoutQueryOptions("424242", 7, "base", "head"),
+    );
   }
 
   it("parses the stored counts", async () => {
     resolveBodyText({ layout: LAYOUT });
-    await expect(runLayout()).resolves.toEqual({ body: LAYOUT });
+    await expect(runLayout()).resolves.toEqual({ layout: LAYOUT });
   });
 
   it("parses a card's stored split widths", async () => {
@@ -279,7 +256,7 @@ describe("buildDbBriefLayoutQueryOptions queryFn", () => {
     const layout = { chunks: { c1: withSplitWidths }, files: {} };
     resolveBodyText({ layout });
 
-    await expect(runLayout()).resolves.toEqual({ body: layout });
+    await expect(runLayout()).resolves.toEqual({ layout });
   });
 
   it("settles a brief without counts with no console error", async () => {
@@ -739,14 +716,6 @@ describe("createSessionReads", () => {
   });
 });
 
-function runQuery(options: { readonly queryFn?: unknown }): Promise<unknown> {
-  const queryFn = options.queryFn;
-  if (typeof queryFn !== "function") {
-    throw new Error("expected a queryFn");
-  }
-  return (queryFn as () => Promise<unknown>)();
-}
-
 describe("the pull reads take their path from the operation row", () => {
   const pull = "/api/repos/424242/pulls/7";
 
@@ -860,10 +829,7 @@ it("isolates every comparison query across same-head replacements", async () => 
 it("refreshes metadata once when certified marks have been replaced", async () => {
   const client = new QueryClient();
   const meta = buildPrMetaQueryOptions("42", 7);
-  let finishPoll!: (value: string) => void;
-  const stale = new Promise<string>((resolve) => {
-    finishPoll = resolve;
-  });
+  const { promise: stale, resolve: finishPoll } = makeDeferred<string>();
   const read = vi.fn(async () => "new").mockReturnValueOnce(stale);
   const observer = new QueryObserver(client, {
     queryKey: meta.queryKey,

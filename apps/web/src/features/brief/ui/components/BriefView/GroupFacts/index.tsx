@@ -21,15 +21,12 @@ export interface GroupFactsProps {
   isReclassified?: boolean;
   headingId?: string | undefined;
   headingRef?: Ref<HTMLHeadingElement> | undefined;
-  /** Trailing the title on its line. */
   titleAside?: ReactNode;
-  /** A meta line directly under the title. */
   titleMeta?: ReactNode;
   /** The surface's own parts under the chips. */
   children?: ReactNode;
 }
 
-/** One group's title, summary, reading-order why and category chips. */
 export function GroupFacts({
   group,
   surface,

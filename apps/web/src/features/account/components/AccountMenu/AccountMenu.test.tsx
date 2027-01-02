@@ -2,7 +2,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -10,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { makeDeferred } from "@web/test/deferred";
 import { buildVersionQueryOptions } from "@web/features/version/queries";
 import { VersionStates, type VersionState } from "@web/features/version/types";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
@@ -24,7 +24,6 @@ const PRESS_TO_CLICK_MS = 40;
 const fetchMock = vi.fn<typeof fetch>();
 
 afterEach(() => {
-  cleanup();
   fetchMock.mockReset();
   vi.useRealTimers();
   resetMediaQueries();
@@ -349,12 +348,8 @@ describe("AccountMenu", () => {
   });
 
   it("while a sign out runs the chosen button reads busy and Escape holds", async () => {
-    let settle: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        settle = resolve;
-      }),
-    );
+    const { promise, resolve: settle } = makeDeferred<Response>();
+    fetchMock.mockReturnValue(promise);
     const assign = vi.fn();
     vi.stubGlobal("location", { assign, href: "/", hash: "", search: "" });
     renderWithViewer(SIGNED_IN);

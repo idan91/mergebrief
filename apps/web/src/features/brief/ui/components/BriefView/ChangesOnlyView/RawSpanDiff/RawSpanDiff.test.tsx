@@ -6,7 +6,11 @@ import {
 } from "types/conversation";
 import { Concerns, Roles } from "brief-core/types";
 import { appI18n } from "../../../../../../../i18n/I18nProvider";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,14 +31,17 @@ import {
 } from "@web/features/conversation/utils";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 import { type ReactNode, useEffect, useState } from "react";
-import type { ComparisonQuery } from "../../../../../model/comparison/comparison-query";
 import { FileRowsProvider } from "../../../../../model/file-rows/useFileRows";
-import { type Brief, type BriefChunk } from "../../../../../model/types";
+import { type BriefChunk } from "../../../../../model/types";
 import type { FileRowsCache } from "../../../../../model/file-rows/cache";
-import { stubFileRowsCache } from "../../../../../test-utils/fixtures";
+import {
+  stubFileRowsCache,
+  makeBrief,
+} from "../../../../../test-utils/fixtures";
 import { buildLineOwnersByFile } from "../../../../../model/utils/line-owner";
 import { buildBriefViewModel } from "../../../../../model/utils/view-model";
 import { DiffTable } from "../../DiffTable";
+import { findGuestRow } from "../test-utils";
 import type { ChangesReviewWiring } from "../types";
 import { RawSpanDiff } from ".";
 import { ReviewPostureProvider } from "../../../../hooks/useReviewPosture";
@@ -73,31 +80,7 @@ const OWNER: BriefChunk = {
   diff: FILE_ROWS,
 };
 
-const BRIEF: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "Tighten validation",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [OWNER],
-  concernView: [],
-};
+const BRIEF = makeBrief([OWNER]);
 
 const FILE_ROWS_CACHE: FileRowsCache = stubFileRowsCache((path) =>
   path === "src/a.ts" ? FILE_ROWS : undefined,
@@ -107,7 +90,7 @@ function diffQuery(
   base: string,
   head: string,
   body = DIFF,
-): ComparisonQuery<string> {
+): UseQueryOptions<string> {
   return {
     queryKey: ["pr-diff", "424242", 7, base, head],
     queryFn: async (): Promise<string> => body,
@@ -189,7 +172,7 @@ interface RenderOptions {
 }
 
 function renderRaw(
-  query: ComparisonQuery<string>,
+  query: UseQueryOptions<string>,
   options: RenderOptions = {},
 ) {
   const client =
@@ -274,21 +257,6 @@ function renderRaw(
   return { ...view, flowStore, openCommentComposer };
 }
 
-function findSpanRow(container: HTMLElement, content: string): HTMLElement {
-  const rows = Array.from(
-    container.querySelectorAll<HTMLElement>(
-      '[data-line-origin="guest"][data-line-kind]',
-    ),
-  );
-  const row = rows.find((candidate) =>
-    candidate.textContent?.includes(content),
-  );
-  if (row === undefined) {
-    throw new Error(`no span row shows ${content}`);
-  }
-  return row;
-}
-
 /** `count` files, each with one added line no other file has. */
 function makeManyFileDiff(count: number): string {
   return Array.from({ length: count }, (_, index) =>
@@ -355,9 +323,7 @@ describe("RawSpanDiff toggle", () => {
     renderRaw(diffQuery("prev", "head"));
     fireEvent.click(toggleButton());
 
-    // Stable accessible name across presses; state lives in aria-pressed.
     expect(toggleButton().getAttribute("aria-pressed")).toBe("true");
-    // The summary is swapped out for the raw diff.
     expect(screen.queryByText("Changes Only summary")).toBeNull();
     await waitFor(() => {
       expect(screen.getByText("src/a.ts")).toBeTruthy();
@@ -381,7 +347,7 @@ describe("RawSpanDiff toggle", () => {
     );
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
 
     expect(row.hasAttribute("data-commentable")).toBe(true);
     fireEvent.keyDown(row, { key: "Enter" });
@@ -407,7 +373,7 @@ describe("RawSpanDiff toggle", () => {
     );
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
 
     expect(row.getAttribute("aria-disabled")).toBe("true");
     fireEvent.keyDown(row, { key: "Enter" });
@@ -421,7 +387,7 @@ describe("RawSpanDiff toggle", () => {
     });
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
     const reasonId = row.getAttribute("aria-describedby") ?? "";
 
     expect(row.getAttribute("aria-disabled")).toBe("true");
@@ -439,7 +405,7 @@ describe("RawSpanDiff toggle", () => {
     });
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    const row = findSpanRow(container, "validate(a);");
+    const row = findGuestRow(container, "validate(a);");
 
     expect(row.nextElementSibling?.textContent).toContain("right thread");
     expect(screen.queryByText("left thread")).toBeNull();
@@ -451,8 +417,8 @@ describe("RawSpanDiff toggle", () => {
       withOwnerTable: true,
     });
     fireEvent.click(toggleButton());
-    await waitFor(() => findSpanRow(container, "validate(a);"));
-    fireEvent.keyDown(findSpanRow(container, "validate(a);"), {
+    await waitFor(() => findGuestRow(container, "validate(a);"));
+    fireEvent.keyDown(findGuestRow(container, "validate(a);"), {
       key: "Enter",
     });
     fireEvent.change(screen.getByLabelText("Comment"), {
@@ -472,7 +438,7 @@ describe("RawSpanDiff toggle", () => {
     const { container, flowStore } = renderRaw(diffQuery("chk", "head"));
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    fireEvent.keyDown(findSpanRow(container, "validate(a);"), {
+    fireEvent.keyDown(findGuestRow(container, "validate(a);"), {
       key: "Enter",
     });
     expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.OPEN);
@@ -491,7 +457,7 @@ describe("RawSpanDiff toggle", () => {
     const { container, flowStore } = renderRaw(diffQuery("chk", "head"));
     fireEvent.click(toggleButton());
     await waitFor(() => expect(screen.getByText("validate(a);")).toBeTruthy());
-    fireEvent.keyDown(findSpanRow(container, "validate(a);"), {
+    fireEvent.keyDown(findGuestRow(container, "validate(a);"), {
       key: "Enter",
     });
     expect(flowStore.getState().composer.kind).toBe(ComposerStateKinds.OPEN);
@@ -516,8 +482,6 @@ describe("RawSpanDiff toggle", () => {
   });
 
   it("names a successful empty diff honestly, not as a failure", async () => {
-    // Identical base/head content: the fetch succeeds with an empty body,
-    // success-empty must not wear the error copy.
     renderRaw(diffQuery("prev", "head", ""));
     fireEvent.click(toggleButton());
     await waitFor(() =>
@@ -670,8 +634,6 @@ describe("RawSpanDiff toggle", () => {
       retry: false,
     });
     fireEvent.click(toggleButton());
-    // The toggle gates the descriptor's own `enabled`; it must not force a
-    // fetch the descriptor guarded against.
     await waitFor(() =>
       expect(
         screen.getByText("The raw diff is not viewable right now."),

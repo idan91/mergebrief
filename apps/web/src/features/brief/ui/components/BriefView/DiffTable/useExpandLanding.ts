@@ -54,9 +54,7 @@ export function useExpandLanding({
     // anchored row keeps its viewport: the focus must not scroll again.
     const kept = row?.contains(document.activeElement) === true;
     if (!kept) {
-      const line = focusExpandedLine(tableRef.current, landing.range.start, {
-        preventScroll: true,
-      });
+      const line = focusExpandedLine(tableRef.current, landing.range.start);
       if (!anchored && line !== undefined) {
         revealLineStop(line);
       }

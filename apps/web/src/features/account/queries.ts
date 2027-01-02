@@ -7,7 +7,6 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
   apiFetch,
   apiJsonFromResponse,
-  errorFromResponse,
   SIGNED_OUT_READ,
 } from "../../data/apiFetch";
 import { parseViewer } from "./schemas";
@@ -24,9 +23,6 @@ export function buildViewerQueryOptions() {
       const response = await apiFetch(SESSION_PATH, SIGNED_OUT_READ);
       if (response.status === 401) {
         return { kind: ViewerStates.SIGNED_OUT };
-      }
-      if (!response.ok) {
-        throw await errorFromResponse(response, SESSION_PATH);
       }
       return parseViewer(await apiJsonFromResponse(response, SESSION_PATH));
     },

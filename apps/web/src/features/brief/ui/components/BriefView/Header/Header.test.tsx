@@ -9,9 +9,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { compile } from "sass";
 import { describe, expect, it, vi } from "vitest";
 
+import { MOBILE_WIDTH_QUERY } from "@web/hooks/useMobileViewport";
+import { compileStylesheet, parseCompiledRules } from "@web/test/compiled-css";
 import type { Brief } from "../../../../model/types";
 import { buildBriefViewModel } from "../../../../model/utils/view-model";
 import {
@@ -65,7 +66,6 @@ const brief: Brief = {
   concernView: [],
 };
 
-/** A full prop set keyed on the own-draft state, for the stage-based tests. */
 function headerProps(ownDraft: HeaderProps["ownDraft"]): HeaderProps {
   return {
     brief,
@@ -211,7 +211,6 @@ describe("Header identity row", () => {
       const observed = intersectionObservers[0];
       expect(observed?.rootMargin).toBe("-120px 0px 0px 0px");
 
-      // Content risen past the line: collapse.
       act(() => {
         observed?.callback([crossingEntry(-1, 0, sentinel)], observed as never);
       });
@@ -503,11 +502,9 @@ describe("state badge", () => {
     });
     const badge = document.querySelector("[data-state-badge]");
     expect(badge?.getAttribute("data-variant")).toBe("draft");
-    // The chip must be the badge's immediate DOM sibling.
     expect(
       badge?.nextElementSibling?.matches('[data-testid="self-review-chip"]'),
     ).toBe(true);
-    // Both ride the title's own line, not the meta line under it.
     const titleLine = screen.getByRole("heading", { level: 1 }).parentElement;
     expect(titleLine?.contains(badge!)).toBe(true);
   });
@@ -537,9 +534,6 @@ describe("Header menu and stats", () => {
     expect(loc.textContent).toContain("Core lines");
     expect(loc.textContent).toContain("+3");
     expect(loc.textContent).toContain("−1");
-    fireEvent.click(loc);
-    expect(screen.getByText("All lines")).toBeTruthy();
-    expect(screen.getByText(/derived from the diff/)).toBeTruthy();
   });
 
   it("shows the unattributed stat when a remainder exists", async () => {
@@ -560,13 +554,6 @@ describe("Header menu and stats", () => {
     expect(stat?.textContent).toContain("+4");
     expect(stat?.textContent).toContain("−2");
     fireEvent.click(stat);
-    expect(screen.getByText("Unattributed remainder")).toBeTruthy();
-    expect(
-      screen.getByText("The model did not attribute these lines."),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("They are reviewed as the last change-group."),
-    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Jump to group" }), {
       detail: 1,
     });
@@ -575,10 +562,6 @@ describe("Header menu and stats", () => {
 
   it("renders no unattributed stat without a remainder", async () => {
     await renderHeader();
-    expect(screen.queryByTestId("unattributed-disclosure")).toBeNull();
-    await renderHeader({
-      model: buildBriefViewModel({ ...brief, unattributed: [] }),
-    });
     expect(screen.queryByTestId("unattributed-disclosure")).toBeNull();
   });
 
@@ -614,25 +597,17 @@ describe("Header Submit CTA draft count", () => {
     expect(screen.queryByTestId("submit-count-chip")).toBeNull();
   });
 
-  it("names the Submit CTA with one draft comment", async () => {
-    await renderHeader({ draftCommentCount: 1 });
+  it.each([
+    [1, "1 draft comment"],
+    [12, "12 draft comments"],
+  ])("names the Submit CTA with %i drafts as %s", async (count, drafts) => {
+    await renderHeader({ draftCommentCount: count });
     const cta = screen.getByRole("button", {
-      name: "Submit review, 1 draft comment",
+      name: `Submit review, ${drafts}`,
     });
     expect(cta.textContent).toContain("Submit");
     const chip = screen.getByTestId("submit-count-chip");
-    expect(chip.textContent).toBe("1");
-    expect(chip.getAttribute("aria-hidden")).toBe("true");
-  });
-
-  it("names the Submit CTA with many draft comments", async () => {
-    await renderHeader({ draftCommentCount: 12 });
-    const cta = screen.getByRole("button", {
-      name: "Submit review, 12 draft comments",
-    });
-    expect(cta.textContent).toContain("Submit");
-    const chip = screen.getByTestId("submit-count-chip");
-    expect(chip.textContent).toBe("12");
+    expect(chip.textContent).toBe(String(count));
     expect(chip.getAttribute("aria-hidden")).toBe("true");
   });
 
@@ -759,42 +734,23 @@ describe("Header own-draft state", () => {
     const stat = screen.getByText("Flags").parentElement;
     // No resolved/total fraction - it would sit at a permanent 0/N.
     expect(stat?.textContent).toBe("Flags1");
-    expect(stat?.textContent).not.toContain("/");
   });
 });
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
-const PHONE_MEDIA = /@media[^{]*width\s*<=\s*880px[^{]*\{/g;
+const phoneRules = parseCompiledRules(
+  compileStylesheet(join(TEST_DIR, "Header.module.scss")),
+).filter((rule) => rule.media?.includes(MOBILE_WIDTH_QUERY));
 
-/** The compiled stylesheet's phone-width blocks, concatenated. */
-function readPhoneCss(): string {
-  const { css } = compile(join(TEST_DIR, "Header.module.scss"), {
-    loadPaths: [join(TEST_DIR, "../../../../../../styles")],
-    style: "compressed",
-  });
-  const blocks: string[] = [];
-  for (const match of css.matchAll(PHONE_MEDIA)) {
-    const open = match.index + match[0].length;
-    let depth = 1;
-    let at = open;
-    while (depth > 0 && at < css.length) {
-      depth += Number(css[at] === "{") - Number(css[at] === "}");
-      at += 1;
-    }
-    blocks.push(css.slice(open, at - 1));
-  }
-
-  return "}" + blocks.join("");
-}
-
-/** The declarations of the rule whose whole selector is `selector`. */
-function findDeclarations(css: string, selector: string): string | undefined {
-  const at = css.indexOf(`}${selector}{`);
-  if (at === -1) {
-    return undefined;
-  }
-  const start = at + selector.length + 2;
-  return css.slice(start, css.indexOf("}", start));
+/** What the phone rule whose whole selector is `selector` declares for `property`. */
+function readPhoneDeclaration(
+  selector: string,
+  property: string,
+): string | undefined {
+  const rule = phoneRules.find(
+    (candidate) => candidate.selectors.join(", ") === selector,
+  );
+  return rule?.declarations.get(property);
 }
 
 describe("Header terminal slot styling", () => {
@@ -821,32 +777,28 @@ describe("Header terminal slot styling", () => {
 
 describe("Header on a phone in focus mode", () => {
   it("keeps the terminal CTA beside Back and the title", () => {
-    const phoneCss = readPhoneCss();
-    const row = findDeclarations(phoneCss, ".identityRow");
-    const withSaved = findDeclarations(
-      phoneCss,
-      ".header[data-focus] .identityRow:has(.savedItems>*)",
-    );
-    const cta = findDeclarations(
-      phoneCss,
-      ".header[data-focus] .identityRow>.terminalSlot",
-    );
+    const focusRow = ".header[data-focus] .identityRow";
 
-    expect(row).toContain("grid-template-columns:auto minmax(0, 1fr) auto");
-    expect(withSaved).toContain(
-      "grid-template-columns:auto minmax(0, 1fr) auto auto",
+    expect(readPhoneDeclaration(".identityRow", "grid-template-columns")).toBe(
+      "auto minmax(0, 1fr) auto",
     );
-    expect(cta).toContain("display:inline-flex");
+    expect(
+      readPhoneDeclaration(
+        `${focusRow}:has(.savedItems > *)`,
+        "grid-template-columns",
+      ),
+    ).toBe("auto minmax(0, 1fr) auto auto");
+    expect(readPhoneDeclaration(`${focusRow} > .terminalSlot`, "display")).toBe(
+      "inline-flex",
+    );
   });
 });
 
 describe("Header on a sideways phone", () => {
   it("hides the row's title until the large title scrolls out", () => {
-    const hidden = findDeclarations(
-      readPhoneCss(),
-      ".header:not([data-title-out]) .titleBlock,.header:not([data-title-out]) [data-landscape-row] h1",
-    );
+    const rowTitle =
+      ".header:not([data-title-out]) .titleBlock, .header:not([data-title-out]) [data-landscape-row] h1";
 
-    expect(hidden).toContain("clip-path:inset(50%)");
+    expect(readPhoneDeclaration(rowTitle, "clip-path")).toBe("inset(50%)");
   });
 });

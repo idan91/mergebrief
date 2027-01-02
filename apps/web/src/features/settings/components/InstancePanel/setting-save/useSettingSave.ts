@@ -154,7 +154,6 @@ export function useSettingSave(
     moveTo(startWaiting(current, attempts.current, passphrase));
   }
 
-  /** Sends the change the passphrase dialog holds, with what was typed. */
   function submitPassphrase(passphrase: string): void {
     const current = latestFlow.current;
     if (current.kind !== SaveFlowKinds.PASSPHRASE) {
@@ -306,7 +305,6 @@ export function useSettingSave(
   return {
     saver: {
       busy: flow.kind !== SaveFlowKinds.IDLE,
-      saving: flow.kind === SaveFlowKinds.SAVING,
       submit,
     },
     signInFlow: isSignInFlow(flow) ? flow : undefined,

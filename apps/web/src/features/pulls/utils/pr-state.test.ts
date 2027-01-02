@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { SupersededStops } from "../types";
 import {
   isNoLongerOpen,
-  readSupersededStop,
+  isSupersededForGood,
   type SupersededStopSource,
 } from "./pr-state";
 
@@ -17,21 +16,21 @@ describe("isNoLongerOpen", () => {
   });
 });
 
-describe("readSupersededStop", () => {
+describe("isSupersededForGood", () => {
   const OPEN_INSTALLED: SupersededStopSource = {
     state: "open",
     appInstalled: true,
   };
 
   it("expects a newer push on an open installation PR", () => {
-    expect(readSupersededStop(OPEN_INSTALLED)).toBeUndefined();
+    expect(isSupersededForGood(OPEN_INSTALLED)).toBe(false);
   });
 
   it.each(["closed", "merged"] as const)(
     "stops a %s installation PR",
     (state) => {
       const meta = { ...OPEN_INSTALLED, state };
-      expect(readSupersededStop(meta)).toBe(SupersededStops.CLOSED);
+      expect(isSupersededForGood(meta)).toBe(true);
     },
   );
 
@@ -41,6 +40,6 @@ describe("readSupersededStop", () => {
       state: "closed",
       appInstalled: false,
     } as const;
-    expect(readSupersededStop(meta)).toBeUndefined();
+    expect(isSupersededForGood(meta)).toBe(false);
   });
 });

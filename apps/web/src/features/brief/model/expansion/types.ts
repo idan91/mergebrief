@@ -4,14 +4,12 @@ import type { ExpansionGap } from "brief-core/chunk-layout";
 import type { DiffLine } from "@web/utils/diffTokens/types";
 
 /**
- * What one hunk edge has expanded: the union the height model reads, the
- * ranges each click read (the query cache holds their lines) and, once a
- * read reached it, where the file ends.
+ * What one hunk edge has expanded: the union the height model reads and the
+ * ranges each click read (the query cache holds their lines).
  */
 export interface EdgeExpansion {
   range: LineRange;
   ranges: readonly LineRange[];
-  totalLines?: number;
 }
 
 /**
@@ -43,7 +41,7 @@ export interface ResolveExpansionRangeParams {
   /** Head-file lines this edge has already taken. */
   expanded?: LineRange;
   /** Lines the other edge of the same gap already read; this edge stops there. */
-  blocked?: readonly LineRange[];
+  blocked?: LineRange;
 }
 
 export const FileRangeResultKinds = {
@@ -79,22 +77,17 @@ export interface FileRangeSlice extends LineRange {
   lines: readonly string[];
 }
 
-export interface SpliceExpandedRowsParams {
-  diff: readonly DiffLine[];
+export interface ExpansionApplication {
   gap: ExpansionGap;
   slice: FileRangeSlice;
   /** The file's whole diff; absent falls back to the slice's lines with the edge offset. */
-  fileRows?: readonly DiffLine[];
+  fileRows?: readonly DiffLine[] | undefined;
   /** The last gap line the sibling read covers; the gap closes together. */
   coveredTo?: number;
 }
 
-/** One edge's read, ready to splice. */
-export interface ExpansionApplication {
-  gap: ExpansionGap;
-  slice: FileRangeSlice;
-  fileRows?: readonly DiffLine[];
-  coveredTo?: number;
+export interface SpliceExpandedRowsParams extends ExpansionApplication {
+  diff: readonly DiffLine[];
 }
 
 /** A gap of the base rows and what the store holds for its edge. */

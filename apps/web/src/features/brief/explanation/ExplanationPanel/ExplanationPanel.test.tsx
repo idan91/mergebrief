@@ -407,24 +407,11 @@ it("picks up a run someone else started", async () => {
   expect(loader.getAttribute("aria-hidden")).toBe("true");
 });
 
-const { answer, id, ...details } = result;
-const previous = { ...details, current: false };
-
-it("asks for the newest saved explanation when the view lacks it", async () => {
-  const { calls } = mountPanel(
-    Response.json({ ...ordinary, state: "historical" }),
-    Response.json({ results: [{ ...previous, id }] }),
-    Response.json({ ...previous, answer, resultId: id }),
-  );
-  await screen.findByText("Polling changes.");
-  expect(screen.getByText("This explanation may be out of date.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Explain again" })).toBeTruthy();
-  expect(calls()).toEqual([
-    ["GET", ""],
-    ["GET", "/history"],
-    ["GET", `/${id}/evidence`],
-  ]);
-});
+const outdated = {
+  ...ordinary,
+  state: "historical",
+  outdatedResult: { ...result, current: false },
+};
 
 it("shows a run that finished out of date as outdated, not failed", async () => {
   const finished = { ...waiting, state: "completed" };
@@ -433,9 +420,7 @@ it("shows a run that finished out of date as outdated, not failed", async () => 
     Response.json(quote),
     Response.json(waiting),
     Response.json(finished),
-    Response.json({ ...ordinary, state: "historical", attempt: finished }),
-    Response.json({ results: [{ ...previous, id }] }),
-    Response.json({ ...previous, answer, resultId: id }),
+    Response.json({ ...outdated, attempt: finished }),
   );
   await press(EXPLAIN);
   await screen.findByText("Polling changes.", {}, POLL_TIMEOUT);
@@ -445,11 +430,7 @@ it("shows a run that finished out of date as outdated, not failed", async () => 
 });
 
 it("only says an explanation is out of date to someone who cannot ask", async () => {
-  mountPanel(
-    Response.json({ ...ordinary, state: "historical", canRequest: false }),
-    Response.json({ results: [{ ...previous, id }] }),
-    Response.json({ ...previous, answer, resultId: id }),
-  );
+  mountPanel(Response.json({ ...outdated, canRequest: false }));
   await screen.findByText("This explanation may be out of date.");
   expect(screen.getAllByRole("button")).toHaveLength(1);
 });
@@ -457,7 +438,6 @@ it("only says an explanation is out of date to someone who cannot ask", async ()
 it.each([
   ["a denied reader", 403, {}],
   ["a repository with it off", 200, { ...current, enabled: false }],
-  ["a disabled view", 200, { ...ordinary, state: "disabled", enabled: false }],
   ["an unknown state", 200, { ...ordinary, state: "other" }],
   [
     "a malformed answer",
@@ -574,11 +554,7 @@ it.each([
 ])(
   "says the text may be out of date while a new one %s",
   async (_c, attempt) => {
-    mountPanel(
-      Response.json({ ...ordinary, state: "historical", attempt }),
-      Response.json({ results: [{ ...previous, id }] }),
-      Response.json({ ...previous, answer, resultId: id }),
-    );
+    mountPanel(Response.json({ ...outdated, attempt }));
     await screen.findByText("Polling changes.");
     expect(
       screen.getByText("This explanation may be out of date."),
@@ -587,17 +563,12 @@ it.each([
 );
 
 describe("an outdated explanation that comes with the view", () => {
-  const historical = { ...ordinary, state: "historical" };
-  const outdated = {
-    ...historical,
-    outdatedResult: { ...result, current: false },
-  };
   const newer = {
-    ...historical,
+    ...outdated,
     outdatedResult: {
       ...outdated.outdatedResult,
       id: "16",
-      answer: { ...answer, headline: "Polling stops." },
+      answer: { ...result.answer, headline: "Polling stops." },
     },
   };
   const NOTE = "This explanation may be out of date.";

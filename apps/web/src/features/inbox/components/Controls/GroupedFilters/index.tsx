@@ -8,17 +8,14 @@ import { deriveCollapsedSelection } from "../utils";
 
 export interface GroupedFiltersProps {
   filters: readonly FilterView[];
-  /** The listbox's accessible name. */
   label: string;
   state: FilterState;
   sheet?: boolean;
   sheetActions?: ReactNode;
   placement?: DropdownProps["placement"];
-  /** What the trigger shows. */
   children: ReactNode;
 }
 
-/** The given filters in one listbox, grouped under their names; it stays open across choices. */
 export function GroupedFilters({
   filters,
   label,

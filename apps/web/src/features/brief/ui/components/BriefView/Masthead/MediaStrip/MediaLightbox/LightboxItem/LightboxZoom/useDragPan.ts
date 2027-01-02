@@ -14,7 +14,6 @@ interface DragStart {
   moved: boolean;
 }
 
-/** The drag pan's state and its handlers for the viewport. */
 export interface DragPan {
   readonly dragging: boolean;
   readonly onPointerDown: (event: PointerEvent<HTMLElement>) => void;

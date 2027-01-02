@@ -15,10 +15,6 @@ export interface HeldConditionsProps {
   layout: HeldConditionsLayout;
 }
 
-/**
- * A held head's unmet conditions in two groups, what it waits on and what
- * needs a change, then a line for any it could not show.
- */
 export function HeldConditions({
   unmetConditions,
   unmetConditionsPartial,

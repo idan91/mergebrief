@@ -9,15 +9,9 @@ import { SentChangeKinds, type ListNotice } from "../allowed-lists/types";
 import { useAllowedEntries } from "../allowed-lists/useAllowedEntries";
 import { explainSaveFailure, findListBlock } from "../allowed-lists/utils";
 import type { SettingSaver } from "../setting-save/types";
-import { TYPING_FLOW } from "./consts";
+import { LOOKING_FLOW, TYPING_FLOW } from "./consts";
 import { AddSteps, type AddFlow, type LoginFieldHandle } from "./types";
-import {
-  checkLogin,
-  explainLookupFailure,
-  showFound,
-  showProblem,
-  startLookup,
-} from "./utils";
+import { checkLogin, explainLookupFailure, showFound } from "./utils";
 
 const LIST_KEY = InstanceConfigKeys.ALLOWED_USERS;
 
@@ -26,7 +20,8 @@ const LIST_KEY = InstanceConfigKeys.ALLOWED_USERS;
  * panel's one save, which asks for a sign-in when this one is too old.
  *
  * Focus: a lookup that finds nobody returns to the login field; an add
- * lands there too; a removal follows the shared rule, ending on the field.
+ * lands there too, unless a new login was typed while it was out; a removal
+ * follows the shared rule, ending on the field.
  */
 export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   const { t } = useTranslation();
@@ -53,7 +48,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
   }
 
   function showLookupProblem(problem: ListNotice): void {
-    setFlow(showProblem(problem));
+    setFlow({ kind: AddSteps.TYPING, problem });
     field.current?.focus();
   }
 
@@ -72,7 +67,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
 
     lookups.current += 1;
     const token = lookups.current;
-    setFlow(startLookup(token));
+    setFlow(LOOKING_FLOW);
     try {
       const person = await findAllowedPerson(wanted);
       if (lookups.current !== token) {
@@ -102,13 +97,14 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
       return;
     }
     const person = found;
+    const lookup = lookups.current;
     const body = {
       login: person.login,
       githubId: person.githubId,
       readRevision: reading.revision,
     };
     const change = { kind: SentChangeKinds.ADD, githubId: person.githubId };
-    list.clearSaved();
+    list.clearOutcome();
     setFlow(showFound(person));
     saver.submit({
       summary: t("instance.people.addSummary", { login: person.login }),
@@ -118,24 +114,31 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
         list.sendMarked(change, () => addAllowedPerson(body, passphrase)),
       onSaved: (answer) => {
         list.writeAdded(answer);
+        list.showSaved(t("instance.people.added", { login: person.login }));
+        if (lookups.current !== lookup) {
+          return;
+        }
         lookups.current += 1;
         field.current?.clear();
         setFlow(TYPING_FLOW);
-        list.showSaved(t("instance.people.added", { login: person.login }));
         field.current?.focus();
       },
       onFailed: (error) => {
         const name = person.login;
         const problem = explainSaveFailure(error, { listKey: LIST_KEY, name });
-        setFlow(showFound(person, problem));
+        if (lookups.current === lookup) {
+          setFlow(showFound(person, problem));
+        } else {
+          list.showProblem(problem);
+        }
         list.rereadLists();
       },
     });
   }
 
-  const flowProblem = flow.kind === AddSteps.LOOKING ? undefined : flow.problem;
-  const lookupProblem = flow.kind === AddSteps.TYPING ? flowProblem : undefined;
-  const addProblem = flow.kind === AddSteps.FOUND ? flowProblem : undefined;
+  const lookupProblem =
+    flow.kind === AddSteps.TYPING ? flow.problem : undefined;
+  const addProblem = flow.kind === AddSteps.FOUND ? flow.problem : undefined;
   const fullList = found === undefined ? listBlock : undefined;
   const foundBlock = found === undefined ? undefined : listBlock;
 
@@ -148,7 +151,6 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     dropLookup,
     lookUp,
     looking: flow.kind === AddSteps.LOOKING,
-    /** The lookup is off: the list is full, or the panel's save is busy. */
     lookupBlock: fullList,
     lookupProblem,
     found,
@@ -163,7 +165,7 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     confirmRemoval: list.confirmRemoval,
     removalAsk: list.removalAsk,
     registerRemove: list.registerRemove,
-    removalProblem: list.removalProblem,
+    listProblem: list.problem,
     busy: saver.busy,
     savedLine: list.savedLine,
     /** Heard only: the card that follows shows the same thing. */

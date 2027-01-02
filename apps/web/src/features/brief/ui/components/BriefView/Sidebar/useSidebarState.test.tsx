@@ -1,30 +1,17 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ViewportBand } from "@web/hooks/useViewportBoundary";
 import { resetMediaQueries, setMediaQueryMatches } from "@web/test/setup";
 import { REDUCED_MOTION_QUERY } from "@web/utils/motion";
 import { SIDEBAR_OVERLAY_QUERY } from "./consts";
-import { clearPreferenceCookie } from "@web/utils/preference-cookie";
 import {
-  LEGACY_SIDEBAR_STORAGE_KEY,
   readSidebarPreference,
   SIDEBAR_COOKIE,
-  SIDEBAR_OVERLAY_COOKIE,
   writeSidebarPreference,
 } from "./storage";
 import { useSidebarState } from "./useSidebarState";
-
-afterEach(() => {
-  // Every hook here is rendered, and nothing auto-unmounts: a hook left
-  // mounted past the file lets React flush scheduled work after the jsdom
-  // window is gone, which surfaces as an unhandled `window is not defined`.
-  cleanup();
-  clearPreferenceCookie(SIDEBAR_COOKIE);
-  clearPreferenceCookie(SIDEBAR_OVERLAY_COOKIE);
-  window.localStorage.clear();
-});
 
 function stored(): unknown {
   return readSidebarPreference();
@@ -62,13 +49,13 @@ describe("useSidebarState at narrow width", () => {
       ({ band }) => useSidebarState(band, true, "brief-a"),
       { initialProps: { band: "desktop" as ViewportBand } },
     );
-    act(() => result.current.expand());
+    act(() => result.current.toggle());
     expect(result.current.expanded).toBe(true);
 
     rerender({ band: "narrow" });
     expect(result.current.expanded).toBe(false);
 
-    act(() => result.current.expand());
+    act(() => result.current.toggle());
     expect(result.current.expanded).toBe(true);
 
     rerender({ band: "desktop" });
@@ -86,7 +73,7 @@ describe("useSidebarState over a brief change", () => {
       ({ briefId }) => useSidebarState("narrow", true, briefId),
       { initialProps: { briefId: "brief-a" } },
     );
-    act(() => result.current.expand());
+    act(() => result.current.toggle());
 
     rerender({ briefId: "brief-b" });
 
@@ -107,7 +94,7 @@ describe("useSidebarState over a brief change", () => {
       ({ briefId }) => useSidebarState("narrow", true, briefId),
       { initialProps: { briefId: "brief-a" } },
     );
-    act(() => result.current.expand());
+    act(() => result.current.toggle());
 
     rerender({ briefId: "brief-b" });
     rerender({ briefId: "brief-a" });
@@ -137,7 +124,7 @@ describe("useSidebarState while the sidebar is hidden", () => {
       ({ visible }) => useSidebarState("narrow", visible, "brief-a"),
       { initialProps: { visible: true } },
     );
-    act(() => result.current.expand());
+    act(() => result.current.toggle());
     expect(result.current.expanded).toBe(true);
 
     rerender({ visible: false });
@@ -151,7 +138,7 @@ describe("useSidebarState while the sidebar is hidden", () => {
       ({ visible }) => useSidebarState("desktop", visible, "brief-a"),
       { initialProps: { visible: true } },
     );
-    act(() => result.current.expand());
+    act(() => result.current.toggle());
 
     rerender({ visible: false });
     rerender({ visible: true });
@@ -191,22 +178,6 @@ describe("useSidebarState", () => {
     expect(renders[0]).toBe(true);
   });
 
-  it("adopts a preference stored before the cookie", () => {
-    window.localStorage.setItem(
-      LEGACY_SIDEBAR_STORAGE_KEY,
-      JSON.stringify({ expanded: true, tab: "revisions" }),
-    );
-
-    const { result } = renderHook(() =>
-      useSidebarState("desktop", true, "brief-a"),
-    );
-
-    expect(result.current.expanded).toBe(true);
-    expect(result.current.tab).toBe("revisions");
-    expect(stored()).toEqual({ expanded: true, tab: "revisions" });
-    expect(window.localStorage.getItem(LEGACY_SIDEBAR_STORAGE_KEY)).toBeNull();
-  });
-
   it("toggle flips expanded and writes", () => {
     const { result } = renderHook(() =>
       useSidebarState("desktop", true, "brief-a"),
@@ -221,26 +192,12 @@ describe("useSidebarState", () => {
     expect(stored()).toEqual({ expanded: false, tab: "this-pr" });
   });
 
-  it("expand and collapse are idempotent writes", () => {
-    const { result } = renderHook(() =>
-      useSidebarState("desktop", true, "brief-a"),
-    );
-
-    act(() => result.current.expand());
-    act(() => result.current.expand());
-    expect(result.current.expanded).toBe(true);
-
-    act(() => result.current.collapse());
-    expect(result.current.expanded).toBe(false);
-    expect(stored()).toEqual({ expanded: false, tab: "this-pr" });
-  });
-
   it("selectTab keeps expanded and writes the tab", () => {
     const { result } = renderHook(() =>
       useSidebarState("desktop", true, "brief-a"),
     );
 
-    act(() => result.current.expand());
+    act(() => result.current.toggle());
     act(() => result.current.selectTab("revisions"));
 
     expect(stored()).toEqual({ expanded: true, tab: "revisions" });
@@ -385,7 +342,6 @@ describe("useSidebarState slide", () => {
 
     expect(result.current.expanded).toBe(true);
     expect(result.current.slide).toBeUndefined();
-    vi.restoreAllMocks();
   });
 
   it("does not slide under reduced motion", async () => {

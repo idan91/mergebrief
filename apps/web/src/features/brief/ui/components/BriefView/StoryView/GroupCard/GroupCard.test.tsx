@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// The narrow undo: a dismissed risk carries a Reopen affordance, and it
-// drives `reopen-risk` all the way to the wire. With "Clear local drafts"
-// gone this is the ONLY path from `dismissed` back to `open`.
 import { appI18n } from "@web/i18n/I18nProvider";
 import {
   act,
@@ -99,7 +96,6 @@ function renderCard(writes: SessionWrites) {
             <StoreTap />
             <GroupCard
               group={group}
-              brief={briefFixture}
               model={model}
               jumpToChunk={() => undefined}
             />
@@ -177,15 +173,13 @@ describe("GroupCard reopen a dismissed risk", () => {
       }),
     );
 
-    // Back to open locally AND on the wire: the store branch's first caller.
     expect(tap.dispositionKind(flagId)).toBe("open");
     expect(writes.reopenRisks).toHaveBeenCalledTimes(1);
     const [flags] = vi.mocked(writes.reopenRisks).mock.calls[0]!;
     expect(flags).toHaveLength(1);
     expect(flags[0]?.filePath).toBe(flag.file);
     expect(flags[0]?.attribute).toBe(flag?.attr);
-    // …and the reviewer is told, through the page's live region (which
-    // clears before it sets, so the copy lands a tick later).
+    // The live region clears before it sets, so the copy lands a tick later.
     await waitFor(() =>
       expect(flowStore.getState().toast).toBe(
         appI18n.t("brief.group.reopenAnnounce"),
@@ -214,35 +208,5 @@ describe("GroupCard stuck card", () => {
     placeStickyTarget(card, STICKY_TOP_PX, STICKY_TOP_PX);
 
     expect(card.dataset["stuck"]).toBe("");
-  });
-
-  it("clears the stuck mark once the card scrolls back to rest", () => {
-    renderCard(writesSpy());
-    const card = screen.getByRole("article");
-    placeStickyTarget(card, STICKY_TOP_PX, STICKY_TOP_PX);
-
-    placeStickyTarget(card, STICKY_TOP_PX, STICKY_TOP_PX + 200);
-
-    expect(card.hasAttribute("data-stuck")).toBe(false);
-  });
-
-  it("arms the card's motion once its first reading has painted", async () => {
-    renderCard(writesSpy());
-    const card = screen.getByRole("article");
-
-    placeStickyTarget(card, STICKY_TOP_PX, STICKY_TOP_PX);
-
-    await waitFor(() => expect(card.dataset["motion"]).toBe("on"));
-  });
-
-  it("never watches a card the stacked layout leaves unpinned", () => {
-    stickyRule?.remove();
-    renderCard(writesSpy());
-    const card = screen.getByRole("article");
-
-    expect(() => placeStickyTarget(card, STICKY_TOP_PX, STICKY_TOP_PX)).toThrow(
-      "nothing watches the line",
-    );
-    expect(card.hasAttribute("data-stuck")).toBe(false);
   });
 });

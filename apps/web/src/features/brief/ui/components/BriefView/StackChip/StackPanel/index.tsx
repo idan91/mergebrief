@@ -16,11 +16,8 @@ import styles from "./StackPanel.module.scss";
 
 export interface StackPanelProps {
   stack: PrStack;
-  /** The generation-time stack, when it differs from `stack`. */
   snapshot?: PrStack | undefined;
-  /** ISO time `stack` was recorded, when it is the record rather than live. */
   asOf?: string | undefined;
-  /** `stack` is the generation-time one, standing in for a closed PR. */
   atGeneration?: boolean | undefined;
   currentNumber: number;
   repoSlug: string;

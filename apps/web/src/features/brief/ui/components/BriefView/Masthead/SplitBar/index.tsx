@@ -12,7 +12,6 @@ export interface SplitBarProps {
   inline?: boolean;
 }
 
-/** The concern Split as one segmented meter with a legend. */
 export function SplitBar({ shares, inline = false }: SplitBarProps) {
   const { t } = useTranslation();
   if (!hasConcernSplit(shares)) {

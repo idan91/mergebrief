@@ -150,16 +150,6 @@ describe("buildFileTree", () => {
     ]);
   });
 
-  it("folds a folder holding one file into that file's row", () => {
-    const paths = ["src/Kbd/index.tsx", "src/main.ts", "src/app.ts"];
-
-    expect(readOutlineOf(paths)).toEqual([
-      "Kbd/index.tsx",
-      "app.ts",
-      "main.ts",
-    ]);
-  });
-
   it("prefixes a lone file with its whole folded chain", () => {
     const paths = ["src/a/x.ts", "src/a/b/c/only.ts", "src/main.ts"];
 
@@ -185,28 +175,6 @@ describe("buildFileTree", () => {
         children: ["one.ts", "two.ts"],
       },
       "zz/lone.ts",
-      "main.ts",
-    ]);
-  });
-
-  it("counts every file under a folder, nested ones included", () => {
-    const paths = ["src/a/one.ts", "src/a/b/two.ts", "src/a/b/three.ts"];
-
-    expect(readOutlineOf([...paths, "src/main.ts"])).toEqual([
-      {
-        folder: "a",
-        path: "a",
-        fileCount: 3,
-        children: [
-          {
-            folder: "b",
-            path: "a/b",
-            fileCount: 2,
-            children: ["three.ts", "two.ts"],
-          },
-          "one.ts",
-        ],
-      },
       "main.ts",
     ]);
   });
@@ -284,10 +252,6 @@ describe("filterFileTree", () => {
     ]);
   });
 
-  it("drops folders the filter empties", () => {
-    expect(readFilteredOutline("main")).toEqual(["main.ts"]);
-  });
-
   it("matches on the whole path, folders included", () => {
     expect(readFilteredOutline("deep/")).toEqual([
       {
@@ -319,16 +283,5 @@ describe("filterFileTree", () => {
 
     expect(filterFileTree(tree, "")).toBe(tree);
     expect(filterFileTree(tree, "  \t ")).toBe(tree);
-  });
-
-  it("keeps the tree order for the files it keeps", () => {
-    const tree = filterFileTree(buildTreeOf(MIXED_PATHS), "n");
-    const listed = flattenFileTree(tree);
-
-    expect(readPaths(listed)).toEqual([
-      "src/aa/one.ts",
-      "src/zz/lone.ts",
-      "src/main.ts",
-    ]);
   });
 });

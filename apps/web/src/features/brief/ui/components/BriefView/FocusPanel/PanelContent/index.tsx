@@ -30,7 +30,6 @@ export interface PanelContentProps {
   jumpToChunk: (chunkId: string) => void;
 }
 
-/** The panel's head and scrolling body, in either layout. */
 export function PanelContent({
   model,
   group,

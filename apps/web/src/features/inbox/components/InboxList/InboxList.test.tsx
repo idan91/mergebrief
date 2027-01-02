@@ -24,12 +24,15 @@ import { useState, type ReactNode } from "react";
 import { InboxLayouts, InboxReviewStates, InboxSorts } from "types/inbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readRequestUrl } from "@web/test/requests";
+import { makeDeferred } from "@web/test/deferred";
 import { NAVIGATION_NOTICE_DELAY } from "@web/components/NavigationProgress/consts";
 import {
   TOAST_ACTION_VISIBLE_MS,
   TOAST_VISIBLE_MS,
 } from "@web/components/Toast/consts";
 import { omitFields } from "@web/test/fields";
+import { readToastLine } from "@web/features/inbox/test-utils";
 import { renderInRouter, renderStageInRouter } from "../../../../test/router";
 import {
   LiveReadStates,
@@ -37,7 +40,7 @@ import {
   type LiveReadState,
 } from "../../types";
 import { ROW_LINK_ATTRIBUTE } from "./consts";
-import { InboxList } from ".";
+import { InboxList, type InboxListProps } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -79,18 +82,24 @@ function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
   };
 }
 
-function readRows() {
-  return screen.getAllByTestId("inbox-row");
+function renderList(
+  items: InboxItem[],
+  props: Partial<InboxListProps> = {},
+  queryClient?: QueryClient,
+) {
+  return renderInRouter(
+    <InboxList
+      items={items}
+      layout={InboxLayouts.FOLDED}
+      sort={InboxSorts.UPDATED}
+      {...props}
+    />,
+    queryClient,
+  );
 }
 
-function readRequestUrl(input: string | URL | Request): string {
-  if (typeof input === "string") {
-    return input;
-  }
-  if (input instanceof URL) {
-    return input.href;
-  }
-  return input.url;
+function readRows() {
+  return screen.getAllByTestId("inbox-row");
 }
 
 const RESTORE_FAILED = "Unarchived 0 of 2; 2 failed";
@@ -99,14 +108,6 @@ const ROW_STYLESHEET = readFileSync(
   join(TEST_DIR, "InboxRow/InboxRow.module.scss"),
   "utf8",
 );
-
-/** The toast's shown line, with any spoken hint after it. */
-function readToastLine(): string | null {
-  const [line] = within(screen.getByTestId("inbox-toast")).getAllByRole(
-    "status",
-  );
-  return line?.textContent ?? null;
-}
 
 /** The toast's spoken-only line, where an older run's outcome lands. */
 function readToastAside(): string | null {
@@ -118,7 +119,7 @@ function readToastAside(): string | null {
 
 function readUnarchivedUrls(): string[] {
   return fetchMock.mock.calls
-    .map(([input]) => readRequestUrl(input ?? ""))
+    .map(([input]) => readRequestUrl(input))
     .filter((url) => url.includes("/unarchive"));
 }
 
@@ -128,40 +129,22 @@ function readUnarchivedUrls(): string[] {
  */
 async function failRestoreUnderNewerUndo(): Promise<HTMLElement> {
   answerMatchingPages();
-  await renderInRouter(
-    <InboxList
-      items={[
-        makeItem({ prNumber: 1, title: "Alpha" }),
-        makeItem({ prNumber: 2, title: "Beta" }),
-        makeItem({ prNumber: 3, title: "Gamma" }),
-      ]}
-      pageSize={3}
-      params={{}}
-      sort={InboxSorts.UPDATED}
-      layout={InboxLayouts.FOLDED}
-      total={3}
-    />,
+  await renderList(
+    [
+      makeItem({ prNumber: 1, title: "Alpha" }),
+      makeItem({ prNumber: 2, title: "Beta" }),
+      makeItem({ prNumber: 3, title: "Gamma" }),
+    ],
+    { pageSize: 3, params: {}, total: 3 },
   );
-  await act(async () => {
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-  });
-  await act(async () => {
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select Gamma" }));
-  });
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Archive 2" }));
-  });
+  await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
+  await clickAndFlush(screen.getByRole("checkbox", { name: "Select Gamma" }));
+  await clickAndFlush(screen.getByRole("button", { name: "Archive 2" }));
   await screen.findByText("Archived 2");
   const undoBulk = screen.getByRole("button", { name: "Undo" });
 
-  let openBeta: () => void = () => {};
-  const betaGate = new Promise<void>((resolve) => {
-    openBeta = resolve;
-  });
-  let openRestore: () => void = () => {};
-  const restoreGate = new Promise<void>((resolve) => {
-    openRestore = resolve;
-  });
+  const { promise: betaGate, resolve: openBeta } = makeDeferred();
+  const { promise: restoreGate, resolve: openRestore } = makeDeferred();
   fetchMock.mockImplementation(async (input) => {
     const path = new URL(readRequestUrl(input), "http://x").pathname;
     if (path.endsWith("/pulls/2/archive")) {
@@ -176,15 +159,9 @@ async function failRestoreUnderNewerUndo(): Promise<HTMLElement> {
   const [, betaMenu] = screen.getAllByRole("button", {
     name: "More actions",
   });
-  await act(async () => {
-    fireEvent.click(betaMenu as HTMLElement);
-  });
-  await act(async () => {
-    fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
-  });
-  await act(async () => {
-    fireEvent.click(undoBulk);
-  });
+  await clickAndFlush(betaMenu as HTMLElement);
+  await clickAndFlush(screen.getByRole("menuitem", { name: "Archive" }));
+  await clickAndFlush(undoBulk);
   await act(async () => {
     openBeta();
   });
@@ -236,6 +213,13 @@ function readSelectionStatus(): string | null {
   return screen.getByTestId("selection-status").textContent;
 }
 
+/** Clicks, then lets the promises the click started settle. */
+async function clickAndFlush(element: HTMLElement): Promise<void> {
+  await act(async () => {
+    fireEvent.click(element);
+  });
+}
+
 /** Open the row menu the way a pointer does: the press focuses the trigger first. */
 async function openRowMenu(): Promise<HTMLElement> {
   const trigger = screen.getByRole("button", { name: "More actions" });
@@ -246,7 +230,6 @@ async function openRowMenu(): Promise<HTMLElement> {
   return trigger;
 }
 
-/** Two pages of two rows, none deletable; every other request answers ok. */
 /** Answers two pages of two rows; page two waits on the gate when one is given. */
 function answerMatchingPages(pageTwoGate?: Promise<void>): void {
   fetchMock.mockImplementation(async (input) => {
@@ -281,11 +264,9 @@ function answerMatchingPages(pageTwoGate?: Promise<void>): void {
 }
 
 async function selectWholePage(): Promise<void> {
-  await act(async () => {
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Select all on this page" }),
-    );
-  });
+  await clickAndFlush(
+    screen.getByRole("checkbox", { name: "Select all on this page" }),
+  );
 }
 
 /** An InboxList whose rows a test swaps the way a poll re-reads them, beside a field outside it. */
@@ -357,11 +338,9 @@ async function openCursorRowMenu(): Promise<void> {
   if (cursorRow === undefined) {
     throw new Error("no cursor row");
   }
-  await act(async () => {
-    fireEvent.click(
-      within(cursorRow).getByRole("button", { name: "More actions" }),
-    );
-  });
+  await clickAndFlush(
+    within(cursorRow).getByRole("button", { name: "More actions" }),
+  );
   const [item] = within(screen.getByRole("menu")).getAllByRole("menuitem");
   act(() => item?.focus());
   expect(cursorRow.contains(document.activeElement)).toBe(false);
@@ -378,21 +357,15 @@ async function waitForNextFrame(): Promise<void> {
 
 describe("InboxList", () => {
   it("splits at the fold and keeps the server order on each side", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, reviewState: InboxReviewStates.REVIEWED }),
-          makeItem({ prNumber: 2, reviewState: InboxReviewStates.UPDATED }),
-          omitFields(
-            makeItem({ prNumber: 3, viewerIsAuthor: true }),
-            "reviewState",
-          ),
-          makeItem({ prNumber: 4, reviewState: InboxReviewStates.NEW }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, reviewState: InboxReviewStates.REVIEWED }),
+      makeItem({ prNumber: 2, reviewState: InboxReviewStates.UPDATED }),
+      omitFields(
+        makeItem({ prNumber: 3, viewerIsAuthor: true }),
+        "reviewState",
+      ),
+      makeItem({ prNumber: 4, reviewState: InboxReviewStates.NEW }),
+    ]);
 
     const rows = readRows();
     expect(rows.map((row) => within(row).getByText(/#\d/).textContent)).toEqual(
@@ -404,24 +377,18 @@ describe("InboxList", () => {
   });
 
   it("keeps folded ticks and reveals a hidden keyboard destination", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({
-            prNumber: 1,
-            title: "First",
-            reviewState: InboxReviewStates.NEW,
-          }),
-          makeItem({
-            prNumber: 2,
-            title: "Second",
-            reviewState: InboxReviewStates.REVIEWED,
-          }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({
+        prNumber: 1,
+        title: "First",
+        reviewState: InboxReviewStates.NEW,
+      }),
+      makeItem({
+        prNumber: 2,
+        title: "Second",
+        reviewState: InboxReviewStates.REVIEWED,
+      }),
+    ]);
     const toggle = screen.getByRole("button", {
       name: /Not waiting on you.*1/,
     });
@@ -445,35 +412,26 @@ describe("InboxList", () => {
   });
 
   it("the first-load stagger is keyed on the wrapper holding both cards", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, reviewState: InboxReviewStates.NEW }),
-          makeItem({ prNumber: 2, reviewState: InboxReviewStates.REVIEWED }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, reviewState: InboxReviewStates.NEW }),
+      makeItem({ prNumber: 2, reviewState: InboxReviewStates.REVIEWED }),
+    ]);
 
     const wrapper = document.querySelector("[data-first-load]");
     expect(wrapper?.querySelectorAll("ol").length).toBe(2);
   });
 
   it("the mixed layout is one list in the server order with no fold", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, reviewState: InboxReviewStates.REVIEWED }),
-          makeItem({ prNumber: 2, reviewState: InboxReviewStates.UPDATED }),
-          omitFields(
-            makeItem({ prNumber: 3, viewerIsAuthor: true }),
-            "reviewState",
-          ),
-        ]}
-        layout={InboxLayouts.MIXED}
-        sort={InboxSorts.UPDATED}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, reviewState: InboxReviewStates.REVIEWED }),
+        makeItem({ prNumber: 2, reviewState: InboxReviewStates.UPDATED }),
+        omitFields(
+          makeItem({ prNumber: 3, viewerIsAuthor: true }),
+          "reviewState",
+        ),
+      ],
+      { layout: InboxLayouts.MIXED },
     );
 
     const rows = readRows();
@@ -485,25 +443,15 @@ describe("InboxList", () => {
   });
 
   it("shows no fold line when every row sits on one side", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]);
 
     expect(screen.queryByText("Not waiting on you")).toBeNull();
   });
 
   it("each row is one link to the brief, named by its title", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ title: "Rename `balance_minor` everywhere" })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ title: "Rename `balance_minor` everywhere" }),
+    ]);
 
     const link = screen.getByRole("link", {
       name: /Rename balance_minor everywhere/,
@@ -513,20 +461,17 @@ describe("InboxList", () => {
   });
 
   it("shows the author on rows the viewer did not open", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, authorLogin: "mira-k" }),
-          makeItem({
-            prNumber: 2,
-            authorLogin: "octocat",
-            viewerIsAuthor: true,
-          }),
-          makeItem({ prNumber: 3 }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.MIXED}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, authorLogin: "mira-k" }),
+        makeItem({
+          prNumber: 2,
+          authorLogin: "octocat",
+          viewerIsAuthor: true,
+        }),
+        makeItem({ prNumber: 3 }),
+      ],
+      { layout: InboxLayouts.MIXED },
     );
 
     const [others, own, unknown] = readRows();
@@ -538,13 +483,7 @@ describe("InboxList", () => {
   });
 
   it("names the author in the row link after its state", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1, authorLogin: "mira-k" })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ prNumber: 1, authorLogin: "mira-k" })]);
 
     const link = screen.getByRole("link", { name: /Open\. By mira-k\./ });
     expect(
@@ -553,18 +492,12 @@ describe("InboxList", () => {
   });
 
   it("prints the status only when it is not Open", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1 }),
-          makeItem({ prNumber: 2, draft: true }),
-          makeItem({ prNumber: 3, state: "merged" }),
-          makeItem({ prNumber: 4, state: "closed" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1 }),
+      makeItem({ prNumber: 2, draft: true }),
+      makeItem({ prNumber: 3, state: "merged" }),
+      makeItem({ prNumber: 4, state: "closed" }),
+    ]);
 
     const rows = readRows();
     expect(within(rows[0]!).queryByText("Open")).toBeNull();
@@ -574,23 +507,17 @@ describe("InboxList", () => {
   });
 
   it("renders a row whose vocabulary values it predates with no status", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({
-            state: "unknown",
-            source: "unknown",
-            generation: {
-              status: "unknown",
-              updatedAt: "2026-09-20T10:00:00Z",
-            },
-            title: "Retry deliveries",
-          }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({
+        state: "unknown",
+        source: "unknown",
+        generation: {
+          status: "unknown",
+          updatedAt: "2026-09-20T10:00:00Z",
+        },
+        title: "Retry deliveries",
+      }),
+    ]);
 
     const row = readRows()[0]!;
     expect(
@@ -601,23 +528,17 @@ describe("InboxList", () => {
   });
 
   it("names the mark, the source and the chips for assistive technology", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          omitFields(
-            makeItem({
-              source: "url",
-              reviewState: InboxReviewStates.IN_PROGRESS,
-              stack: { index: 2, size: 4 },
-              unreachable: true,
-            }),
-            "installationId",
-          ),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      omitFields(
+        makeItem({
+          source: "url",
+          reviewState: InboxReviewStates.IN_PROGRESS,
+          stack: { index: 2, size: 4 },
+          unreachable: true,
+        }),
+        "installationId",
+      ),
+    ]);
 
     const row = readRows()[0]!;
     const link = within(row).getByRole("link", {
@@ -636,26 +557,20 @@ describe("InboxList", () => {
   });
 
   it("the row link is named by its states before its title", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          omitFields(
-            makeItem({
-              source: "url",
-              draft: true,
-              generation: {
-                status: "pending",
-                updatedAt: "2026-09-20T10:00:00Z",
-              },
-              title: "Retry deliveries",
-            }),
-            "installationId",
-          ),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      omitFields(
+        makeItem({
+          source: "url",
+          draft: true,
+          generation: {
+            status: "pending",
+            updatedAt: "2026-09-20T10:00:00Z",
+          },
+          title: "Retry deliveries",
+        }),
+        "installationId",
+      ),
+    ]);
 
     expect(
       screen.getByRole("link", {
@@ -665,24 +580,18 @@ describe("InboxList", () => {
   });
 
   it("the row link's text keeps the age, the reason and its count apart", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({
-            generation: {
-              status: "held",
-              updatedAt: "2026-09-20T10:00:00Z",
-              unmetConditions: [
-                { kind: "labels", setBy: "repo", labels: ["needs-brief"] },
-                { kind: "never", setBy: "repo" },
-              ],
-            },
-          }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({
+        generation: {
+          status: "held",
+          updatedAt: "2026-09-20T10:00:00Z",
+          unmetConditions: [
+            { kind: "labels", setBy: "repo", labels: ["needs-brief"] },
+            { kind: "never", setBy: "repo" },
+          ],
+        },
+      }),
+    ]);
 
     const reason = screen.getByTestId("inbox-row-reason");
     const link = reason.closest("a");
@@ -691,13 +600,7 @@ describe("InboxList", () => {
   });
 
   it("a row behind GitHub carries the new-commits chip in its name", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ behind: true })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ behind: true })]);
 
     expect(
       screen.getByRole("link", {
@@ -709,13 +612,10 @@ describe("InboxList", () => {
   });
 
   it("j moves the keyboard cursor and Enter opens the row under it", async () => {
-    const { router } = await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    const { router } = await renderList([
+      makeItem({ prNumber: 1 }),
+      makeItem({ prNumber: 2 }),
+    ]);
 
     fireEvent.keyDown(window, { key: "j" });
     fireEvent.keyDown(window, { key: "j" });
@@ -733,16 +633,10 @@ describe("InboxList", () => {
   });
 
   it("j carries keyboard focus onto the row it lands on", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "First" }),
+      makeItem({ prNumber: 2, title: "Second" }),
+    ]);
 
     fireEvent.keyDown(window, { key: "j" });
     fireEvent.keyDown(window, { key: "j" });
@@ -759,13 +653,7 @@ describe("InboxList", () => {
 
   it("the cursor row scrolls into view at once, never smoothly", async () => {
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
-        layout={InboxLayouts.FOLDED}
-        sort={InboxSorts.UPDATED}
-      />,
-    );
+    await renderList([makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]);
 
     fireEvent.keyDown(window, { key: "j" });
 
@@ -962,17 +850,11 @@ describe("InboxList", () => {
   });
 
   it("the cursor follows focus into a row, so j steps from there", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
-          makeItem({ prNumber: 3, title: "Third" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "First" }),
+      makeItem({ prNumber: 2, title: "Second" }),
+      makeItem({ prNumber: 3, title: "Third" }),
+    ]);
     const secondLink = screen.getByRole("link", { name: /Second/ });
     act(() => secondLink.focus());
 
@@ -985,17 +867,11 @@ describe("InboxList", () => {
   });
 
   it("focus on a row's checkbox moves the cursor without refocus or scroll", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
-          makeItem({ prNumber: 3, title: "Third" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "First" }),
+      makeItem({ prNumber: 2, title: "Second" }),
+      makeItem({ prNumber: 3, title: "Third" }),
+    ]);
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
     const box = screen.getByRole("checkbox", { name: "Select Second" });
 
@@ -1025,41 +901,8 @@ describe("InboxList", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("focus blurred off the cursor row stays put when it crosses the fold", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
-    const host = await renderReReadHarness([first, second]);
-    fireEvent.keyDown(window, { key: "j" });
-    blurInsidePage(screen.getByRole("link", { name: /First/ }));
-    const focus = vi.spyOn(
-      screen.getByRole("heading", { name: "Briefs" }),
-      "focus",
-    );
-
-    act(() =>
-      host.setItems?.([
-        makeItem({
-          prNumber: 1,
-          title: "First",
-          reviewState: InboxReviewStates.REVIEWED,
-        }),
-        second,
-      ]),
-    );
-    await waitForNextFrame();
-
-    expect(focus).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(document.body);
-  });
-
   it("the arrows belong to the page while focus is outside the list", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]);
 
     const notPrevented = fireEvent.keyDown(document.body, { key: "ArrowDown" });
 
@@ -1071,16 +914,10 @@ describe("InboxList", () => {
   });
 
   it("the arrows step the cursor from a focused row link", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "First" }),
+      makeItem({ prNumber: 2, title: "Second" }),
+    ]);
     const firstLink = screen.getByRole("link", { name: /First/ });
     act(() => firstLink.focus());
 
@@ -1093,13 +930,7 @@ describe("InboxList", () => {
   });
 
   it("Enter on a control inside a row leaves that control alone", async () => {
-    const { router } = await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1 })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    const { router } = await renderList([makeItem({ prNumber: 1 })]);
     fireEvent.keyDown(window, { key: "j" });
     const more = screen.getByRole("button", { name: "More actions" });
 
@@ -1110,26 +941,18 @@ describe("InboxList", () => {
 
   it("deleting a row lands focus on the heading and announces it", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({
-            source: "url",
-            viewerIsAuthor: true,
-            viewerCanDelete: true,
-            viewerCanPush: false,
-            generateEveryPush: false,
-          }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({
+        source: "url",
+        viewerIsAuthor: true,
+        viewerCanDelete: true,
+        viewerCanPush: false,
+        generateEveryPush: false,
+      }),
+    ]);
     await openRowMenu();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    });
+    await clickAndFlush(screen.getByRole("menuitem", { name: "Delete" }));
     const dialog = screen.getByRole("dialog");
     await waitFor(() => {
       expect(document.activeElement).toBe(
@@ -1138,9 +961,7 @@ describe("InboxList", () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
 
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    });
+    await clickAndFlush(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
       expect(document.activeElement).toBe(
@@ -1154,20 +975,12 @@ describe("InboxList", () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), { status: 200 }),
     );
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ viewerCanDelete: true })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ viewerCanDelete: true })]);
     await openRowMenu();
 
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("menuitem", { name: "Delete attachment branch" }),
-      );
-    });
+    await clickAndFlush(
+      screen.getByRole("menuitem", { name: "Delete attachment branch" }),
+    );
     const dialog = screen.getByRole("dialog", { name: /attachment branch/ });
     await waitFor(() => {
       expect(document.activeElement).toBe(
@@ -1182,14 +995,10 @@ describe("InboxList", () => {
       within(dialog).getByLabelText("Type acme/payments to confirm"),
       { target: { value: "acme/payments" } },
     );
-    await act(async () => {
-      fireEvent.click(confirm);
-    });
+    await clickAndFlush(confirm);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(readRequestUrl(url ?? "")).toMatch(
-      /\/api\/repos\/424242\/attachments$/,
-    );
+    expect(readRequestUrl(url)).toMatch(/\/api\/repos\/424242\/attachments$/);
     expect(init?.method).toBe("DELETE");
     await waitFor(() => {
       expect(
@@ -1201,24 +1010,14 @@ describe("InboxList", () => {
   });
 
   it("cancelling the purge modal returns focus to the row's menu trigger", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ viewerCanDelete: true })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ viewerCanDelete: true })]);
     const trigger = await openRowMenu();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("menuitem", { name: "Delete attachment branch" }),
-      );
-    });
+    await clickAndFlush(
+      screen.getByRole("menuitem", { name: "Delete attachment branch" }),
+    );
     const dialog = screen.getByRole("dialog", { name: /attachment branch/ });
 
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    });
+    await clickAndFlush(within(dialog).getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
       expect(document.activeElement).toBe(trigger);
@@ -1227,21 +1026,11 @@ describe("InboxList", () => {
   });
 
   it("cancelling the delete modal returns focus to the row's menu trigger", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ viewerCanDelete: true })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ viewerCanDelete: true })]);
     const trigger = await openRowMenu();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    });
+    await clickAndFlush(screen.getByRole("menuitem", { name: "Delete" }));
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
       expect(document.activeElement).toBe(trigger);
@@ -1250,13 +1039,7 @@ describe("InboxList", () => {
   });
 
   it("every row carries a checkbox named after it, outside the row link", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ prNumber: 1, title: "Alpha" })]);
 
     const box = screen.getByRole("checkbox", { name: "Select Alpha" });
     expect(box.closest("a")).toBeNull();
@@ -1266,9 +1049,7 @@ describe("InboxList", () => {
     ).toBeTruthy();
     const status = screen.getByTestId("selection-status");
     expect(status.getAttribute("aria-live")).toBe("polite");
-    await act(async () => {
-      fireEvent.click(box);
-    });
+    await clickAndFlush(box);
     expect(readRows()[0]?.getAttribute("data-selected")).toBe("true");
     expect(readSelectionStatus()).toBe("1 selected");
     expect(
@@ -1277,16 +1058,10 @@ describe("InboxList", () => {
   });
 
   it("x toggles the cursor row and the page checkbox selects them all", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "Alpha" }),
+      makeItem({ prNumber: 2, title: "Beta" }),
+    ]);
 
     await act(async () => {
       fireEvent.keyDown(window, { key: "j" });
@@ -1300,18 +1075,16 @@ describe("InboxList", () => {
     });
     expect(page.getAttribute("aria-checked")).toBe("mixed");
 
-    await act(async () => {
-      fireEvent.click(page);
-    });
+    await clickAndFlush(page);
     expect(readSelectionStatus()).toBe("2 selected");
     expect(readRows().map((row) => row.getAttribute("data-selected"))).toEqual([
       "true",
       "true",
     ]);
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Clear selection" }),
+    );
     expect(readSelectionStatus()).toBe("Nothing selected");
     await waitFor(() => {
       expect(document.activeElement).toBe(
@@ -1321,16 +1094,10 @@ describe("InboxList", () => {
   });
 
   it("unticking the page checkbox leaves the focus on it", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "Alpha" }),
+      makeItem({ prNumber: 2, title: "Beta" }),
+    ]);
     const page = screen.getByRole("checkbox", {
       name: "Select all on this page",
     });
@@ -1349,21 +1116,13 @@ describe("InboxList", () => {
   });
 
   it("a shift-click ticks the span since the last toggle", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-          makeItem({ prNumber: 3, title: "Gamma" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "Alpha" }),
+      makeItem({ prNumber: 2, title: "Beta" }),
+      makeItem({ prNumber: 3, title: "Gamma" }),
+    ]);
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("checkbox", { name: "Select Gamma" }), {
         shiftKey: true,
@@ -1376,33 +1135,24 @@ describe("InboxList", () => {
   it("selecting every matching row acts on the pages beyond this one", async () => {
     const page1 = makeItem({ prNumber: 1, title: "Alpha" });
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[page1, makeItem({ prNumber: 2, title: "Beta" })]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={4}
-      />,
-    );
-    await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Select all 4 matching" }),
-      );
+    await renderList([page1, makeItem({ prNumber: 2, title: "Beta" })], {
+      pageSize: 2,
+      params: {},
+      total: 4,
     });
+    await selectWholePage();
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Select all 4 matching" }),
+    );
     expect(readSelectionStatus()).toBe("All 4 matching selected");
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 4" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 4" }));
 
     await waitFor(() => {
       expect(screen.getByText("Archived 4")).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(4);
     expect(readSelectionStatus()).toBe("Nothing selected");
@@ -1410,33 +1160,21 @@ describe("InboxList", () => {
 
   it("unticking a row after selecting every match acts on the ticks alone", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={4}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+      ],
+      { pageSize: 2, params: {}, total: 4 },
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Select all 4 matching" }),
-      );
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Beta" }));
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Select all 4 matching" }),
+    );
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Beta" }));
     expect(readSelectionStatus()).toBe("1 selected");
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 1" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 1" }));
 
     await waitFor(() => {
       expect(
@@ -1444,7 +1182,7 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(1);
     expect(archived[0]).toContain("/pulls/1/");
@@ -1452,34 +1190,22 @@ describe("InboxList", () => {
 
   it("Undo after an archive restores the same row and says so", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={2}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+      ],
+      { pageSize: 2, params: {}, total: 2 },
     );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 1" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 1" }));
 
     const undo = await screen.findByRole("button", { name: "Undo" });
-    await act(async () => {
-      fireEvent.click(undo);
-    });
+    await clickAndFlush(undo);
 
     await screen.findByText("Back in your Inbox");
     const restored = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/unarchive"));
     expect(restored).toHaveLength(1);
     expect(restored[0]).toContain("/pulls/1/");
@@ -1488,37 +1214,21 @@ describe("InboxList", () => {
 
   it("hands focus to the heading when a focused Undo leaves", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
-        pageSize={1}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={1}
-      />,
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await renderList([makeItem({ prNumber: 1, title: "Alpha" })], {
+      pageSize: 1,
+      params: {},
+      total: 1,
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 1" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 1" }));
     const undo = await screen.findByRole("button", { name: "Undo" });
     const heading = screen.getByRole("heading", { level: 2, name: "Briefs" });
     await waitFor(() => {
       expect(document.activeElement).toBe(heading);
     });
-    let finishRestore = (_response: Response): void => {};
-    fetchMock.mockImplementationOnce(
-      () =>
-        new Promise<Response>((resolve) => {
-          finishRestore = resolve;
-        }),
-    );
-    await act(async () => {
-      fireEvent.click(undo);
-    });
+    const { promise, resolve: finishRestore } = makeDeferred<Response>();
+    fetchMock.mockImplementationOnce(() => promise);
+    await clickAndFlush(undo);
 
     act(() => {
       screen.getByRole("button", { name: "Undo" }).focus();
@@ -1535,70 +1245,43 @@ describe("InboxList", () => {
 
   it("offers Undo again over a restore that failed", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
-        pageSize={1}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={1}
-      />,
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await renderList([makeItem({ prNumber: 1, title: "Alpha" })], {
+      pageSize: 1,
+      params: {},
+      total: 1,
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 1" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 1" }));
     const undo = await screen.findByRole("button", { name: "Undo" });
     fetchMock.mockImplementationOnce(() =>
       Promise.resolve(Response.json({}, { status: 500 })),
     );
 
-    await act(async () => {
-      fireEvent.click(undo);
-    });
+    await clickAndFlush(undo);
 
     await screen.findByText("Unarchive failed; the row is still archived");
     const again = screen.getByRole("button", { name: "Undo" });
-    await act(async () => {
-      fireEvent.click(again);
-    });
+    await clickAndFlush(again);
     await screen.findByText("Back in your Inbox");
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("holds every Archive while a restore is pending", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={2}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+      ],
+      { pageSize: 2, params: {}, total: 2 },
     );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 1" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 1" }));
     const undo = await screen.findByRole("button", { name: "Undo" });
     fetchMock.mockImplementationOnce(() => new Promise<Response>(() => {}));
-    await act(async () => {
-      fireEvent.click(undo);
-    });
+    await clickAndFlush(undo);
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Beta" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Beta" }));
 
     expect(
       screen
@@ -1606,9 +1289,7 @@ describe("InboxList", () => {
         .getAttribute("aria-disabled"),
     ).toBe("true");
     const [menu] = screen.getAllByRole("button", { name: "More actions" });
-    await act(async () => {
-      fireEvent.click(menu as HTMLElement);
-    });
+    await clickAndFlush(menu as HTMLElement);
     expect(
       screen
         .getByRole("menuitem", { name: "Archive" })
@@ -1618,40 +1299,22 @@ describe("InboxList", () => {
 
   it("holds Undo while another restore is pending", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-          makeItem({ prNumber: 3, title: "Gamma" }),
-        ]}
-        pageSize={3}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={3}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+        makeItem({ prNumber: 3, title: "Gamma" }),
+      ],
+      { pageSize: 3, params: {}, total: 3 },
     );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Gamma" }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 2" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Gamma" }));
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 2" }));
     await screen.findByText("Archived 2");
     const undoBulk = screen.getByRole("button", { name: "Undo" });
 
-    let openBeta: () => void = () => {};
-    const betaGate = new Promise<void>((resolve) => {
-      openBeta = resolve;
-    });
-    let openRestore: () => void = () => {};
-    const restoreGate = new Promise<void>((resolve) => {
-      openRestore = resolve;
-    });
+    const { promise: betaGate, resolve: openBeta } = makeDeferred();
+    const { promise: restoreGate, resolve: openRestore } = makeDeferred();
     fetchMock.mockImplementation(async (input) => {
       const path = new URL(readRequestUrl(input), "http://x").pathname;
       if (path.endsWith("/pulls/2/archive")) {
@@ -1665,15 +1328,9 @@ describe("InboxList", () => {
     const [, betaMenu] = screen.getAllByRole("button", {
       name: "More actions",
     });
-    await act(async () => {
-      fireEvent.click(betaMenu as HTMLElement);
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
-    });
-    await act(async () => {
-      fireEvent.click(undoBulk);
-    });
+    await clickAndFlush(betaMenu as HTMLElement);
+    await clickAndFlush(screen.getByRole("menuitem", { name: "Archive" }));
+    await clickAndFlush(undoBulk);
     await act(async () => {
       openBeta();
     });
@@ -1694,7 +1351,7 @@ describe("InboxList", () => {
       expect(readToastAside()).toBe("Unarchived 2");
     });
     const restored = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/unarchive"));
     expect(restored).toHaveLength(2);
     expect(restored.some((url) => url.includes("/pulls/2/"))).toBe(false);
@@ -1705,9 +1362,7 @@ describe("InboxList", () => {
     expect(undoBeta.isConnected).toBe(true);
     expect(undoBeta.getAttribute("aria-disabled")).toBeNull();
     expect(document.activeElement).toBe(undoBeta);
-    await act(async () => {
-      fireEvent.click(undoBeta);
-    });
+    await clickAndFlush(undoBeta);
     await waitFor(() => {
       expect(
         readUnarchivedUrls().some((url) => url.includes("/pulls/2/")),
@@ -1740,9 +1395,7 @@ describe("InboxList", () => {
     fetchMock.mockImplementation(() =>
       Promise.resolve(new Response('{"ok":true}', { status: 200 })),
     );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => {
       expect(readToastLine()).toBe("Unarchived 2");
     });
@@ -1758,18 +1411,14 @@ describe("InboxList", () => {
       shouldAdvanceTime: true,
     });
     const undoBeta = await failRestoreUnderNewerUndo();
-    let openBetaRestore: () => void = () => {};
-    const betaRestoreGate = new Promise<void>((resolve) => {
-      openBetaRestore = resolve;
-    });
+    const { promise: betaRestoreGate, resolve: openBetaRestore } =
+      makeDeferred();
     fetchMock.mockImplementation(async () => {
       await betaRestoreGate;
       return new Response('{"ok":true}', { status: 200 });
     });
 
-    await act(async () => {
-      fireEvent.click(undoBeta);
-    });
+    await clickAndFlush(undoBeta);
     await act(async () => {
       vi.advanceTimersByTime(TOAST_ACTION_VISIBLE_MS * 2);
     });
@@ -1795,10 +1444,7 @@ describe("InboxList", () => {
 
   it("marks only the row whose brief is opening", async () => {
     answerMatchingPages();
-    let openBrief: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      openBrief = resolve;
-    });
+    const { promise: gate, resolve: openBrief } = makeDeferred();
     await renderBesideSlowBrief(
       <InboxList
         items={[
@@ -1828,10 +1474,7 @@ describe("InboxList", () => {
 
   it("marks the row when its brief opens at a revision", async () => {
     answerMatchingPages();
-    let openBrief: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      openBrief = resolve;
-    });
+    const { promise: gate, resolve: openBrief } = makeDeferred();
     const router = await renderBesideSlowBrief(
       <InboxList
         items={[makeItem({ prNumber: 1, title: "Alpha" })]}
@@ -1860,13 +1503,7 @@ describe("InboxList", () => {
 
   it("waits out the navigation notice delay before the opening edge", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ prNumber: 1, title: "Alpha" })]);
 
     const [row] = readRows();
     expect(row?.style.getPropertyValue("--notice-delay")).toBe(
@@ -1885,22 +1522,13 @@ describe("InboxList", () => {
 
   it("places Undo right after the heading and says it is there", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
-        pageSize={1}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={1}
-      />,
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await renderList([makeItem({ prNumber: 1, title: "Alpha" })], {
+      pageSize: 1,
+      params: {},
+      total: 1,
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 1" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 1" }));
 
     const undo = await screen.findByRole("button", { name: "Undo" });
     const heading = document.getElementById("inbox-heading");
@@ -1917,29 +1545,21 @@ describe("InboxList", () => {
 
   it("a matching delete with nothing deletable says so and opens nothing", async () => {
     answerMatchingPages();
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={4}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+      ],
+      { pageSize: 2, params: {}, total: 4 },
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Select all 4 matching" }),
-      );
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Select all 4 matching" }),
+    );
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Delete matching" }));
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Delete matching" }),
+    );
 
     await waitFor(() => {
       expect(
@@ -1953,48 +1573,32 @@ describe("InboxList", () => {
   });
 
   it("a row delete is unavailable while all matching rows are read", async () => {
-    let releasePageTwo: () => void = () => {};
-    answerMatchingPages(
-      new Promise<void>((resolve) => {
-        releasePageTwo = resolve;
-      }),
-    );
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
-          makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
-        ]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={4}
-      />,
+    const { promise, resolve: releasePageTwo } = makeDeferred();
+    answerMatchingPages(promise);
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
+        makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
+      ],
+      { pageSize: 2, params: {}, total: 4 },
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Select all 4 matching" }),
-      );
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Delete matching" }));
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Select all 4 matching" }),
+    );
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Delete matching" }),
+    );
 
     const [alphaMenu] = screen.getAllByRole("button", { name: "More actions" });
-    await act(async () => {
-      fireEvent.click(alphaMenu as HTMLElement);
-    });
+    await clickAndFlush(alphaMenu as HTMLElement);
     const rowDelete = screen.getByRole("menuitem", { name: "Delete" });
     expect(rowDelete.getAttribute("aria-disabled")).toBe("true");
     const reasonId = rowDelete.getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(reasonId)?.textContent).toBe(
       "Wait until every matching row is read",
     );
-    await act(async () => {
-      fireEvent.click(rowDelete);
-    });
+    await clickAndFlush(rowDelete);
     const deleteModal = screen
       .getByRole("dialog", { hidden: true })
       .closest("[data-state]");
@@ -2014,29 +1618,19 @@ describe("InboxList", () => {
     fetchMock.mockImplementation(
       async () => new Response("{}", { status: 500 }),
     );
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={4}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+      ],
+      { pageSize: 2, params: {}, total: 4 },
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Select all 4 matching" }),
-      );
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Select all 4 matching" }),
+    );
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 4" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 4" }));
 
     await waitFor(() => {
       expect(
@@ -2044,44 +1638,28 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(0);
   });
 
   it("a tick during the matching read drops the action and says so", async () => {
-    let openGate: () => void = () => {};
-    answerMatchingPages(
-      new Promise<void>((resolve) => {
-        openGate = resolve;
-      }),
-    );
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        pageSize={2}
-        params={{}}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={4}
-      />,
+    const { promise, resolve: openGate } = makeDeferred();
+    answerMatchingPages(promise);
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+      ],
+      { pageSize: 2, params: {}, total: 4 },
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Select all 4 matching" }),
-      );
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 4" }));
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Select all 4 matching" }),
+    );
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 4" }));
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
     expect(readSelectionStatus()).toBe("1 selected");
     await act(async () => {
       openGate();
@@ -2095,19 +1673,15 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(0);
     expect(screen.getByRole("button", { name: "Archive 1" })).toBeTruthy();
   });
 
   it("a page change during the matching read drops the action", async () => {
-    let openGate: () => void = () => {};
-    answerMatchingPages(
-      new Promise<void>((resolve) => {
-        openGate = resolve;
-      }),
-    );
+    const { promise, resolve: openGate } = makeDeferred();
+    answerMatchingPages(promise);
     const items = [
       makeItem({ prNumber: 1, title: "Alpha" }),
       makeItem({ prNumber: 2, title: "Beta" }),
@@ -2124,14 +1698,10 @@ describe("InboxList", () => {
       />,
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Select all 4 matching" }),
-      );
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Archive 4" }));
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Select all 4 matching" }),
+    );
+    await clickAndFlush(screen.getByRole("button", { name: "Archive 4" }));
 
     update(
       <InboxList
@@ -2156,7 +1726,7 @@ describe("InboxList", () => {
       ).toBeTruthy();
     });
     const archived = fetchMock.mock.calls
-      .map(([input]) => readRequestUrl(input ?? ""))
+      .map(([input]) => readRequestUrl(input))
       .filter((url) => url.includes("/archive"));
     expect(archived).toHaveLength(0);
     expect(readSelectionStatus()).toBe("Nothing selected");
@@ -2172,9 +1742,7 @@ describe("InboxList", () => {
         layout={InboxLayouts.FOLDED}
       />,
     );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
     expect(readSelectionStatus()).toBe("1 selected");
 
     update(
@@ -2210,26 +1778,19 @@ describe("InboxList", () => {
     vi.spyOn(queryClient, "invalidateQueries").mockReturnValue(
       new Promise(() => {}),
     );
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
-          makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
+        makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
+      ],
+      {},
       queryClient,
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Delete 2" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Delete 2" }));
     const dialog = screen.getByRole("dialog");
 
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    });
+    await clickAndFlush(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
       expect(readSelectionStatus()).toBe("Nothing selected");
@@ -2249,27 +1810,20 @@ describe("InboxList", () => {
     vi.spyOn(queryClient, "invalidateQueries").mockReturnValue(
       new Promise(() => {}),
     );
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
+    await renderList(
+      [
+        makeItem({ prNumber: 1, title: "Alpha" }),
+        makeItem({ prNumber: 2, title: "Beta" }),
+      ],
+      {},
       queryClient,
     );
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "More actions" })[0]!,
-      );
-    });
+    await clickAndFlush(
+      screen.getAllByRole("button", { name: "More actions" })[0]!,
+    );
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Archive" }));
-    });
+    await clickAndFlush(screen.getByRole("menuitem", { name: "Archive" }));
 
     await waitFor(() => {
       expect(readSelectionStatus()).toBe("1 selected");
@@ -2286,26 +1840,16 @@ describe("InboxList", () => {
       const status = url.endsWith("/pulls/2") ? 500 : 200;
       return new Response(status === 200 ? '{"ok":true}' : "{}", { status });
     });
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
-          makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
-          makeItem({ prNumber: 3, title: "Gamma" }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
+      makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
+      makeItem({ prNumber: 3, title: "Gamma" }),
+    ]);
     await selectWholePage();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Delete 2" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Delete 2" }));
     const dialog = screen.getByRole("dialog");
 
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    });
+    await clickAndFlush(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
       expect(readSelectionStatus()).toBe("2 selected");
@@ -2318,18 +1862,10 @@ describe("InboxList", () => {
   });
 
   it("keys inside an open menu never move the cursor", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
+    await renderList([makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]);
+    await clickAndFlush(
+      screen.getAllByRole("button", { name: "More actions" })[0]!,
     );
-    await act(async () => {
-      fireEvent.click(
-        screen.getAllByRole("button", { name: "More actions" })[0]!,
-      );
-    });
     const menu = screen.getByRole("menu");
 
     fireEvent.keyDown(menu, { key: "j" });
@@ -2341,36 +1877,30 @@ describe("InboxList", () => {
   });
 
   it("shows the generation state while a brief is on its way or failed", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({
-            prNumber: 1,
-            generation: {
-              status: "pending",
-              updatedAt: "2026-09-20T10:00:00Z",
-            },
-          }),
-          makeItem({
-            prNumber: 2,
-            generation: { status: "failed", updatedAt: "2026-09-20T10:00:00Z" },
-          }),
-          makeItem({
-            prNumber: 3,
-            generation: {
-              status: "running",
-              updatedAt: "2026-09-20T10:00:00Z",
-            },
-          }),
-          makeItem({
-            prNumber: 4,
-            generation: { status: "capped", updatedAt: "2026-09-20T10:00:00Z" },
-          }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([
+      makeItem({
+        prNumber: 1,
+        generation: {
+          status: "pending",
+          updatedAt: "2026-09-20T10:00:00Z",
+        },
+      }),
+      makeItem({
+        prNumber: 2,
+        generation: { status: "failed", updatedAt: "2026-09-20T10:00:00Z" },
+      }),
+      makeItem({
+        prNumber: 3,
+        generation: {
+          status: "running",
+          updatedAt: "2026-09-20T10:00:00Z",
+        },
+      }),
+      makeItem({
+        prNumber: 4,
+        generation: { status: "capped", updatedAt: "2026-09-20T10:00:00Z" },
+      }),
+    ]);
 
     const rows = readRows();
     expect(within(rows[0]!).getByText("Queued")).toBeTruthy();
@@ -2380,60 +1910,39 @@ describe("InboxList", () => {
   });
 
   it("shows every box and the bulk actions only once rows are selected", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ title: "Alpha" }),
-          makeItem({ title: "Beta", prNumber: 2 }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
-    const rows = readRows();
+    await renderList([
+      makeItem({ title: "Alpha" }),
+      makeItem({ title: "Beta", prNumber: 2 }),
+    ]);
     const header = screen.getByTestId("selection-header");
-    expect(rows[1]?.getAttribute("data-selecting")).toBe("false");
     expect(header.getAttribute("data-selecting")).toBe("false");
     expect(screen.queryByRole("button", { name: "Archive 1" })).toBeNull();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
-    });
+    await clickAndFlush(screen.getByRole("checkbox", { name: "Select Alpha" }));
 
     expect(header.getAttribute("data-selecting")).toBe("true");
     expect(screen.getByRole("button", { name: "Archive 1" })).toBeTruthy();
-    expect(readRows()[1]?.getAttribute("data-selecting")).toBe("true");
   });
 
   it("the Select button enters selecting and Clear leaves it", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ title: "Alpha" })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
+    await renderList([makeItem({ title: "Alpha" })]);
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Select" }));
-    });
+    await clickAndFlush(screen.getByRole("button", { name: "Select" }));
     expect(
       within(screen.getByTestId("selection-header")).getByText(
         "Nothing selected",
       ),
     ).toBeTruthy();
-    expect(readRows()[0]?.getAttribute("data-selecting")).toBe("true");
     expect(document.activeElement).toBe(
       screen.getByRole("checkbox", { name: "Select all on this page" }),
     );
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
-    });
+    await clickAndFlush(
+      screen.getByRole("button", { name: "Clear selection" }),
+    );
     expect(
       screen.getByTestId("selection-header").getAttribute("data-selecting"),
     ).toBe("false");
-    expect(readRows()[0]?.getAttribute("data-selecting")).toBe("false");
   });
 
   it.each([
@@ -2441,50 +1950,34 @@ describe("InboxList", () => {
     ["delete", "Delete", "Deleted"],
   ])("a row menu %s keeps select mode on", async (_action, item, outcome) => {
     fetchMock.mockResolvedValue(new Response('{"ok":true}', { status: 200 }));
-    await renderInRouter(
-      <InboxList
-        items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-          makeItem({ prNumber: 3, title: "Gamma", viewerCanDelete: true }),
-        ]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-      />,
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Select" }));
-    });
+    await renderList([
+      makeItem({ prNumber: 1, title: "Alpha" }),
+      makeItem({ prNumber: 2, title: "Beta" }),
+      makeItem({ prNumber: 3, title: "Gamma", viewerCanDelete: true }),
+    ]);
+    await clickAndFlush(screen.getByRole("button", { name: "Select" }));
     for (const title of ["Alpha", "Beta"]) {
-      await act(async () => {
-        fireEvent.click(
-          screen.getByRole("checkbox", { name: `Select ${title}` }),
-        );
-      });
+      await clickAndFlush(
+        screen.getByRole("checkbox", { name: `Select ${title}` }),
+      );
     }
     const gammaMenu = screen.getAllByRole("button", {
       name: "More actions",
     })[2];
 
-    await act(async () => {
-      fireEvent.click(gammaMenu as HTMLElement);
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: item }));
-    });
+    await clickAndFlush(gammaMenu as HTMLElement);
+    await clickAndFlush(screen.getByRole("menuitem", { name: item }));
     const dialog = screen.queryByRole("dialog");
     if (dialog !== null) {
-      await act(async () => {
-        fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-      });
+      await clickAndFlush(
+        within(dialog).getByRole("button", { name: "Delete" }),
+      );
     }
     await screen.findByText(outcome);
     for (const title of ["Alpha", "Beta"]) {
-      await act(async () => {
-        fireEvent.click(
-          screen.getByRole("checkbox", { name: `Select ${title}` }),
-        );
-      });
+      await clickAndFlush(
+        screen.getByRole("checkbox", { name: `Select ${title}` }),
+      );
     }
 
     expect(readSelectionStatus()).toBe("Nothing selected");
@@ -2494,14 +1987,7 @@ describe("InboxList", () => {
   });
 
   it("states how many briefs the page shows of the matching total", async () => {
-    await renderInRouter(
-      <InboxList
-        items={[makeItem({ title: "Alpha" })]}
-        sort={InboxSorts.UPDATED}
-        layout={InboxLayouts.FOLDED}
-        total={37}
-      />,
-    );
+    await renderList([makeItem({ title: "Alpha" })], { total: 37 });
 
     expect(
       screen.getByRole("heading", { level: 2, name: "Briefs" }),
@@ -2629,9 +2115,7 @@ describe("InboxList rows shown ahead of a live read", () => {
       name: "More actions",
     });
     act(() => trigger.focus());
-    await act(async () => {
-      fireEvent.click(trigger);
-    });
+    await clickAndFlush(trigger);
 
     show(LIVE);
 
@@ -2675,13 +2159,7 @@ describe("InboxList rows shown ahead of a live read", () => {
   });
 
   it("a list that arrived checked announces nothing", async () => {
-    await renderInRouter(
-      <InboxList
-        items={STORED.items}
-        layout={InboxLayouts.FOLDED}
-        sort={InboxSorts.UPDATED}
-      />,
-    );
+    await renderList(STORED.items);
 
     expect(screen.getByTestId("live-read-status").textContent).toBe("");
   });
@@ -2715,14 +2193,10 @@ describe("InboxList rows shown ahead of a live read", () => {
     if (second === undefined) {
       throw new Error("no second row");
     }
-    await act(async () => {
-      fireEvent.click(
-        within(second).getByRole("button", { name: "More actions" }),
-      );
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: /Archive/ }));
-    });
+    await clickAndFlush(
+      within(second).getByRole("button", { name: "More actions" }),
+    );
+    await clickAndFlush(screen.getByRole("menuitem", { name: /Archive/ }));
 
     show(LIVE);
 

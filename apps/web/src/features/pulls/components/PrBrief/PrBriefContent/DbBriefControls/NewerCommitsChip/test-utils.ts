@@ -2,6 +2,7 @@ import { act } from "@testing-library/react";
 
 import { appI18n } from "../../../../../../../i18n/I18nProvider";
 
+import { makePrSummary } from "../../../../../test-utils";
 import type { GenerationSummary, PrSummary } from "../../../../../types";
 
 /** A failed latest push with no brief; override per case. */
@@ -19,25 +20,15 @@ export function makeGeneration(
 
 /** An open installation PR a pusher reads, behind its failed latest push. */
 export function makeMeta(overrides: Partial<PrSummary> = {}): PrSummary {
-  return {
-    repoId: "424242",
-    repoSlug: "octo/hello",
-    prNumber: 7,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     headSha: "head-2",
-    briefAvailable: false,
-    draft: false,
-    viewerIsAuthor: false,
     viewerCanResolve: true,
     viewerCanPush: true,
-    generateEveryPush: false,
-    appInstalled: true,
     behind: true,
     updatedAt: "2026-10-24T10:00:00.000Z",
     generation: makeGeneration(),
     ...overrides,
-  };
+  });
 }
 
 /** A url row behind GitHub, read by a viewer without push access. */

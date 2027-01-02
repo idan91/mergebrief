@@ -67,7 +67,6 @@ export interface SelectionTextInput {
   readonly cap: number;
 }
 
-/** The live region's line: nothing, the count, or the whole match. */
 export function readSelectionText(
   t: TFunction,
   input: SelectionTextInput,
@@ -98,7 +97,6 @@ export interface ArchiveOutcome {
   readonly indeterminate: boolean;
 }
 
-/** A row's menu answers in the row's own words; the selection bar answers with a count or a tally. */
 export function describeArchiveOutcome(
   t: TFunction,
   outcome: ArchiveOutcome,

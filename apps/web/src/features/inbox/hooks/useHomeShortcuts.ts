@@ -12,11 +12,6 @@ export interface HomeShortcuts {
   readonly close: () => void;
 }
 
-/**
- * The Home shortcuts dialog: "?" toggles it from the page, or from inside
- * the dialog itself; a "?" typed into a field or pressed inside another
- * open menu is theirs. Disabled, it never opens and listens to nothing.
- */
 export function useHomeShortcuts(enabled: boolean): HomeShortcuts {
   const [isOpen, setOpen] = useState(false);
 
@@ -26,7 +21,8 @@ export function useHomeShortcuts(enabled: boolean): HomeShortcuts {
       return undefined;
     }
     function toggleOnKey(event: KeyboardEvent): void {
-      if (event.key !== TOGGLE_KEY || event.metaKey || event.ctrlKey) {
+      const modified = event.metaKey || event.ctrlKey || event.altKey;
+      if (event.key !== TOGGLE_KEY || modified) {
         return;
       }
       if (isTypingTarget(event.target) || isSuppressedSingleKey(event)) {

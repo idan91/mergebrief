@@ -1,7 +1,7 @@
 // No jsdom: this renders the route the way the server does, to a string.
 // The real root and the PR route's real loader and head run; only the PR
 // page's component is a stub, so the Brief UI graph never loads.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRouteWithContext,
@@ -28,6 +28,7 @@ import { Route as appRootRoute } from "../../routes/__root";
 import { Route as appPrRoute } from "../../routes/repos.$repoId.pulls.$prNumber";
 import { buildPrMetaQueryOptions } from "./queries";
 import type { PrSummary } from "./types";
+import { makePrSummary, stubQueryClient } from "./test-utils";
 
 const REPO_ID = "424242";
 const PR_NUMBER = 7;
@@ -40,28 +41,15 @@ const LINKED_BASE = "c".repeat(40);
 /** A read the document asks the browser to start; a font preload is not one. */
 const FETCH_PRELOAD_LINK = /<link[^>]*rel="preload"[^>]*as="fetch"[^>]*>/g;
 
-const waitingPr: PrSummary = {
-  repoId: REPO_ID,
-  repoSlug: "octo/hello",
-  prNumber: PR_NUMBER,
+const waitingPr: PrSummary = makePrSummary({
   title: HOSTILE_TITLE,
-  state: "open",
   headSha: "head-1",
-  briefAvailable: false,
-  draft: false,
-  viewerIsAuthor: false,
-  viewerCanResolve: false,
-  viewerCanPush: false,
-  generateEveryPush: false,
-  appInstalled: true,
-  behind: false,
   generation: {
     status: "pending",
     attempts: 0,
     updatedAt: "2026-07-06T12:00:00.000Z",
   },
-  updatedAt: "2026-07-06T12:00:00.000Z",
-};
+});
 
 /** The app's root, rebuilt so the real route tree stays untouched. */
 const rootRoute = createRootRouteWithContext<RouterContext>()(
@@ -92,9 +80,7 @@ async function renderPrRouteToString(
   meta: PrSummary = waitingPr,
   entry: string = PR_PATH,
 ): Promise<string> {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     meta,

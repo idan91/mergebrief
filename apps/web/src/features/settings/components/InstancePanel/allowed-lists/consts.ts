@@ -51,7 +51,6 @@ export const LIST_COPY: Readonly<Record<AllowedListKey, ListCopy>> = {
   },
 };
 
-/** The save that takes an entry off each list. */
 export const ENTRY_REMOVERS: Readonly<Record<AllowedListKey, EntryRemover>> = {
   [InstanceConfigKeys.ALLOWED_USERS]: removeAllowedPerson,
   [InstanceConfigKeys.ALLOWED_ACCOUNTS]: removeAllowedAccount,

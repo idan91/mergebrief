@@ -68,14 +68,9 @@ describe("reviewCommentsForChunk", () => {
     if (!row) {
       return;
     }
-    expect(
-      reviewCommentMatchesDiffLine(
-        outdated,
-        newFileChunk.file,
-        row,
-        newFileChunk.diff,
-      ),
-    ).toBe(false);
+    expect(reviewCommentMatchesDiffLine(outdated, newFileChunk.file, row)).toBe(
+      false,
+    );
   });
 
   it("uses addressed comment ids when the chunk links comments explicitly", () => {
@@ -122,9 +117,9 @@ describe("reviewCommentMatchesDiffLine", () => {
       content: "data-state={open ? 'open' : 'closed'}",
     } satisfies DiffLine;
 
-    expect(
-      reviewCommentMatchesDiffLine(outdated, chunk.file, delLine, [delLine]),
-    ).toBe(true);
+    expect(reviewCommentMatchesDiffLine(outdated, chunk.file, delLine)).toBe(
+      true,
+    );
   });
 });
 

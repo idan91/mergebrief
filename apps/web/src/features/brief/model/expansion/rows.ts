@@ -3,11 +3,7 @@ import { type DiffLine, DiffRowOrigins } from "@web/utils/diffTokens/types";
 import { HUNK_HEADER } from "brief-core/chunk-layout";
 import type { LineRange } from "brief-core/types";
 import { type DiffView, DiffViews } from "@web/components/DiffRows/types";
-import type {
-  CollectExpansionRowsParams,
-  FileRangeSlice,
-  ExpansionRowSources,
-} from "./types";
+import type { CollectExpansionRowsParams, ExpansionRowSources } from "./types";
 
 /** What a pass over a range's rows does with each one. */
 interface ExpansionRowVisitor {
@@ -33,7 +29,7 @@ export function collectExpansionRows(
       rows.push({ ...row, origin: DiffRowOrigins.EXPANDED });
     },
     onReadLine: (line, oldOffset) => {
-      const content = readSliceLine(params.slice, line);
+      const content = params.slice.lines[line - params.slice.start];
       if (content === undefined) {
         return;
       }
@@ -168,7 +164,6 @@ function visitExpansionRows(
   fillFromRead(range.end);
 }
 
-/** Whether every line of the range has a row in the file's diff. */
 export function isExpansionCovered(
   fileRows: readonly DiffLine[],
   range: LineRange,
@@ -197,19 +192,6 @@ function collectCarriedDeletions(base: readonly DiffLine[]): Set<number> {
   }
 
   return carried;
-}
-
-function readSliceLine(
-  slice: FileRangeSlice,
-  line: number,
-): string | undefined {
-  const outsideSlice = line < slice.start || line > slice.end;
-  if (outsideSlice) {
-    return undefined;
-  }
-
-  const index = line - slice.start;
-  return slice.lines[index];
 }
 
 function readOffsetAfter(row: DiffLine, offset: number): number {

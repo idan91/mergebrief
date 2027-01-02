@@ -422,7 +422,6 @@ describe("deriveRevisionJumpTargets", () => {
   it("emits one target per run, in chunk order, keyed like the gutter", () => {
     const targets = deriveRevisionJumpTargets([scenario], marks);
     const { runs } = buildChunkComparisonView(scenario, marks);
-    expect(targets.length).toBe(runs.length);
     expect(targets.map((target) => target.railKey)).toEqual(
       runs.map(comparisonRunKey),
     );

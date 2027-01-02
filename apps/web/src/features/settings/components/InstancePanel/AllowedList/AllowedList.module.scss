@@ -94,7 +94,7 @@
     list-style: none;
   }
 
-  // The shape's box tracks AllowedEntry's row, so the rows land where their shapes sat.
+  // The shape's box tracks AllowedRow's, so the rows land where their shapes sat.
   .shape {
     display: grid;
     gap: var(--space-2);

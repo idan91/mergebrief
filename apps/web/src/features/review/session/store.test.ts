@@ -507,7 +507,29 @@ function makeHeldGatewayStore() {
         release(result);
       }
     },
+    /** One answer per held write, in the order they were sent. */
+    settleWrites: (results: readonly SessionWriteResult[]) => {
+      for (const [index, release] of releases.splice(0).entries()) {
+        release(results[index] ?? OK);
+      }
+    },
+    /** Answers one held write by its place in the order sent, and lets it settle. */
+    answerWrite: async (index: number, result: SessionWriteResult) => {
+      releases[index]?.(result);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    },
   };
+}
+
+async function makeHeldGatewayStoreWithDraft() {
+  const held = makeHeldGatewayStore();
+  await held.store.getState().actions.saveComment({
+    anchor: anchorFor("c1"),
+    body: "first",
+    status: DraftCommentStatuses.DRAFT,
+    collapsed: false,
+  });
+  return held;
 }
 
 function deriveReadWithChunks(...chunkIds: string[]) {
@@ -550,6 +572,36 @@ describe("reads the store owns", () => {
     expect(store.getState().reviewedChunks.has("c2")).toBe(true);
   });
 
+  it("keeps an edit that saved while a failed re-place was under way", async () => {
+    const { store, settleWrites } = await makeHeldGatewayStoreWithDraft();
+    const placed = anchorFor("c1");
+    const { reanchorComment, updateComment } = store.getState().actions;
+    reanchorComment("9001", anchorFor("c2"));
+    const edited = updateComment("9001", "second");
+
+    settleWrites([FAILED, OK]);
+
+    expect(await edited).toBe(true);
+    await vi.waitFor(() =>
+      expect(store.getState().reviewComments[0]?.anchor).toEqual(placed),
+    );
+    expect(store.getState().reviewComments[0]?.body).toBe("second");
+  });
+
+  it("keeps a new place that saved while a failed edit was under way", async () => {
+    const { store, settleWrites } = await makeHeldGatewayStoreWithDraft();
+    const moved = anchorFor("c2");
+    const { reanchorComment, updateComment } = store.getState().actions;
+    const edited = updateComment("9001", "second");
+    reanchorComment("9001", moved);
+
+    settleWrites([FAILED, OK]);
+
+    expect(await edited).toBe(false);
+    expect(store.getState().reviewComments[0]?.body).toBe("first");
+    expect(store.getState().reviewComments[0]?.anchor).toEqual(moved);
+  });
+
   it("reverts a failed write before it stops counting as pending", async () => {
     const { store, releaseWrites } = makeHeldGatewayStore();
     const pendingAtRevert: boolean[] = [];
@@ -586,6 +638,67 @@ describe("reads the store owns", () => {
 
     store.startRead();
     expect(store.applyRead(deriveReadWithChunks("c2"))).toBe(true);
+  });
+});
+
+describe("overlapping writes of one value", () => {
+  it.each([
+    { name: "both fail in order", order: [0, 1] },
+    { name: "both fail, the later one first", order: [1, 0] },
+  ])("returns the outcome to the saved one when $name", async ({ order }) => {
+    const { store, answerWrite } = makeHeldGatewayStore();
+    store.getState().actions.setOutcome("approve");
+    store.getState().actions.setOutcome("request-changes");
+
+    for (const index of order) {
+      await answerWrite(index, FAILED);
+    }
+
+    expect(store.getState().reviewOutcome).toBe("comment");
+  });
+
+  it("returns the outcome to an earlier write that landed", async () => {
+    const { store, answerWrite } = makeHeldGatewayStore();
+    store.getState().actions.setOutcome("approve");
+    store.getState().actions.setOutcome("request-changes");
+
+    await answerWrite(0, OK);
+    await answerWrite(1, FAILED);
+
+    expect(store.getState().reviewOutcome).toBe("approve");
+  });
+
+  it("keeps the newest outcome when it landed first", async () => {
+    const { store, answerWrite } = makeHeldGatewayStore();
+    store.getState().actions.setOutcome("approve");
+    store.getState().actions.setOutcome("request-changes");
+
+    await answerWrite(1, OK);
+    await answerWrite(0, FAILED);
+
+    expect(store.getState().reviewOutcome).toBe("request-changes");
+  });
+
+  it("returns a chunk to its saved mark when both toggles fail", async () => {
+    const { store, answerWrite } = makeHeldGatewayStore();
+    store.getState().actions.reviewChunk("chunk-a");
+    store.getState().actions.reviewChunk("chunk-a");
+
+    await answerWrite(0, FAILED);
+    await answerWrite(1, FAILED);
+
+    expect(store.getState().reviewedChunks.has("chunk-a")).toBe(false);
+  });
+
+  it("returns a draft to its saved text when both edits fail", async () => {
+    const { store, answerWrite } = await makeHeldGatewayStoreWithDraft();
+    void store.getState().actions.updateComment("9001", "second");
+    void store.getState().actions.updateComment("9001", "third");
+
+    await answerWrite(0, FAILED);
+    await answerWrite(1, FAILED);
+
+    expect(store.getState().reviewComments[0]?.body).toBe("first");
   });
 });
 

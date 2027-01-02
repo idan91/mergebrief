@@ -9,7 +9,6 @@ export interface FilterRowsProps {
   scoped?: boolean;
 }
 
-/** A filter's rows: its All row first when it has one, then one row per option. */
 export function FilterRows({ filter, scoped = false }: FilterRowsProps) {
   // An empty glyph box keeps the label in line with the marked rows below it.
   const allGlyph = filter.glyphs === undefined ? undefined : <span />;

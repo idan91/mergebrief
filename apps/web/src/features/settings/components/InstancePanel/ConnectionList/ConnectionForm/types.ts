@@ -15,7 +15,6 @@ export interface ConnectionFormText {
   readonly site: string;
 }
 
-/** What the form's fields are checked against. */
 export interface ConnectionFormRules {
   /** The form asks for a Jira site and account email besides the token. */
   readonly isJira: boolean;

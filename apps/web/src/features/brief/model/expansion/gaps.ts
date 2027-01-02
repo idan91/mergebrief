@@ -36,7 +36,6 @@ export function unionExpanded(
   };
 }
 
-/** What every edge key of one chunk starts with. */
 export function formatChunkEdgePrefix(chunkId: string): `${string}:` {
   return `${chunkId}:`;
 }
@@ -63,11 +62,7 @@ export function resolveExpansionRange(
 ): LineRange | undefined {
   const direction = params.gap.edge.direction;
   const remaining = resolveRemaining(params.gap, params.expanded);
-  if (remaining === undefined) {
-    return undefined;
-  }
-
-  const bounded = applyStopRule(remaining, direction, params.blocked ?? []);
+  const bounded = applyStopRule(remaining, direction, params.blocked);
   if (bounded === undefined) {
     return undefined;
   }
@@ -141,18 +136,7 @@ export function spliceAllExpandedRows(
   let rows = [...diff];
 
   for (const entry of ordered) {
-    const params: SpliceExpandedRowsParams = {
-      diff: rows,
-      gap: entry.gap,
-      slice: entry.slice,
-    };
-    if (entry.fileRows !== undefined) {
-      params.fileRows = entry.fileRows;
-    }
-    if (entry.coveredTo !== undefined) {
-      params.coveredTo = entry.coveredTo;
-    }
-    rows = spliceExpandedRows(params);
+    rows = spliceExpandedRows({ ...entry, diff: rows });
   }
 
   return rows;
@@ -253,16 +237,10 @@ function rankDirection(direction: ExpansionDirection): number {
 function resolveRemaining(
   gap: ExpansionGap,
   expanded: LineRange | undefined,
-): LineRange | undefined {
-  const range =
-    gap.edge.direction === ExpansionDirections.DOWN
-      ? resolveRemainingBelow(gap, expanded)
-      : resolveRemainingAbove(gap, expanded);
-  if (range.start > range.end) {
-    return undefined;
-  }
-
-  return range;
+): LineRange {
+  return gap.edge.direction === ExpansionDirections.DOWN
+    ? resolveRemainingBelow(gap, expanded)
+    : resolveRemainingAbove(gap, expanded);
 }
 
 function resolveRemainingBelow(
@@ -290,11 +268,8 @@ function resolveRemainingAbove(
 function applyStopRule(
   range: LineRange,
   direction: ExpansionDirection,
-  blocked: readonly LineRange[],
+  blocked: LineRange | undefined,
 ): LineRange | undefined {
-  if (range.start > range.end) {
-    return undefined;
-  }
   const bounded =
     direction === ExpansionDirections.DOWN
       ? stopBelow(range, blocked)
@@ -306,32 +281,30 @@ function applyStopRule(
   return bounded;
 }
 
-function stopBelow(range: LineRange, blocked: readonly LineRange[]): LineRange {
-  let end = range.end;
-
-  for (const block of blocked) {
-    const disjoint = block.end < range.start || block.start > end;
-    if (disjoint) {
-      continue;
-    }
-    end = Math.min(end, block.start - 1);
+function stopBelow(
+  range: LineRange,
+  blocked: LineRange | undefined,
+): LineRange {
+  if (blocked === undefined || isDisjoint(blocked, range)) {
+    return range;
   }
 
-  return { start: range.start, end };
+  return { start: range.start, end: Math.min(range.end, blocked.start - 1) };
 }
 
-function stopAbove(range: LineRange, blocked: readonly LineRange[]): LineRange {
-  let start = range.start;
-
-  for (const block of blocked) {
-    const disjoint = block.start > range.end || block.end < start;
-    if (disjoint) {
-      continue;
-    }
-    start = Math.max(start, block.end + 1);
+function stopAbove(
+  range: LineRange,
+  blocked: LineRange | undefined,
+): LineRange {
+  if (blocked === undefined || isDisjoint(blocked, range)) {
+    return range;
   }
 
-  return { start, end: range.end };
+  return { start: Math.max(range.start, blocked.end + 1), end: range.end };
+}
+
+function isDisjoint(left: LineRange, right: LineRange): boolean {
+  return left.end < right.start || left.start > right.end;
 }
 
 function takeStep(range: LineRange, direction: ExpansionDirection): LineRange {

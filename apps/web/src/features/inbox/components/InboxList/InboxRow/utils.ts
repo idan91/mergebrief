@@ -12,7 +12,6 @@ const DATE_FORMAT: Intl.DateTimeFormatOptions = {
   month: "short",
 };
 
-/** The title when it has text; a blank one falls back like a missing one. */
 export function readRowTitle(title: string | undefined): string | undefined {
   if (title === undefined || title.trim() === "") {
     return undefined;
@@ -82,7 +81,6 @@ export function describeRow(
   return description;
 }
 
-/** The author a row names: absent on the viewer's own pull requests. */
 export function readOtherAuthor(item: InboxItem): string | undefined {
   const otherAuthor = item.viewerIsAuthor ? undefined : item.authorLogin;
   return otherAuthor;

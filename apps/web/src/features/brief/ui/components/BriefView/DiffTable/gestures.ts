@@ -58,6 +58,9 @@ export function deriveRowIntent(
       ? shapeNoIntent()
       : shapeIntent([RowEffects.MOVE_DRAG]);
   }
+  if (gesture.kind === RowGestureKinds.MOUSE_DOWN && !gesture.primary) {
+    return shapeNoIntent();
+  }
   if (state.kind === RowStateKinds.REASON) {
     return deriveReasonRowIntent(gesture, state);
   }
@@ -184,6 +187,9 @@ function deriveLineReleaseIntent(
   gesture: RowMouseUp,
   state: LineRowState,
 ): RowIntent {
+  if (!gesture.primary) {
+    return shapeNoIntent();
+  }
   if (state.drag !== undefined) {
     return shapeIntent([FINISH_EFFECTS[state.drag.mode]]);
   }

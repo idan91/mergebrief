@@ -1,39 +1,13 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { Specificities, type IntentCheck } from "brief-core/types";
+
 import {
-  Specificities,
-  type IntentCheck,
-  type IntentItem,
-} from "brief-core/types";
-
+  makeIntentCheck,
+  makeIntentItems,
+} from "@web/features/brief/test-utils";
 import { OpeningFacts } from ".";
-
-function makeItems(count: number, change: Partial<IntentItem> = {}) {
-  return Array.from({ length: count }, (_, index) => ({
-    intent: `goal ${index}`,
-    quote: "",
-    sourceUrl: "",
-    groupIds: [],
-    acknowledged: false,
-    ...change,
-  }));
-}
-
-function makeIntentCheck(change: Partial<IntentCheck>): IntentCheck {
-  return {
-    ticketUrls: [],
-    ticketTitles: [],
-    specificity: Specificities.PRECISE,
-    scopeNote: "",
-    accomplished: [],
-    maskedFixes: [],
-    deviations: [],
-    statedButMissing: [],
-    doneButUnstated: [],
-    ...change,
-  };
-}
 
 function readFacts() {
   return screen
@@ -44,8 +18,8 @@ function readFacts() {
 describe("OpeningFacts", () => {
   it("lists every fact in one order", () => {
     const intentCheck = makeIntentCheck({
-      accomplished: makeItems(5),
-      doneButUnstated: makeItems(2, { intent: "`submit` waits" }),
+      accomplished: makeIntentItems(5),
+      doneButUnstated: makeIntentItems(2, { intent: "`submit` waits" }),
     });
     render(
       <OpeningFacts
@@ -72,19 +46,26 @@ describe("OpeningFacts", () => {
   });
 
   it.each<[string, Partial<IntentCheck>, string]>([
-    ["one met goal", { accomplished: makeItems(1) }, "1 stated goal is met."],
+    [
+      "one met goal",
+      { accomplished: makeIntentItems(1) },
+      "1 stated goal is met.",
+    ],
     [
       "one missed goal",
-      { statedButMissing: makeItems(1) },
+      { statedButMissing: makeIntentItems(1) },
       "0 of 1 stated goal is met.",
     ],
     [
       "missing, opposed, masked and reversed goals",
       {
-        accomplished: makeItems(1),
-        statedButMissing: makeItems(1),
-        maskedFixes: makeItems(1),
-        deviations: [...makeItems(1), ...makeItems(1, { acknowledged: true })],
+        accomplished: makeIntentItems(1),
+        statedButMissing: makeIntentItems(1),
+        maskedFixes: makeIntentItems(1),
+        deviations: [
+          ...makeIntentItems(1),
+          ...makeIntentItems(1, { acknowledged: true }),
+        ],
       },
       "1 of 5 stated goals are met.",
     ],
@@ -96,8 +77,8 @@ describe("OpeningFacts", () => {
   it("names the changes nobody stated, three at most", () => {
     const readNamed = () =>
       screen.getAllByRole("listitem").map(({ textContent }) => textContent);
-    const one = makeIntentCheck({ doneButUnstated: makeItems(1) });
-    const four = makeIntentCheck({ doneButUnstated: makeItems(4) });
+    const one = makeIntentCheck({ doneButUnstated: makeIntentItems(1) });
+    const four = makeIntentCheck({ doneButUnstated: makeIntentItems(4) });
     const { rerender } = render(<OpeningFacts answer={{}} intentCheck={one} />);
     expect(readNamed()).toEqual(["goal 0"]);
     rerender(<OpeningFacts answer={{}} intentCheck={four} />);
@@ -114,7 +95,7 @@ describe("OpeningFacts", () => {
       "the check is unavailable",
       makeIntentCheck({
         specificity: Specificities.BROAD,
-        accomplished: makeItems(1),
+        accomplished: makeIntentItems(1),
       }),
     ],
   ])("shows nothing when %s", (_reason, intentCheck) => {
@@ -134,7 +115,7 @@ describe("OpeningFacts", () => {
 
   it("asks for focus only when the link is used from the keyboard", () => {
     const show = vi.fn();
-    const intentCheck = makeIntentCheck({ accomplished: makeItems(1) });
+    const intentCheck = makeIntentCheck({ accomplished: makeIntentItems(1) });
     render(
       <OpeningFacts
         answer={{}}

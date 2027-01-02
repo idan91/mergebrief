@@ -15,10 +15,10 @@ export const EMPTY_GAP = "\u200B";
 
 export const NO_DIFF: DiffLine[] = [];
 
-/** Marks the sign a comment range may start from, read by the row handlers. */
+export const PRIMARY_MOUSE_BUTTON = 0;
+
 export const COMMENT_ANCHOR_ATTRIBUTES = { "data-comment-anchor": "" };
 export const COMMENT_ANCHOR_SELECTOR = "[data-comment-anchor]";
-/** Marks the number cells a line selection starts from. */
 export const SELECT_ANCHOR_ATTRIBUTES = { "data-select-anchor": "" };
 export const SELECT_ANCHOR_SELECTOR = "[data-select-anchor]";
 

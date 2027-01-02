@@ -110,7 +110,6 @@ export function indexConfigEntries(
   return entries;
 }
 
-/** The keys the config read sent, in the order asked, each with what the read holds for it. */
 export function listPresentKeys(
   keys: readonly InstanceConfigKey[],
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,
@@ -156,4 +155,13 @@ export function hasReadFailedSince(
   sinceMs: number,
 ): boolean {
   return read.data === undefined && read.errorUpdatedAt >= sinceMs;
+}
+
+/** The row that takes focus once `removed` is gone: the next, else the one before; none when it was the last or is not listed. */
+export function pickFocusAfterRemoval<Id extends string>(
+  ids: readonly Id[],
+  removed: Id,
+): Id | undefined {
+  const index = ids.indexOf(removed);
+  return index === -1 ? undefined : (ids[index + 1] ?? ids[index - 1]);
 }

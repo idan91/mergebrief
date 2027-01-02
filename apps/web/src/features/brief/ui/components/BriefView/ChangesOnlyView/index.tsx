@@ -34,6 +34,7 @@ import { useChunkWindows } from "../reading/chunk-windows";
 import { WINDOW_LIST_STYLE } from "../reading/window-layout";
 import { WindowedCards } from "../reading/WindowedCards";
 import { useGroupWindow } from "../reading/useGroupWindow";
+import { countRangeLines } from "../../../../model/utils/line-ranges";
 import { GroupViewKinds } from "../../../../model/utils/remainder";
 import { getCategoryLabel } from "../../../../model/utils/view-model";
 import type { BriefViewModel } from "../../../../model/utils/view-model";
@@ -47,7 +48,7 @@ import {
   CompareParams,
   type CompareParam,
 } from "../../../../model/comparison/types";
-import type { ComparisonQuery } from "../../../../model/comparison/comparison-query";
+import type { UseQueryOptions } from "@tanstack/react-query";
 import type { FileRowsCache } from "../../../../model/file-rows/cache";
 import { useFileRows } from "../../../../model/file-rows/useFileRows";
 import { DiffTimeoutNotice } from "../../DiffTimeoutNotice";
@@ -63,7 +64,6 @@ import { SectionFlags } from "./SectionFlags";
 import type { ChangesReviewWiring } from "./types";
 import {
   collectNarrativeRows,
-  countLines,
   hasLengthViolations,
   resolveCardOwnerChunkId,
   shapeGuestRows,
@@ -105,7 +105,7 @@ export interface ChangesOnlyViewProps {
    * head. Present only on the DB timeline path while a comparison is active,
    * it drives the "Show raw diff" toggle. Absent → just the summary.
    */
-  rawSpanDiff?: ComparisonQuery<string> | undefined;
+  rawSpanDiff?: UseQueryOptions<string> | undefined;
   /** What the guest tables need to take a comment; absent leaves them inert. */
   review?: ChangesReviewWiring | undefined;
   /** Where the delta's rows stand; a card shows its summary first, rows when they land. */
@@ -430,10 +430,11 @@ function WindowedNarrativeList({
       if (!chunk) {
         return 0;
       }
-      const removed = countLines(chunk.removedRanges);
+      const removed = countRangeLines(chunk.removedRanges);
       const spanLanded = spanRows?.getFileRows(chunk.file) !== undefined;
       return estimateNarrativeCardHeight({
-        rowCount: countLines(chunk.addedRanges) + (spanLanded ? removed : 0),
+        rowCount:
+          countRangeLines(chunk.addedRanges) + (spanLanded ? removed : 0),
         hasRemovedNote: !spanLanded && removed > 0,
         metrics,
       });
@@ -524,7 +525,7 @@ function NarrativeChunkCard({
     (index: number) => narrative.origins[index],
     [narrative.origins],
   );
-  const removedLines = countLines(chunk.removedRanges);
+  const removedLines = countRangeLines(chunk.removedRanges);
   // The count stands in until the span diff supplies the removed lines.
   const removedCount = narrative.removedShown > 0 ? 0 : removedLines;
   // The chunk the card's first row came from is the exact owner; the
@@ -540,7 +541,7 @@ function NarrativeChunkCard({
     );
   const summaryId = `${host.id}-summary`;
   const headLoc = {
-    added: countLines(chunk.addedRanges),
+    added: countRangeLines(chunk.addedRanges),
     deleted: removedLines,
   };
   const diffFailureHeading = <h3>{t("brief.chunk.renderFailed")}</h3>;
@@ -641,7 +642,6 @@ interface LastReviewChangesProps {
   review: ChangesReviewWiring | undefined;
 }
 
-/** The over-length muted line, shared by both comparisons. */
 function LengthGuidanceNote() {
   const { t } = useTranslation();
   return (

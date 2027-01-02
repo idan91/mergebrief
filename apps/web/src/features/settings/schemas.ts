@@ -16,7 +16,10 @@ import {
   type StoredTriggerConditions,
 } from "types";
 
-import { unmetPlainConditionSchema } from "@web/features/pulls/schemas";
+import {
+  isReadableCondition,
+  unmetPlainConditionSchema,
+} from "@web/features/pulls/schemas";
 import { buildOpenEnumSchema } from "@web/utils/open-enum";
 import { UnknownValues } from "@web/utils/open-enum/types";
 import { isRecord } from "@web/utils/typeGuards";
@@ -300,15 +303,10 @@ export const triggerConditionPullsSchema = z
 const triedConditionSchema = z
   .object({
     kind: z.enum(TriggerConditionKinds),
-    inAny: z.boolean(),
     met: z.boolean(),
     unmet: z.array(unmetPlainConditionSchema).readonly(),
   })
   .readonly();
-
-function isReadableUnmet(entry: unknown): boolean {
-  return z.safeParse(unmetPlainConditionSchema, entry).success;
-}
 
 /** One tried condition with the unmet items this bundle reads, or nothing when the condition itself is one it predates. */
 function keepReadableTriedCondition(entry: unknown): unknown[] {
@@ -317,7 +315,7 @@ function keepReadableTriedCondition(entry: unknown): unknown[] {
   }
   const unmet = entry["unmet"];
   const kept = Array.isArray(unmet)
-    ? { ...entry, unmet: unmet.filter(isReadableUnmet) }
+    ? { ...entry, unmet: unmet.filter(isReadableCondition) }
     : entry;
   return z.safeParse(triedConditionSchema, kept).success ? [kept] : [];
 }
@@ -338,7 +336,6 @@ export const triedPullSchema = z.preprocess(
   keepReadableTriedConditions,
   z
     .object({
-      headSha: z.string(),
       outcome: buildOpenEnumSchema(TriggerConditionsTryOutcomes),
       conditions: z.array(triedConditionSchema).readonly(),
     })

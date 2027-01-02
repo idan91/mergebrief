@@ -8,14 +8,9 @@ export interface LegacyDeltaRedirect {
 }
 
 /**
- * A Delta artifact id used to be a direct route target; it is now the
- * Compare: Your last review baseline on its head Brief, so such a link
- * redirects to that Brief with `view=changes&compare=last-review`.
- *
- * `null` when `briefId` isn't a Delta, its head Brief isn't local, or the head
- * Brief's `lastReview` availability doesn't bind THIS delta. Falling through
- * to direct render beats redirecting to a page whose normalization would
- * silently swap the baseline away from the delta.
+ * A Delta link opens its head Brief with Your last review compared. `null`
+ * renders the Delta directly: without a local head Brief bound to this Delta,
+ * a redirect would silently swap its baseline.
  */
 export function resolveLegacyDeltaRedirect(
   artifacts: LocalBriefSummary[],

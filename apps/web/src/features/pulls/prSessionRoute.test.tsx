@@ -4,33 +4,23 @@
 // Brief still renders, with writes off. Flat at the feature root for the same
 // reason as its sibling route suites: a .test file under src/routes would
 // trip route generation.
-import {
-  focusManager,
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { focusManager, QueryClient } from "@tanstack/react-query";
 import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
 import { EXPECTED_VIEWER_HEADER } from "contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
 import { briefFixture } from "@web/features/brief/test-utils";
 import { buildVersionQueryOptions } from "@web/features/version/queries";
 import { VersionStates } from "@web/features/version/types";
-import { routeTree } from "../../routeTree.gen";
 import type { ReviewSessionPayload } from "../review/session";
 import { emptySessionPayload } from "../review/session";
 import {
@@ -40,7 +30,7 @@ import {
   buildPrDiffQueryOptions,
   buildPrMetaQueryOptions,
 } from "./queries";
-import { holdRead } from "./test-utils";
+import { holdRead, makePrSummary } from "./test-utils";
 import type { PrSummary } from "./types";
 
 // The client leg of `apiFetch` is `fetch`, stubbing it is what puts this
@@ -61,29 +51,16 @@ afterEach(() => {
 });
 
 function meta(): PrSummary {
-  return {
-    repoId: REPO_ID,
-    repoSlug: "octo/hello",
-    prNumber: PR_NUMBER,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
     generation: {
       status: "succeeded",
       attempts: 0,
       updatedAt: "2026-07-06T12:00:00.000Z",
     },
-    updatedAt: "2026-07-06T12:00:00.000Z",
-  };
+  });
 }
 
 /** The fixture's first chunk, read and carrying one draft comment. */
@@ -148,20 +125,9 @@ async function renderRoute() {
     operator: false,
   };
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({
-      initialEntries: [
-        `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}?base=${SPAN.base}&head=${SPAN.head}`,
-      ],
-    }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
+  await mountRoute(
+    queryClient,
+    `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}?base=${SPAN.base}&head=${SPAN.head}`,
   );
   return queryClient;
 }
@@ -261,19 +227,12 @@ describe("the session read in the route loader", () => {
   it("degrades: a failed read renders the Brief with writes off", async () => {
     fetchMock.mockResolvedValue(new Response("nope", { status: 500 }));
     await renderRoute();
-    // The Brief is on screen…
     expect(
       screen.getAllByRole("heading", { level: 1, name: briefFixture.pr.title }),
     ).toBeTruthy();
     expect(viewedCheckboxes().length).toBeGreaterThan(0);
-    // …and every write is off, not just the composer: a read mark or a
-    // dismissal made blind is still a write against work the reviewer cannot
-    // see. The Viewed toggles disable with the rest.
     expect(viewedCheckboxes().every((box) => box.disabled)).toBe(true);
-    // And it SAYS so: a screen that silently refuses is worse than one that
-    // explains. The chip rides the same posture as the controls.
     expect(screen.getAllByText("Read-only").length).toBeGreaterThan(0);
-    // The review flow states the reason instead of opening.
     fireEvent.click(await screen.findByRole("button", { name: /^submit$/i }));
     const advisory = screen.queryByRole("button", { name: /^continue$/i });
     if (advisory !== null) {
@@ -331,13 +290,10 @@ describe("per-action writes through the route", () => {
     await renderRoute();
     expect(viewedCheckboxes().every((box) => box.disabled)).toBe(false);
     fireEvent.click(viewedCheckboxes()[0] as HTMLInputElement);
-    // The mark reverts AND every other control goes read-only with it.
     await waitFor(() =>
       expect(viewedCheckboxes().every((box) => box.disabled)).toBe(true),
     );
     expect(viewedCheckboxes()[0]?.checked).toBe(false);
-    // …and it SAYS why through the page live region, a control that
-    // disables without explanation is worse than one that refuses loudly.
     expect(
       (await screen.findAllByText(/superseded and read-only/i)).length,
     ).toBeGreaterThan(0);

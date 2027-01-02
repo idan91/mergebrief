@@ -1,26 +1,18 @@
 // @vitest-environment jsdom
 // Flat at the feature root with reason: the subject is src/routes' file-based
 // route, where a .test file could trip route generation, so it runs from the
-// owning feature instead. The revision-timeline path through the real router:
-// `?rev=` selects a revision by index, a legacy `?head=` still lands and is
-// rewritten to its rev, and unknown revisions degrade to latest with a note. Stale-head views are WRITABLE behind a
-// submit ack; only a superseded base stays hard read-only.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+// owning feature instead.
+import type { QueryClient } from "@tanstack/react-query";
 import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mountRoute } from "@web/test/route-tree";
 import { briefFixture } from "@web/features/brief/test-utils";
 import {
   ATTACHMENT_ASSET_ID,
@@ -29,7 +21,6 @@ import {
 import { listRevisionRows, openRevisionsTab } from "@web/test/revisions";
 import { clearCookies, setMediaQueryMatches } from "@web/test/setup";
 import type { ComparisonMarks } from "@web/features/brief/model";
-import { routeTree } from "../../routeTree.gen";
 import {
   buildDbBriefQueryOptions,
   buildDbComparisonMarksQueryOptions,
@@ -41,6 +32,7 @@ import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates, type ViewerState } from "../account/types";
 import { emptySessionPayload } from "@web/features/review/session";
 import type { PrSummary, RevisionSummary } from "./types";
+import { makePrSummary, stubQueryClient } from "./test-utils";
 
 const REPO_ID = "424242";
 const PR_NUMBER = 7;
@@ -70,31 +62,18 @@ const REV2: RevisionSummary = {
 };
 
 function timelineMeta(overrides: Partial<PrSummary> = {}): PrSummary {
-  return {
-    repoId: REPO_ID,
-    repoSlug: "octo/hello",
-    prNumber: PR_NUMBER,
-    title: "t",
-    state: "open",
+  return makePrSummary({
     baseSha: REV2.baseSha,
     headSha: REV2.headSha,
     briefAvailable: true,
-    draft: false,
-    viewerIsAuthor: false,
-    viewerCanResolve: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    appInstalled: true,
-    behind: false,
     generation: {
       status: "succeeded",
       attempts: 0,
       updatedAt: "2026-07-06T12:00:00.000Z",
     },
-    updatedAt: "2026-07-06T12:00:00.000Z",
     revisions: [REV1, REV2],
     ...overrides,
-  };
+  });
 }
 
 async function renderTimeline(
@@ -103,9 +82,7 @@ async function renderTimeline(
   seedExtra?: (queryClient: QueryClient) => void,
   brief = briefFixture,
 ) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  const queryClient = stubQueryClient();
   queryClient.setQueryData(
     buildPrMetaQueryOptions(REPO_ID, PR_NUMBER).queryKey,
     metaValue,
@@ -141,17 +118,7 @@ async function renderTimeline(
       emptySessionPayload(),
     );
   }
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  await router.load();
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+  const router = await mountRoute(queryClient, path);
   return router;
 }
 
@@ -435,14 +402,8 @@ describe("DB brief route revision timeline", () => {
   });
 
   it("keeps the selected historical rev when view or compare changes", async () => {
-    // The Brief view/compare controls navigate through a FUNCTIONAL search
-    // updater that replaces only the view and compare keys, so changing either must
-    // never drop rev and silently re-resolve to latest.
-    // The selection must be a HISTORICAL revision: on the latest one, a
-    // regression that drops rev would re-resolve to that same span and
-    // the assertions below would pass for the wrong reason. REV2 here is a
-    // middle revision carrying a baseline, so "Previous brief" is a real
-    // change to make, a radio navigates only when the selection moves.
+    // A historical revision on purpose: on the latest one, a dropped rev would
+    // re-resolve to the same span and still pass.
     const REV3: RevisionSummary = {
       headSha: "head-3",
       baseSha: "base-3",
@@ -479,7 +440,6 @@ describe("DB brief route revision timeline", () => {
     await waitFor(() => {
       const search = searchRecord(router.state.location.search);
       expect(search["compare"]).toBe("previous-brief");
-      // The explicit selection survives the comparison change…
       expect(search["rev"]).toBe(2);
     });
     // …and the stale-but-writable posture survives too: head-2 is behind the

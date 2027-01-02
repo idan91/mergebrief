@@ -50,7 +50,7 @@ export function useExpandEdge(input: UseExpandEdgeInput): ExpandEdgeControl {
     }
     // The diff already holds every line of this range: nothing to read.
     if (fileRows !== undefined && isExpansionCovered(fileRows, step.range)) {
-      expandEdge(edge.edgeKey, step.range, undefined, path);
+      expandEdge(edge.edgeKey, step.range, path);
       setFailure(undefined);
       return true;
     }
@@ -66,7 +66,7 @@ export function useExpandEdge(input: UseExpandEdgeInput): ExpandEdgeControl {
       }
       // An empty range (start = totalLines + 1) records no line and still
       // pins the file end, which is what spends the edge.
-      expandEdge(edge.edgeKey, result.range, result.totalLines, path);
+      expandEdge(edge.edgeKey, result.range, path, result.totalLines);
       setFailure(undefined);
       return true;
     } catch (error) {

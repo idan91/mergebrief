@@ -73,7 +73,10 @@ export function useChunkStripFacade({
     }
   }
 
+  // The focus or click a press leads to fires before the pointer leaves, so
+  // a press still held here was dragged off the mark.
   function leaveMark() {
+    pointerPressed.current = false;
     setHoverId(undefined);
   }
 

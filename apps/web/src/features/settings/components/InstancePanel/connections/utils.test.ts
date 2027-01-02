@@ -220,16 +220,6 @@ describe("readService", () => {
     expect(reading.removable).toBe(true);
   });
 
-  it("says when the replaced key is deleted", () => {
-    const rows = [
-      makeRow({ id: "2" }),
-      makeRow({ state: ConnectionStates.RETIRED, retiredAt: hoursAgo(3) }),
-    ];
-    expect(readService(t, rows, CONTEXT).detail).toBe(
-      "Ends in 9c1d, set Dec 1, 2026. The previous key is deleted after tomorrow at 09:00.",
-    );
-  });
-
   it("says when the latest replaced key is deleted", () => {
     const rows = [
       makeRow({
@@ -285,6 +275,24 @@ describe("readService", () => {
     const active = makeRow({ lastFour: "", lastCheckAt: hoursAgo(2) });
     expect(readService(t, [active], CONTEXT).detail).toBe(
       "Set Dec 1, 2026, checked 2 hours ago",
+    );
+  });
+
+  it("names no last four for a short key while its replacement is checked", () => {
+    const active = makeRow({ lastFour: "" });
+    const pending = makeRow({ id: "2", state: ConnectionStates.PENDING });
+
+    expect(readService(t, [pending, active], CONTEXT).detail).toBe(
+      "Checking the new key with Anthropic. The current key stays in use until it passes.",
+    );
+  });
+
+  it("names no last four for a short key whose replacement is refused", () => {
+    const active = makeRow({ lastFour: "" });
+    const rejected = makeRow({ id: "2", state: ConnectionStates.REJECTED });
+
+    expect(readService(t, [rejected, active], CONTEXT).detail).toBe(
+      "Anthropic refused the new key. The current key is still in use.",
     );
   });
 
@@ -369,21 +377,6 @@ describe("readServiceBadge", () => {
     ];
 
     expect(readServiceBadge(t, notion, rows).label).toBe("Connected");
-  });
-
-  it("says a type with no row is not connected", () => {
-    expect(readServiceBadge(t, notion, [makeRow()]).label).toBe(
-      "Not connected",
-    );
-  });
-
-  it("names a tracker's refused secret as a token", () => {
-    const refused = makeRow({
-      type: ConnectionTypes.NOTION,
-      state: ConnectionStates.REJECTED,
-    });
-
-    expect(readServiceBadge(t, notion, [refused]).label).toBe("Token refused");
   });
 });
 

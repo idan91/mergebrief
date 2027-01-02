@@ -6,7 +6,6 @@ import styles from "./RemoveButton.module.scss";
 export interface RemoveButtonProps {
   /** The action's accessible name, which names the target: "Remove Notion BRIEF". */
   label: string;
-  /** The removal is on the wire. */
   removing: boolean;
   /** The panel's save is busy; the button stays focusable. */
   disabled: boolean;

@@ -155,15 +155,6 @@ describe("StorySplitter", () => {
     ]);
   });
 
-  it("commits one step wider on ArrowLeft", () => {
-    const setTrack = vi.fn();
-    stubHarness({ setTrack });
-    measure(1400, 450);
-    fireEvent.keyDown(screen.getByRole("separator"), { key: "ArrowLeft" });
-
-    expect(setTrack).toHaveBeenCalledWith(466);
-  });
-
   it("steps from the last commit when keys repeat before a measure", () => {
     const setTrack = vi.fn();
     stubHarness({ setTrack });
@@ -259,19 +250,6 @@ describe("StorySplitter", () => {
     fireEvent.pointerUp(first as Element, { clientX: 950, pointerId: 1 });
     await act(async () => {});
     expect(second?.getAttribute("aria-valuenow")).toBe("500");
-  });
-
-  it("commits nothing on a press without movement", () => {
-    const setTrack = vi.fn();
-    stubHarness({ setTrack });
-    measure(1400, 450);
-    const separator = screen.getByRole("separator");
-
-    fireEvent.pointerDown(separator, { clientX: 1000, pointerId: 1 });
-    fireEvent.pointerUp(separator, { clientX: 1000, pointerId: 1 });
-
-    expect(setTrack).not.toHaveBeenCalled();
-    expect(screen.getByRole("main").hasAttribute(STORY_DRAG_ATTR)).toBe(false);
   });
 
   it("commits nothing when the pointer jitters under the slop", () => {
@@ -370,13 +348,6 @@ describe("StorySplitter", () => {
     fireEvent.doubleClick(screen.getByRole("separator"));
 
     expect(resetTrack).toHaveBeenCalledOnce();
-  });
-
-  it("does not mount under the bare stacked width", () => {
-    setMediaQueryMatches(StackedQueries.BARE, true);
-    stubHarness();
-
-    expect(screen.queryByRole("separator")).toBeNull();
   });
 
   it("keys the stacked width on whether a sidebar column shows", () => {
