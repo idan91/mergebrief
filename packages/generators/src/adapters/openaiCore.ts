@@ -146,10 +146,10 @@ export class OpenAiCompatibleCore implements Generator {
   private readonly model: string;
   private readonly failureDir: string;
   /**
-   * Instance-lifetime effort-knob cache: null = unknown, true/false once
-   * discovered. Discovered-absent surfaces in the origin stamp as effort null.
+   * Instance-lifetime effort-knob cache: true until the provider rejects the
+   * knob. Discovered-absent surfaces in the origin stamp as effort null.
    */
-  private effortSupported: boolean | null;
+  private effortSupported: boolean;
   private readonly knobRejectionMarker: string;
   /** False once the provider rejected `stream_options`: usage goes unreported. */
   private usageSupported = true;
@@ -159,7 +159,7 @@ export class OpenAiCompatibleCore implements Generator {
     this.provider = options.provider;
     this.model = options.model;
     this.failureDir = options.failureDir;
-    this.effortSupported = options.initialEffortSupported ?? null;
+    this.effortSupported = options.initialEffortSupported ?? true;
     this.knobRejectionMarker =
       options.knobRejectionMarker ?? "reasoning_effort";
   }
@@ -168,7 +168,7 @@ export class OpenAiCompatibleCore implements Generator {
     return {
       provider: this.provider,
       model: this.model,
-      effort: this.effortSupported === false ? null : effort,
+      effort: this.effortSupported ? effort : null,
     };
   }
 
@@ -306,7 +306,7 @@ export class OpenAiCompatibleCore implements Generator {
       stream: true,
     };
 
-    if (this.effortSupported !== false) {
+    if (this.effortSupported) {
       body.reasoning_effort = req.effort;
     }
     const requestsUsage = req.onUsage !== undefined && this.usageSupported;
@@ -445,14 +445,6 @@ export class OpenAiCompatibleCore implements Generator {
       if (req.signal?.aborted) {
         throw new APIUserAbortError();
       }
-      // A mark-effort-supported discovery: the request carried the knob and
-      // the provider accepted it.
-      if (
-        this.effortSupported === null &&
-        body.reasoning_effort !== undefined
-      ) {
-        this.effortSupported = true;
-      }
     } finally {
       clearInterval(heartbeat);
     }
@@ -550,9 +542,6 @@ export function classifyOpenAiError(error: unknown): unknown {
   if (typeof error !== "object" || error === null) {
     return error;
   }
-  if (Reflect.get(error, "name") === "APIUserAbortError") {
-    return error;
-  }
   const status = Reflect.get(error, "status");
   if (typeof status !== "number") {
     if (error instanceof OpenAIError) {
@@ -600,11 +589,8 @@ export function classifyOpenAiError(error: unknown): unknown {
  * and may enter messages only through redactProviderMessage.
  */
 function extractedProviderRaw(
-  error: unknown,
+  error: object,
 ): { raw: string; providerName: string | null } | null {
-  if (typeof error !== "object" || error === null) {
-    return null;
-  }
   const body = Reflect.get(error, "error");
   if (typeof body !== "object" || body === null) {
     return null;
@@ -626,7 +612,7 @@ function extractedProviderRaw(
 }
 
 /** `, <provider>: <raw>` suffix for classified messages, or "". */
-function providerErrorDetail(error: unknown): string {
+function providerErrorDetail(error: object): string {
   const extracted = extractedProviderRaw(error);
   if (extracted === null) {
     return "";

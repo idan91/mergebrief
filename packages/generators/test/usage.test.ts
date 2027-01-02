@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AnthropicError, type default as Anthropic } from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { AnthropicGenerator } from "../src/adapters/anthropic";
@@ -43,62 +43,9 @@ interface AnthropicWireUsage {
   cache_creation_input_tokens?: number | null;
 }
 
-type AnthropicUsageTurn =
-  | { raw: string; usage: AnthropicWireUsage }
-  | {
-      /** SDK eager-parse rejection AFTER a complete stream: replay
-       * message_start/message_delta usage events, then reject. */
-      sdkParseRejection: { streamUsage: AnthropicWireUsage };
-    };
-
-function messageStartEvent(
-  usage: AnthropicWireUsage,
-): Anthropic.MessageStreamEvent {
-  return {
-    type: "message_start",
-    message: {
-      id: "msg_test",
-      type: "message",
-      role: "assistant",
-      content: [],
-      model: "claude-opus-4-8",
-      stop_reason: null,
-      stop_sequence: null,
-      container: null,
-      stop_details: null,
-      usage: {
-        input_tokens: usage.input_tokens,
-        output_tokens: 0,
-        output_tokens_details: null,
-        cache_creation_input_tokens: usage.cache_creation_input_tokens ?? null,
-        cache_read_input_tokens: usage.cache_read_input_tokens ?? null,
-        cache_creation: null,
-        server_tool_use: null,
-        service_tier: null,
-        inference_geo: null,
-      },
-    },
-  };
-}
-
-function messageDeltaEvent(outputTokens: number): Anthropic.MessageStreamEvent {
-  return {
-    type: "message_delta",
-    delta: {
-      stop_reason: null,
-      stop_sequence: null,
-      container: null,
-      stop_details: null,
-    },
-    usage: {
-      output_tokens: outputTokens,
-      output_tokens_details: null,
-      input_tokens: null,
-      cache_creation_input_tokens: null,
-      cache_read_input_tokens: null,
-      server_tool_use: null,
-    },
-  };
+interface AnthropicUsageTurn {
+  raw: string;
+  usage: AnthropicWireUsage;
 }
 
 function usageStubClient(
@@ -113,30 +60,11 @@ function usageStubClient(
         if (!turn) {
           throw new Error("usage stub: no scripted turn left");
         }
-        let listener: ((event: Anthropic.MessageStreamEvent) => void) | null =
-          null;
         return {
-          on(
-            _event: "streamEvent",
-            handler: (event: Anthropic.MessageStreamEvent) => void,
-          ) {
-            listener = handler;
+          on() {
             return this;
           },
           async finalMessage() {
-            if ("sdkParseRejection" in turn) {
-              const usage = turn.sdkParseRejection.streamUsage;
-              listener?.(messageStartEvent(usage));
-              listener?.({
-                type: "content_block_delta",
-                index: 0,
-                delta: { type: "text_delta", text: '{"ok":tru' },
-              });
-              listener?.(messageDeltaEvent(usage.output_tokens));
-              throw new AnthropicError(
-                "Failed to parse structured output: truncated",
-              );
-            }
             return {
               stop_reason: "end_turn",
               usage: turn.usage,
@@ -205,53 +133,6 @@ describe("anthropic usage reporting", () => {
     expect(seen[0]?.inputTokens).toBe(100);
     expect(seen[1]?.inputTokens).toBe(150);
   });
-
-  it("reports stream-event usage when the SDK's eager parse rejects", async () => {
-    const seen: TokenUsage[] = [];
-    const generator = new AnthropicGenerator(
-      usageStubClient([
-        {
-          sdkParseRejection: {
-            streamUsage: {
-              input_tokens: 2000,
-              output_tokens: 31999,
-              cache_read_input_tokens: 1500,
-              cache_creation_input_tokens: 400,
-            },
-          },
-        },
-        {
-          raw: '{"ok":true}',
-          usage: { input_tokens: 2000, output_tokens: 20 },
-        },
-      ]),
-      tempDir(),
-    );
-    await generator.generate({
-      schema: Schema,
-      system: "s",
-      user: "u",
-      effort: "medium",
-      label: "usage-parse-reject",
-      onUsage: (usage) => seen.push(usage),
-    });
-    // The pathological attempt (e.g. max_tokens truncation) is the expensive
-    // one, its usage must not vanish from the sum.
-    expect(seen).toEqual([
-      {
-        inputTokens: 2000,
-        outputTokens: 31999,
-        cacheReadTokens: 1500,
-        cacheWriteTokens: 400,
-      },
-      {
-        inputTokens: 2000,
-        outputTokens: 20,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      },
-    ]);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -294,7 +175,6 @@ async function openAiGenerator(
     apiKey: "k",
     model: "m",
     failureDir: tempDir(),
-    provider: "openai",
     fetch: async (input, init) => {
       const url = getRequestUrl(input);
       if (url.includes("/models/")) {

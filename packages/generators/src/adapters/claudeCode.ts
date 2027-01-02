@@ -168,10 +168,9 @@ interface ResultEnvelope {
   hasStructuredOutput: boolean;
   structuredOutput: unknown;
   modelUsage: string[] | null;
-  /** The run's `usage`, `modelUsage` and `total_cost_usd` as sent, read only through `readRunUsage`. */
+  /** The run's `usage` and `modelUsage` as sent, read only through `readRunUsage`. */
   rawUsage: unknown;
   rawModelUsage: unknown;
-  rawCostUsd: unknown;
 }
 
 export class ClaudeCodeGenerator implements Generator {
@@ -264,7 +263,6 @@ export class ClaudeCodeGenerator implements Generator {
           stdin: prompt,
           timeouts: this.timeouts,
           cwd: workDir.cwd,
-          log,
         };
         if (req.signal) {
           runArgs.signal = req.signal;
@@ -474,7 +472,6 @@ function parseEventLine(line: string): StreamEvent | null {
             : null,
         rawUsage: Reflect.get(value, "usage"),
         rawModelUsage: modelUsage,
-        rawCostUsd: Reflect.get(value, "total_cost_usd"),
       },
     };
   }
@@ -554,19 +551,6 @@ function readRunUsage(
     readCount(entry, "thinkingTokens");
   if (reasoningTokens !== undefined) {
     report.reasoningTokens = reasoningTokens;
-  }
-  const costUsd =
-    parseCount(envelope.rawCostUsd) ?? readCount(entry, "costUSD");
-  if (costUsd !== undefined) {
-    report.costUsd = costUsd;
-  }
-  const contextWindowTokens = readCount(entry, "contextWindow");
-  if (contextWindowTokens !== undefined) {
-    report.contextWindowTokens = contextWindowTokens;
-  }
-  const maxOutputTokens = readCount(entry, "maxOutputTokens");
-  if (maxOutputTokens !== undefined) {
-    report.maxOutputTokens = maxOutputTokens;
   }
   return report;
 }

@@ -137,7 +137,6 @@ async function mustCore(
     apiKey: "test-key",
     model: "gpt-test-1",
     failureDir: tempDir("openai-fail-"),
-    provider: "openai",
     fetch: fixtureFetch,
     ...overrides,
   });
@@ -421,7 +420,6 @@ describe("OpenAiCompatibleCore on a redirect the client refused", () => {
       apiKey: "test-key",
       model: "gpt-test-1",
       failureDir: tempDir("openai-redirect-"),
-      provider: "openai",
       ...NO_SDK_RETRIES,
       fetch: fetchWith(() => {
         throw new TypeError("fetch failed", {
@@ -758,7 +756,6 @@ describe("openai preflight and registry entry", () => {
       apiKey: "sk-test-SENTINEL",
       model: "gpt-test-1",
       failureDir: tempDir("openai-direct-"),
-      provider: "openai",
       fetch: fetchWith(() => jsonError(401, "Incorrect API key provided")),
     });
     expect(direct.ok).toBe(false);
@@ -778,7 +775,6 @@ describe("openai preflight and registry entry", () => {
       apiKey: "test-key",
       model: "gpt-test-1",
       failureDir: tempDir("openai-503-"),
-      provider: "openai",
       ...NO_SDK_RETRIES,
       fetch: fetchWith(() => jsonError(503, "upstream overloaded")),
     });
@@ -792,7 +788,6 @@ describe("openai preflight and registry entry", () => {
       apiKey: "test-key",
       model: "gpt-test-1",
       failureDir: tempDir("openai-net-"),
-      provider: "openai",
       ...NO_SDK_RETRIES,
       fetch: fetchWith(() => {
         throw new Error("getaddrinfo ENOTFOUND api.openai.com");
@@ -810,7 +805,6 @@ describe("openai preflight and registry entry", () => {
       apiKey: "test-key",
       model: "gpt-nope",
       failureDir: tempDir("openai-404-"),
-      provider: "openai",
       fetch: fetchWith(() =>
         jsonError(404, "The model 'gpt-nope' does not exist"),
       ),
@@ -862,7 +856,6 @@ describe("openai client ignores ambient provider env", () => {
       apiKey: "test-key",
       model: "gpt-test-1",
       failureDir: tempDir("openai-env-"),
-      provider: "openai",
       fetch: capturing.fetch,
     });
     expect(core.ok).toBe(true);
@@ -888,7 +881,6 @@ describe("openai client ignores ambient provider env", () => {
       apiKey: "test-key",
       model: "local-model",
       failureDir: tempDir("openai-env-base-"),
-      provider: "openai",
       baseUrl: "https://gateway.example/v1",
       log: (message) => logs.push(message),
       fetch: capturing.fetch,

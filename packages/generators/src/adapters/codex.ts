@@ -176,7 +176,6 @@ export class CodexGenerator implements Generator {
           stdin: prompt,
           timeouts: this.timeouts,
           cwd: workDir.cwd,
-          log,
         };
         if (req.signal) {
           runArgs.signal = req.signal;

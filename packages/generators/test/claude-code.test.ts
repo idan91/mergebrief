@@ -455,7 +455,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
     const { generator, req, usages } = stubScriptedUsageRun({
       output: '{"ok":true}',
       envelopeFields: {
-        total_cost_usd: 0.42,
         usage: {
           input_tokens: 1200,
           output_tokens: 900,
@@ -467,9 +466,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
           "claude-opus-5-5": {
             inputTokens: 1200,
             outputTokens: 900,
-            costUSD: 0.42,
-            contextWindow: 200000,
-            maxOutputTokens: 32000,
           },
         },
       },
@@ -484,9 +480,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
         cacheReadTokens: 300,
         cacheWriteTokens: 50,
         reasoningTokens: 400,
-        costUsd: 0.42,
-        contextWindowTokens: 200000,
-        maxOutputTokens: 32000,
       },
     ]);
   });
@@ -496,13 +489,11 @@ describe("ClaudeCodeGenerator usage reporting", () => {
       output: '{"ok":true}',
       envelopeFields: {
         usage: null,
-        total_cost_usd: null,
         modelUsage: {
           "claude-opus-5-5": {
             inputTokens: 7,
             outputTokens: 8,
             thinkingTokens: 3,
-            costUSD: 0.05,
           },
         },
       },
@@ -516,7 +507,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
         outputTokens: 8,
         cacheReadTokens: 0,
         reasoningTokens: 3,
-        costUsd: 0.05,
       },
     ]);
   });
@@ -526,7 +516,6 @@ describe("ClaudeCodeGenerator usage reporting", () => {
       output: '{"ok":true}',
       noModelUsage: true,
       envelopeFields: {
-        total_cost_usd: "free",
         usage: {
           input_tokens: "lots",
           output_tokens: -3,
@@ -553,7 +542,7 @@ describe("ClaudeCodeGenerator usage reporting", () => {
     );
 
     expect(usages).toEqual([
-      { inputTokens: 10, outputTokens: 20, cacheReadTokens: 0, costUsd: 0.01 },
+      { inputTokens: 10, outputTokens: 20, cacheReadTokens: 0 },
     ]);
   });
 });

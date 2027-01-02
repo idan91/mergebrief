@@ -1,5 +1,5 @@
 import type { z } from "zod/v4";
-import { Providers, type Result } from "types";
+import { Providers, Runtimes, type Result } from "types";
 import {
   ClaudeCodeGenerator,
   CLAUDE_CLI_ENV,
@@ -34,7 +34,7 @@ import {
 import type { Generator, Logger } from "../contract/generator";
 import { probeHarnessCli } from "../harness/probe";
 import { checkCliVersion } from "../harness/version-floor";
-import { COMPOSE_WORKER_RUNTIME, ENV_VAR_NAME } from "./consts";
+import { ENV_VAR_NAME } from "./consts";
 import {
   anthropicOptions,
   claudeCodeOptions,
@@ -312,7 +312,6 @@ export const GENERATOR_REGISTRY = {
         model: options.model,
         failureDir: deps.failureDir,
         baseUrl: options.baseUrl,
-        provider: Providers.OPENAI,
         log: deps.log,
         overloadWaits: GENERATION_OVERLOAD_WAITS,
       });
@@ -336,8 +335,6 @@ export const GENERATOR_REGISTRY = {
         providerRouting: options.providerRouting,
         referer: options.referer,
         title: options.title,
-        // No hook here: createOpenRouterCore already logs mismatches via
-        // deps.log; the hook is for UI surfacing.
         log: deps.log,
         overloadWaits: GENERATION_OVERLOAD_WAITS,
       });
@@ -379,7 +376,7 @@ export async function createGenerator(
   // cannot exist there.
   if (
     HARNESS_PROVIDERS.has(parsed.value.provider) &&
-    deps.env[RUNTIME_MARKER_VAR] === COMPOSE_WORKER_RUNTIME
+    deps.env[RUNTIME_MARKER_VAR] === Runtimes.COMPOSE_WORKER
   ) {
     return configError([
       `provider: harness CLIs (${[...HARNESS_PROVIDERS].join(", ")}) are not available in the compose worker — use an API provider, or point the worker at its own MERGEBRIEF_CONFIG (see docs/self-host/generators.md)`,

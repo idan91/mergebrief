@@ -133,7 +133,6 @@ function makeOpenAiHarness(): GeneratorContractHarness {
         apiKey: "test-key",
         model: "gpt-test-1",
         failureDir,
-        provider: "openai",
         fetch: fixtureFetch,
       });
       if (!core.ok) {

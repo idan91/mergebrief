@@ -413,7 +413,7 @@ describe("OpenRouter wrapped-400 metadata surfacing", () => {
 });
 
 describe("OpenRouter served-model verification", () => {
-  it("fires the mismatch hook and warns through the REQUEST log", async () => {
+  it("warns of a mismatch through the REQUEST log", async () => {
     const scripted = scriptedFetch(
       () =>
         new Response(sse('{"ok":true}', "other-lab/shadow-model"), {
@@ -423,16 +423,12 @@ describe("OpenRouter served-model verification", () => {
     );
     const assemblyLogs: string[] = [];
     const requestLogs: string[] = [];
-    const mismatches: Array<[string, string]> = [];
     const generator = await mustCore(scripted, {
       log: (m) => assemblyLogs.push(m),
-      onModelMismatch: (requested, served) =>
-        mismatches.push([requested, served]),
     });
     await expect(
       generator.generate({ ...request(), log: (m) => requestLogs.push(m) }),
     ).resolves.toEqual({ ok: true });
-    expect(mismatches).toEqual([[SLUG, "other-lab/shadow-model"]]);
     // The per-request log carries the warning, that is the caller's
     // artifact-warning collection surface; the
     // construction-time log does NOT double-log it.
@@ -495,12 +491,15 @@ describe("OpenRouter served-model verification", () => {
           headers: { "content-type": "text/event-stream" },
         }),
     );
-    const mismatches: string[] = [];
-    const generator = await mustCore(scripted, {
-      onModelMismatch: (requested) => mismatches.push(requested),
-    });
-    await expect(generator.generate(request())).resolves.toEqual({ ok: true });
-    expect(mismatches).toEqual([]);
+    const warnings: GeneratorWarning[] = [];
+    const generator = await mustCore(scripted);
+    await expect(
+      generator.generate({
+        ...request(),
+        onWarning: (warning) => warnings.push(warning),
+      }),
+    ).resolves.toEqual({ ok: true });
+    expect(warnings).toEqual([]);
   });
 });
 

@@ -52,22 +52,13 @@ export interface OpenRouterAssemblyOptions {
   /** Attribution headers (HTTP-Referer / X-Title). */
   referer?: string | undefined;
   title?: string | undefined;
-  onModelMismatch?: ((requested: string, served: string) => void) | undefined;
   log?: Logger | undefined;
-  /** Injected for fetch-level test fixtures; also overrides the base URL
-   * host in tests. */
+  /** Injected for fetch-level test fixtures. */
   fetch?: typeof globalThis.fetch | undefined;
-  baseUrl?: string | undefined;
   /** Injected so tests skip the SDK's retry backoff; absent keeps its default. */
   maxRetries?: number;
   /** How long a generation waits out an overloaded provider; absent never waits. The preflight never does. */
   overloadWaits?: OverloadWaits | undefined;
-}
-
-/** The `/models` entry slice the preflight reads. */
-interface ModelListing {
-  id: string;
-  supportedParameters: string[];
 }
 
 export async function createOpenRouterCore(
@@ -85,27 +76,26 @@ export async function createOpenRouterCore(
 
   const client = createOpenAiClient({
     apiKey: options.apiKey,
-    baseUrl: options.baseUrl ?? OPENROUTER_BASE_URL,
+    baseUrl: OPENROUTER_BASE_URL,
     defaultHeaders,
     fetch: options.fetch,
     maxRetries: options.maxRetries,
   });
 
-  const listing = await modelListing(
+  const supportedParameters = await readSupportedParameters(
     client,
     options.model,
     options.rejectedKeyAdvice ?? CHECK_KEY_VARIABLE_ADVICE,
   );
-  if (!listing.ok) {
-    return listing;
+  if (!supportedParameters.ok) {
+    return supportedParameters;
   }
-  if (!listing.value.supportedParameters.includes("structured_outputs")) {
+  if (!supportedParameters.value.includes("structured_outputs")) {
     return configError([
       `model "${options.model}" does not support structured_outputs on OpenRouter — with require_parameters every request would fail`,
     ]);
   }
-  const reasoningSupported =
-    listing.value.supportedParameters.includes("reasoning");
+  const reasoningSupported = supportedParameters.value.includes("reasoning");
   if (!reasoningSupported) {
     log(
       `note: ${options.model} lists no reasoning support on OpenRouter — origin will record effort: null`,
@@ -119,7 +109,7 @@ export async function createOpenRouterCore(
     overloadWaits: options.overloadWaits,
     onMismatch: (served, streamOptions) => {
       // The served id is provider-reported (untrusted): render it through
-      // the slug grammar so arbitrary text can't enter logs or the hook.
+      // the slug grammar so arbitrary text can't enter logs or the warning.
       const shown = MODEL_SLUG.test(served) ? served : "(unrecognized id)";
       const mismatchMessage = `warning: requested model ${options.model} but the stream reports ${shown} — origin stamp stays the declaration`;
       (streamOptions.log ?? log)(mismatchMessage);
@@ -127,7 +117,6 @@ export async function createOpenRouterCore(
         kind: GeneratorWarningKinds.SERVED_MODEL_MISMATCH,
         message: mismatchMessage,
       });
-      options.onModelMismatch?.(options.model, shown);
     },
   });
 
@@ -219,12 +208,12 @@ async function* verifyServedModel(
   }
 }
 
-/** GET /models and locate the configured slug. */
-async function modelListing(
+/** The parameters `GET /models` lists for the configured slug. */
+async function readSupportedParameters(
   client: OpenAI,
   model: string,
   rejectedKeyAdvice: string,
-): Promise<Result<ModelListing, ConfigError>> {
+): Promise<Result<string[], ConfigError>> {
   let payload: unknown;
   try {
     payload = await client.get("/models");
@@ -268,14 +257,11 @@ async function modelListing(
     const supported = Reflect.get(entry, "supported_parameters");
     return {
       ok: true,
-      value: {
-        id: model,
-        supportedParameters: Array.isArray(supported)
-          ? supported.filter(
-              (value): value is string => typeof value === "string",
-            )
-          : [],
-      },
+      value: Array.isArray(supported)
+        ? supported.filter(
+            (value): value is string => typeof value === "string",
+          )
+        : [],
     };
   }
   return configError([`model "${model}" not found on OpenRouter`]);

@@ -104,7 +104,6 @@ describe("OpenAI SDK clients ignore ambient env", () => {
       apiKey: "test-key",
       model: "gpt-test-1",
       failureDir: makeTempDir("ambient-openai-"),
-      provider: "openai",
       fetch: stubRejectingFetch(),
     });
 
