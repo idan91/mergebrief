@@ -34,7 +34,7 @@ const REDUCED_MOTION_HIDES_SHINE =
 const SHAPES = (
   <>
     <Skeleton.Rectangle width="40%" />
-    <Skeleton.Rectangle height="2rem" />
+    <Skeleton.Rectangle />
   </>
 );
 

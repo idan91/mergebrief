@@ -1,8 +1,3 @@
-// A checkbox drawn in the app's own grammar rather than the platform's. The
-// native input is still the control, visually replaced, never swapped for a
-// div, so keyboard behaviour, form semantics, the screen-reader checked state
-// and `:focus-visible` all come free; the drawn box is a sibling reacting to
-// `:checked`.
 import clsx from "clsx";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
@@ -27,8 +22,6 @@ export interface CheckboxProps {
   disabled?: boolean | undefined;
   /** A partial set: the control reads mixed and draws a dash. */
   indeterminate?: boolean | undefined;
-  /** Marks selection for tests without reaching for the label text. */
-  testId?: string | undefined;
   /** The native input, for a caller that moves focus onto it. */
   inputRef?: RefObject<HTMLInputElement | null> | undefined;
   /** Lands on the label, the root; its rules outrank the component's own there. */
@@ -44,7 +37,6 @@ export function Checkbox({
   describedBy,
   disabled,
   indeterminate = false,
-  testId,
   inputRef,
   className,
 }: CheckboxProps) {
@@ -83,7 +75,6 @@ export function Checkbox({
         id={id}
         ref={setInput}
         type="checkbox"
-        data-testid={testId}
         onChange={(event) => {
           // A click clears the property; one its owner drops must still read mixed.
           event.target.indeterminate = indeterminate;

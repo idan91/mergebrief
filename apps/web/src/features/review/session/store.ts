@@ -23,13 +23,9 @@ import { DispositionKinds } from "./types";
 import type { SessionWriteGateway } from "./writeGateway";
 import type { SessionWriteFailure, SessionWriteResult } from "./writes";
 
-/**
- * @description Session/domain state of the Review Session, the shared, persisted half.
- */
 export interface ReviewSessionState {
   /**
    * @description Keyed by brief-local `flag.id`.
-   * TODO: move to region@SHA.
    */
   dispositions: Record<string, Disposition>;
   dominants: Record<string, ChangeGroupCategory>;
@@ -55,23 +51,9 @@ export interface ReviewSessionState {
 }
 
 export interface ReviewSessionActions {
-  /**
-   * @description Toggle chunk membership in the reviewed set.
-   * Collapse-on-review is wired in the component; see briefs route handler.
-   */
   reviewChunk: (chunkId: string) => void;
-  /**
-   * @description Open/dismissed dispositions share one payload across the batch.
-   */
   disposeFlag: (flagIds: string[], disposition: BulkDisposition) => void;
-  /**
-   * @description Addressed dispositions are resolved before mutation, keyed by
-   * brief-local flag id.
-   */
   addressFlags: (evidenceByFlagId: ReadonlyMap<string, RiskEvidence>) => void;
-  /**
-   * @description Sets the dominant category and marks the group reclassified.
-   */
   reclassifyGroup: (groupId: string, category: ChangeGroupCategory) => void;
   /**
    * Stages a draft comment. Awaits the write and answers whether it LANDED,
@@ -92,9 +74,6 @@ export interface ReviewSessionActions {
    */
   deleteMissingDraft: (id: string) => void;
   deleteComment: (id: string) => void;
-  /**
-   * @description Toggles a draft comment's collapsed flag as part of its persisted lifecycle.
-   */
   toggleComment: (id: string) => void;
   /**
    * @description After a successful submit: exactly the POSTED comments flip
@@ -191,7 +170,6 @@ function buildLineCommentIdBase(anchor: LineCommentAnchor): string {
   return `${anchor.chunkId}-${crossing}${anchor.side}-${anchor.startLine}-${anchor.endLine}`;
 }
 
-/** Initial session state derived from the brief view model (snapshot overrides). */
 export function deriveInitialState(model: BriefViewModel): ReviewSessionState {
   const dispositions: Record<string, Disposition> = {};
   for (const flag of model.flags) {
@@ -218,10 +196,6 @@ export function deriveInitialState(model: BriefViewModel): ReviewSessionState {
   };
 }
 
-/**
- * Restores one set's membership to a captured value, the revert half of an
- * optimistic toggle.
- */
 function withMembership<T>(
   set: ReadonlySet<T>,
   value: T,
@@ -248,38 +222,26 @@ export function createReviewSessionStore(
   const ledger = createSessionLedger();
   const api = createStore<ReviewSessionStoreValue>((set, get) => {
     /**
-     * Fire one operation. A failure reverts and records its copy; a frozen
-     * session additionally closes the screen. `null` = no gateway (the local
-     * path), where the optimistic state IS the state.
+     * Fire one operation; true when it landed. A failure reverts and records
+     * its copy, and a frozen session additionally closes the screen. With no
+     * gateway (the local path) the optimistic state IS the state.
      */
-    async function attempt<T>(
-      operation: (
-        gateway: SessionWriteGateway,
-      ) => Promise<SessionWriteResult<T>>,
-      revert: () => void,
-    ): Promise<SessionWriteResult<T> | null> {
-      const gateway = getGateway();
-      if (gateway === null) {
-        return null;
-      }
-      return ledger.trackWrite(async () => {
-        const result = await operation(gateway);
-        if (result.ok) {
-          return result;
-        }
-        revert();
-        get().actions.reportWriteFailure(result.failure);
-        return result;
-      });
-    }
-
-    /** True when the write landed, or there was none to make. */
     async function landed(
       operation: (gateway: SessionWriteGateway) => Promise<SessionWriteResult>,
       revert: () => void,
     ): Promise<boolean> {
-      const result = await attempt(operation, revert);
-      return result === null || result.ok;
+      const gateway = getGateway();
+      if (gateway === null) {
+        return true;
+      }
+      return ledger.trackWrite(async () => {
+        const result = await operation(gateway);
+        if (!result.ok) {
+          revert();
+          get().actions.reportWriteFailure(result.failure);
+        }
+        return result.ok;
+      });
     }
 
     return {
@@ -319,13 +281,7 @@ export function createReviewSessionStore(
           const before = capture(get().dispositions, flagIds);
           const applied: Record<string, Disposition> = {};
           for (const id of flagIds) {
-            applied[id] =
-              disposition.kind === DispositionKinds.OPEN
-                ? { kind: DispositionKinds.OPEN }
-                : {
-                    kind: DispositionKinds.DISMISSED,
-                    reason: disposition.reason,
-                  };
+            applied[id] = { ...disposition };
           }
           set((state) => ({
             dispositions: { ...state.dispositions, ...applied },
@@ -521,9 +477,7 @@ export function createReviewSessionStore(
           }
           set((state) => ({
             reviewComments: state.reviewComments.filter(
-              (comment) =>
-                comment.id !== id ||
-                comment.status === DraftCommentStatuses.SUBMITTED,
+              (comment) => comment !== removed,
             ),
           }));
           void landed(

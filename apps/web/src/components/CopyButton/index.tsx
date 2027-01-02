@@ -66,7 +66,6 @@ export function CopyButton({
       onClick={() => void copy()}
     >
       {glyph}
-      {/* Announce the outcome without moving focus. */}
       <span aria-live="polite" className="sr-only">
         {announcement}
       </span>

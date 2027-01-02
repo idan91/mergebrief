@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 // What the CLI says about versions: the skew between two releases, the two
 // major-gap lines, the failure suffix, and the update command for the launch
 // form.
@@ -9,7 +7,6 @@ import {
   isDevVersion,
   parseSemver,
 } from "brief-core/semver";
->>>>>>> chore/api-old-leftovers
 import {
   CLI_BEHIND_REASON,
   MAJOR_GAP_SUFFIX,
@@ -24,52 +21,6 @@ export { NO_VERSION_WARNING_ENV, VERSION_HEADER } from "./consts";
 export type { LaunchForm, Skew } from "./types";
 export { readObservedServerVersion, recordServerVersion } from "./observed";
 
-<<<<<<< HEAD
-const SEMVER_PATTERN =
-  /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?:\+[0-9A-Za-z.-]+)?$/;
-const NOT_SEMVER = "not major.minor.patch";
-
-/**
- * A release is `major.minor.patch`, a leading `v` and `+build` metadata
- * allowed. A `-prerelease` suffix is refused, so an RC never compares equal
- * to the release it precedes.
- */
-export function parseSemver(value: string): Result<Semver, string> {
-  const match = SEMVER_PATTERN.exec(value.trim());
-  if (match === null) {
-    return { ok: false, error: NOT_SEMVER };
-  }
-  const [, major, minor, patch] = match;
-  if (major === undefined || minor === undefined || patch === undefined) {
-    return { ok: false, error: NOT_SEMVER };
-  }
-  return {
-    ok: true,
-    value: { major: Number(major), minor: Number(minor), patch: Number(patch) },
-  };
-}
-
-export function compareSemver(left: Semver, right: Semver): number {
-  if (left.major !== right.major) {
-    return left.major - right.major;
-  }
-  if (left.minor !== right.minor) {
-    return left.minor - right.minor;
-  }
-  return left.patch - right.patch;
-}
-
-/** The canonical `major.minor.patch`: what every line prints, never raw header text. */
-export function formatSemver(version: Semver): string {
-  return `${String(version.major)}.${String(version.minor)}.${String(version.patch)}`;
-}
-
-export function isDevVersion(value: string): boolean {
-  return DEV_VERSIONS.has(value);
-}
-
-=======
->>>>>>> chore/api-old-leftovers
 /** The skew between two releases, or nothing: equal, non-semver or a dev build on either side. */
 export function deriveSkew(
   server: string | undefined,

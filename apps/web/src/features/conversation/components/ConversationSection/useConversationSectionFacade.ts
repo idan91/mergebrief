@@ -10,11 +10,6 @@ import { useOwnComments } from "./hooks/useOwnComments";
 import { useThreadLanding } from "./hooks/useThreadLanding";
 import { buildThreadComposer, listHeadSummaryParts } from "./utils";
 
-/**
- * The conversation section's reads and state: the fetched conversation as the
- * filter leaves it, the digest built from it, what is open, and the wiring a
- * thread's composer writes through.
- */
 export function useConversationSectionFacade(props: ConversationSectionProps) {
   const { plan, chunks, focusThreadId, open, readOnlyReason } = props;
   const { t } = useTranslation();

@@ -11,7 +11,6 @@ export const ReviewMarkIconNames: Readonly<Record<InboxReviewState, IconName>> =
     [InboxReviewStates.REVIEWED]: IconNames.CHECK_CIRCLE,
   };
 
-/** Each review state's name in the catalog. */
 export const ReviewMarkLabelKeys = {
   [InboxReviewStates.NEW]: "shell.marks.new",
   [InboxReviewStates.IN_PROGRESS]: "shell.marks.inProgress",

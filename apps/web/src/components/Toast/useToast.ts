@@ -99,26 +99,23 @@ export function useToast(): ToastState {
     [setLine, arm],
   );
 
-  const showOutcome = useCallback(
-    (
-      message: string,
-      source: ToastAction | undefined,
-      nextAction?: ToastAction,
-    ) => {
-      const newerAction =
-        shownAction.current !== undefined && shownAction.current !== source;
-      if (!newerAction) {
-        show(message, nextAction);
-        return;
-      }
+  const showOutcome = (
+    message: string,
+    source: ToastAction | undefined,
+    nextAction?: ToastAction,
+  ) => {
+    const newerAction =
+      shownAction.current !== undefined && shownAction.current !== source;
+    if (!newerAction) {
+      show(message, nextAction);
+      return;
+    }
 
-      announceAside(message);
-      if (nextAction !== undefined) {
-        waitingLines.current.push({ message, action: nextAction });
-      }
-    },
-    [announceAside, show],
-  );
+    announceAside(message);
+    if (nextAction !== undefined) {
+      waitingLines.current.push({ message, action: nextAction });
+    }
+  };
 
   return {
     message: text,

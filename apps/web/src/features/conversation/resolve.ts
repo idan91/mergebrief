@@ -31,22 +31,22 @@ const ResolveKinds: WriteKindTable<ResolveFailureKind> = {
     ResolveThreadResultKinds.NO_WRITE_ACCESS,
   [ApiErrorCodes.NOT_FOUND]: ResolveThreadResultKinds.NOT_FOUND,
   [ApiErrorCodes.INVALID_REQUEST]: ResolveThreadResultKinds.INVALID,
-  [ApiErrorCodes.ATTACHMENT_UNSUPPORTED_TYPE]: ResolveThreadResultKinds.INVALID,
   [ApiErrorCodes.MALFORMED]: ResolveThreadResultKinds.INDETERMINATE,
   fallback: ResolveThreadResultKinds.UPSTREAM,
 };
 
+type ThreadResolution = Pick<ThreadResolutionResponse, "resolved">;
+
 const threadResolutionSchema = z.object({
   resolved: z.boolean(),
-  alreadyInTargetState: z.boolean(),
-}) satisfies z.ZodType<ThreadResolutionResponse>;
+}) satisfies z.ZodType<ThreadResolution>;
 
 async function sendThreadResolution(
   repoId: string,
   prNumber: number,
   rootCommentId: number,
   resolved: boolean,
-): Promise<ThreadResolutionResponse> {
+): Promise<ThreadResolution> {
   const params = { repoId, prNumber, commentId: rootCommentId };
   if (resolved) {
     return request(
@@ -72,7 +72,7 @@ export async function setThreadResolution(
   rootCommentId: number,
   resolved: boolean,
 ): Promise<ResolveThreadResult> {
-  let resolution: ThreadResolutionResponse;
+  let resolution: ThreadResolution;
   try {
     resolution = await sendThreadResolution(
       repoId,

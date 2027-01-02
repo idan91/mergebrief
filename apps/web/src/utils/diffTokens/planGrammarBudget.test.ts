@@ -32,17 +32,16 @@ const ASTRO_BYTES = sumClosureBytes(GrammarNames.ASTRO);
 
 describe("planGrammarBudget", () => {
   it("admits grammars in descending row order", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [makeFile(GrammarNames.JSON, 5), makeFile(GrammarNames.TSX, 90)],
       TSX_BYTES + JSON_BYTES,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.TSX, GrammarNames.JSON]);
-    expect(plan.spentBytes).toBe(TSX_BYTES + JSON_BYTES);
+    expect(admitted).toEqual([GrammarNames.TSX, GrammarNames.JSON]);
   });
 
   it("sums the rows a grammar holds across files", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [
         makeFile(GrammarNames.JSON, 40),
         makeFile(GrammarNames.TSX, 20),
@@ -51,44 +50,33 @@ describe("planGrammarBudget", () => {
       TSX_BYTES + JSON_BYTES,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.TSX, GrammarNames.JSON]);
-  });
-
-  it("admits a grammar that spends the budget exactly", () => {
-    const plan = planGrammarBudget([makeFile(GrammarNames.TSX, 9)], TSX_BYTES);
-
-    expect(plan.admitted).toEqual([GrammarNames.TSX]);
-    expect(plan.spentBytes).toBe(TSX_BYTES);
+    expect(admitted).toEqual([GrammarNames.TSX, GrammarNames.JSON]);
   });
 
   it("skips a grammar that does not fit and admits the next one", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [makeFile(GrammarNames.ASTRO, 90), makeFile(GrammarNames.JSON, 5)],
       JSON_BYTES,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.JSON]);
-    expect(plan.spentBytes).toBe(JSON_BYTES);
+    expect(admitted).toEqual([GrammarNames.JSON]);
   });
 
   it("never admits a grammar with no rows", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [makeFile(GrammarNames.TSX, 0), makeFile(GrammarNames.JSON, 3)],
       TSX_BYTES + JSON_BYTES,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.JSON]);
+    expect(admitted).toEqual([GrammarNames.JSON]);
   });
 
   it("returns an empty plan for no files", () => {
-    expect(planGrammarBudget([], TSX_BYTES)).toEqual({
-      admitted: [],
-      spentBytes: 0,
-    });
+    expect(planGrammarBudget([], TSX_BYTES)).toEqual([]);
   });
 
   it("fits the grammars a typical brief touches inside the budget", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [
         makeFile(GrammarNames.TSX, 900),
         makeFile(GrammarNames.TYPESCRIPT, 800),
@@ -99,49 +87,54 @@ describe("planGrammarBudget", () => {
       GRAMMAR_BUDGET_BYTES,
     );
 
-    expect(plan.admitted).toEqual([
+    expect(admitted).toEqual([
       GrammarNames.TSX,
       GrammarNames.TYPESCRIPT,
       GrammarNames.SCSS,
       GrammarNames.MARKDOWN,
       GrammarNames.JSON,
     ]);
-    expect(plan.spentBytes).toBeLessThanOrEqual(GRAMMAR_BUDGET_BYTES);
   });
 
   it("charges a module two grammars share once", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [makeFile(GrammarNames.ASTRO, 90), makeFile(GrammarNames.TSX, 5)],
       ASTRO_BYTES,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.ASTRO, GrammarNames.TSX]);
-    expect(plan.spentBytes).toBe(ASTRO_BYTES);
+    expect(admitted).toEqual([GrammarNames.ASTRO, GrammarNames.TSX]);
   });
 
   it("charges a later grammar only for its unpaid modules", () => {
     const cssBytes = GRAMMAR_MODULE_GZIP_BYTES[GrammarNames.CSS];
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [makeFile(GrammarNames.SCSS, 90), makeFile(GrammarNames.ASTRO, 5)],
       SCSS_BYTES + ASTRO_BYTES - cssBytes,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.SCSS, GrammarNames.ASTRO]);
-    expect(plan.spentBytes).toBe(SCSS_BYTES + ASTRO_BYTES - cssBytes);
+    expect(admitted).toEqual([GrammarNames.SCSS, GrammarNames.ASTRO]);
   });
 
   it("leaves a skipped grammar's modules unpaid", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [makeFile(GrammarNames.ASTRO, 90), makeFile(GrammarNames.TSX, 5)],
-      TSX_BYTES,
+      TSX_BYTES - 1,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.TSX]);
-    expect(plan.spentBytes).toBe(TSX_BYTES);
+    expect(admitted).toEqual([]);
+  });
+
+  it("charges each admitted grammar against what the last one left", () => {
+    const admitted = planGrammarBudget(
+      [makeFile(GrammarNames.TSX, 90), makeFile(GrammarNames.JSON, 5)],
+      TSX_BYTES + JSON_BYTES - 1,
+    );
+
+    expect(admitted).toEqual([GrammarNames.TSX]);
   });
 
   it("keeps Astro when TypeScript and SCSS outrank it", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [
         makeFile(GrammarNames.TYPESCRIPT, 500),
         makeFile(GrammarNames.SCSS, 300),
@@ -151,21 +144,20 @@ describe("planGrammarBudget", () => {
       GRAMMAR_BUDGET_BYTES,
     );
 
-    expect(plan.admitted).toEqual([
+    expect(admitted).toEqual([
       GrammarNames.TYPESCRIPT,
       GrammarNames.SCSS,
       GrammarNames.ASTRO,
       GrammarNames.JSON,
     ]);
-    expect(plan.spentBytes).toBeLessThanOrEqual(GRAMMAR_BUDGET_BYTES);
   });
 
   it("orders grammars with equal row counts by name", () => {
-    const plan = planGrammarBudget(
+    const admitted = planGrammarBudget(
       [makeFile(GrammarNames.TSX, 7), makeFile(GrammarNames.JSON, 7)],
       TSX_BYTES + JSON_BYTES,
     );
 
-    expect(plan.admitted).toEqual([GrammarNames.JSON, GrammarNames.TSX]);
+    expect(admitted).toEqual([GrammarNames.JSON, GrammarNames.TSX]);
   });
 });

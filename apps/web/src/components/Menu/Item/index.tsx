@@ -15,7 +15,6 @@ export interface MenuItemProps {
   checked?: boolean;
   /** With `checked`, the row turns one setting on or off instead: a checkbox row. */
   toggles?: boolean;
-  /** A mark before the label. */
   glyph?: ReactNode;
   disabled?: boolean;
   /** Set while the action waits: the row refuses and shows this under its label as its description. */
@@ -24,7 +23,6 @@ export interface MenuItemProps {
   description?: string | undefined;
   /** A destructive action, in the negative ink. */
   danger?: boolean;
-  className?: string | undefined;
   lang?: string | undefined;
 }
 
@@ -41,7 +39,6 @@ function readItemRole(
   return "menuitemradio";
 }
 
-/** One action row: `menuitem`, or `menuitemradio` when it carries `checked`, `menuitemcheckbox` when it also `toggles`. */
 export function MenuItem({
   children,
   onSelect,
@@ -52,23 +49,16 @@ export function MenuItem({
   unavailableReason,
   description,
   danger = false,
-  className,
   lang,
 }: MenuItemProps) {
   const { ref, index } = useListItem();
   const menu = useDropdownContext();
   const active = menu.activeIndex === index;
   const stating = checked !== undefined;
-  const { markSelected } = menu;
   const reasonId = useId();
   const unavailable = unavailableReason !== undefined;
   const refused = disabled || unavailable;
   const note = unavailableReason ?? description;
-
-  useLayoutEffect(() => {
-    markSelected(index, checked === true);
-    return () => markSelected(index, false);
-  }, [markSelected, index, checked]);
 
   // floating-ui reads a row's label once, on mount; a relabel while open
   // (a language switch) would leave typeahead matching the old text.
@@ -91,11 +81,7 @@ export function MenuItem({
     },
   });
   const role = readItemRole(stating, toggles);
-  const label = (
-    <span className={clsx(optionStyles["label"], styles["label"])}>
-      {children}
-    </span>
-  );
+  const label = <span className={optionStyles["label"]}>{children}</span>;
 
   return (
     <button
@@ -103,7 +89,7 @@ export function MenuItem({
       aria-checked={checked}
       aria-describedby={note === undefined ? undefined : reasonId}
       aria-disabled={refused ? true : undefined}
-      className={clsx(optionStyles["option"], styles["item"], className)}
+      className={clsx(optionStyles["option"], styles["item"])}
       data-state={unavailable ? "unavailable" : undefined}
       data-variant={danger ? "danger" : undefined}
       lang={lang}

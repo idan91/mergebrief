@@ -30,7 +30,6 @@ export function buildShareImageUrl(
   return new URL(SHARE_IMAGE_PATH, origin).href;
 }
 
-/** The card tags: the large-image card when the image has an absolute URL, the plain card when it does not. */
 export function buildShareMeta(imageUrl: string | undefined): ShareMetaTag[] {
   if (imageUrl === undefined) {
     return [{ name: "twitter:card", content: "summary" }];

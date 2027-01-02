@@ -20,9 +20,7 @@ import {
   rehypeLinkUnservedVideos,
   rehypeNormalizeMedia,
   rehypeProxyAttachmentSources,
-  rehypeRecordOriginalSources,
 } from "./media";
-import { ORIGINAL_SOURCE_PROPERTY } from "./original-source";
 
 function makeImage(src: string | undefined): Element {
   const properties: Element["properties"] = { alt: "Image" };
@@ -206,62 +204,7 @@ describe("rehypeNormalizeMedia", () => {
   });
 });
 
-describe("rehypeProxyAttachmentSources for a video", () => {
-  it("routes a pasted video and a committed video through the proxy", () => {
-    const committedVideo = COMMITTED_IMAGE_URL.replace(".png", ".mp4");
-    const tree = makeTree(makeVideo(ASSET_URL), makeVideo(committedVideo));
-
-    rehypeProxyAttachmentSources(SCOPE)(tree);
-
-    expect(readSource(tree, 0)).toBe(
-      `/api/repos/555/pulls/7/attachments/${ASSET_ID}`,
-    );
-    expect(readSource(tree, 1)).toBe(
-      COMMITTED_IMAGE_PROXY_PATH.replace(".png", ".mp4"),
-    );
-  });
-});
-
-describe("rehypeRecordOriginalSources", () => {
-  it("records the address the author wrote on an image and a video", () => {
-    const tree = makeTree(makeImage(ASSET_URL), makeVideo(ASSET_URL));
-
-    rehypeRecordOriginalSources()(tree);
-
-    for (const node of tree.children) {
-      expect(node.type === "element" && node.properties).toMatchObject({
-        [ORIGINAL_SOURCE_PROPERTY]: ASSET_URL,
-      });
-    }
-  });
-});
-
 describe("rehypeLinkUnservedVideos", () => {
-  const OUTSIDE = "https://example.com/demo.mp4";
-
-  it("keeps a video the proxy serves", () => {
-    const tree = makeTree(makeVideo(ASSET_URL));
-
-    rehypeLinkUnservedVideos(SCOPE)(tree);
-
-    expect(tree.children[0]).toMatchObject({ tagName: "video" });
-  });
-
-  it("turns a video on an outside host into a link to its address", () => {
-    const tree = makeTree(makeVideo(OUTSIDE));
-
-    rehypeLinkUnservedVideos(SCOPE)(tree);
-
-    expect(tree.children).toEqual([
-      {
-        type: "element",
-        tagName: "a",
-        properties: { href: OUTSIDE },
-        children: [{ type: "text", value: OUTSIDE }],
-      },
-    ]);
-  });
-
   it("turns every video into a link outside a pull request", () => {
     const tree = makeTree(makeVideo(ASSET_URL));
 

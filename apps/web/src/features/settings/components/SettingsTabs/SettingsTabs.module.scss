@@ -11,8 +11,6 @@
   }
 
   .switcher[role="tablist"][data-variant="rail"] {
-    position: static;
-
     > [role="tab"] {
       block-size: auto;
       min-block-size: functions.to-rem(34px);

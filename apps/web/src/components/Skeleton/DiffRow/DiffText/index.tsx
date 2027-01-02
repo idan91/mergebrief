@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
-import { SkeletonSideKinds, type SkeletonSide } from "../../types";
-import { NO_BREAK, NO_WRAPS } from "./consts";
+import type { SkeletonSide } from "../../types";
+import { NO_BREAK } from "./consts";
 import styles from "./DiffText.module.scss";
 import { planWrapLines } from "./utils";
 
@@ -33,11 +33,8 @@ export function DiffText({ side, span, columns }: DiffTextProps) {
     "--skeleton-token-first": side.breaks[0] ?? NO_BREAK,
     "--skeleton-token-second": side.breaks[1] ?? NO_BREAK,
   };
-  const wrapsNothing =
-    side.kind === SkeletonSideKinds.EMPTY || columns === undefined;
-  const wraps = wrapsNothing
-    ? NO_WRAPS
-    : planWrapLines(side.width, span, columns);
+  const wraps =
+    columns === undefined ? [] : planWrapLines(side.width, span, columns);
   const wrapBars = wraps.map((wrap) => {
     const wrapStyle: WrapStyle = {
       "--skeleton-line": wrap.line,

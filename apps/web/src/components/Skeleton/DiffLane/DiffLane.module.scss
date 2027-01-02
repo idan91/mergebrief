@@ -35,7 +35,6 @@ $cell-pad: functions.to-rem(14px);
       content: "";
       translate: 0 -50%;
 
-      // Forced colours drop a fill drawn by background alone.
       @include mixins.forced-fill(GrayText);
     }
 

@@ -1,10 +1,10 @@
-@use "sass:list";
 @use "functions" as functions;
 
-// ONE focus ring, app-wide. No geometry parameters on purpose — a parameter
-// is how per-site drift regrows. `focus-ring` omits the state selector for
-// sites that paint the ring on a SIBLING of the focused control
-// (`.input:focus-visible + .track`); everything else uses `focus-visible`.
+// ONE focus ring, app-wide. No geometry parameters on purpose: a parameter
+// is how per-site drift regrows. base.scss paints it on every focused
+// element, so a component includes `focus-visible` only to move the ring or to
+// restore one it reset, and `focus-ring` to paint it on a SIBLING of the
+// focused control (`.input:focus-visible + .track`).
 @mixin focus-ring {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
@@ -18,6 +18,27 @@
   &:focus-visible {
     @include focus-ring;
     @content;
+  }
+}
+
+// A flex summary loses the browser's disclosure marker, so a list-item pseudo
+// draws it again. The marker carries its own space: the caller's content
+// takes the flex gap back.
+@mixin flex-summary-marker {
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::before {
+    display: list-item;
+    flex: none;
+    content: "";
+    list-style: disclosure-closed inside;
+    @content;
+  }
+
+  &:is(details[open] > summary)::before {
+    list-style-type: disclosure-open;
   }
 }
 
@@ -309,29 +330,9 @@ $ink-settle-start: 0.35;
   }
 }
 
-@mixin for-size($size, $limit-type: min, $size-type: width) {
-  @if $size-type == width {
-    @media (#{$limit-type}-width: $size) {
-      @content;
-    }
-  } @else if $size-type == height {
-    @media (#{$limit-type}-height: $size) {
-      @content;
-    }
-  }
-}
-
-@mixin for-breakpoint($name, $limit-type: min) {
-  $size: functions.get-breakpoint($name);
-
-  @if list.index(("<", "<=", ">", ">="), $limit-type) {
-    @media (width #{$limit-type} #{$size}) {
-      @content;
-    }
-  } @else {
-    @include for-size($size, $limit-type) {
-      @content;
-    }
+@mixin for-breakpoint($name, $operator) {
+  @media (width #{$operator} #{functions.get-breakpoint($name)}) {
+    @content;
   }
 }
 
@@ -498,6 +499,12 @@ $ink-settle-start: 0.35;
   }
 
   code {
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2-5);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text-1);
+    font-family: var(--font-mono);
     font-size: var(--font-size-2);
   }
 
@@ -632,13 +639,14 @@ $ink-settle-start: 0.35;
   padding-inline: var(--page-gutter);
 
   h1 {
-    margin-block-end: var(--space-2);
+    font-size: var(--font-size-6);
+    line-height: var(--line-height-heading);
     text-wrap: balance;
   }
 
   p {
     max-inline-size: functions.to-rem(632px);
-    font-size: var(--font-size-4);
+    font-size: var(--font-size-3);
     line-height: var(--line-height-body);
     text-wrap: pretty;
   }
@@ -683,8 +691,6 @@ $ink-settle-start: 0.35;
   }
 }
 
-// A page band's one row: its mark, its words and its actions, wrapping on a
-// narrow screen.
 @mixin page-band-row {
   display: flex;
   flex-wrap: wrap;
@@ -694,7 +700,6 @@ $ink-settle-start: 0.35;
   padding-block: var(--space-3);
 }
 
-// A page band's words, which take the row's free width.
 @mixin page-band-text {
   flex: 1 1 functions.to-rem(280px);
   min-inline-size: 0;
@@ -702,7 +707,6 @@ $ink-settle-start: 0.35;
   line-height: var(--line-height-compact);
 }
 
-// A page band's link, underlined in the band's quiet ink.
 @mixin page-band-link {
   display: inline-flex;
   gap: var(--space-2);
@@ -719,10 +723,6 @@ $ink-settle-start: 0.35;
       color: var(--color-text-1);
       text-decoration-color: currentcolor;
     }
-  }
-
-  &:focus-visible {
-    @include focus-ring;
   }
 }
 

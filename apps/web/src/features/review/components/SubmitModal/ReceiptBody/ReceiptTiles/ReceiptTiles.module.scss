@@ -15,11 +15,9 @@
   .tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto auto;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
     background: var(--color-well);
-    margin: 0;
   }
 
   .tile {

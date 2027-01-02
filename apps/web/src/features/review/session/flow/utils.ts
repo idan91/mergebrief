@@ -9,31 +9,18 @@ import {
   type ClosedComposerState,
   type ComposerPlace,
   type ComposerState,
+  type OpenComposerState,
+  type SavingComposerState,
 } from "./types";
 
-const CLOSED_COMPOSER: ClosedComposerState = {
+export const CLOSED_COMPOSER: ClosedComposerState = {
   kind: ComposerStateKinds.CLOSED,
 };
 
-/** A saving composer stays put: its write owns the anchor until it settles. */
-export function openComposerState(
-  current: ComposerState,
-  anchor: CommentAnchor,
-  host: string,
-): ComposerState {
-  if (current.kind === ComposerStateKinds.SAVING) {
-    return current;
-  }
-  return { kind: ComposerStateKinds.OPEN, anchor, host };
-}
-
 export function startComposerSave(
-  current: ComposerState,
+  current: OpenComposerState,
   token: number,
-): ComposerState {
-  if (current.kind !== ComposerStateKinds.OPEN) {
-    return current;
-  }
+): SavingComposerState {
   return { ...current, kind: ComposerStateKinds.SAVING, token };
 }
 
@@ -66,26 +53,8 @@ export function dismissComposer(current: ComposerState): ComposerState {
   return CLOSED_COMPOSER;
 }
 
-/** The reviewer's own cancel, refused while the write is in flight. */
 export function cancelComposerState(current: ComposerState): ComposerState {
   if (current.kind !== ComposerStateKinds.OPEN) {
-    return current;
-  }
-  return CLOSED_COMPOSER;
-}
-
-export function armReanchorState(
-  current: ComposerState,
-  draftId: string,
-): ComposerState {
-  if (current.kind === ComposerStateKinds.SAVING) {
-    return current;
-  }
-  return { kind: ComposerStateKinds.REANCHORING, draftId };
-}
-
-export function disarmReanchorState(current: ComposerState): ComposerState {
-  if (current.kind !== ComposerStateKinds.REANCHORING) {
     return current;
   }
   return CLOSED_COMPOSER;
@@ -124,7 +93,6 @@ export function getReanchorDraftId(state: ComposerState): string | undefined {
   return state.draftId;
 }
 
-/** The line composer this table shows, if it is the host. */
 export function getHostedLineAnchor(
   state: ComposerState,
   host: string,

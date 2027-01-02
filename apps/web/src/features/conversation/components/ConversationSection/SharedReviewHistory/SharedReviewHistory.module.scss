@@ -1,4 +1,3 @@
-@use "mixins";
 @use "functions";
 
 @layer components {
@@ -22,8 +21,6 @@
       display: inline-flex;
       align-items: center;
       min-block-size: functions.to-rem(24px);
-
-      @include mixins.focus-visible;
     }
   }
 }

@@ -3,19 +3,51 @@
 // not merely unmarked; otherwise bot digests render their own section headings
 // as the summary.
 
+import { truncateToCodeUnits } from "brief-core/code-units";
+
 const MAX_DIGEST_LINE = 80;
 
 /** A GFM table separator row: `---|---`, `:--- | :---:`, with/without pipes. */
 const TABLE_SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
+const CODE_SPAN = /`([^`]*)`/g;
+/** Unclosed, only an opener that starts the line hides the rest; elsewhere it is text. */
+const CODE_SPAN_OR_HTML_COMMENT = /`[^`]*`|^<!--.*?(?:-->|$)|<!--.*?-->/g;
+const HTML_COMMENT_END = "-->";
+/** Marks where a code span was; a body that carries it loses it first. */
+const HOLD_MARK = "\uE000";
+const HELD_SPAN = /\uE000(\d+)\uE000/g;
+
+/** Drop the HTML comments on a line; one that does not close runs on into the next lines. */
+function dropHtmlComments(line: string): {
+  readonly text: string;
+  readonly runsOn: boolean;
+} {
+  let runsOn = false;
+  const text = line.replaceAll(CODE_SPAN_OR_HTML_COMMENT, (match) => {
+    if (match.startsWith("`")) {
+      return match;
+    }
+    runsOn = !match.endsWith(HTML_COMMENT_END);
+    return "";
+  });
+  return { text: text.trim(), runsOn };
+}
+
 /** Remove inline markdown, keeping the human-readable content. */
 function stripInline(line: string): string {
+  // Code is held aside: `Promise<string>` is no tag and `__init__` no emphasis.
+  const spans: string[] = [];
+  const unmarked = line.replaceAll(HOLD_MARK, "");
+  const held = unmarked.replaceAll(CODE_SPAN, (_match, code: string) => {
+    spans.push(code);
+    return `${HOLD_MARK}${spans.length - 1}${HOLD_MARK}`;
+  });
   return (
-    line
+    held
       // images before links (nested syntax): ![alt](url) → alt
       .replaceAll(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replaceAll(/`([^`]*)`/g, "$1")
       // Emphasis contents cannot be whitespace-flanked (spaced asterisks
       // are literal).
       .replaceAll(/\*\*(\S(?:.*?\S)?)\*\*/g, "$1")
@@ -25,6 +57,7 @@ function stripInline(line: string): string {
       .replaceAll(/(?<![A-Za-z0-9_])__(.+?)__(?![A-Za-z0-9_])/g, "$1")
       .replaceAll(/(?<![A-Za-z0-9_])_(.+?)_(?![A-Za-z0-9_])/g, "$1")
       .replaceAll(/<\/?[a-zA-Z][^>]*>/g, "")
+      .replaceAll(HELD_SPAN, (_match, index) => spans[Number(index)] ?? "")
       .trim()
   );
 }
@@ -40,10 +73,19 @@ export function deriveDigestLine(body: string): string | undefined {
   // contains ``` lines and only a matching, >=-length marker closes it.
   let fence: { char: string; length: number } | null = null;
   let inTable = false;
+  let inHtmlComment = false;
   for (const [index, rawLine] of rawLines.entries()) {
     // Quote markers unwrap FIRST so structural filters (headings, tables,
     // fences) apply inside blockquotes too.
-    const line = rawLine.trim().replace(/^(>\s*)+/, "");
+    let line = rawLine.trim().replace(/^(>\s*)+/, "");
+    if (inHtmlComment) {
+      const end = line.indexOf(HTML_COMMENT_END);
+      if (end === -1) {
+        continue;
+      }
+      inHtmlComment = false;
+      line = line.slice(end + HTML_COMMENT_END.length).trim();
+    }
     // The structural lookahead must not read an INDENTED-CODE next line as
     // markdown structure: `    ---` after text is code, not a Setext underline.
     const nextRaw = rawLines[index + 1];
@@ -79,7 +121,6 @@ export function deriveDigestLine(body: string): string | undefined {
         fence = null;
         continue;
       }
-      // Fence-marker-looking content inside an open fence stays content.
       continue;
     }
     if (fence !== null) {
@@ -100,7 +141,9 @@ export function deriveDigestLine(body: string): string | undefined {
     if (indentedCode) {
       continue;
     }
-    // Headings and table rows are structure, not content.
+    const { text, runsOn } = dropHtmlComments(line);
+    line = text;
+    inHtmlComment = runsOn;
     if (/^#{1,6}\s/.test(line)) {
       continue;
     }
@@ -113,20 +156,8 @@ export function deriveDigestLine(body: string): string | undefined {
       }
       continue;
     }
-    // A leading pipe is only a table row when a separator establishes the
-    // table (GFM requires one); otherwise it is text.
-    if (
-      line.startsWith("|") &&
-      next !== undefined &&
-      TABLE_SEPARATOR.test(next)
-    ) {
-      continue;
-    }
-    if (line.startsWith("|") && inTable) {
-      continue;
-    }
-    // A pipe-less table header reveals itself by its separator on the NEXT
-    // line ("File | Summary" then "--- | ---").
+    // A table header reveals itself by its separator on the NEXT line
+    // ("File | Summary" then "--- | ---"); without one a pipe is text.
     if (
       line.includes("|") &&
       next !== undefined &&
@@ -143,15 +174,16 @@ export function deriveDigestLine(body: string): string | undefined {
     if (/^(-{3,}|\*{3,}|_{3,}|=+)$/.test(line)) {
       continue;
     }
-    // Quote and list markers unwrap to their content.
-    const unwrapped = stripInline(line.replace(/^([-*+]|\d+[.)])\s+/, ""));
+    const unwrapped = stripInline(
+      line.replace(/^([-*+]|\d+[.)])(?:\s+|$)/, ""),
+    );
     if (unwrapped === "") {
       continue;
     }
     if (unwrapped.length <= MAX_DIGEST_LINE) {
       return unwrapped;
     }
-    return `${unwrapped.slice(0, MAX_DIGEST_LINE)}…`;
+    return `${truncateToCodeUnits(unwrapped, MAX_DIGEST_LINE)}…`;
   }
   return undefined;
 }

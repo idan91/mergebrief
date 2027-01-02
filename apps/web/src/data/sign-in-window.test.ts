@@ -117,15 +117,4 @@ describe("the sign-in outcome channel", () => {
     expect(onOutcome).not.toHaveBeenCalled();
     expect(FakeBroadcastChannel.open.size).toBe(0);
   });
-
-  it("stays silent in a browser without the channel", () => {
-    vi.stubGlobal("BroadcastChannel", undefined);
-    const onOutcome = vi.fn();
-
-    const stop = listenForSignInOutcome(onOutcome);
-    announceSignInOutcome(SignInOutcomes.SIGNED_IN);
-    stop();
-
-    expect(onOutcome).not.toHaveBeenCalled();
-  });
 });

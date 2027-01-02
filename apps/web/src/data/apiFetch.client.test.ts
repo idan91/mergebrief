@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// The browser branch of `apiFetch`: a read's 401 GitHub answered for a live
-// session sends the viewer to sign in, unless the caller reads it as signed
-// out; a write's 401 stays with its caller; a `signed-out` 401 never leaves
-// and reports the session gone.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch, ApiErrorCodes, type ApiErrorCode } from "./apiFetch";

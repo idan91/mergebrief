@@ -9,7 +9,7 @@ const TEST_UTILS_DIR = dirname(fileURLToPath(import.meta.url));
 const STYLES_DIR = join(TEST_UTILS_DIR, "..", "styles");
 
 /** The short-screen query as a CompiledRule's `media` reads it. */
-export const SHORT_SCREEN_MEDIA = `(max-height: ${String(LANDSCAPE_HEIGHT_PX)}px)`;
+export const SHORT_SCREEN_MEDIA = `(height <= ${String(LANDSCAPE_HEIGHT_PX)}px)`;
 
 /** The forced-colours query as a CompiledRule's `media` reads it. */
 export const FORCED_COLORS_MEDIA = "(forced-colors: active)";

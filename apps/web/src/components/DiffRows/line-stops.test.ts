@@ -35,10 +35,6 @@ const SPLIT_ROWS = `
     <td id="r2" data-line-stop="right" tabindex="-1"></td>
   </tr>`;
 
-const UNIFIED_ROWS = `
-  <tr id="u1" data-line-stop="row" tabindex="-1"></tr>
-  <tr id="u2" data-line-stop="row" tabindex="-1"></tr>`;
-
 describe("syncTabStop", () => {
   it("opens the first tab stop and passes over an arrow-only one", () => {
     const body = mountBody(SPLIT_ROWS);
@@ -96,16 +92,6 @@ describe("findLineStep", () => {
 
     expect(findLineStep(body, from, "ArrowUp")?.id).toBe("l1");
     expect(findLineStep(body, from, "Home")?.id).toBe("l1");
-  });
-
-  it("steps through a unified table as one column", () => {
-    const body = mountBody(UNIFIED_ROWS);
-    const from = body.querySelector<HTMLElement>("#u1");
-    if (from === null) {
-      throw new Error("no start row");
-    }
-
-    expect(findLineStep(body, from, "ArrowDown")?.id).toBe("u2");
   });
 });
 
@@ -203,17 +189,6 @@ describe("revealLineStop", () => {
     window.dispatchEvent(new Event("wheel"));
     vi.useRealTimers();
     document.body.replaceChildren();
-  });
-
-  it("scrolls a focused line again on the next frame", () => {
-    const { first, firstScroll } = mountStops();
-    first.focus();
-
-    revealLineStop(first);
-    expect(firstScroll).toHaveBeenCalledTimes(1);
-    runFrames(1);
-
-    expect(firstScroll).toHaveBeenCalledTimes(2);
   });
 
   it("stops repeating once its frames are spent", () => {

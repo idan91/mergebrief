@@ -2,7 +2,10 @@ import { type DiffLine } from "@web/utils/diffTokens/types";
 import { RequestBounds } from "contract";
 import type { TFunction } from "i18next";
 
-import type { SuggestionDiffRow } from "@web/components/Markdown/utils";
+import {
+  buildSuggestionAdditionRows,
+  type SuggestionDiffRow,
+} from "@web/components/Markdown/utils";
 import type { UnknownValue } from "@web/utils/open-enum/types";
 import {
   CommentAnchorKinds,
@@ -263,7 +266,7 @@ export function buildSuggestionDiffRows(
   suggestionText: string,
 ): SuggestionDiffRow[] {
   if (!isLineCommentAnchor(anchor)) {
-    return [];
+    return buildSuggestionAdditionRows(suggestionText);
   }
   return [
     ...splitDiffText(anchor.selectedText).map(
@@ -316,8 +319,28 @@ export function reviewCommentSubmitLabel(
     : t("review.comment.addReviewComment");
 }
 
-function getSignForSide(side: DiffSide): string {
+export function getSignForSide(side: DiffSide): "+" | "-" {
   return side === DiffSides.NEW ? "+" : "-";
+}
+
+export interface CommentLineSpan {
+  side: DiffSide;
+  startSide?: DiffSide | undefined;
+  startLine: number;
+  endLine: number;
+}
+
+/** `file:+start[-end]`, each end with its own sign when the range crosses sides. */
+export function formatLineLocation(
+  file: string,
+  { side, startSide, startLine, endLine }: CommentLineSpan,
+): string {
+  const sign = getSignForSide(side);
+  if (startSide !== undefined && startSide !== side) {
+    return `${file}:${getSignForSide(startSide)}${startLine}→${sign}${endLine}`;
+  }
+  const end = startLine === endLine ? "" : `-${endLine}`;
+  return `${file}:${sign}${startLine}${end}`;
 }
 
 export function commentLineRange(

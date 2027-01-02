@@ -2,22 +2,19 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  AttachmentScopeProvider,
-  MentionTargetsScope,
-} from "@web/components/Markdown/context";
+import { MentionTargetsScope } from "@web/components/Markdown/context";
 import { TokenPlanProvider } from "@web/hooks/useTokenPlan";
-import {
-  ATTACHMENT_ASSET_ID,
-  ATTACHMENT_ASSET_URL,
-} from "@web/test/attachments";
+import { ATTACHMENT_ASSET_URL } from "@web/test/attachments";
 import {
   ChunkTokenStatuses,
   GrammarNames,
   TokenizeModes,
 } from "@web/utils/diffTokens/types";
 import { CommentAnchorKinds, DiffSides } from "types/comments";
-import { type CommentAnchor } from "../../utils/comments";
+import {
+  createFileCommentAnchor,
+  type CommentAnchor,
+} from "../../utils/comments";
 import { MarkdownPreview } from ".";
 
 const { requestSnippetTokens } = vi.hoisted(() => ({
@@ -94,6 +91,33 @@ describe("MarkdownPreview suggestion colour", () => {
   });
 });
 
+describe("MarkdownPreview suggestion on a whole file", () => {
+  it("shows the suggested code, which has no diff lines to sit on", () => {
+    render(
+      <MarkdownPreview
+        anchor={createFileCommentAnchor("src/a.ts")}
+        body={BODY}
+      />,
+    );
+
+    expect(screen.getByRole("table").textContent).toContain("const a = 2;");
+  });
+});
+
+describe("MarkdownPreview with nothing but a suggestion", () => {
+  it("shows the suggestion without claiming the preview is empty", () => {
+    render(
+      <MarkdownPreview
+        anchor={ANCHOR}
+        body={"```suggestion\nconst a = 2;\n```"}
+      />,
+    );
+
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.queryByText("Nothing to preview.")).toBeNull();
+  });
+});
+
 describe("MarkdownPreview raw html images", () => {
   it("renders a pasted screenshot tag as an image", () => {
     render(
@@ -107,21 +131,6 @@ describe("MarkdownPreview raw html images", () => {
     expect(image.getAttribute("src")).toBe(ATTACHMENT_ASSET_URL);
     expect(image.getAttribute("width")).toBe("20");
     expect(screen.queryByText(/<img/)).toBeNull();
-  });
-
-  it("routes an attachment through the api proxy inside a scope", () => {
-    render(
-      <AttachmentScopeProvider installed prNumber={7} repoId="555">
-        <MarkdownPreview
-          anchor={ANCHOR}
-          body={`<img alt="Image" src="${ATTACHMENT_ASSET_URL}" />`}
-        />
-      </AttachmentScopeProvider>,
-    );
-
-    expect(screen.getByRole("img", { name: "Image" }).getAttribute("src")).toBe(
-      `/api/repos/555/pulls/7/attachments/${ATTACHMENT_ASSET_ID}?thumbnail=inline`,
-    );
   });
 
   it("drops a script tag entirely", () => {

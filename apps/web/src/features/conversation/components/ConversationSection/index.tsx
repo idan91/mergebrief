@@ -1,6 +1,3 @@
-// Chips need text as well as color; digest rows use button disclosures.
-// Keep expansion keyed by thread id across refetches. Refresh on focus/navigation
-// and manual request, without background polling.
 import { SharedReviewHistory } from "./SharedReviewHistory";
 import { ReviewSummaries } from "./ReviewSummaries";
 import { useDeferredValue, useState } from "react";
@@ -11,7 +8,6 @@ import { Button } from "@web/components/Button";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
 import { CollapsibleBar } from "@web/components/CollapsibleBar";
-import { BarHeadingLevels } from "@web/components/CollapsibleBar/types";
 import rowStyles from "../../rows.module.scss";
 import { DigestGroupView } from "./DigestGroupView";
 import { HeadSummary } from "./HeadSummary";
@@ -20,6 +16,7 @@ import styles from "./ConversationSection.module.scss";
 import type { BriefChunk } from "@web/features/brief/model";
 import type { ReviewComment } from "@web/features/review/utils";
 import type { ConversationFilter } from "../../utils/filter";
+import type { ThreadChunkJump } from "../../wiring";
 import type { ConversationPlan } from "./types";
 import { useConversationSectionFacade } from "./useConversationSectionFacade";
 
@@ -34,10 +31,7 @@ export interface ConversationSectionProps {
    * Jump to a chunk, or with `target` to a thread's row inside its diff: the
    * row is the destination, the chunk its container.
    */
-  jumpToChunk: (
-    chunkId: string,
-    target?: { rowId: string; threadId: number },
-  ) => void;
+  jumpToChunk: ThreadChunkJump;
   markCommentsSubmitted: (ids: readonly string[]) => void;
   /** Collapsed/expanded state is the PAGE's (the C shortcut expands it). */
   open: boolean;
@@ -55,11 +49,6 @@ export interface ConversationSectionProps {
   beginSmoothScroll?: () => () => void;
 }
 
-/**
- * Error states stay specific and the empty state teaches. Own threads carry a
- * "yours" tag from the review-id reconciliation, and drafts the reconciliation
- * proved posted flip to submitted (server-backed wins).
- */
 export function ConversationSection(props: ConversationSectionProps) {
   const { plan, jumpToChunk, open, onToggle } = props;
   const { t } = useTranslation();
@@ -104,8 +93,6 @@ export function ConversationSection(props: ConversationSectionProps) {
 
   return (
     <CollapsibleBar
-      data-conversation-section=""
-      headingLevel={BarHeadingLevels.H2}
       open={open}
       summary={summary}
       title={

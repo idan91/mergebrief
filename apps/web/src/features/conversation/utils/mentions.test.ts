@@ -20,8 +20,6 @@ import {
   listThreadParticipants,
   mergeMentionCandidates,
   mergeParticipants,
-  shapeTeamCandidate,
-  shapeUserCandidate,
 } from "./mentions";
 
 function makeThread(
@@ -309,21 +307,5 @@ describe("isMentionSearchable", () => {
   it("never searches without a repo or a query", () => {
     expect(isMentionSearchable(undefined, "al")).toBe(false);
     expect(isMentionSearchable("42", undefined)).toBe(false);
-  });
-});
-
-describe("shapeUserCandidate", () => {
-  it("marks a GitHub user a candidate and drops absent fields", () => {
-    expect(shapeUserCandidate({ login: "alice", name: "Alice" })).toEqual(
-      makeUser("alice", "Alice"),
-    );
-  });
-});
-
-describe("shapeTeamCandidate", () => {
-  it("marks a GitHub team a team candidate", () => {
-    expect(
-      shapeTeamCandidate({ combinedSlug: "acme/core", name: "Core" }),
-    ).toEqual(makeTeam("acme/core", "Core"));
   });
 });

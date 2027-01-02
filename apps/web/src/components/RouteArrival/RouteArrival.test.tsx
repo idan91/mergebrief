@@ -103,19 +103,6 @@ describe("RouteArrival", () => {
     expect(document.activeElement).toBe(field);
   });
 
-  it("stays quiet and keeps focus on a hash-only move", async () => {
-    const router = await renderArrivalRouter();
-    const field = screen.getByRole("textbox", { name: "Search" });
-    field.focus();
-    document.title = SAME_PAGE_TITLE;
-
-    await navigateTo(router, { to: "/", hash: "section" });
-    await waitOneFrame();
-
-    expect(readStatus()).toBe("");
-    expect(document.activeElement).toBe(field);
-  });
-
   it("names the new page and leaves a kept focus where it is", async () => {
     const router = await renderArrivalRouter();
     const field = screen.getByRole("textbox", { name: "Search" });

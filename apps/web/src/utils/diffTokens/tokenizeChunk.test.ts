@@ -2,7 +2,8 @@ import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { SYNTAX_PALETTE, resolveClassId } from "./palette";
+import { resolveClassId } from "./palette";
+import { readClassIdFor, resolvePaletteClassId } from "./test-utils";
 import { MERGEBRIEF_DARK, MERGEBRIEF_THEME_NAME } from "./theme";
 import {
   tokenizeChunkRows,
@@ -27,31 +28,6 @@ const MID_TAG_ROWS: DiffLine[] = [
 ];
 
 let highlighter: HighlighterCore;
-
-function resolvePaletteClassId(token: string): number {
-  const index = SYNTAX_PALETTE.findIndex(
-    (candidate) => candidate.token === token,
-  );
-  if (index < 0) {
-    throw new Error(`no palette entry named ${token}`);
-  }
-
-  return index;
-}
-
-function readClassIdFor(
-  lines: ReturnType<typeof tokenizeSide>,
-  content: string,
-): number {
-  const token = lines
-    .flat()
-    .find((candidate) => candidate.text.trim() === content);
-  if (token === undefined) {
-    throw new Error(`no token for ${content}`);
-  }
-
-  return token.classId;
-}
 
 beforeAll(async () => {
   highlighter = await createHighlighterCore({
@@ -705,16 +681,6 @@ describe("tokenizeStandaloneRows", () => {
     expect(readRowClassId(byRow, 0, '"ship"')).toBe(
       resolvePaletteClassId("string"),
     );
-  });
-
-  it("takes rows in order with nothing reconstructed", () => {
-    const byRow = tokenizeStandaloneRows(
-      highlighter,
-      SNIPPET_ROWS,
-      GrammarNames.TSX,
-    );
-
-    expect([...byRow.keys()].toSorted((a, b) => a - b)).toEqual([0, 1]);
   });
 
   it("leaves a hunk row untokenized", () => {

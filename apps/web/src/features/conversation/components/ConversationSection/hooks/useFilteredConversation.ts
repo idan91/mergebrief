@@ -29,7 +29,6 @@ export interface FilteredConversationInput {
   t: TFunction;
 }
 
-/** The fetched conversation as the filter leaves it, and what the section reads off it. */
 export interface FilteredConversation {
   filter: ConversationFilter;
   filtered: PrConversation | undefined;

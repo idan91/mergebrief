@@ -8,12 +8,6 @@
     &[data-saved] {
       color: var(--color-text-1);
     }
-
-    @include mixins.hover {
-      &:not([aria-disabled="true"]):hover {
-        color: var(--color-text-1);
-      }
-    }
   }
 
   .words[aria-haspopup] {
@@ -21,7 +15,6 @@
     min-block-size: functions.to-rem(32px);
     padding-inline: var(--space-3);
     margin-inline-start: calc(-1 * var(--space-3));
-    font-weight: 500;
     touch-action: manipulation;
 
     @media (pointer: coarse) {

@@ -6,7 +6,6 @@ import { isMentionKind } from "../mentions";
 
 export type MentionAwareSpanProps = ComponentProps<"span"> & ExtraProps;
 
-/** The renderer's span: one the mention step marked becomes a Mention. */
 export function MentionAwareSpan({ node, ...props }: MentionAwareSpanProps) {
   const target = node?.properties["dataMention"];
   const kind = node?.properties["dataMentionKind"];

@@ -45,7 +45,7 @@
       --sidebar-reserve-bottom: var(--sidebar-bar-h);
     }
 
-    @include mixins.for-breakpoint("mobile", max) {
+    @include mixins.for-breakpoint("mobile", "<=") {
       &:has(.readingColumn[data-phone-bar]) {
         --sidebar-reserve-bottom: var(--sidebar-bar-h);
         --bottom-sheet-offset: var(--sidebar-bar-h);

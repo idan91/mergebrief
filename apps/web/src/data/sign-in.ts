@@ -19,10 +19,13 @@ const SIGN_IN_REQUESTED_KEY = "mergebrief.signInRequestedAt";
  */
 const SIGN_IN_COOLDOWN_MS = 2 * 60_000;
 
-/** This page's mark when local storage is denied. */
+/** This page's mark while local storage cannot take it. */
 let requestedAtInMemory: number | undefined;
 
 function readRequestedAt(): number | undefined {
+  if (requestedAtInMemory !== undefined) {
+    return requestedAtInMemory;
+  }
   try {
     const stored = window.localStorage.getItem(SIGN_IN_REQUESTED_KEY);
     if (stored === null) {
@@ -31,13 +34,14 @@ function readRequestedAt(): number | undefined {
     const requestedAt = Number(stored);
     return Number.isFinite(requestedAt) ? requestedAt : undefined;
   } catch {
-    return requestedAtInMemory;
+    return undefined;
   }
 }
 
 function writeRequestedAt(requestedAt: number): void {
   try {
     window.localStorage.setItem(SIGN_IN_REQUESTED_KEY, String(requestedAt));
+    requestedAtInMemory = undefined;
   } catch {
     requestedAtInMemory = requestedAt;
   }

@@ -15,27 +15,23 @@ import type {
 import {
   CommentAnchorKinds,
   type DiffSide,
-  DiffSides,
   DraftCommentStatuses,
   type DraftCommentStatus,
 } from "types";
 import { UnknownValues } from "@web/utils/open-enum/types";
-import { isFileCommentAnchor, type ReviewComment } from "./comments";
+import {
+  formatLineLocation,
+  isFileCommentAnchor,
+  type ReviewComment,
+} from "./comments";
 import type { SessionSnapshot } from "../session";
 import { DispositionKinds, type DispositionKind } from "../session/types";
-import {
-  getChunkRegion,
-  riskDispositionCounts,
-  riskEvidenceLabel,
-  type HeldRiskEvidence,
-  type RiskDispositionCounts,
-} from "./state";
+import { getChunkRegion, riskEvidenceLabel } from "./state";
 
 /**
  * The Receipt as a structured value, not a rendered string: both the in-app
- * receipt view and the static Review Summary render it their own way. Carries
- * real disposition data (evidence / reason) rather than pre-formatted text so
- * each consumer keeps its own labelling and fallbacks.
+ * receipt view and the static Review Summary render it their own way, each
+ * with its own fallbacks.
  */
 export interface ReceiptAddressedFlag {
   /** The source RiskFlag's id, the stable per-flag key. */
@@ -43,13 +39,8 @@ export interface ReceiptAddressedFlag {
   attr: string;
   file: string;
   /**
-   * @description Resolved per-flag evidence, when present.
-   * `addressed-pending-evidence` omits it.
-   */
-  evidence?: HeldRiskEvidence;
-  /**
-   * @description Shared human label for the evidence.
-   * Consumers supply their own empty fallback.
+   * @description Shared human label for the evidence, absent while the
+   * evidence is pending. Consumers supply their own empty fallback.
    */
   evidenceLabel?: string;
   /** The same label as it reads mid-line in the receipt text. */
@@ -57,18 +48,13 @@ export interface ReceiptAddressedFlag {
 }
 
 export interface ReceiptDismissedFlag {
-  /** The source RiskFlag's id, the stable per-flag key. */
   id: string;
   attr: string;
   file: string;
-  /**
-   * @description The reviewer's reason, verbatim.
-   */
   reason: string;
 }
 
 export interface ReceiptOpenFlag {
-  /** The source RiskFlag's id, the stable per-flag key. */
   id: string;
   attr: string;
   file: string;
@@ -124,7 +110,6 @@ export interface Receipt {
   subject: { repo: string; number: number; sha: string };
   readMarks: readonly { id: string; location: string }[];
   progress: { reviewedChunks: number; chunkTotal: number; flagTotal: number };
-  counts: RiskDispositionCounts;
   addressed: ReceiptAddressedFlag[];
   dismissed: ReceiptDismissedFlag[];
   open: ReceiptOpenFlag[];
@@ -132,7 +117,6 @@ export interface Receipt {
   reclassifiedCount: number;
   /** Present when the span had a repo-config surface. */
   repoConfig?: ReceiptRepoConfig;
-  /** Present on a multi-call Brief. */
   origin?: NonNullable<Brief["generation"]>;
   generation?: ReceiptGeneration;
 }
@@ -230,8 +214,6 @@ export function buildReceipt(
   repoConfig?: RepoConfigContext | null,
 ): Receipt {
   const chunks = model.groups.flatMap((group) => group.chunks);
-  const flagIds = model.flags.map((flag) => flag.id);
-  const counts = riskDispositionCounts(snapshot.dispositions, flagIds);
 
   const addressed: ReceiptAddressedFlag[] = [];
   const dismissed: ReceiptDismissedFlag[] = [];
@@ -247,7 +229,6 @@ export function buildReceipt(
               id: flag.id,
               attr: flag.attr,
               file: flag.file,
-              evidence: disposition.evidence,
               evidenceLabel: riskEvidenceLabel(
                 t,
                 disposition.evidence,
@@ -329,7 +310,6 @@ export function buildReceipt(
       chunkTotal: chunks.length,
       flagTotal: model.flags.length,
     },
-    counts,
     addressed,
     dismissed,
     open,
@@ -361,18 +341,7 @@ export function receiptCommentLabel(comment: ReceiptComment): string {
   if (comment.kind === CommentAnchorKinds.FILE) {
     return file;
   }
-  const sign = comment.side === DiffSides.NEW ? "+" : "-";
-  if (comment.startSide !== undefined && comment.startSide !== comment.side) {
-    const startSign = comment.startSide === DiffSides.NEW ? "+" : "-";
-    const crossSideLabel = `${file}:${startSign}${comment.startLine}→${sign}${comment.endLine}`;
-    return crossSideLabel;
-  }
-  const range =
-    comment.startLine === comment.endLine
-      ? `${sign}${comment.startLine}`
-      : `${sign}${comment.startLine}-${comment.endLine}`;
-  const label = `${file}:${range}`;
-  return label;
+  return formatLineLocation(file, comment);
 }
 
 export interface ReceiptRiskRow {
@@ -525,7 +494,10 @@ function renderReclassifiedBlock(count: number): string {
   if (count === 0) {
     return "";
   }
-  return `\n  ${count} group reclassified by reviewer`;
+
+  const noun = count === 1 ? "group" : "groups";
+
+  return `\n  ${count} ${noun} reclassified by reviewer`;
 }
 
 function renderRepoConfigBlock(
@@ -611,8 +583,6 @@ function listGenerationLines(
  */
 export function listReceiptLines(receipt: Receipt): ReceiptLine[] {
   const { subject, comments, addressed, dismissed } = receipt;
-  // Drafts ship on the next submit; submitted ones were already posted and
-  // are listed as the record they are.
   const drafts = comments.filter(
     (comment) => comment.status === DraftCommentStatuses.DRAFT,
   );
@@ -620,8 +590,6 @@ export function listReceiptLines(receipt: Receipt): ReceiptLine[] {
     (comment) => comment.status === DraftCommentStatuses.SUBMITTED,
   );
 
-  // An empty section contributes an empty string; the blank runs those
-  // leave behind collapse below.
   const sections = [
     `Reviewed by @you (human) · ${subject.repo} #${subject.number} @ ${subject.sha.slice(0, 7)}`,
     "Tool verification receipt: mechanical claims only",

@@ -3,6 +3,40 @@
 // server; sessionStorage is the whole persistence story.
 const KEY_PREFIX = "mergebrief.replyDraft.";
 
+type ReplyDraftListener = (threadId: number, body: string) => void;
+const draftListeners = new Set<ReplyDraftListener>();
+
+/** Hears every write to the thread's draft, so its reply boxes never disagree. */
+export function subscribeReplyDraft(
+  threadId: number,
+  onWrite: (body: string) => void,
+): () => void {
+  const listener: ReplyDraftListener = (writtenThreadId, body) => {
+    if (writtenThreadId === threadId) {
+      onWrite(body);
+    }
+  };
+  draftListeners.add(listener);
+  return () => {
+    draftListeners.delete(listener);
+  };
+}
+
+const sendingThreadIds = new Set<number>();
+
+/** False when another of the thread's reply boxes is already sending. */
+export function claimReplySend(threadId: number): boolean {
+  if (sendingThreadIds.has(threadId)) {
+    return false;
+  }
+  sendingThreadIds.add(threadId);
+  return true;
+}
+
+export function releaseReplySend(threadId: number): void {
+  sendingThreadIds.delete(threadId);
+}
+
 export function readReplyDraft(threadId: number): string {
   try {
     return sessionStorage.getItem(`${KEY_PREFIX}${threadId}`) ?? "";
@@ -23,5 +57,8 @@ export function writeReplyDraft(threadId: number, body: string): void {
     }
   } catch {
     // Best-effort, exactly like the read: never a user-visible failure.
+  }
+  for (const listener of draftListeners) {
+    listener(threadId, body);
   }
 }

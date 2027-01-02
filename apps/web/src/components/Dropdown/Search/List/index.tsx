@@ -14,7 +14,6 @@ export interface SearchListProps<Row> {
   label: string;
   /** The rows are on their way, or answer text the reader has typed past. */
   busy: boolean;
-  /** The mounted rows. */
   entries: readonly SearchWindowEntry<Row>[];
   /** The height of every row, mounted or not. */
   totalSize: number;
@@ -23,7 +22,6 @@ export interface SearchListProps<Row> {
   optionTotal: number | undefined;
   selection: DropdownSelection;
   Label: ComponentType<DropdownSearchRowProps<Row>>;
-  Glyph: ComponentType<DropdownSearchRowProps<Row>> | undefined;
   getRowId: (index: number) => string;
   measureRow: (node: Element | null) => void;
   onPointAtRow: (index: number) => void;
@@ -45,7 +43,6 @@ export function SearchList<Row>({
   optionTotal,
   selection,
   Label,
-  Glyph,
   getRowId,
   measureRow,
   onPointAtRow,
@@ -57,7 +54,6 @@ export function SearchList<Row>({
     selection,
     setSize: optionTotal ?? UNKNOWN_SET_SIZE,
     Label,
-    Glyph,
     getRowId,
     measureRow,
     onPointAtRow,

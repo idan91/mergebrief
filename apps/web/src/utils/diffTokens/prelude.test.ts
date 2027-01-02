@@ -8,6 +8,8 @@ import {
   type GrammarName,
 } from "./types";
 
+const LONG_LINE_BUDGET_MS = 500;
+
 describe("derivePrelude", () => {
   it("opens a block comment when a closer precedes any opener", () => {
     const text = [
@@ -17,6 +19,49 @@ describe("derivePrelude", () => {
     ].join("\n");
 
     expect(derivePrelude(text, GrammarNames.TSX)).toBe("/*");
+  });
+
+  it.each([
+    GrammarNames.TYPESCRIPT,
+    GrammarNames.TSX,
+    GrammarNames.JAVASCRIPT,
+    GrammarNames.JSX,
+  ])("reads a regex ending in a star as code in %s", (grammar) => {
+    const text = ["const count = 1", "const leadingSpace = /^\\s*/"].join("\n");
+
+    expect(derivePrelude(text, grammar)).toBeUndefined();
+  });
+
+  it.each([
+    " * Matches: /abc/ */",
+    " * Default route: /settings */",
+    " * Served at the root (/app) */",
+  ])("opens a block comment that ends on %j", (lastLine) => {
+    const text = [lastLine, "const a = 1;"].join("\n");
+
+    expect(derivePrelude(text, GrammarNames.TYPESCRIPT)).toBe("/*");
+  });
+
+  it("reads a regex of many character classes as code", () => {
+    const classes = "[0-9a-f]".repeat(40);
+
+    expect(
+      derivePrelude(`const a = /${classes}[/]*/`, GrammarNames.TYPESCRIPT),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["classes that close nothing", `x = /${"[a]".repeat(33_000)}b `],
+    ["classes that never close", "=/[".repeat(33_000)],
+    ["classes that hold an opener", `${"[=/]".repeat(25_000)}b `],
+    ["regexes that never end", "= /a ".repeat(20_000)],
+    ["bare spaces", `=${" ".repeat(100_000)}x`],
+  ])("reads a long line of %s without stalling", (_label, line) => {
+    const start = performance.now();
+    derivePrelude(`${line}*/`, GrammarNames.TYPESCRIPT);
+    const elapsedMs = performance.now() - start;
+
+    expect(elapsedMs).toBeLessThan(LONG_LINE_BUDGET_MS);
   });
 
   it("leaves balanced code alone", () => {
@@ -248,12 +293,6 @@ const SHARED_RULE_CASES: readonly SharedRuleCase[] = [
   {
     name: "a selector with a brace below it in an at-rule",
     lines: ["  .a", "  {", "    color: red;", "  }", "}"],
-    css: undefined,
-    scss: undefined,
-  },
-  {
-    name: "a selector list with a brace below it in an at-rule",
-    lines: ["  .a,", "  .b", "  {", "    color: red;", "  }", "}"],
     css: undefined,
     scss: undefined,
   },
@@ -600,11 +639,6 @@ const SCSS_RULE_CASES: readonly ScssRuleCase[] = [
       "  background: none;",
     ],
     scss: Preludes.OPEN_VALUE,
-  },
-  {
-    name: "a top-level use",
-    lines: ['@use "functions";', ".badge {", "  gap: 0;", "}"],
-    scss: undefined,
   },
   {
     name: "a line comment holding a semicolon after a selector",

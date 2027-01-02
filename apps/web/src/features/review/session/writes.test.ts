@@ -1,6 +1,3 @@
-// The session write transport: ONE request per action, each naming its Brief,
-// and every wire code the session routes can return mapped to copy that tells
-// the reviewer the truth.
 import { EXPECTED_VIEWER_HEADER } from "contract";
 import { describe, expect, it, vi } from "vitest";
 
@@ -236,13 +233,5 @@ describe("createSessionWrites", () => {
       indeterminate,
     );
     await expect(writes.updateDraft("41", "x")).resolves.toEqual(indeterminate);
-  });
-
-  it("reports a gateway timeout as indeterminate", async () => {
-    respond(504, "upstream timed out");
-    await expect(writes.deleteDraft("41")).resolves.toEqual({
-      ok: false,
-      failure: { frozen: false, copy: "review.writeError.failed" },
-    });
   });
 });

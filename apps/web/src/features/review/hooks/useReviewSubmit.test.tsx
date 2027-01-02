@@ -57,6 +57,20 @@ function makeDraftWithBody(body: string): ReviewComment {
   return { ...draft("a"), body };
 }
 
+type SubmittedReview = Extract<SubmitReviewResult, { kind: "submitted" }>;
+
+function makeSubmitted(
+  overrides: Partial<SubmittedReview> = {},
+): SubmittedReview {
+  return {
+    kind: "submitted",
+    reviewId: 5,
+    commentsFolded: 0,
+    commentsTotal: 1,
+    ...overrides,
+  };
+}
+
 function stubFlowSession(): ReviewFlowSessionActions {
   return {
     saveComment: vi.fn(() => Promise.resolve(true)),
@@ -152,12 +166,7 @@ describe("useReviewSubmit", () => {
     expect(action).not.toHaveBeenCalled();
 
     rendered.rerender({ ...input, outcome: "approve" });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 1,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledWith({ previewId: "bound" });
   });
@@ -179,24 +188,14 @@ describe("useReviewSubmit", () => {
     expect(
       rendered.result.current.blockedReasonWith("", PREVIEW.body),
     ).toBeUndefined();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 1,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledTimes(1);
   });
 
   it("stays a session write until the submitted drafts flip", async () => {
     const { rendered, action, writeEvents } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -213,13 +212,9 @@ describe("useReviewSubmit", () => {
       announce,
       invalidateConversation,
       closeSubmit,
+      resetOutcome,
     } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted({ reviewId: 5 }));
 
     act(() => rendered.result.current.submit(PREVIEW));
     expect(rendered.result.current.pending).toBe(true);
@@ -231,6 +226,7 @@ describe("useReviewSubmit", () => {
     expect(markSubmitted).toHaveBeenCalledWith(["a"]);
     expect(recordSubmittedReview).toHaveBeenCalledWith(5);
     expect(closeSubmit).toHaveBeenCalledTimes(1);
+    expect(resetOutcome).toHaveBeenCalledTimes(1);
     // The review is live: the conversation refetches so the posted comments
     // render as their GitHub threads.
     expect(invalidateConversation).toHaveBeenCalledTimes(1);
@@ -246,13 +242,9 @@ describe("useReviewSubmit", () => {
       markSubmitted,
       invalidateConversation,
     } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 0,
-      finishedOnGitHub: true,
-    });
+    action.mockResolvedValue(
+      makeSubmitted({ commentsTotal: 0, finishedOnGitHub: true }),
+    );
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -264,12 +256,9 @@ describe("useReviewSubmit", () => {
 
   it("keeps a persistent degradation note when anchors were folded", async () => {
     const { rendered, action } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 1,
-      commentsTotal: 2,
-    });
+    action.mockResolvedValue(
+      makeSubmitted({ commentsFolded: 1, commentsTotal: 2 }),
+    );
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -281,12 +270,9 @@ describe("useReviewSubmit", () => {
 
   it("never says 1 of 1 when the only comment was folded", async () => {
     const { rendered, action } = setup();
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 1,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(
+      makeSubmitted({ commentsFolded: 1, commentsTotal: 1 }),
+    );
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -296,7 +282,14 @@ describe("useReviewSubmit", () => {
   });
 
   it("renders the fail-closed reload copy on rewritten, drafts untouched", async () => {
-    const { rendered, action, markSubmitted, closeSubmit } = setup();
+    const {
+      rendered,
+      action,
+      announce,
+      markSubmitted,
+      closeSubmit,
+      resetOutcome,
+    } = setup();
     action.mockResolvedValue({ kind: "rewritten" });
 
     act(() => rendered.result.current.submit(PREVIEW));
@@ -306,8 +299,12 @@ describe("useReviewSubmit", () => {
       /rewritten since you read it/i,
     );
     expect(rendered.result.current.error).toMatch(/reload/i);
+    expect(announce).toHaveBeenCalledWith(
+      expect.stringMatching(/rewritten since you read it/i),
+    );
     expect(markSubmitted).not.toHaveBeenCalled();
     expect(closeSubmit).not.toHaveBeenCalled();
+    expect(resetOutcome).not.toHaveBeenCalled();
   });
 
   it("asks for a new preview, not a reload, once the preview expired", async () => {
@@ -353,28 +350,8 @@ describe("useReviewSubmit", () => {
     act(() => rendered.result.current.submit(PREVIEW));
     expect(action).toHaveBeenCalledTimes(1);
 
-    act(() =>
-      release?.({
-        kind: "submitted",
-        reviewId: 5,
-        commentsFolded: 0,
-        commentsTotal: 1,
-      }),
-    );
+    act(() => release?.(makeSubmitted()));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-  });
-
-  it("spends the verdict on success and resets to comment", async () => {
-    const { rendered, action, resetOutcome } = setup({ outcome: "approve" });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
-    act(() => rendered.result.current.submit(PREVIEW));
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(resetOutcome).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a comment outcome as-is on success", async () => {
@@ -382,12 +359,7 @@ describe("useReviewSubmit", () => {
       outcome: "comment",
       comments: [draft("a")],
     });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() =>
       rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
     );
@@ -395,45 +367,19 @@ describe("useReviewSubmit", () => {
     expect(resetOutcome).not.toHaveBeenCalled();
   });
 
-  it("does not spend the verdict on failure", async () => {
-    const { rendered, action, resetOutcome } = setup({ outcome: "approve" });
-    action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit(PREVIEW));
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(resetOutcome).not.toHaveBeenCalled();
-  });
-
   it("clears a previous degradation note when a later submit anchors cleanly", async () => {
     const { rendered, action } = setup();
-    action.mockResolvedValueOnce({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 1,
-      commentsTotal: 2,
-    });
+    action.mockResolvedValueOnce(
+      makeSubmitted({ commentsFolded: 1, commentsTotal: 2 }),
+    );
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.note).not.toBeNull();
 
-    action.mockResolvedValueOnce({
-      kind: "submitted",
-      reviewId: 6,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValueOnce(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(rendered.result.current.note).toBeNull();
-  });
-
-  it("announces failures through the page live region", async () => {
-    const { rendered, action, announce } = setup();
-    action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit(PREVIEW));
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(announce).toHaveBeenCalledWith(
-      expect.stringMatching(/rewritten since you read it/i),
-    );
   });
 
   it("maps a thrown transport error to indeterminate copy", async () => {
@@ -454,25 +400,10 @@ describe("useReviewSubmit", () => {
     const { rendered, action, consumeReviewComment } = setup({
       getReviewComment: () => "Solid change.",
     });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
     expect(consumeReviewComment).toHaveBeenCalledWith("Solid change.");
-  });
-
-  it("does not consume the review comment on failure", async () => {
-    const { rendered, action, consumeReviewComment } = setup({
-      getReviewComment: () => "Solid change.",
-    });
-    action.mockResolvedValue({ kind: "rewritten" });
-    act(() => rendered.result.current.submit(PREVIEW));
-    await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-    expect(consumeReviewComment).not.toHaveBeenCalled();
   });
 
   it("re-reads the draft at click so a later keystroke unblocks", async () => {
@@ -489,12 +420,7 @@ describe("useReviewSubmit", () => {
     expect(rendered.result.current.blockedReasonWith(draftText)).toMatch(
       /at least one comment/i,
     );
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 5,
-      commentsFolded: 0,
-      commentsTotal: 1,
-    });
+    action.mockResolvedValue(makeSubmitted());
     draftText = "typed after render";
     act(() =>
       rendered.result.current.submit({ ...PREVIEW, outcome: "comment" }),
@@ -573,12 +499,7 @@ describe("useReviewSubmit", () => {
     const { rendered, action, markSubmitted } = setup({
       unplacedDrafts: [held],
     });
-    action.mockResolvedValue({
-      kind: "submitted",
-      reviewId: 9,
-      commentsFolded: 0,
-      commentsTotal: 2,
-    });
+    action.mockResolvedValue(makeSubmitted({ commentsTotal: 2 }));
 
     act(() => rendered.result.current.submit(PREVIEW));
     await waitFor(() => expect(rendered.result.current.pending).toBe(false));
@@ -620,12 +541,7 @@ describe("useReviewSubmit", () => {
       expect(rendered.result.current.error).toMatch(/did not confirm/i);
       expect(rendered.result.current.unconfirmedPreviewId).toBe("bound");
 
-      action.mockResolvedValue({
-        kind: "submitted",
-        reviewId: 9,
-        commentsFolded: 0,
-        commentsTotal: 1,
-      });
+      action.mockResolvedValue(makeSubmitted());
       act(() => rendered.result.current.submit(PREVIEW));
       await waitFor(() => expect(markSubmitted).toHaveBeenCalledWith(["a"]));
       expect(action.mock.calls).toEqual([
@@ -720,20 +636,6 @@ describe("useReviewSubmit", () => {
     );
     expect(rendered.result.current.unconfirmedPreviewId).toBeUndefined();
   });
-
-  it.each(["approve", "request-changes"] as const)(
-    "offers a reviewer a retry on a refused or missed %s",
-    async (outcome) => {
-      const { rendered, action } = setup({ outcome });
-      action.mockResolvedValue({ kind: "upstream" });
-      act(() => rendered.result.current.submit({ ...PREVIEW, outcome }));
-      await waitFor(() => expect(rendered.result.current.pending).toBe(false));
-
-      expect(rendered.result.current.error).toBe(
-        "GitHub rejected the review or is unreachable. Try again shortly.",
-      );
-    },
-  );
 
   it.each(["approve", "request-changes"] as const)(
     "blocks an author from confirming %s on their own pull request",

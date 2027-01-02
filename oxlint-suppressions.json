@@ -14,16 +14,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/Markdown/utils.test.ts": {
-    "house/test-title": {
-      "count": 1
-    }
-  },
-  "apps/web/src/data/ssrWarnSink.client.test.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "apps/web/src/features/conversation/components/ThreadRowView/ThreadDetail/ReplyComposer/utils.test.ts": {
     "house/no-em-dash": {
       "count": 1

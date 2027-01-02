@@ -37,7 +37,6 @@ vi.mock("../../conversation/resolve", () => ({
   setThreadResolution: vi.fn(async () => ({
     kind: "done",
     resolved: true,
-    alreadyInTargetState: false,
   })),
 }));
 vi.mock("../transport/postComment", async (importOriginal) => ({

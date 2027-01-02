@@ -465,8 +465,9 @@ describe("answerDemoRequest reads", () => {
       `ref=${DEMO_REV2_HEAD}&path=README.md&from=1&to=10`,
     );
 
-    const payload = parseReviewSessionPayload(await session.json());
-    expect(payload.ok && payload.value.materialized).toBe(false);
+    const body: unknown = await session.json();
+    const payload = parseReviewSessionPayload(body);
+    expect(body).toMatchObject({ materialized: false });
     expect(payload.ok && payload.value.draftComments).toEqual([]);
     expect(parseApiErrorBody(await range.json())?.code).toBe(
       ApiErrorCodes.FILE_NOT_FOUND,

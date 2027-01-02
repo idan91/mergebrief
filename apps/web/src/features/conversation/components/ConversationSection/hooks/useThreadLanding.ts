@@ -14,7 +14,8 @@ import { markSmoothScroll } from "../utils";
 /** Frames to wait for the target's row to render before giving up. */
 const LANDING_FRAME_BUDGET = 12;
 const FLASH_MS = 1600;
-const FLASH_ATTRIBUTE = "data-conversation-flash";
+/** Styled in `rows.module.scss`. */
+export const FLASH_ATTRIBUTE = "data-conversation-flash";
 
 /**
  * The thread a section row holds, written by `ThreadRowView`. A `?thread=`
@@ -39,7 +40,6 @@ function landOnRow(
   row: HTMLElement,
   beginSmoothScroll: ThreadLandingInput["beginSmoothScroll"],
 ): void {
-  // Reduced motion lands instantly; the flash is CSS-gated where styled.
   const smooth = !prefersReducedMotion();
   if (smooth && beginSmoothScroll !== undefined) {
     markSmoothScroll(beginSmoothScroll);

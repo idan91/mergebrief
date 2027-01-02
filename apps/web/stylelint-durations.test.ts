@@ -1,27 +1,13 @@
-import { fileURLToPath } from "node:url";
-
-import stylelint from "stylelint";
 import { describe, expect, it } from "vitest";
 
-const CONFIG_FILE = fileURLToPath(
-  new URL("./.stylelintrc.json", import.meta.url),
-);
+import { lintScssProbe } from "@web/test/stylelint";
+
 const VALUE_RULE = "declaration-property-value-allowed-list";
 const HOLDER_RULE = "declaration-property-value-disallowed-list";
-const DURATION_RULES = new Set([VALUE_RULE, HOLDER_RULE]);
+const DURATION_RULES = [VALUE_RULE, HOLDER_RULE];
 
-async function lintDurationRules(code: string): Promise<string[]> {
-  const { results } = await stylelint.lint({
-    code,
-    codeFilename: fileURLToPath(
-      new URL("./src/probe.module.scss", import.meta.url),
-    ),
-    configFile: CONFIG_FILE,
-  });
-  const rules = results.flatMap((result) =>
-    result.warnings.map((warning) => warning.rule),
-  );
-  return rules.filter((rule) => DURATION_RULES.has(rule));
+function lintDurationRules(code: string): Promise<string[]> {
+  return lintScssProbe(code, DURATION_RULES);
 }
 
 describe("motion durations in a module", () => {

@@ -33,10 +33,11 @@ export function applyLinePrefix(
   text: string,
   selectionStart: number,
   selectionEnd: number,
-  prefix: string,
+  readPrefix: (lineIndex: number) => string,
 ): TextEdit {
   if (selectionStart === selectionEnd) {
     const lineStart = lineStartAt(text, selectionStart);
+    const prefix = readPrefix(0);
     const caret = selectionStart + prefix.length;
     return {
       text: `${text.slice(0, lineStart)}${prefix}${text.slice(lineStart)}`,
@@ -44,14 +45,15 @@ export function applyLinePrefix(
       selectionEnd: caret,
     };
   }
-  const selected = text.slice(selectionStart, selectionEnd);
+  const firstLineStart = lineStartAt(text, selectionStart);
+  const selected = text.slice(firstLineStart, selectionEnd);
   const replacement = selected
     .split("\n")
-    .map((line) => `${prefix}${line}`)
+    .map((line, lineIndex) => `${readPrefix(lineIndex)}${line}`)
     .join("\n");
-  const caret = selectionStart + replacement.length;
+  const caret = firstLineStart + replacement.length;
   return {
-    text: `${text.slice(0, selectionStart)}${replacement}${text.slice(selectionEnd)}`,
+    text: `${text.slice(0, firstLineStart)}${replacement}${text.slice(selectionEnd)}`,
     selectionStart: caret,
     selectionEnd: caret,
   };
@@ -140,7 +142,6 @@ export function continueListOnEnter(
     return null;
   }
   if (item.content === "") {
-    // Empty item: terminate the list, the marker line becomes empty.
     return {
       text: `${text.slice(0, lineStart)}${text.slice(selectionStart)}`,
       selectionStart: lineStart,
@@ -216,9 +217,10 @@ export function indentListSelection(
 }
 
 /**
- * Numbered-list insert with contextual numbering: continues from a numbered
- * item on the line above the selection (same indent) instead of restarting
- * at 1, and numbers a multi-line selection sequentially.
+ * Numbered-list insert with contextual numbering: continues from an unindented
+ * numbered item on the line above the selection instead of restarting at 1,
+ * since the marker lands at the line's start, and numbers a multi-line
+ * selection sequentially.
  */
 export function applyOrderedListPrefix(
   text: string,
@@ -238,29 +240,12 @@ export function applyOrderedListPrefix(
       start = Number(numbered[1]) + 1;
     }
   }
-  // Same no-placeholder contract as applyLinePrefix: collapsed → marker at
-  // line start, caret in the text; selection → numbered, caret at the end.
-  if (selectionStart === selectionEnd) {
-    const lineStart = lineStartAt(text, selectionStart);
-    const prefix = `${start}. `;
-    const caret = selectionStart + prefix.length;
-    return {
-      text: `${text.slice(0, lineStart)}${prefix}${text.slice(lineStart)}`,
-      selectionStart: caret,
-      selectionEnd: caret,
-    };
-  }
-  const selected = text.slice(selectionStart, selectionEnd);
-  const replacement = selected
-    .split("\n")
-    .map((line, index) => `${start + index}. ${line}`)
-    .join("\n");
-  const caret = selectionStart + replacement.length;
-  return {
-    text: `${text.slice(0, selectionStart)}${replacement}${text.slice(selectionEnd)}`,
-    selectionStart: caret,
-    selectionEnd: caret,
-  };
+  return applyLinePrefix(
+    text,
+    selectionStart,
+    selectionEnd,
+    (lineIndex) => `${start + lineIndex}. `,
+  );
 }
 
 export interface MentionQuery {
@@ -285,7 +270,6 @@ export function activeMentionQuery(
   caret: number,
 ): MentionQuery | null {
   const before = text.slice(0, caret);
-  // An odd number of fence delimiters before the caret = inside a fence.
   const fences = before.match(/^(?:```|~~~)/gm);
   if (fences !== null && fences.length % 2 === 1) {
     return null;
@@ -321,18 +305,6 @@ export function readMentionHandle(candidate: MentionCandidate): string {
     return candidate.combinedSlug;
   }
   return candidate.login;
-}
-
-export function filterByHandlePrefix(
-  candidates: readonly MentionCandidate[],
-  query: string,
-): readonly MentionCandidate[] {
-  const lowered = query.toLowerCase();
-  const matches = candidates.filter((candidate) => {
-    const handle = readMentionHandle(candidate).toLowerCase();
-    return handle.startsWith(lowered);
-  });
-  return matches;
 }
 
 /**
@@ -394,7 +366,6 @@ export function buildUploadPlaceholder(fileName: string): string {
 
 const UPLOAD_PLACEHOLDER_PATTERN = /!\[Uploading [^\]]*…\]\(\)/;
 
-/** True while the text still holds an upload's placeholder line. */
 export function hasUploadPlaceholder(text: string): boolean {
   return UPLOAD_PLACEHOLDER_PATTERN.test(text);
 }
@@ -404,7 +375,6 @@ const UPLOAD_PLACEHOLDERS_PATTERN = new RegExp(
   "g",
 );
 
-/** Every upload placeholder the text holds, in order. */
 export function findUploadPlaceholders(text: string): string[] {
   return text.match(UPLOAD_PLACEHOLDERS_PATTERN) ?? [];
 }
@@ -443,7 +413,6 @@ export function readImageFiles(transfer: DataTransfer | null): File[] {
   return [...transfer.files].filter((file) => file.type.startsWith("image/"));
 }
 
-/** The markdown that shows an attached image. */
 export function buildImageMarkdown(url: string): string {
   return `![Image](${url})`;
 }

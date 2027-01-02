@@ -56,7 +56,6 @@ export function ShortcutsModal({ open, close, sections }: ShortcutsModalProps) {
           >
             {t("brief.shortcuts.singleKeys")}
           </Checkbox>
-          {/* What each state of the switch does, one line a state. */}
           <dl className={styles["states"]} id={hintId}>
             <div className={styles["state"]}>
               <dt>{t("brief.shortcuts.singleKeysOn")}</dt>
@@ -73,8 +72,6 @@ export function ShortcutsModal({ open, close, sections }: ShortcutsModalProps) {
             <h3 className={styles["sectionHeading"]}>
               {t(section.headingKey)}
             </h3>
-            {/* Key→description pairs are a definition list; <div> inside <dl>
-                is valid grouping markup and keeps the row layout untouched. */}
             <dl className={styles["list"]}>
               {section.shortcuts.map((shortcut) => {
                 const off = !singleKeysOn && isCharacterShortcut(shortcut.keys);

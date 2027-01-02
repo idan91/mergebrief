@@ -7,7 +7,6 @@ import {
   applyMarkdownWrap,
   applyOrderedListPrefix,
   continueListOnEnter,
-  filterByHandlePrefix,
   fitListToAnchor,
   indentListSelection,
   insertMention,
@@ -19,7 +18,7 @@ import {
   insertPlaceholder,
   replacePlaceholder,
 } from "./utils";
-import { MentionCandidateKinds, type MentionCandidate } from "./types";
+import { MentionCandidateKinds } from "./types";
 import { createI18n } from "i18n";
 
 const t = createI18n().t;
@@ -44,15 +43,26 @@ describe("applyMarkdownWrap", () => {
 
 describe("applyLinePrefix", () => {
   it("prefixes every selected line and collapses the caret to the end", () => {
-    expect(applyLinePrefix("one\ntwo", 0, 7, "- ")).toEqual({
+    expect(applyLinePrefix("one\ntwo", 0, 7, () => "- ")).toEqual({
       text: "- one\n- two",
       selectionStart: 11,
       selectionEnd: 11,
     });
   });
 
+  it("puts the marker at the line start when the selection begins mid-line", () => {
+    expect(applyLinePrefix("see docs", 4, 8, () => "- ")).toEqual({
+      text: "- see docs",
+      selectionStart: 10,
+      selectionEnd: 10,
+    });
+    expect(applyLinePrefix("one two\nthree four", 4, 13, () => "> ").text).toBe(
+      "> one two\n> three four",
+    );
+  });
+
   it("inserts only the marker at a collapsed selection, no placeholder", () => {
-    expect(applyLinePrefix("", 0, 0, "- [ ] ")).toEqual({
+    expect(applyLinePrefix("", 0, 0, () => "- [ ] ")).toEqual({
       text: "- [ ] ",
       selectionStart: 6,
       selectionEnd: 6,
@@ -60,7 +70,7 @@ describe("applyLinePrefix", () => {
   });
 
   it("puts the marker at the line start when the caret sits mid-line", () => {
-    expect(applyLinePrefix("note", 4, 4, "> ")).toEqual({
+    expect(applyLinePrefix("note", 4, 4, () => "> ")).toEqual({
       text: "> note",
       selectionStart: 6,
       selectionEnd: 6,
@@ -206,6 +216,14 @@ describe("applyOrderedListPrefix", () => {
     });
   });
 
+  it("numbers the whole line when the selection begins mid-line", () => {
+    expect(applyOrderedListPrefix("see docs", 4, 8)).toEqual({
+      text: "1. see docs",
+      selectionStart: 11,
+      selectionEnd: 11,
+    });
+  });
+
   it("numbers a multi-line selection sequentially", () => {
     const text = "a\nb";
     expect(applyOrderedListPrefix(text, 0, 3)).toEqual({
@@ -293,35 +311,6 @@ describe("readMentionHandle", () => {
         name: "Core",
       }),
     ).toBe("acme/core");
-  });
-});
-
-describe("filterByHandlePrefix", () => {
-  const CANDIDATES: readonly MentionCandidate[] = [
-    { kind: MentionCandidateKinds.USER, login: "Alice" },
-    { kind: MentionCandidateKinds.USER, login: "malice" },
-    { kind: MentionCandidateKinds.USER, login: "albert" },
-    {
-      kind: MentionCandidateKinds.TEAM,
-      combinedSlug: "acme/core",
-      name: "Alpha core",
-    },
-  ];
-
-  it("keeps handles starting with the query, ignoring case, in pool order", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "AL")).toEqual([
-      CANDIDATES[0],
-      CANDIDATES[2],
-    ]);
-  });
-
-  it("matches a team on its combined slug, never its name", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "acme/c")).toEqual([CANDIDATES[3]]);
-    expect(filterByHandlePrefix(CANDIDATES, "alpha")).toEqual([]);
-  });
-
-  it("keeps the whole pool for an empty query", () => {
-    expect(filterByHandlePrefix(CANDIDATES, "")).toEqual(CANDIDATES);
   });
 });
 

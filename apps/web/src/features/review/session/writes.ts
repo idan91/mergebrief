@@ -6,14 +6,12 @@ import {
   ProductActionIds,
   type AddressRiskBody,
   type CreateDraftCommentBody,
-  type CreateDraftCommentResponse,
   type DismissRiskBody,
   type DraftAnchorWire,
   type EvidencedFlagAnchorWire,
   type FlagAnchorWire,
   type ReclassifyGroupBody,
   type ReopenRiskBody,
-  type RiskWriteResponse,
   type SetReviewOutcomeBody,
   type UpdateDraftCommentBody,
 } from "contract";
@@ -67,7 +65,6 @@ const SessionWriteKinds: WriteKindTable<SessionWriteFailureKind> = {
     SessionWriteFailureKinds.PUBLISH_IN_DOUBT,
   [ApiErrorCodes.HUMAN_ONLY]: SessionWriteFailureKinds.HUMAN_ONLY,
   [ApiErrorCodes.NOT_FOUND]: SessionWriteFailureKinds.NOT_FOUND,
-  [ApiErrorCodes.MALFORMED]: SessionWriteFailureKinds.INDETERMINATE,
   fallback: SessionWriteFailureKinds.FAILED,
 };
 
@@ -91,7 +88,6 @@ const SESSION_WRITE_FAILURE_KEYS = {
   [SessionWriteFailureKinds.INDETERMINATE]: "review.writeError.failed",
 } as const satisfies Record<SessionWriteFailureKind, TranslationKey>;
 
-/** Every session operation, one method each. */
 export interface SessionWrites {
   readonly savedItemTarget?: SessionWriteTarget;
   setRead(chunkId: string, read: boolean): Promise<SessionWriteResult>;
@@ -147,25 +143,6 @@ export async function settleSessionWrite<Value>(
   }
 }
 
-function readDraftId(
-  result: SessionWriteResult<CreateDraftCommentResponse>,
-): SessionWriteResult<string> {
-  if (!result.ok) {
-    return result;
-  }
-  return { ok: true, value: result.value.draftId };
-}
-
-/** The count is read so an off-shape 2xx is caught; no caller needs the number. */
-function dropCount(
-  result: SessionWriteResult<RiskWriteResponse>,
-): SessionWriteResult {
-  if (!result.ok) {
-    return result;
-  }
-  return { ok: true, value: undefined };
-}
-
 /** `viewerId` is whoever the screen was read for; the server refuses the write once another account is signed in. An unknown viewer is not checked. */
 export function createSessionWrites(
   target: SessionWriteTarget,
@@ -202,13 +179,14 @@ export function createSessionWrites(
       });
     },
     createDraft: (draft) =>
-      settleSessionWrite(() =>
-        request(
+      settleSessionWrite(async () => {
+        const created = await request(
           ProductActionIds.CREATE_DRAFT_COMMENT,
           { query, headers, params, body: draft },
           createDraftResponseSchema,
-        ),
-      ).then(readDraftId),
+        );
+        return created.draftId;
+      }),
     updateDraft(draftId, text) {
       const body: UpdateDraftCommentBody = { body: text };
       return settleSessionWrite(async () => {
@@ -239,33 +217,33 @@ export function createSessionWrites(
       }),
     dismissRisks(flags, reason) {
       const body: DismissRiskBody = { flags, reason };
-      return settleSessionWrite(() =>
-        request(
+      return settleSessionWrite(async () => {
+        await request(
           ProductActionIds.DISMISS_RISK,
           { query, headers, params, body },
           riskWriteResponseSchema,
-        ),
-      ).then(dropCount);
+        );
+      });
     },
     addressRisks(flags) {
       const body: AddressRiskBody = { flags };
-      return settleSessionWrite(() =>
-        request(
+      return settleSessionWrite(async () => {
+        await request(
           ProductActionIds.ADDRESS_RISK,
           { query, headers, params, body },
           riskWriteResponseSchema,
-        ),
-      ).then(dropCount);
+        );
+      });
     },
     reopenRisks(flags) {
       const body: ReopenRiskBody = { flags };
-      return settleSessionWrite(() =>
-        request(
+      return settleSessionWrite(async () => {
+        await request(
           ProductActionIds.REOPEN_RISK,
           { query, headers, params, body },
           riskWriteResponseSchema,
-        ),
-      ).then(dropCount);
+        );
+      });
     },
     setOutcome(outcome) {
       const body: SetReviewOutcomeBody = { outcome };

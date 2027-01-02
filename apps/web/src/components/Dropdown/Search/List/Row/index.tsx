@@ -20,7 +20,7 @@ export interface SearchRowProps<Row> {
  */
 export function SearchRow<Row>({ entry, shared }: SearchRowProps<Row>) {
   const { index, start, row } = entry;
-  const { Label, Glyph } = shared;
+  const { Label } = shared;
   const style = { transform: `translateY(${start}px)` };
 
   if (row.kind === SearchRowKinds.GROUP_HEADER) {
@@ -40,7 +40,6 @@ export function SearchRow<Row>({ entry, shared }: SearchRowProps<Row>) {
 
   const active = shared.activeIndex === index;
   const selected = isValueSelected(shared.selection, row.value);
-  const glyph = Glyph === undefined ? undefined : <Glyph row={row.row} />;
 
   // A finger moving over the rows is scrolling them, not pointing at one.
   function pointAtRow(event: PointerEvent): void {
@@ -56,7 +55,6 @@ export function SearchRow<Row>({ entry, shared }: SearchRowProps<Row>) {
       aria-setsize={shared.setSize}
       className={styles["option"]}
       data-index={index}
-      glyph={glyph}
       id={shared.getRowId(index)}
       ref={shared.measureRow}
       selected={selected}

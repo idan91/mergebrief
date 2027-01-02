@@ -65,7 +65,6 @@ export interface PopoverOptions {
 
 export interface PopoverState {
   readonly open: boolean;
-  readonly setOpen: (open: boolean) => void;
   readonly close: () => void;
   readonly context: FloatingContext;
   readonly panelId: string;
@@ -233,7 +232,6 @@ export function usePopover({
   return useMemo<PopoverState>(
     () => ({
       open,
-      setOpen,
       close() {
         setOpen(false);
         latestOnClose.current?.();

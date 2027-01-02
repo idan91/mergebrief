@@ -7,6 +7,7 @@ import { Modal } from "@web/components/Modal";
 import { buildSignInHref } from "@web/data/sign-in";
 import { allowPageLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { renderedLocale } from "@web/i18n/locale";
+import { isModifiedClick } from "@web/utils/modified-click";
 import { HeldChangeSummary } from "../../HeldChangeSummary";
 import { PassphraseField } from "../../PassphraseField";
 import { usePassphraseEntry } from "../../PassphraseField/usePassphraseEntry";
@@ -22,13 +23,7 @@ function leaveForSignIn(
   event: MouseEvent<HTMLAnchorElement>,
   guardIds: readonly string[],
 ): void {
-  const elsewhere =
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey;
-  if (!elsewhere) {
+  if (!isModifiedClick(event)) {
     allowPageLeave(guardIds);
   }
 }

@@ -23,7 +23,6 @@ export function buildMentionHref(
   return teamHref;
 }
 
-/** The viewer variant for a user mention naming the viewer, matched without case. */
 export function readMentionVariant(
   target: string,
   kind: MentionCandidateKind,

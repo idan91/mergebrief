@@ -126,8 +126,6 @@
     font-size: var(--font-size-2);
     font-weight: 600;
     text-decoration: none;
-
-    // Off-screen until focused; reduced-motion media query zeroes the transition.
     transform: translateY(-150%);
     transition: transform var(--motion-fast) var(--ease-out);
 
@@ -142,18 +140,11 @@
     // chunk-height-model.ts copies both gutters; chunk-height-model.stylesheets.test.ts compares.
     --main-gutter: #{functions.to-rem(48px)};
 
-    // The body is a column flexbox, so a page grows to the viewport, where auto
-    // inline margins disable stretch: without an explicit inline-size the region
-    // shrinks to fit its CONTENT and the page width shifts whenever content
-    // changes (revision steps, live diff arriving). Fill, cap, center.
-    inline-size: 100%;
-    max-inline-size: none;
     /* stylelint-disable-next-line declaration-property-value-allowed-list -- the story's 36px top room and 140px foot room, both 4px or more from a step */
     padding-block: functions.to-rem(36px)
       calc(functions.to-rem(140px) + var(--sidebar-reserve-bottom));
     padding-inline: var(--main-gutter)
       calc(var(--main-gutter) + var(--sidebar-w));
-    margin-inline: auto;
     transition: opacity var(--motion-fast) ease;
 
     @include mixins.for-breakpoint("small-mobile", "<") {

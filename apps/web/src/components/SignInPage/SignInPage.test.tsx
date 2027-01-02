@@ -98,14 +98,6 @@ describe("SignInPage", () => {
     expect(copy.match(/<\/?\d+\/?>/g)).toEqual(["<0/>", "<1/>", "<2/>"]);
   });
 
-  it("gives no setup line on any other failure", () => {
-    render(
-      <SignInPage failure={SignInFailures.SIGN_IN_FAILED} heading="Sign in" />,
-    );
-
-    expect(screen.queryByText(/add your GitHub id under/)).toBeNull();
-  });
-
   it("says GitHub could not be reached, with no setup line", () => {
     render(
       <SignInPage

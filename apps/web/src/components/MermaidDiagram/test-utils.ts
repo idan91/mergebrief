@@ -15,7 +15,6 @@ export function buildSandboxFrameMarkup(svgMarkup: string): string {
   return `<iframe style="width:100%;height:200px;border:0;margin:0;" src="${source}" sandbox="allow-top-navigation-by-user-activation allow-popups">\n  The "iframe" tag is not supported by your browser.\n</iframe>`;
 }
 
-/** An SVG of the given viewBox, holding `content`. */
 export function buildDiagramSvg(viewBox: string, content = ""): string {
   return `<svg id="diagram" width="100%" xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" role="graphics-document document">${content}</svg>`;
 }

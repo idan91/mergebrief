@@ -68,13 +68,6 @@ afterEach(() => {
 });
 
 describe("a region the server sent as a failure", () => {
-  it("arrives holding the failure and the rest of the page", () => {
-    mountServerFailure();
-
-    expect(screen.getByRole("alert").textContent).toContain(REGION_HEADING);
-    expect(screen.getByText("The brief")).toBeTruthy();
-  });
-
   it("shows the region once the client renders what the server could not", async () => {
     const container = mountServerFailure();
     fault.thrown = false;

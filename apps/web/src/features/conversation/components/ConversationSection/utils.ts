@@ -105,7 +105,6 @@ export function filterForLanding(
     : { ...filtered, threads: [...filtered.threads, target] };
 }
 
-/** True when the row is the thread's own, or a bot group holding it. */
 export function holdsThread(row: DigestRow, threadId: number): boolean {
   if (row.kind === DigestRowKinds.THREAD) {
     return row.thread.rootCommentId === threadId;

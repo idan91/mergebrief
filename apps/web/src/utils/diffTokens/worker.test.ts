@@ -104,6 +104,15 @@ async function readOneReply(): Promise<unknown> {
   return sent[0];
 }
 
+async function readReplyCount(count: number): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(sent).toHaveLength(count);
+    },
+    { timeout: COLD_GRAMMAR_WAIT_MS },
+  );
+}
+
 function listRepliedIds(): number[] {
   return sent.map((message) => workerReplySchema.parse(message).requestId);
 }
@@ -127,6 +136,7 @@ function readRowTokens(tokensByRow: TokensByRow, row: number): unknown {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.doUnmock("shiki/langs/typescript.mjs");
   scope = undefined;
 });
 
@@ -142,15 +152,12 @@ describe("diff token worker", () => {
       rows: TSX_ROWS,
     });
 
-    const reply = workerReplySchema.parse(await readOneReply());
+    await readOneReply();
 
-    expect(reply.kind).toBe(TokenMessageKinds.TOKENS);
-    expect(reply.requestId).toBe(7);
-    if (reply.kind !== TokenMessageKinds.TOKENS) {
-      return;
-    }
     expect(
-      reply.tokensByRow.map(([row]) => row).toSorted((a, b) => a - b),
+      readTokensByRow(7)
+        .map(([row]) => row)
+        .toSorted((a, b) => a - b),
     ).toEqual([1, 2]);
   });
 
@@ -253,12 +260,23 @@ describe("diff token worker", () => {
     });
   });
 
-  it("serves a chunk on a grammar a warm request already loaded", async () => {
+  it("loads a grammar on a warm request and then serves a chunk", async () => {
+    const loadTypeScript = vi.fn();
+    vi.doMock(import("shiki/langs/typescript.mjs"), (importOriginal) => {
+      loadTypeScript();
+      return importOriginal();
+    });
     await startWorkerModule();
     sendToWorker({
       kind: TokenMessageKinds.WARM,
       grammars: [GrammarNames.TYPESCRIPT],
     });
+    await vi.waitFor(
+      () => {
+        expect(loadTypeScript).toHaveBeenCalledOnce();
+      },
+      { timeout: COLD_GRAMMAR_WAIT_MS },
+    );
     sendToWorker({
       kind: TokenMessageKinds.TOKENIZE,
       requestId: 1,
@@ -334,19 +352,6 @@ describe("diff token worker's first line in a language", () => {
     });
   }
 
-  async function readReplyCount(count: number): Promise<void> {
-    await vi.waitFor(
-      () => {
-        expect(sent).toHaveLength(count);
-      },
-      { timeout: COLD_GRAMMAR_WAIT_MS },
-    );
-  }
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("colours it as it would once the language is warm", async () => {
     await startWorkerModule();
     stubSlowStart();
@@ -389,12 +394,7 @@ describe("diff token worker grammar loaders", () => {
         ],
       });
 
-      await vi.waitFor(
-        () => {
-          expect(sent).toHaveLength(1);
-        },
-        { timeout: COLD_GRAMMAR_WAIT_MS },
-      );
+      await readReplyCount(1);
       const row = readTokensByRow(1).find(([index]) => index === 1)?.[1] ?? [];
       const classIds = new Set(row.map((token) => token.classId));
 

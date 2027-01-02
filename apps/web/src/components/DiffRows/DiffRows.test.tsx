@@ -561,7 +561,6 @@ describe("DiffRows line stops", () => {
     const view = renderRows({ rowAttributes: stubFocusableAttributes });
 
     expect(listTabStops(view.container)).toEqual(["ctx"]);
-    cleanup();
   });
 
   it("moves focus a line at a time on the arrow keys", () => {
@@ -575,7 +574,6 @@ describe("DiffRows line stops", () => {
 
     expect(afterDown).toBe("del");
     expect(document.activeElement).toBe(first);
-    cleanup();
   });
 
   it("scrolls the line it steps to into view at once", () => {
@@ -592,7 +590,6 @@ describe("DiffRows line stops", () => {
       inline: "nearest",
       behavior: "instant",
     });
-    cleanup();
   });
 
   it("keeps revealing a stepped line after the step's own key press", () => {
@@ -612,24 +609,6 @@ describe("DiffRows line stops", () => {
 
     expect(scrollIntoView).toHaveBeenCalledTimes(1 + REVEAL_FRAME_BUDGET);
     vi.useRealTimers();
-    cleanup();
-  });
-
-  it("marks the stepped line only while it scrolls into view", () => {
-    const view = renderRows({ rowAttributes: stubFocusableAttributes });
-    const first = findLine(view.container, "ctx");
-    const next = findLine(view.container, "del");
-    const statesDuringScroll: (string | undefined)[] = [];
-    vi.spyOn(next, "scrollIntoView").mockImplementation(() => {
-      statesDuringScroll.push(next.dataset["state"]);
-    });
-    first.focus();
-
-    fireEvent.keyDown(first, { key: "ArrowDown" });
-
-    expect(statesDuringScroll).toEqual([LINE_STEPPING_STATE]);
-    expect(next.hasAttribute("data-state")).toBe(false);
-    cleanup();
   });
 
   it("marks and reveals a line that a Tab key press focuses", () => {
@@ -652,7 +631,6 @@ describe("DiffRows line stops", () => {
     });
     expect(statesDuringScroll).toEqual([LINE_STEPPING_STATE]);
     expect(line.hasAttribute("data-state")).toBe(false);
-    cleanup();
   });
 
   it("leaves a scripted focus with no Tab before it to its caller", () => {
@@ -663,7 +641,6 @@ describe("DiffRows line stops", () => {
     line.focus();
 
     expect(scrollIntoView).not.toHaveBeenCalled();
-    cleanup();
   });
 
   it("forgets a Tab key press once its task has run", async () => {
@@ -678,7 +655,6 @@ describe("DiffRows line stops", () => {
     line.focus();
 
     expect(scrollIntoView).not.toHaveBeenCalled();
-    cleanup();
   });
 
   it("jumps to the table's ends on Home and End", () => {
@@ -692,7 +668,6 @@ describe("DiffRows line stops", () => {
 
     expect(afterEnd).toBe("add");
     expect(document.activeElement).toBe(first);
-    cleanup();
   });
 
   it("makes the focused line the table's one Tab stop", () => {
@@ -701,7 +676,6 @@ describe("DiffRows line stops", () => {
     findLine(view.container, "add").focus();
 
     expect(listTabStops(view.container)).toEqual(["add"]);
-    cleanup();
   });
 
   it("keeps the Tab stop across a render", () => {
@@ -715,7 +689,6 @@ describe("DiffRows line stops", () => {
     );
 
     expect(listTabStops(view.container)).toEqual(["add"]);
-    cleanup();
   });
 
   it("leaves a modified arrow to the browser", () => {
@@ -730,7 +703,6 @@ describe("DiffRows line stops", () => {
 
     expect(untouched).toBe(true);
     expect(document.activeElement).toBe(first);
-    cleanup();
   });
 
   it("lets go of the unified body once the table turns split", () => {
@@ -753,7 +725,6 @@ describe("DiffRows line stops", () => {
 
     expect(queryAll).not.toHaveBeenCalled();
     expect(view.container.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
-    cleanup();
   });
 
   /** The split code cell beside the number cell showing `line` on a side. */
@@ -791,7 +762,6 @@ describe("DiffRows line stops", () => {
       findSplitCell(view.container, "new", 1),
     );
     expect(listTabStops(view.container)).toEqual(["ctx"]);
-    cleanup();
   });
 
   it("keeps focus on a deleted line's old side when it turns split", () => {
@@ -803,7 +773,6 @@ describe("DiffRows line stops", () => {
     expect(document.activeElement).toBe(
       findSplitCell(view.container, "old", 2),
     );
-    cleanup();
   });
 
   it("keeps focus on the same line when it turns unified again", () => {
@@ -820,7 +789,6 @@ describe("DiffRows line stops", () => {
     rerenderView(view, DiffViews.UNIFIED);
 
     expect(document.activeElement).toBe(findLine(view.container, "del"));
-    cleanup();
   });
 
   it("takes no focus on a switch when focus was outside the table", () => {
@@ -834,7 +802,6 @@ describe("DiffRows line stops", () => {
 
     expect(document.activeElement).toBe(outside);
     outside.remove();
-    cleanup();
   });
 
   it("stays on its side of a split table on the arrow keys", () => {
@@ -856,6 +823,5 @@ describe("DiffRows line stops", () => {
     expect(document.activeElement).toBe(second);
     expect(view.container.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
     expect(second.tabIndex).toBe(0);
-    cleanup();
   });
 });

@@ -6,7 +6,6 @@
     position: fixed;
     inset: 0;
     z-index: functions.get-z-index("bottom-sheet");
-    padding: 0;
     border: 0;
     background: var(--color-scrim);
     cursor: default;
@@ -42,7 +41,6 @@
     inline-size: functions.to-rem(72px);
     block-size: 24px;
     margin-inline: auto;
-    padding: 0;
     border: 0;
     background: transparent;
     cursor: pointer;

@@ -58,8 +58,3 @@ export function describeUnmetReasons(
     formatChecks: joinNames,
   });
 }
-
-/** A stable React key for one unmet item: its content, which no two items share. */
-export function readUnmetConditionKey(condition: HeldCondition): string {
-  return JSON.stringify(condition);
-}

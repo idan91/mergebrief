@@ -150,7 +150,6 @@ export function ConversationFilterPanel({
       <div className={styles["foot"]}>
         <Checkbox
           checked={filter.latestOnly}
-          testId="conversation-filter-latest-only"
           onChange={(latestOnly) =>
             onChange(withLatestOnly(filter, latestOnly))
           }

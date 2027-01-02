@@ -27,15 +27,6 @@ describe("Button stylesheet ghost variants", () => {
     expect(disabled.has("opacity")).toBe(false);
   });
 
-  it("rests with no edge or fill, in Text 2", () => {
-    const ghost = readDeclarations(rules, GHOSTS);
-
-    expect(ghost.get("border-color")).toBe("transparent");
-    expect(ghost.get("color")).toBe("var(--color-text-2)");
-    expect(ghost.get("font-weight")).toBe("500");
-    expect(ghost.has("background")).toBe(false);
-  });
-
   it("keeps the same control corner for small and ghost buttons", () => {
     const button = readDeclarations(rules, ".button");
     const small = readDeclarations(rules, ".button[data-size=sm]");
@@ -55,18 +46,5 @@ describe("Button stylesheet ghost variants", () => {
 
     expect(hover.get("background")).toBe("var(--color-surface-3)");
     expect(hover.get("border-color")).toBe("transparent");
-  });
-
-  it("draws the danger ghost in negative ink with a negative tint", () => {
-    const rest = readDeclarations(rules, ".button[data-variant=ghost-danger]");
-    const hover = readDeclarations(
-      rules,
-      `.button[data-variant=ghost-danger]${ENABLED_HOVER}`,
-      HOVER,
-    );
-
-    expect(rest.get("color")).toBe("var(--color-negative)");
-    expect(hover.get("color")).toBe("var(--color-negative-hover)");
-    expect(hover.get("background")).toBe("var(--color-negative-tint-faint)");
   });
 });

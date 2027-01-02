@@ -15,10 +15,6 @@ export interface PrCommentRowProps {
   briefGeneratedAt?: string | undefined;
 }
 
-/**
- * A PR-level (non-thread) comment row, same disclosure pattern as the thread
- * rows, with the comment body as its detail.
- */
 export const PrCommentRow = memo(function PrCommentRow({
   comment,
   expanded,

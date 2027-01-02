@@ -102,7 +102,6 @@ export function buildEvidenceWire(evidence: RiskEvidence): EvidenceWire {
   return { kind: evidence.kind, ref: getEvidenceRef(evidence) };
 }
 
-/** The store's evidence shape from the row's two columns. */
 export function resolveEvidence(
   evidence: SessionDisposition["evidence"],
 ): HeldRiskEvidence | undefined {

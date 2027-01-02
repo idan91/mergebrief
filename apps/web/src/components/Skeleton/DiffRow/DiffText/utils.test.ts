@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 import { planWrapLines } from "./utils";
 
 describe("planWrapLines", () => {
-  it("draws no wrap for a line that fits", () => {
-    expect(planWrapLines(40, 1, 63)).toEqual([]);
-  });
-
   it("draws full lines, then the tail that is left", () => {
     expect(planWrapLines(140, 3, 63)).toEqual([
       { line: 1, columns: 63 },

@@ -11,8 +11,6 @@ export interface DropdownItemProps {
   /** A mark before the label, such as a review mark beside its name. */
   glyph?: ReactNode;
   disabled?: boolean;
-  className?: string | undefined;
-  lang?: string | undefined;
 }
 
 /** One option: ticked while chosen, focusable through the list's roving tabIndex. */
@@ -21,8 +19,6 @@ export function DropdownItem({
   children,
   glyph,
   disabled = false,
-  className,
-  lang,
 }: DropdownItemProps) {
   const { ref, index } = useListItem();
   const dropdown = useDropdownContext();
@@ -62,9 +58,7 @@ export function DropdownItem({
     <DropdownOption
       {...itemProps}
       aria-disabled={disabled ? true : undefined}
-      className={className}
       glyph={glyph}
-      lang={lang}
       ref={ref}
       selected={selected}
       tabIndex={active ? 0 : -1}

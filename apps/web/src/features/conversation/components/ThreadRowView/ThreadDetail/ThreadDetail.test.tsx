@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Resolution uses refetches rather than optimistic state; a landed reply must never repost.
-import { appI18n } from "../../../../../i18n/I18nProvider";
 import { MentionCandidateKinds } from "@web/components/MarkdownTextarea/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -10,21 +9,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { writeSingleKeyShortcutsOn } from "@web/utils/single-key-shortcuts";
 
-import {
-  buildBriefViewModel,
-  type Brief,
-  type BriefChunk,
-} from "@web/features/brief/model";
-import {
-  createReviewFlowStore,
-  ReviewSessionProvider,
-  ReviewFlowProvider,
-} from "@web/features/review/session";
+import { ReviewFlowProvider } from "@web/features/review/session";
+import { stubReviewFlowStore } from "@web/features/review/test-utils";
 import type { DigestThreadRow } from "../../../utils/digest";
 import type {
   ConversationThread,
@@ -38,54 +30,12 @@ import type {
 } from "../../../wiring";
 import { ThreadDetail } from ".";
 
-const BRIEF_ID = "db:42:7:base:head";
 const THREAD_ID = 9001;
 
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
 });
-
-function chunk(): BriefChunk {
-  return {
-    id: "c1",
-    changeGroupId: "g1",
-    file: "src/a.ts",
-    concern: "implementation",
-    role: "core",
-    loc: { added: 1, deleted: 0 },
-    addedRanges: [],
-    removedRanges: [],
-    riskSurface: [],
-    diff: [{ kind: "add", content: "b", newLine: 10 }],
-  } as BriefChunk;
-}
-
-const providerBrief: Brief = {
-  artifactKind: "brief",
-  pr: {
-    repo: "acme/widgets",
-    number: 7,
-    title: "t",
-    url: "https://example.com/pr/7",
-    sha: "head1234",
-    description: "",
-  },
-  summary: "s",
-  changeGroups: [
-    {
-      id: "g1",
-      title: "g",
-      summary: "g",
-      dominantCategory: "bugfix",
-      secondaryCategories: [],
-      uncertain: false,
-      uncertainBetween: [],
-    },
-  ],
-  chunks: [chunk()],
-  concernView: [],
-};
 
 function threadRow(isResolved = false, withReply = false): DigestThreadRow {
   const comments: ConversationThread["comments"][number][] = [
@@ -158,7 +108,6 @@ function renderDetail(options: RenderOptions = {}) {
   const resolveOutcome = options.resolve ?? {
     kind: "done" as const,
     resolved: true,
-    alreadyInTargetState: false,
   };
   const post = vi.fn(async () => {
     calls.push("reply");
@@ -194,16 +143,7 @@ function renderDetail(options: RenderOptions = {}) {
   if (resolution !== undefined) {
     composer.resolution = resolution;
   }
-  const flowStore = createReviewFlowStore(
-    {
-      saveComment: vi.fn(),
-      updateComment: vi.fn(),
-      deleteComment: vi.fn(),
-      toggleComment: vi.fn(),
-      reanchorComment: vi.fn(),
-    },
-    appI18n.t,
-  );
+  const flowStore = stubReviewFlowStore();
   const announce = vi.fn(flowStore.getState().actions.announce);
   flowStore.setState({
     actions: { ...flowStore.getState().actions, announce },
@@ -211,21 +151,16 @@ function renderDetail(options: RenderOptions = {}) {
   const queryClient = new QueryClient();
   const buildTree = () => (
     <QueryClientProvider client={queryClient}>
-      <ReviewSessionProvider
-        briefId={BRIEF_ID}
-        model={buildBriefViewModel(providerBrief)}
-      >
-        <ReviewFlowProvider store={flowStore}>
-          <ThreadDetail
-            composer={composer}
-            jumpToChunk={vi.fn()}
-            row={threadRow(
-              options.isResolved ?? false,
-              options.withReply ?? false,
-            )}
-          />
-        </ReviewFlowProvider>
-      </ReviewSessionProvider>
+      <ReviewFlowProvider store={flowStore}>
+        <ThreadDetail
+          composer={composer}
+          jumpToChunk={vi.fn()}
+          row={threadRow(
+            options.isResolved ?? false,
+            options.withReply ?? false,
+          )}
+        />
+      </ReviewFlowProvider>
     </QueryClientProvider>
   );
   const view = render(buildTree());
@@ -253,6 +188,7 @@ function type(text: string) {
   });
 }
 
+const REPLY_BOX = /Reply \(posts to GitHub/;
 const RESOLVE_BUTTON = { name: /^Resolv/ };
 const UNRESOLVE_BUTTON = { name: /^Unresolv/ };
 const COMBO_BUTTON = { name: /^Reply & resolve/ };
@@ -295,7 +231,7 @@ describe("ThreadDetail, standalone resolve/unresolve", () => {
     const h = renderDetail({
       canResolve: true,
       isResolved: true,
-      resolve: { kind: "done", resolved: false, alreadyInTargetState: false },
+      resolve: { kind: "done", resolved: false },
     });
     fireEvent.click(screen.getByRole("button", UNRESOLVE_BUTTON));
     await waitFor(() =>
@@ -304,17 +240,6 @@ describe("ThreadDetail, standalone resolve/unresolve", () => {
     expect(h.announce).toHaveBeenCalledWith(
       "Thread marked unresolved on GitHub.",
     );
-  });
-
-  it("uses success copy and refetches for a converged flip", async () => {
-    const h = renderDetail({
-      canResolve: true,
-      resolve: { kind: "done", resolved: true, alreadyInTargetState: true },
-    });
-    fireEvent.click(screen.getByRole("button", RESOLVE_BUTTON));
-    await waitFor(() => expect(h.refetchConversation).toHaveBeenCalled());
-    expect(h.announce).toHaveBeenCalledWith("Thread resolved on GitHub.");
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("goes busy while in flight and ignores a second click", async () => {
@@ -339,7 +264,7 @@ describe("ThreadDetail, standalone resolve/unresolve", () => {
     // aria-disabled does not block clicks, the in-flight guard must.
     fireEvent.click(busy);
     expect(h.setResolved).toHaveBeenCalledTimes(1);
-    release?.({ kind: "done", resolved: true, alreadyInTargetState: false });
+    release?.({ kind: "done", resolved: true });
     await waitFor(() =>
       expect(screen.getByRole("button", RESOLVE_BUTTON).textContent).toBe(
         "Resolve",
@@ -443,7 +368,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     expect(screen.queryByRole("button", COMBO_BUTTON)).toBeNull();
     type("looks fixed");
     expect(screen.getByRole("button", COMBO_BUTTON)).toBeDefined();
-    // The primary action stays a plain reply.
     expect(screen.getByRole("button", { name: "Reply" })).toBeDefined();
     type("   ");
     expect(screen.queryByRole("button", COMBO_BUTTON)).toBeNull();
@@ -466,7 +390,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     type("fixed in the last push");
     fireEvent.click(screen.getByRole("button", COMBO_BUTTON));
     await waitFor(() => expect(h.setResolved).toHaveBeenCalled());
-    // The reply is the commit point, it must precede the resolve, always.
     expect(h.calls).toEqual(["reply", "resolve"]);
     expect(h.post).toHaveBeenCalledWith(9001, expect.any(String));
     expect(h.setResolved).toHaveBeenCalledWith(9001, true);
@@ -496,7 +419,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     expect(
       screen.getByTestId("reply-and-resolve").getAttribute("aria-busy"),
     ).toBe("true");
-    // The plain Reply button did not claim the pending label.
     expect(screen.getByRole("button", { name: "Reply" }).textContent).toBe(
       "Reply",
     );
@@ -529,7 +451,7 @@ describe("ThreadDetail, Reply & resolve combo", () => {
     const button = screen.getByTestId("reply-and-resolve");
     expect(button.textContent).toBe("Posting & resolving…");
     expect(button.getAttribute("aria-busy")).toBe("true");
-    release?.({ kind: "done", resolved: true, alreadyInTargetState: false });
+    release?.({ kind: "done", resolved: true });
     // Once settled with an empty draft the affordance retires as designed.
     await waitFor(() =>
       expect(screen.queryByTestId("reply-and-resolve")).toBeNull(),
@@ -537,10 +459,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
   });
 
   it("focuses Resolve when the combo retires after partial success", async () => {
-    // The keyboard path: the reply lands (draft cleared), the resolve fails,
-    // and the focused combo button retires. Without a handoff activeElement
-    // becomes <body> and Tab restarts from the top of the page, here focus
-    // must land on the control that finishes the job.
     renderDetail({ canResolve: true, resolve: { kind: "upstream" } });
     type("fixed");
     const combo = screen.getByRole("button", COMBO_BUTTON);
@@ -597,7 +515,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
         "GitHub rejected the reply or is unreachable. Try again shortly. The thread was left unresolved.",
       ),
     );
-    // Nothing was resolved: the resolve leg never ran.
     expect(h.setResolved).not.toHaveBeenCalled();
     expect(h.calls).toEqual(["reply"]);
   });
@@ -632,9 +549,6 @@ describe("ThreadDetail, Reply & resolve combo", () => {
   ])(
     "uses indeterminate partial copy for %s resolve leg",
     async (_label, resolve) => {
-      // A dropped connection after the server received the mutation leaves the
-      // thread possibly resolved, asserting "resolving failed" would be a lie
-      // that invites a blind re-resolve.
       const h = renderDetail({ canResolve: true, resolve });
       type("fixed");
       fireEvent.click(screen.getByRole("button", COMBO_BUTTON));
@@ -646,19 +560,39 @@ describe("ThreadDetail, Reply & resolve combo", () => {
         ).toContain(indeterminate),
       );
       expect(h.announce).toHaveBeenCalledWith(indeterminate);
-      // The determinate copy must NOT appear for a throw.
       expect(h.announce).not.toHaveBeenCalledWith(
         expect.stringContaining("resolving the thread failed"),
       );
-      // Indeterminate still refetches, that is how the reviewer sees the truth.
       expect(h.refetchConversation).toHaveBeenCalled();
       expect(h.post).toHaveBeenCalledTimes(1);
     },
   );
 
+  it("joins a resolve already running instead of failing", async () => {
+    let release: ((result: ResolveThreadResult) => void) | undefined;
+    const h = renderDetail({
+      canResolve: true,
+      resolve: () =>
+        new Promise<ResolveThreadResult>((resolve) => {
+          release = resolve;
+        }),
+    });
+    type("fixed");
+    fireEvent.click(screen.getByRole("button", RESOLVE_BUTTON));
+    fireEvent.click(screen.getByRole("button", COMBO_BUTTON));
+    await waitFor(() => expect(h.calls).toEqual(["resolve", "reply"]));
+    release?.({ kind: "done", resolved: true });
+
+    await waitFor(() =>
+      expect(h.announce).toHaveBeenCalledWith(
+        "Reply posted and the thread resolved.",
+      ),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(h.setResolved).toHaveBeenCalledTimes(1);
+  });
+
   it("the submit shortcut takes the plain reply path, never the compound one", async () => {
-    // Cmd/Ctrl+Enter is the PRIMARY action only: a compound outward write is
-    // never implicit, even with the combo affordance on screen.
     const h = renderDetail({ canResolve: true });
     type("fixed");
     expect(screen.getByRole("button", COMBO_BUTTON)).toBeDefined();
@@ -713,15 +647,6 @@ describe("ThreadDetail, mention source hand-off", () => {
     expect(
       screen.getAllByRole("option").map((option) => option.textContent?.trim()),
     ).toEqual(["@alice", "@carol"]);
-  });
-
-  it("offers the thread's participants without a conversation source", () => {
-    renderDetail({});
-    type("@");
-    const options = screen.getAllByRole("option");
-    expect(options.map((option) => option.textContent?.trim())).toEqual([
-      "@alice",
-    ]);
   });
 });
 
@@ -873,6 +798,81 @@ describe("ThreadDetail, reply composer", () => {
     renderDetail();
     type("half a thought");
     expect(getReplyDraft(THREAD_ID)).toBe("half a thought");
+  });
+
+  it("clears the thread's other reply box once one posts", async () => {
+    const inline = within(renderDetail().view.container);
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    const inlineBox = inline.getByLabelText<HTMLTextAreaElement>(REPLY_BOX);
+    fireEvent.change(inlineBox, { target: { value: "fixed" } });
+    const section = within(renderDetail().view.container);
+    const sectionBox = section.getByLabelText<HTMLTextAreaElement>(REPLY_BOX);
+    expect(sectionBox.value).toBe("fixed");
+
+    fireEvent.change(inlineBox, { target: { value: "fixed now" } });
+    expect(sectionBox.value).toBe("fixed now");
+
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    await waitFor(() => expect(inlineBox.value).toBe(""));
+    expect(sectionBox.value).toBe("");
+  });
+
+  it("posts once when both of a thread's boxes are pressed", async () => {
+    let release: ((result: ReplyResult) => void) | undefined;
+    const reply = () =>
+      new Promise<ReplyResult>((resolve) => {
+        release = resolve;
+      });
+    const first = renderDetail({ reply });
+    const inline = within(first.view.container);
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.change(inline.getByLabelText(REPLY_BOX), {
+      target: { value: "fixed" },
+    });
+    const second = renderDetail();
+    const section = within(second.view.container);
+    const sectionReply = section.getByRole("button", { name: "Reply" });
+
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.click(sectionReply);
+    await waitFor(() => expect(release).toBeDefined());
+    release?.({ kind: "posted", commentId: 5 });
+    await waitFor(() => expect(first.composer.onPosted).toHaveBeenCalled());
+    expect(second.post).not.toHaveBeenCalled();
+
+    fireEvent.change(section.getByLabelText(REPLY_BOX), {
+      target: { value: "one more thing" },
+    });
+    fireEvent.click(sectionReply);
+    await waitFor(() => expect(second.post).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps words typed in the other box while a reply posts", async () => {
+    let release: ((result: ReplyResult) => void) | undefined;
+    const reply = () =>
+      new Promise<ReplyResult>((resolve) => {
+        release = resolve;
+      });
+    const posting = renderDetail({ reply });
+    const inline = within(posting.view.container);
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.change(inline.getByLabelText(REPLY_BOX), {
+      target: { value: "fixed" },
+    });
+    const section = within(renderDetail().view.container);
+    const sectionBox = section.getByLabelText<HTMLTextAreaElement>(REPLY_BOX);
+
+    fireEvent.click(inline.getByRole("button", { name: "Reply" }));
+    fireEvent.change(sectionBox, { target: { value: "one more thing" } });
+    await waitFor(() => expect(release).toBeDefined());
+    release?.({ kind: "posted", commentId: 5 });
+
+    await waitFor(() =>
+      expect(posting.announce).toHaveBeenCalledWith(
+        "Reply posted to GitHub under your account.",
+      ),
+    );
+    expect(sectionBox.value).toBe("one more thing");
   });
 
   it("keeps the draft and announces indeterminate copy on failure", async () => {

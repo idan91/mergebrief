@@ -1,39 +1,22 @@
-import { fileURLToPath } from "node:url";
-
-import stylelint from "stylelint";
 import { describe, expect, it } from "vitest";
 
-const CONFIG_FILE = fileURLToPath(
-  new URL("./.stylelintrc.json", import.meta.url),
-);
-const RULE = "house/custom-property-no-raw-value";
-const MODULE_FILE = "./src/probe.module.scss";
+import { lintScssProbe } from "@web/test/stylelint";
 
-async function lintCustomProperty(
-  value: string,
-  file = MODULE_FILE,
-): Promise<string[]> {
-  const { results } = await stylelint.lint({
-    code: `.row {\n  --probe: ${value};\n\n  color: var(--probe);\n}\n`,
-    codeFilename: fileURLToPath(new URL(file, import.meta.url)),
-    configFile: CONFIG_FILE,
-  });
-  const rules = results.flatMap((result) =>
-    result.warnings.map((warning) => warning.rule),
+const RULE = "house/custom-property-no-raw-value";
+
+function lintCustomProperty(value: string, file?: string): Promise<string[]> {
+  return lintScssProbe(
+    `.row {\n  --probe: ${value};\n\n  color: var(--probe);\n}\n`,
+    [RULE],
+    file,
   );
-  return rules.filter((rule) => rule === RULE);
 }
 
-async function lintSassVariable(declaration: string): Promise<string[]> {
-  const { results } = await stylelint.lint({
-    code: `${declaration};\n\n.row {\n  color: var(--probe);\n}\n`,
-    codeFilename: fileURLToPath(new URL(MODULE_FILE, import.meta.url)),
-    configFile: CONFIG_FILE,
-  });
-  const rules = results.flatMap((result) =>
-    result.warnings.map((warning) => warning.rule),
+function lintSassVariable(declaration: string): Promise<string[]> {
+  return lintScssProbe(
+    `${declaration};\n\n.row {\n  color: var(--probe);\n}\n`,
+    [RULE],
   );
-  return rules.filter((rule) => rule === RULE);
 }
 
 describe("house/custom-property-no-raw-value", () => {
@@ -47,6 +30,8 @@ describe("house/custom-property-no-raw-value", () => {
     "inset 0 0 0 1px var(--color-line-strong)",
     "0 8px 14px -8px var(--color-scrim)",
     "0 0 0 0.5px var(--color-line-strong)",
+    "0 0 1rem var(--color-scrim)",
+    "0 0.5em 1em var(--color-scrim)",
     "inset 0 0 0 #{$stroke} var(--color-text-3)",
     "inset #{$bar} 0 0 var(--color-accent)",
     "inset #{2px} 0 0 var(--color-accent)",
@@ -74,6 +59,7 @@ describe("house/custom-property-no-raw-value", () => {
     "$c: rgb(0 0 0 / 80%)",
     "$c: #000",
     "$s: 0 8px 14px -8px var(--color-scrim)",
+    "$s: 0 0.5rem 1rem var(--color-scrim)",
     "$ring: inset 0 0 0 $stroke var(--color-text-3)",
     "$ring: 0 0 0 functions.to-rem(2px) var(--color-accent)",
     "$bar: inset #{$w} 0 0 var(--color-accent)",

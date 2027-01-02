@@ -107,15 +107,10 @@ export const ResolveThreadResultKinds = {
 export type ResolveThreadResultKind = ValueOf<typeof ResolveThreadResultKinds>;
 
 export type ResolveThreadResult =
-  /**
-   * The thread is in the requested state, a fresh flip or a converged one
-   * (`alreadyInTargetState`). Both are success and share the refetch path;
-   * the flag exists so copy can stay honest if it ever needs to differ.
-   */
+  /** The thread is in the requested state, whether this call flipped it or it already was. */
   | {
       readonly kind: typeof ResolveThreadResultKinds.DONE;
       readonly resolved: boolean;
-      readonly alreadyInTargetState: boolean;
     }
   /** 401: session expired; sign in again. */
   | { readonly kind: typeof ResolveThreadResultKinds.UNAUTHORIZED }

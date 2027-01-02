@@ -300,16 +300,14 @@ describe("the Receipt's snapshot", () => {
     actions.reviewChunk("chunk-a");
     actions.disposeFlag([flagId], { kind: "dismissed", reason: "n/a here" });
     actions.reclassifyGroup("g1", "logic-refactor");
-    actions.setOutcome("request-changes");
 
-    const snapshot = serializeSnapshot("fixture-brief-1", store.getState());
+    const snapshot = serializeSnapshot(store.getState());
     expect(snapshot.reviewedChunkIds).toEqual(["chunk-a"]);
     expect(snapshot.reclassifiedGroupIds).toEqual(["g1"]);
     expect(snapshot.dispositions[flagId]).toEqual({
       kind: "dismissed",
       reason: "n/a here",
     });
-    expect(snapshot.reviewOutcome).toBe("request-changes");
   });
 });
 
@@ -324,11 +322,6 @@ describe("recordSubmittedReview", () => {
     ]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Per-action writes: one operation per action, and a failure that returns the
-// UI to the state where that same action is still available.
-// ---------------------------------------------------------------------------
 
 function anchorFor(chunkId: string): ReviewComment["anchor"] {
   return {

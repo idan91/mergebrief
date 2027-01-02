@@ -67,8 +67,6 @@ type ButtonSharedProps<E extends HTMLElement> = ButtonBaseProps & {
   onClick?: ((event: MouseEvent<E>) => void) | undefined;
 };
 
-/** The whole shared surface; presentation attrs + the inert-state click
-    guard; declared once; the per-element branches only pick the tag. */
 function buttonAttributes<
   HostElement extends HTMLElement,
   SharedProps extends ButtonSharedProps<HostElement>,
@@ -106,7 +104,6 @@ export function Button(props: ButtonProps) {
   if (isAnchorProps(props)) {
     const { as: element, ...anchorProps } = props;
     void element;
-    // The announcement logic lives once; AccessibleLink owns the anchor.
     return <AccessibleLink {...buttonAttributes(anchorProps)} />;
   }
   const { as: element, type = "button", ...buttonProps } = props;
