@@ -1,23 +1,25 @@
 import { useTranslation } from "react-i18next";
 import {
-  CompareParams,
   compareUnavailableTitle,
   isCompareAvailable,
   withCompare,
   withView,
   type BriefSearch,
   type CompareOptionFlags,
-  type CompareParam,
   type ViewParam,
-} from "@web/features/brief/model";
+} from "../../../../model/comparison/compare-state";
+import {
+  CompareParams,
+  type CompareParam,
+} from "../../../../model/comparison/types";
 import {
   SegmentedControl,
   SegmentedDensities,
   type SegmentedOption,
 } from "@web/components/SegmentedControl";
-import styles from "./DbCompareBar.module.scss";
+import styles from "./ComparisonBar.module.scss";
 
-export interface DbCompareBarProps {
+export interface ComparisonBarProps {
   availability: CompareOptionFlags;
   compareState: BriefSearch;
   /**
@@ -32,13 +34,14 @@ export interface DbCompareBarProps {
   onNavigate: (next: BriefSearch) => void;
 }
 
-export function DbCompareBar({
+/** The Scope and Compare controls in the brief's header and its phone sheet. */
+export function ComparisonBar({
   availability,
   compareState,
   lastReviewDisabledReason,
   previousBriefDisabledReason,
   onNavigate,
-}: DbCompareBarProps) {
+}: ComparisonBarProps) {
   const { t } = useTranslation();
   const changesUnavailable =
     !availability.previousBrief && !availability.lastReview;
@@ -89,7 +92,7 @@ export function DbCompareBar({
       <SegmentedControl
         density={SegmentedDensities.ROOMY}
         legend={t("pulls.compare.viewLegend")}
-        name="db-brief-view"
+        name="brief-scope"
         onChange={(view) => {
           onNavigate(withView(compareState, view, availability));
         }}
@@ -99,7 +102,7 @@ export function DbCompareBar({
       <SegmentedControl
         density={SegmentedDensities.ROOMY}
         legend={t("pulls.compare.compareLegend")}
-        name="db-brief-compare"
+        name="brief-compare"
         onChange={(compare) => {
           onNavigate(withCompare(compareState, compare, availability));
         }}

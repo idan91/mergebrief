@@ -21,6 +21,10 @@ import { useBriefReading } from "./ui/hooks/useBriefReading";
 // Internal brief files import their targets directly, never this index.
 export { buildExplanationQueryOptions } from "./explanation/queries";
 export { BriefView } from "./ui/components/BriefView";
+export {
+  ComparisonBar,
+  type ComparisonBarProps,
+} from "./ui/components/BriefView/ComparisonBar";
 export { useBriefReading } from "./ui/hooks/useBriefReading";
 export { buildBriefAddress } from "./ui/components/BriefView/address/utils";
 export type { BriefComparisonPlan } from "./model/comparison/types";
