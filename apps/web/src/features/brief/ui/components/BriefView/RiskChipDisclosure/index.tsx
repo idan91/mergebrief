@@ -1,7 +1,7 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Callout } from "@web/components/Callout";
-import { isInsideCallout } from "@web/components/Callout/utils";
+import { useScrollClosedAnchor } from "../hooks/useScrollClosedAnchor";
 import styles from "./RiskChipDisclosure.module.scss";
 
 export interface RiskChipDisclosureProps {
@@ -21,21 +21,8 @@ export function RiskChipDisclosure({
   children,
   detail,
 }: RiskChipDisclosureProps) {
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  const [anchor, setAnchor] = useScrollClosedAnchor();
   const detailId = useId();
-  // Close on scroll: the portal'd panel repositions a frame late (stutter).
-  useEffect(() => {
-    if (anchor === null) {
-      return;
-    }
-    const close = (event: Event) => {
-      if (!isInsideCallout(event.target)) {
-        setAnchor(null);
-      }
-    };
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
-  }, [anchor]);
   return (
     // Hover EXIT is owned by Callout's safePolygon (its onClose): closing on
     // this span's mouseleave would kill the portal'd callout before the
