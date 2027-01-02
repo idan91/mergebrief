@@ -25,11 +25,6 @@ export interface VerifyWebhookSignatureInput {
   readonly signature: string | undefined;
 }
 
-/**
- * Verify an inbound webhook's `x-hub-signature-256` against the raw body. A
- * mismatch and a malformed signature both map to `INVALID_SIGNATURE`. Never
- * echoes secret or payload material.
- */
 export async function verifyWebhookSignature(
   input: VerifyWebhookSignatureInput,
 ): Promise<Result<void, WebhookVerifyError>> {

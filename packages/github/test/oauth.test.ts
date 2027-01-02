@@ -1,7 +1,3 @@
-// OAuth helper mapping and sanitization, with `OAuthApp` stubbed at the injected
-// interface. Asserts that octokit's authentication result maps to the sanitized
-// `OAuthTokens`, that a missing refresh token is a clear EXPIRATION_NOT_ENABLED,
-// and that a thrown exchange or refresh error never leaks what it carried.
 import { describe, expect, it, vi } from "vitest";
 import {
   createOAuthApp,
@@ -36,8 +32,6 @@ function leakyError(): Error {
   return error;
 }
 
-// The double assertion injects a structural mock where the full `OAuthApp`
-// type is expected; only the methods under test are implemented.
 function mockOAuthApp(overrides: {
   createToken?: ReturnType<typeof vi.fn>;
   refreshToken?: ReturnType<typeof vi.fn>;

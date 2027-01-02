@@ -1,8 +1,3 @@
-// The attachments-branch write: an orphan branch on first upload, one commit
-// per file after that in one write, the Git data path for what that write
-// did not settle, a lost race retried a bounded number of times, and a
-// refused push surfacing as forbidden. REST is stubbed at the `octokit.rest`
-// seam.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";

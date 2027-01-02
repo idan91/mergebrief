@@ -6,10 +6,8 @@
 import { z } from "zod/v4";
 import type { InstallationId, RepoId, ReviewerId } from "persistence";
 
-// ---------------------------------------------------------------------------
 // Runtime guards. GitHub numeric ids and Postgres identity values are always
 // positive, so a positive `bigint` is the sanctioned brand (never `as`).
-// ---------------------------------------------------------------------------
 
 function isPositiveBigInt(value: bigint): boolean {
   return value > 0n;
@@ -27,11 +25,9 @@ export function isReviewerId(value: bigint): value is ReviewerId {
   return isPositiveBigInt(value);
 }
 
-// ---------------------------------------------------------------------------
 // Zod boundary schemas: parse a JSON number, convert to `bigint`, then brand
 // via the guard. A non-positive id (never sent by GitHub) fails the parse
 // rather than being force-cast.
-// ---------------------------------------------------------------------------
 
 function brandedIdSchema<B extends bigint>(
   guard: (value: bigint) => value is B,

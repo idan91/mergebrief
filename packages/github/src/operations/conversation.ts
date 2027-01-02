@@ -105,10 +105,6 @@ export interface FetchPullRequestConversationInput {
   readonly prNumber: number;
 }
 
-// ---------------------------------------------------------------------------
-// Wire schemas, Zod-validated at the boundary (no bare `as` off the wire).
-// ---------------------------------------------------------------------------
-
 // `avatarUrl` is `URI!` on Actor, so github.com cannot omit it, but it is
 // decorative, and optional keeps a hypothetical omission (GHES, schema drift)
 // from failing the whole conversation fetch.
@@ -220,10 +216,7 @@ const threadsPageResponseSchema = z.object({
     .nullable(),
 });
 
-// ---------------------------------------------------------------------------
 // Queries, variables only; nothing caller-supplied is ever interpolated.
-// ---------------------------------------------------------------------------
-
 const THREAD_PAGE_FIELDS = `
   pageInfo { hasNextPage endCursor }
   nodes {
@@ -300,17 +293,12 @@ const MAX_THREAD_PAGES = 20;
 
 const FETCH_CONTEXT = "fetch pull request conversation";
 
-/** Sanitized not-found for a null repository/pullRequest field (expected failure). */
 function resourceNotFoundError(): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.NOT_FOUND,
     message: `failed to ${FETCH_CONTEXT}: pull request not found`,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Wire → domain mapping.
-// ---------------------------------------------------------------------------
 
 /**
  * Parse a wire `fullDatabaseId` (BigInt-as-string) into the domain's number id.
@@ -437,7 +425,6 @@ function mapReviews(
     }
     const reviewId = parseDatabaseId(review.fullDatabaseId);
     if (reviewId === undefined) {
-      // Node-level defect: drop the node, never the fetch.
       continue;
     }
     const conversationReview: Mutable<ConversationReview> = {

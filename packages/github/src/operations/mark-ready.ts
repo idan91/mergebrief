@@ -104,11 +104,6 @@ function isAlreadyReadyError(error: unknown): boolean {
   );
 }
 
-/**
- * Mark a draft PR ready for review, authored by whoever the octokit's token
- * identifies. An already-non-draft PR skips the mutation entirely; one that
- * races a concurrent ready transition likewise converges.
- */
 export async function markPullRequestReadyForReview(
   octokit: Octokit,
   input: MarkPullRequestReadyInput,
@@ -135,7 +130,6 @@ export async function markPullRequestReadyForReview(
     return { ok: false, error: resourceNotFoundError() };
   }
 
-  // Already out of draft at read time: converged, no mutation needed.
   const readUpdatedAt = pullRequest.updatedAt;
   if (!pullRequest.isDraft) {
     return {
@@ -157,8 +151,6 @@ export async function markPullRequestReadyForReview(
     const githubUpdatedAt = flipped?.updatedAt ?? readUpdatedAt;
     return { ok: true, value: { githubUpdatedAt } };
   } catch (error) {
-    // Raced a concurrent ready transition → GitHub says "not a draft".
-    // Converged, not a failure.
     if (isAlreadyReadyError(error)) {
       return {
         ok: true,

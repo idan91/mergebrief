@@ -196,7 +196,6 @@ export async function getRepoFile(
   }
 
   if (Array.isArray(body)) {
-    // Directory listing, the path is not a file.
     return { ok: false, error: notABlobError("fetch repo file") };
   }
   const parsed = contentsFileSchema.safeParse(body);

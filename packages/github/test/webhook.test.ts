@@ -1,8 +1,3 @@
-// HMAC verification vectors. A valid signature is computed with
-// `@octokit/webhooks-methods` `sign` (the counterpart to the `verify` under
-// test), then we assert genuine match, body tamper, signature tamper, replay
-// (same signature vs. a different body), and a missing header. No secret or
-// payload bytes should ever appear in an error.
 import { sign } from "@octokit/webhooks-methods";
 import { describe, expect, it } from "vitest";
 import {
@@ -42,7 +37,6 @@ describe("verifyWebhookSignature", () => {
 
   it("rejects a tampered signature with INVALID_SIGNATURE", async () => {
     const signature = await sign(SECRET, PAYLOAD);
-    // Flip the last hex char.
     const tampered =
       signature.slice(0, -1) + (signature.endsWith("0") ? "1" : "0");
     const result = await verifyWebhookSignature({

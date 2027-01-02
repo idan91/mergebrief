@@ -71,10 +71,6 @@ export interface OAuthError {
   readonly oauthError?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Client construction + authorization URL.
-// ---------------------------------------------------------------------------
-
 /** The longest one call to GitHub's OAuth endpoints may hold its caller. */
 const OAUTH_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -116,10 +112,8 @@ export function buildAuthorizationUrl(
   return url;
 }
 
-// ---------------------------------------------------------------------------
 // Token exchange + refresh. A missing refresh token/expiry means the App lacks
 // token expiration and is a clear error, never a silent non-expiring session.
-// ---------------------------------------------------------------------------
 
 /** The subset of octokit's `authentication` result these helpers consume. */
 interface ExpiringAuthentication {
@@ -318,10 +312,6 @@ export async function deleteUserToken(
   }
 }
 
-// ---------------------------------------------------------------------------
-// User-token REST reads. Failures are sanitized via `mapRequestError`.
-// ---------------------------------------------------------------------------
-
 const userResponseSchema = z.object({
   id: z.number().int(),
   login: z.string().min(1),
@@ -436,10 +426,6 @@ function deriveAccountLogin(account: InstallationAccount, id: number): string {
   return account.slug;
 }
 
-/**
- * The installations reachable to the VIEWER token, ids plus account logins.
- * The Inbox walks this set on every list; nothing stores it.
- */
 export function listUserInstallations(
   accessToken: string,
 ): Promise<Result<UserInstallation[], GitHubApiError>> {
@@ -521,10 +507,6 @@ export async function fetchUserInstallations(
   }
 }
 
-/**
- * A thin user-scoped `Octokit` for an access token, exposed so the viewer
- * authorization gate reuses the same construction.
- */
 export interface UserOctokitOptions {
   /** False only where no GitHub is on the other end, such as a test stub. */
   readonly throttle?: boolean;
@@ -541,9 +523,6 @@ export function createUserOctokit(
   accessToken: string,
   options: UserOctokitOptions = {},
 ): Octokit {
-  // Same permanent-status retry tuning as the App's installation clients,
-  // notably 406 (diff too large): the read API's diff proxy must fail fast to
-  // its 413 mapping, not retry an unrenderable span.
   const { maxRetryAfterSeconds } = options;
   const octokitOptions: OctokitOptions = {
     auth: accessToken,

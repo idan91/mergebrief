@@ -1,8 +1,3 @@
-// Mark-ready mutation tests: the resolve-then-mutate flow, the converged paths
-// (read-time non-draft + the "not a draft" mutation race), the null-resource
-// not-found, and the sanitized failure paths. GraphQL is stubbed at the
-// `octokit.graphql` interface. No throttle concerns, since GraphQL calls are
-// not on the notification-triggering REST throttle list.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { markPullRequestReadyForReview } from "../src/operations/mark-ready";
@@ -164,7 +159,6 @@ describe("markPullRequestReadyForReview", () => {
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(graphql).toHaveBeenCalledTimes(1);
-    // No secret/upstream text leaks through the sanitization chokepoint.
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
     expect(JSON.stringify(result.error)).not.toContain("no access");
   });

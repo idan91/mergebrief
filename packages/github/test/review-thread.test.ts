@@ -1,7 +1,3 @@
-// Thread mutation tests: the LINE and FILE payload shapes, the three-way
-// split between a rejected anchor (HTTP 200, `thread: null`, no errors), a
-// GraphQL error and a transport error, and the sanitized failure paths.
-// GraphQL is stubbed at the `octokit.graphql` interface.
 import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";

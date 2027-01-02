@@ -1,9 +1,3 @@
-// Parse every recorded fixture through `parseWebhookEvent` and assert the
-// discriminated `kind`, normalized action, and extracted fields (ids branded
-// to `bigint`, correct SHAs). Also: an unhandled action is a non-error
-// `ignored` ok-value, and a malformed handled payload is a `Result` error
-// (never a throw). Fixtures are read as raw files and JSON-parsed here, exactly
-// as a receiver would hand the parser an already-parsed body.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -146,12 +140,8 @@ describe("parseWebhookEvent, pull_request", () => {
       expect(event.headSha).toBe("ec26c3e57ca3a959ca5aad62de7213c562f8c821");
       expect(event.baseSha).toBe("f95f852bd8fca8fcc58a9a2d6c842781e32a215e");
       expect(event.draft).toBe(false);
-      // The PR author login rides every handled pull_request payload -
-      // persisted so `viewerIsAuthor` can be derived server-side.
       expect(event.authorLogin).toBe("Codertocat");
       expect(typeof event.installationId).toBe("bigint");
-      // The title rides every handled pull_request payload, persisted as the
-      // picker's display label.
       expect(event.title).toBe("Update the README with new information.");
     });
   }

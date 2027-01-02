@@ -23,7 +23,6 @@ export interface PostEntryCommentInput {
 export interface DeleteCommentInput {
   readonly owner: string;
   readonly repo: string;
-  /** The comment id returned by a prior `postEntryComment`. */
   readonly commentId: bigint;
 }
 
@@ -56,7 +55,6 @@ const COMMENTS_PER_PAGE = 100;
 export interface EditCommentInput {
   readonly owner: string;
   readonly repo: string;
-  /** The comment id returned by a prior `postEntryComment`. */
   readonly commentId: bigint;
   readonly body: string;
 }

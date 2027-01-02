@@ -1,6 +1,3 @@
-// Submit mutation tests: the event and body ride as variables, an absent body
-// stays absent, and every failure is sanitized. GraphQL is stubbed at the
-// `octokit.graphql` interface.
 import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";

@@ -1,9 +1,3 @@
-// Thread-resolution mutation tests: the lean `reviewThreads` page walk that
-// maps a root comment id to the thread's node id, the converged read-time
-// paths, the multi-page cursor walk and its page cap, the not-found paths, and
-// the sanitized failure paths. GraphQL is stubbed at the `octokit.graphql`
-// interface. No throttle concerns, since GraphQL calls are not on the
-// notification-triggering REST throttle list.
 import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { setReviewThreadResolution } from "../src/operations/resolve-thread";
@@ -107,7 +101,6 @@ describe("setReviewThreadResolution", () => {
     }
     expect(result.value.alreadyInTargetState).toBe(false);
     expect(graphql).toHaveBeenCalledTimes(2);
-    // The walk carries owner/repo/number as variables (never interpolated).
     const [, walkVars] = graphql.mock.calls[0] ?? [];
     expect(walkVars).toEqual({
       owner: "o",
@@ -115,8 +108,6 @@ describe("setReviewThreadResolution", () => {
       prNumber: 7,
       cursor: null,
     });
-    // The mutation carries the found thread's NODE id, never the PR number or
-    // the root comment id.
     const [mutationQuery, mutationVars] = graphql.mock.calls[1] ?? [];
     expect(String(mutationQuery)).toContain("resolveReviewThread");
     expect(mutationVars).toEqual({ threadId: THREAD_NODE_ID });
@@ -173,7 +164,6 @@ describe("setReviewThreadResolution", () => {
       throw new Error("unreachable");
     }
     expect(result.value.alreadyInTargetState).toBe(true);
-    // No mutation call: the read-time state short-circuits.
     expect(graphql).toHaveBeenCalledTimes(1);
   });
 
@@ -284,7 +274,6 @@ describe("setReviewThreadResolution", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    // Walked both pages, never mutated.
     expect(graphql).toHaveBeenCalledTimes(2);
   });
 
@@ -321,7 +310,6 @@ describe("setReviewThreadResolution", () => {
       throw new Error("unreachable");
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    // Nothing was mutated: no second call at all.
     expect(graphql).toHaveBeenCalledTimes(1);
   });
 
@@ -457,7 +445,6 @@ describe("setReviewThreadResolution", () => {
     }
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(graphql).toHaveBeenCalledTimes(1);
-    // No secret/upstream text leaks through the sanitization chokepoint.
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
     expect(JSON.stringify(result.error)).not.toContain(UPSTREAM_TEXT);
     expect(JSON.stringify(result.error)).not.toContain("no access");

@@ -1,7 +1,3 @@
-// Comment ops + fetch primitives against a hand-written, injected octokit stub.
-// Asserts: success maps to the Result ok-shape; a 404 from deleteComment is
-// idempotent ok; a 403/404 from a fetch maps to a sanitized Result error that
-// leaks NO token/header/body.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -49,8 +45,6 @@ function requestError(
   });
 }
 
-// The double assertion injects a structural mock where the full `Octokit` type
-// is expected; only the methods under test are implemented.
 function mockOctokit(overrides: {
   createComment?: ReturnType<typeof vi.fn>;
   deleteComment?: ReturnType<typeof vi.fn>;
