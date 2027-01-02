@@ -1,6 +1,3 @@
-// Pending-review lifecycle tests: the viewer's reviews off the paginated
-// list, a pending one's comments, and deleting one with a 404 folding to ok.
-// REST is stubbed at the `octokit.rest.pulls` and `octokit.paginate` seams.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { createUserOctokit } from "../src/auth/oauth";

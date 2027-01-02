@@ -1,6 +1,3 @@
-// The aliased live read: one GraphQL call per page, a null entry for a pull
-// request GitHub does not show, no entry for an alias GitHub refused, and
-// the partial data of a throw folded back into a page.
 import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";

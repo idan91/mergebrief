@@ -311,7 +311,6 @@ function walkOutput(
   return undefined;
 }
 
-/** The first string field of `output` holding a secret value, if any. */
 export function findOutputSecret(
   output: unknown,
   secrets: readonly OutputSecret[],

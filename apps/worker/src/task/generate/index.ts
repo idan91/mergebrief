@@ -219,16 +219,6 @@ async function runJob(
   }
 }
 
-/**
- * A lost claim stands down without a write, the row is the new holder's or
- * gone with its pull request; a stored-brief run the cap refused settles the
- * row it stands on; a supersession is terminal `superseded`; a shutdown abort
- * releases the claim and rethrows so graphile returns the job to the queue,
- * or, on the job's last attempt, ends the run as attempts spent; anything
- * else is a failure, swallowed when permanent or when its fenced write finds
- * the claim lost, and rethrown for graphile's retry otherwise. Only a failure
- * no retry follows posts the failed Entry.
- */
 async function settleFailedRun(
   start: RunStart,
   error: unknown,
@@ -236,6 +226,7 @@ async function settleFailedRun(
 ): Promise<void> {
   const { projection, target, run, log } = start;
   if (error instanceof ClaimLostSignal) {
+    // The row is the new holder's, or went with its pull request.
     log.warn(`generate: standing down, ${error.message}`);
     return;
   }
@@ -297,11 +288,6 @@ async function settleFailedRun(
   }
 }
 
-/**
- * A failure no retry follows ends the run `failed` and posts the failed
- * Entry; a run over the stored brief settles the row instead, and an
- * unclaimed recovery's row is `endUnclaimedRecovery`'s to end.
- */
 async function announceFailedRun(
   start: RunStart,
   report: JobFailureReport,

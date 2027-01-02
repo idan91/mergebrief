@@ -237,7 +237,6 @@ export function buildRenewalUnavailableError(): GitHubApiError {
   };
 }
 
-/** Build a sanitized `GitHubApiError` for an unexpected/ill-shaped 2xx response body. */
 export function unexpectedResponseError(context: string): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.REQUEST_FAILED,

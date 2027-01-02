@@ -170,7 +170,6 @@ export function createEntryCommentManager(
     return matches;
   }
 
-  /** The tracked comment's body; `none` when nothing is tracked or it is gone. */
   async function readLiveBody(): Promise<LiveBody> {
     if (comments === undefined || liveEntryCommentId === null) {
       return { kind: LiveBodyKinds.NONE };

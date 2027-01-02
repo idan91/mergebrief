@@ -7,7 +7,6 @@ import { SWEEP_PULL_REQUESTS_CRONTAB } from "./task/sweep-pull-requests";
 import { SWEEP_SESSIONS_CRONTAB } from "./task/sweep-sessions";
 import { SWEEP_WEBHOOK_DELIVERIES_CRONTAB } from "./task/sweep-webhook-deliveries";
 
-/** Every scheduled job, one crontab line each. */
 export const WORKER_CRONTAB = [
   SWEEP_AUDIT_CRONTAB,
   SWEEP_SESSIONS_CRONTAB,

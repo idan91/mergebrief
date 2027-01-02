@@ -40,7 +40,6 @@ export type {
   RepositoryRef,
 } from "./types";
 
-/** Fetch the PR fields the webhook mapping and generation inputs need. */
 export async function fetchPullRequest(
   octokit: Octokit,
   ref: PullRequestRef,

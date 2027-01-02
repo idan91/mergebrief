@@ -106,7 +106,6 @@ async function prepareQueue(url: string): Promise<void> {
   });
 }
 
-/** Sets columns on the PR's generate job, through graphile's private table. */
 async function updateGenerateJob(
   utils: WorkerUtils,
   pullRequestId: PullRequestRowId,
@@ -121,7 +120,6 @@ async function updateGenerateJob(
   );
 }
 
-/** The PR's sync job for the head, as graphile's view shows it; `undefined` when none holds the key. */
 async function readSyncJob(
   utils: WorkerUtils,
   pullRequestId: PullRequestRowId,
@@ -136,7 +134,6 @@ async function readSyncJob(
   return read.rows[0];
 }
 
-/** Moves the head's sync job to now, through graphile's private table. */
 async function startSyncJobNow(
   utils: WorkerUtils,
   pullRequestId: PullRequestRowId,

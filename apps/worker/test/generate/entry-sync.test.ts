@@ -75,7 +75,6 @@ interface Outage {
   down: boolean;
 }
 
-/** Entry posts fail while `outage.down`; GitHub answers again once it clears. */
 function failEntryPostsDuring(github: FakeGitHub): Outage {
   const outage: Outage = { down: true };
   const refusing = makeGitHub(HEAD_1);
@@ -111,7 +110,6 @@ async function failFirstAttempt(
   ).rejects.toThrow("Connection error");
 }
 
-/** The one sync job queued now. */
 async function readQueuedEntrySync(): Promise<Record<string, unknown>> {
   const [job, ...others] = await readEntrySyncJobs();
   if (job === undefined || others.length > 0) {
@@ -168,7 +166,6 @@ function listLiveCommentIds(github: FakeGitHub): bigint[] {
   return [...github.readComments(REPO).keys()];
 }
 
-/** Entry deletes fail while `outage.down`; GitHub answers again once it clears. */
 function failEntryDeletesDuring(github: FakeGitHub): Outage {
   const outage: Outage = { down: true };
   const refusing = makeGitHub(HEAD_1);

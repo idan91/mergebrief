@@ -1,6 +1,3 @@
-// Wire-shaped fixtures for the collaborators connection. Nodes are GraphQL
-// `User` objects: `name` is nullable, `login`/`avatarUrl` are not.
-
 export interface GqlCollaboratorOptions {
   readonly login?: string;
   readonly name?: string | null;

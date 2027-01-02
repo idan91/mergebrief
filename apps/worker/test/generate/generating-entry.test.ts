@@ -1,7 +1,3 @@
-// The large run's generating Entry estimate: one call alone, the rest across
-// the detail lanes, rounded to five minutes and never under five. The in-place
-// edit on an unread head, logged only when it lands, and the newer head's
-// sync when a write lands after the head moved.
 import { describe, expect, it } from "vitest";
 import {
   estimateMultiCallMinutes,

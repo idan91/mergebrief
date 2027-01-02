@@ -1,4 +1,3 @@
-// The accounts the App is installed on, read on the App's own JWT.
 import { describe, expect, it } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { listAppInstallationAccounts } from "../src/operations/app-installations";

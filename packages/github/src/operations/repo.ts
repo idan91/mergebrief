@@ -39,7 +39,6 @@ const repositoryResponseSchema = z.object({
   permissions: permissionsSchema,
 });
 
-/** Fetch a repository by its numeric id. */
 export async function fetchRepositoryById(
   octokit: Octokit,
   repoId: RepoId,

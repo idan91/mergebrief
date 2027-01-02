@@ -85,7 +85,6 @@ function buildFailedBody(
 
 const HOLDER_RUN_ID = "00000000-0000-4000-8000-000000000000";
 
-/** The stub generator, except every call labelled `label` throws `error`. */
 function stubGeneratorFailingOn(label: string, error: unknown): Generator {
   const inner = stubGenerator();
   return {

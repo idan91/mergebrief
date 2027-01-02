@@ -78,7 +78,6 @@ const MAX_COLLABORATOR_PAGES = 3;
 
 const FETCH_CONTEXT = "list repo collaborators";
 
-/** Sanitized not-found for a null repository/collaborators field. */
 function resourceNotFoundError(): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.NOT_FOUND,

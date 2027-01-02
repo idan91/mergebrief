@@ -877,8 +877,6 @@ describe("generate task", () => {
       summary: "stub brief",
       index: 1,
       anchor: { state: "none" },
-      // The PR lifecycle snapshot, pins the info→PrMetadata stamping
-      // wiring, not just the widened interface.
       pr: {
         state: "open",
         draft: false,
@@ -1040,7 +1038,6 @@ describe("generate task", () => {
     const github = makeGitHub(HEAD_1);
     const commentCalls = recordCommentCalls(github);
     const inner = stubGenerator();
-    // Capture the live comment at the moment the model call runs.
     let bodyDuringGeneration: string | undefined;
     const generator: Generator = {
       async generate<S extends z.ZodType>(
@@ -1064,7 +1061,6 @@ describe("generate task", () => {
       `${PUBLIC_URL}/repos/7/pulls/7?rev=1`,
     );
 
-    // On ready: delete+repost, exactly one comment left, the ready body.
     expect(github.readComments(REPO).size).toBe(1);
     const [readyId, readyBody] =
       [...github.readComments(REPO).entries()][0] ?? [];
@@ -1130,7 +1126,6 @@ describe("generate task", () => {
     const second = await trigger(HEAD_1);
     await task(second.payload);
 
-    // Mismatch → the normal delete+repost self-heal runs.
     const rerunCalls = commentCalls.slice(afterFirstRun);
     const [newReadyId] = [...github.readComments(REPO).entries()][0] ?? [];
     expect(rerunCalls).toEqual([
@@ -1212,7 +1207,6 @@ describe("generate task", () => {
     const second = await trigger(HEAD_2);
     await task(second.payload);
 
-    // Never two comments; the survivor is the new one.
     expect(github.readComments(REPO).size).toBe(1);
     const [secondId, body] = [...github.readComments(REPO).entries()][0] ?? [];
     expect(secondId).not.toBe(firstId);
@@ -1333,14 +1327,12 @@ describe("generate task", () => {
     const second = await trigger(HEAD_2);
     await task(second.payload);
 
-    // The old comment survives alone; no second comment was posted past it.
     expect([...github.readComments(REPO).keys()]).toEqual([firstId]);
     const row = await createTenantRepository(
       harness.handle,
       ctx,
     ).pullRequests.getById(second.pr.id);
     expect(row?.entryCommentId).toBe(firstId);
-    // The job itself still succeeded.
     const projection = await createGenerationProjection(
       harness.handle,
       ctx,
@@ -1619,8 +1611,6 @@ describe("generate task", () => {
 
     await expect(task(payload)).resolves.toBeUndefined();
 
-    // The brief (already generated and written) survives; the delta was
-    // never spent; the projection ends superseded.
     expect(
       await createArtifactStore(harness.handle, ctx).briefs.get(
         pr.id,

@@ -1,8 +1,3 @@
-// Conversation primitive: `fetchPullRequestConversation` returns the
-// pre-threaded conversation in one query. Drives the wire→domain mapping
-// (human thread, reply chain, resolved, outdated, bot author, PR-level comment,
-// pagination page) and the sanitized failure paths. There is no fallback
-// tier, so a GraphQL failure is the section's error state.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -71,7 +66,6 @@ describe("fetchPullRequestConversation mapping", () => {
     expect(thread.isOutdated).toBe(false);
     expect(thread.anchorSha).toBe("a".repeat(40));
     expect(thread.hasMoreComments).toBe(false);
-    // Reply chain preserved in order; review join carried per comment.
     expect(thread.comments.map((comment) => comment.commentId)).toEqual([
       1001, 1002,
     ]);
@@ -485,7 +479,6 @@ describe("fetchPullRequestConversation pagination and overflow", () => {
     ]);
     expect(result.value.hasMoreThreads).toBe(false);
     expect(graphql).toHaveBeenCalledTimes(2);
-    // The follow-up page passes the cursor as a variable and re-fetches ONLY threads.
     const [pageQuery, pageVariables] = graphql.mock.calls[1] ?? [];
     expect(pageVariables).toMatchObject({
       owner: "o",

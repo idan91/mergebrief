@@ -1,4 +1,3 @@
-// The failure dump sweep over a real folder.
 import {
   existsSync,
   mkdirSync,

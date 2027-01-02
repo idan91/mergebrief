@@ -23,7 +23,6 @@ export interface RequeueStrandedHeadsTaskDeps {
   readonly log: Logger;
 }
 
-/** Graphile's `Task` shape; the cron payload is unused. */
 export function createRequeueStrandedHeadsTask(
   deps: RequeueStrandedHeadsTaskDeps,
 ): () => Promise<void> {

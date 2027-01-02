@@ -20,10 +20,6 @@ import {
 import type { TriggerConditionsBlock } from "generators/trigger-conditions";
 import type { Result } from "types/utils";
 
-// ---------------------------------------------------------------------------
-// Public config shape.
-// ---------------------------------------------------------------------------
-
 export interface WorkerConfig {
   /** Postgres connection URL; one DB is both store and queue. */
   readonly databaseUrl: string;
@@ -75,10 +71,6 @@ export interface WorkerConfig {
   /** `SETTINGS_KEY_REF`: the env var NAME Connections are sealed under. */
   readonly settingsKeyRef: string;
 }
-
-// ---------------------------------------------------------------------------
-// Errors; expected failure (bad/missing env). Never throws.
-// ---------------------------------------------------------------------------
 
 export interface ConfigError {
   /**
@@ -197,10 +189,6 @@ function parseWorkerKnobs(
   );
   return { ok: false, error: issues };
 }
-
-// ---------------------------------------------------------------------------
-// Loader.
-// ---------------------------------------------------------------------------
 
 /**
  * Parse worker config from an injected env map, or a `ConfigError` listing the

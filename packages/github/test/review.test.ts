@@ -1,5 +1,3 @@
-// Pending-review create: the REST POST carries the pinned commit and nothing
-// else, both ids come back, and a 422 classifies without leaking its body.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";

@@ -144,7 +144,6 @@ async function deferOrDropStaleDelta(
   return false;
 }
 
-/** The span's marks as the previous-brief comparison reads them. */
 function buildRevisionMarks(
   payload: ParsedGeneratePayload,
   inputs: Pick<RevisionArtifactInputs, "span" | "prevBrief">,

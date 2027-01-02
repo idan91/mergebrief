@@ -102,7 +102,6 @@ function failFirstRunningHeadRead(github: FakeGitHub, pr: PullRequestRow) {
   }));
 }
 
-/** The first diff read fails transiently; every later one is served. */
 function failFirstDiffRead(github: FakeGitHub) {
   const refusing = makeGitHub(HEAD_1);
   refusing.failOn("fetchDiff", FakeFailures.SERVER_ERROR);
@@ -246,7 +245,6 @@ async function readWaitingDelays(): Promise<number[]> {
 const SETTINGS_READS_PER_RUN = SETTINGS_READ_RETRY_DELAYS_MS.length + 1;
 const BURST_PR_NUMBER = 8;
 
-/** Counts the run's `settings.yaml` reads, calling `onRead` before each. */
 function countSettingsReads(
   github: FakeGitHub,
   onRead: () => Promise<void> = async () => {},

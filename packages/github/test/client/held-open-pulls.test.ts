@@ -1,5 +1,3 @@
-// The reviewer's open list read with held pages, on the real octokit: what is
-// asked again, what a 304 may serve, and what a changed list costs.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindReviewerGitHub } from "../../src/client/reviewer";
 import type { ReviewerRepoClient } from "../../src/client/types";

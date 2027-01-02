@@ -1,7 +1,3 @@
-// Standalone inline review-comment write tests: the happy path (comment id +
-// the wrapping review id GitHub assigns), the null-review-id degradation, the
-// precision guards, the 422 stale-anchor flag, and the sanitized failure paths.
-// REST is stubbed at the `octokit.rest.pulls.createReviewComment` interface.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { createInlineReviewComment } from "../src/operations/inline-comment";
@@ -50,8 +46,6 @@ describe("createInlineReviewComment", () => {
     }
     expect(result.value.commentId).toBe(999n);
     expect(result.value.reviewId).toBe(555n);
-    // commit_id is the PINNED head SHA; anchor maps to path/line/side +
-    // start_line/start_side (the multi-line range).
     expect(createReviewComment).toHaveBeenCalledWith({
       owner: "o",
       repo: "r",

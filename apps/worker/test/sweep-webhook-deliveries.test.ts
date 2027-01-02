@@ -1,6 +1,3 @@
-// The scheduled webhook delivery sweep against a real migrated schema (the
-// `persistence/testing` PGlite harness). Rows are seeded through the
-// persistence store the api records with.
 import { describe, expect, it } from "vitest";
 import {
   createWebhookDeliveryStore,

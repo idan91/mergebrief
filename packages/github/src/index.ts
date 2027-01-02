@@ -1,9 +1,5 @@
-// ENTRY POINT: the package's ONLY export (`package.json` `exports["."]`).
-// Everything importable from `"github"` is re-exported here, grouped by folder.
-
 // --- root: cross-cutting plumbing ------------------------------------------
 
-// Zod-parsed env config; env is injected, never read from `process.env`.
 export { loadConfig, FALLBACK_TOKEN_KEY } from "./config";
 export type { GitHubConfig } from "./config";
 
@@ -12,7 +8,6 @@ export type { GitHubConfig } from "./config";
 export { GitHubAccountTypes, RepositoryVisibilities } from "./types";
 export type { RepositoryVisibility } from "./types";
 
-// Shared sanitized API-error shape: the single sanitization chokepoint.
 export { GitHubApiErrorCodes, buildRenewalUnavailableError } from "./errors";
 export type { GitHubApiError, GitHubApiErrorCode } from "./errors";
 
@@ -26,8 +21,6 @@ export {
 
 // --- auth/: how a client gets CONSTRUCTED + AUTHENTICATED ------------------
 
-// GitHub App authentication. JWT signing and installation-token
-// minting/caching are owned by octokit's `App` class, not hand-rolled here.
 export { createAppClient } from "./auth/app";
 export type { AppClient } from "./auth/app";
 
@@ -96,7 +89,6 @@ export type {
 
 // --- webhook/: what GitHub PUSHES at us -------------------------------------
 
-// Webhook HMAC verification: constant-time, over the RAW body.
 export { verifyWebhookSignature } from "./webhook/verify";
 
 // Webhook event parsing: Zod-validated, branded, discriminated.
@@ -129,12 +121,8 @@ export {
 
 // --- operations/: what we CALL on GitHub (REST + GraphQL) -------------------
 
-// The operations a binding runs are its methods; here are their shapes, and
-// the calls made outside a binding.
-
 export type { IssueComment } from "./operations/comments";
 export type { InstallationRepository, RepositoryInfo } from "./operations/repo";
-// Installation presence, on the App's own JWT: 404 reads gone.
 export {
   listFailedHookDeliveries,
   listHookDeliveries,
@@ -149,7 +137,6 @@ export {
   readInstallationPresence,
   verifyRepositoryInstallation,
 } from "./operations/installation";
-// The accounts the App is installed on, on the App's own JWT.
 export { listAppInstallationAccounts } from "./operations/app-installations";
 export type { AppInstallationAccount } from "./operations/app-installations";
 export type { PersonProfile } from "./operations/person";
@@ -230,7 +217,6 @@ export type {
 export type { SubmittedReview } from "./operations/review-list";
 export type { RepoCollaborators } from "./operations/collaborators";
 
-// What GitHub offers a reviewer who types `@`, on the reviewer's own token.
 export { MentionTargetKinds } from "./operations/mentions/types";
 export type {
   MentionTarget,

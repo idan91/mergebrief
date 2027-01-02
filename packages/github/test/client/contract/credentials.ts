@@ -357,7 +357,6 @@ function describeUnreadableCredential(
   );
 }
 
-/** The reviewer credential's rules: the operator fallback and a missing token. */
 export function describeReviewerCredential(
   createAdapter: ContractAdapterFactory,
 ): void {

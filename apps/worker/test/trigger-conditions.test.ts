@@ -1,6 +1,3 @@
-// The instance's trigger conditions as the worker reads them: copied once from
-// the config file on the first boot, then read from the Instance settings
-// before each check, so a save reaches the next push with no restart.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

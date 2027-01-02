@@ -730,7 +730,6 @@ export function makePullRequestInfo(headSha: string): PullRequestInfo {
   };
 }
 
-/** A span's compare diff. */
 export function arrangeCompare(
   github: FakeGitHub,
   span: { readonly base: string; readonly head: string },
@@ -1115,7 +1114,6 @@ export function recordCommentCalls(github: FakeGitHub): string[] {
   return calls;
 }
 
-/** Every repo-file path read, in order. */
 export function listRepoFilePaths(github: FakeGitHub): string[] {
   const calls = github.listCalls("fetchRepoFile");
   return calls.map((call) => (call.input as { path: string }).path);
@@ -1255,7 +1253,6 @@ export async function trigger(
   return { pr: outcome.pullRequest, payload };
 }
 
-/** The payloads of the `generate` jobs waiting in the queue. */
 export async function readQueuedPayloads(): Promise<unknown[]> {
   const jobs = await harness.raw(
     "select payload from graphile_worker.jobs where task_identifier = 'generate' and locked_at is null",
@@ -1547,13 +1544,11 @@ export function makeTask(overrides: TaskOverrides = {}): GenerateTask {
   return runUnderDailyCap(createGenerateTask(setup.deps), setup);
 }
 
-/** The recovery task over the same defaults as `makeTask`. */
 export function makeRecoveryTask(overrides: TaskOverrides = {}): GenerateTask {
   const setup = makeTaskDeps(overrides);
   return runUnderDailyCap(createRecoverGenerationTask(setup.deps), setup);
 }
 
-/** The large pool's generate task over the same defaults as `makeTask`. */
 export function makeLargePoolTask(overrides: TaskOverrides = {}): GenerateTask {
   const setup = makeTaskDeps(overrides);
   return runUnderDailyCap(
@@ -1562,7 +1557,6 @@ export function makeLargePoolTask(overrides: TaskOverrides = {}): GenerateTask {
   );
 }
 
-/** The Entry sync task over the same defaults as `makeTask`. */
 export function makeSyncEntryTask(overrides: TaskOverrides = {}): GenerateTask {
   const setup = makeTaskDeps(overrides);
   return runUnderDailyCap(createSyncEntryTask(setup.deps), setup);

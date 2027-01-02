@@ -1,5 +1,3 @@
-// Listing a PR's review comments since a time: the page walk is stubbed at
-// the `octokit.paginate.iterator` seam, one response per page.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";

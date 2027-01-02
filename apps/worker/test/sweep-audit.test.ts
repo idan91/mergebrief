@@ -1,8 +1,3 @@
-// The scheduled audit sweep: the boot guard on its crontab line, and the
-// task itself against a real migrated schema (the `persistence/testing` PGlite
-// harness). Rows are seeded through the harness's raw window because ageing a
-// row is not something the audit writer offers. The window is the Instance
-// setting the task reads once at its start.
 import { describe, expect, it } from "vitest";
 import { createLogger, type Logger } from "logging";
 import {
@@ -29,6 +24,7 @@ function daysAgo(days: number): Date {
   return new Date(Date.now() - days * MS_PER_DAY);
 }
 
+/** Raw SQL, because the audit writer cannot set an older time. */
 async function seedAged(
   harness: SharedPglite,
   installationId: bigint,

@@ -1,7 +1,3 @@
-// Collaborators primitive: everyone who can collaborate on the repo, direct
-// collaborators AND org/team-granted members (`affiliation: ALL` is critical).
-// Drives the wire→domain mapping, the capped cursor loop, and the sanitized
-// failure paths.
 import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { listRepoCollaborators } from "../src/operations/collaborators";

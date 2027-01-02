@@ -1,6 +1,3 @@
-// Wire-shaped fixtures for the mention reads. `name` is nullable on users,
-// as on every GraphQL `User`.
-
 export interface GqlMentionableUser {
   readonly login: string;
   readonly name: string | null;

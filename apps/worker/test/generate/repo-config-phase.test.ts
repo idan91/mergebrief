@@ -118,10 +118,8 @@ deEmphasize:
         RepoConfigPaths.POLICY,
       ].toSorted(),
     );
-    // The brief request carried the injected context, fenced data + contract,
-    // and its schema ACCEPTED the custom token (the stub parses the canned
-    // output through the request's own schema, so this line having passed IS
-    // the enum-extension proof).
+    // The stub parses its output through the request's own schema, so getting
+    // here proves the schema accepted the custom token.
     const request = generator.requests.find(
       (candidate) => candidate.label === "brief",
     );
@@ -200,7 +198,6 @@ deEmphasize:
     expect(byPath.get(RepoConfigPaths.SETTINGS)?.outcome).toBe("invalid");
     expect(byPath.get(RepoConfigPaths.SETTINGS)?.blobSha).toBe("sha-bad");
     expect(byPath.get(RepoConfigPaths.INSTRUCTIONS)?.outcome).toBe("applied");
-    // Job still succeeds, repo-config problems never fail a generation.
     const row = await createGenerationProjection(harness.handle, ctx).get(
       makeTarget(pr, HEAD_1),
     );

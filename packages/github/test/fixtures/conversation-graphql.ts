@@ -1,7 +1,6 @@
 // GraphQL response fixtures for the conversation primitive: builders mirroring
 // the wire shape `octokit.graphql` resolves with: the `data` content directly,
-// no envelope. Covers human thread, reply chain, resolved, outdated, bot
-// author, PR-level comment, and a pagination page.
+// no envelope.
 
 interface GqlCommentOverrides {
   readonly databaseId?: number;

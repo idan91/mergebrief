@@ -1,5 +1,3 @@
-// The scheduled Connection sweep against a real migrated schema: a replaced
-// or removed key is deleted once its 24 hours are up.
 import { randomBytes } from "node:crypto";
 import { createConnectionStore, createEnvKeyProvider } from "persistence";
 import { seedConnection } from "persistence/testing";

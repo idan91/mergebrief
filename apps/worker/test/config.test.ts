@@ -28,8 +28,6 @@ afterEach(() => {
 
 describe("loadConfig", () => {
   it("parses a valid env into the zero-config generator default", () => {
-    // Key presence is createGenerator's boot check now, not loadConfig's;
-    // the generator block just selects the adapter.
     const result = loadConfig(VALID_ENV);
     expect(result.ok).toBe(true);
     if (!result.ok) {
@@ -45,7 +43,6 @@ describe("loadConfig", () => {
     const keptPath = configFile("retention:\n  auditDays: 90\n");
     const kept = loadConfig({ ...VALID_ENV, MERGEBRIEF_CONFIG: keptPath });
     expect(kept.ok && kept.value.retention.auditDays).toBe(90);
-    // Unset is the default posture: keep forever.
     const unset = loadConfig(VALID_ENV);
     expect(unset.ok && unset.value.retention.auditDays).toBe(null);
 
@@ -164,8 +161,6 @@ describe("loadConfig", () => {
   });
 
   it("refuses boot when the removed GENERATOR_API_KEY_ENV is still set", () => {
-    // Loud migration: a stale deployment believes it controls the key
-    // source, and silently ignoring it falls back to the default var.
     const result = loadConfig({
       ...VALID_ENV,
       GENERATOR_API_KEY_ENV: "MY_PROVIDER_KEY",

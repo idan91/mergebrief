@@ -31,10 +31,6 @@ import {
   type GitHubAppAuthorizationAction,
 } from "./types";
 
-// ---------------------------------------------------------------------------
-// Closed vocabularies (kebab-case values; SHOUT_CASE keys).
-// ---------------------------------------------------------------------------
-
 export const ParsedWebhookEventKinds = {
   PULL_REQUEST: "pull-request",
   PULL_REQUEST_REVIEW: "pull-request-review",
@@ -106,8 +102,6 @@ const RAW_INSTALLATION_REPOSITORIES_ACTION: Readonly<
   removed: InstallationRepositoriesActions.REMOVED,
 };
 
-// The `x-github-event` names this parser understands. Typed against
-// `@octokit/webhooks`'s `WebhookEventName` so a typo can't slip in.
 const HANDLED_EVENT_NAMES = {
   PULL_REQUEST: "pull_request",
   PULL_REQUEST_REVIEW: "pull_request_review",
@@ -117,10 +111,6 @@ const HANDLED_EVENT_NAMES = {
   CHECK_RUN: "check_run",
   STATUS: "status",
 } as const satisfies Record<string, WebhookEventName>;
-
-// ---------------------------------------------------------------------------
-// Parsed event shapes, a discriminated union keyed by `kind`.
-// ---------------------------------------------------------------------------
 
 export interface ParsedPullRequestEvent {
   readonly kind: typeof ParsedWebhookEventKinds.PULL_REQUEST;
@@ -275,10 +265,6 @@ export type ParsedWebhookEvent =
   | ParsedCheckRunEvent
   | ParsedStatusEvent;
 
-// ---------------------------------------------------------------------------
-// Errors.
-// ---------------------------------------------------------------------------
-
 export const EventParseErrorCodes = {
   INVALID_PAYLOAD: "invalid-payload",
   MISSING_EVENT_NAME: "missing-event-name",
@@ -291,10 +277,6 @@ export interface EventParseError {
   /** `path: reason` per failing field. Never carries the offending values. */
   readonly issues?: readonly string[];
 }
-
-// ---------------------------------------------------------------------------
-// Zod schemas, only the fields downstream reads.
-// ---------------------------------------------------------------------------
 
 const installationRefSchema = z.object({ id: installationIdSchema });
 const repositoryRefSchema = z.object({
@@ -421,8 +403,6 @@ const githubAppAuthorizationEventSchema = z.object({
   sender: z.object({ id: reviewerIdSchema }),
 });
 
-// Minimal probe for the raw `action`, used to (a) classify before a full parse
-// and (b) annotate `ignored` results. Missing/non-string `action` → undefined.
 const actionProbeSchema = z.object({ action: z.string() });
 
 function readAction(payload: unknown): string | undefined {
@@ -465,10 +445,6 @@ function ignored(
     ? { kind: ParsedWebhookEventKinds.IGNORED, eventName }
     : { kind: ParsedWebhookEventKinds.IGNORED, eventName, action };
 }
-
-// ---------------------------------------------------------------------------
-// Per-event parsers.
-// ---------------------------------------------------------------------------
 
 function parsePullRequest(
   payload: unknown,
@@ -745,10 +721,6 @@ function parseStatus(
   }
   return { ok: true, value: event };
 }
-
-// ---------------------------------------------------------------------------
-// Entry point.
-// ---------------------------------------------------------------------------
 
 export interface ParseWebhookEventInput {
   /** The `x-github-event` header value. */
