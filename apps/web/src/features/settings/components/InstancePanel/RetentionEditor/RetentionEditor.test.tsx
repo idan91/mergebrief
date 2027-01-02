@@ -41,6 +41,11 @@ async function choose(
     fireEvent.click(trigger);
   });
   const list = await screen.findByRole("listbox");
+  // The open list takes focus a frame later. jsdom, unlike a browser, would
+  // still give it to a row of the closed, inert list.
+  await waitFor(() => {
+    expect(list.contains(document.activeElement)).toBe(true);
+  });
   fireEvent.click(within(list).getByRole("option", { name: next }));
 }
 
