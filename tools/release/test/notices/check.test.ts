@@ -112,7 +112,6 @@ describe("checkNoticesVersion", () => {
   it("refuses a folder recording another version", () => {
     const checked = checkNoticesVersion(LOCKFILE, makeSources("1.3.3"));
 
-    expect(checked.ok).toBe(false);
     expect(!checked.ok && checked.error).toMatch(
       /records sharp-libvips 1\.3\.3 but the lockfile holds 1\.3\.4/,
     );

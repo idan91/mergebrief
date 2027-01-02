@@ -645,14 +645,14 @@ describe("runEval pair cases", () => {
     expect(readErrorLog()).toContain("runs only on a stored baseBrief");
   });
 
-  it("evaluates a pair case into the report", async () => {
+  it("evaluates every run of a pair case into the report", async () => {
     const paths = {
       ...makePaths(),
       pairsDir: writePairCase(PAIR_CASE_ID, EXPECTED_TS),
     };
 
     const code = await runEval(
-      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "1"]),
+      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "2"]),
       stubBuilt(),
       paths,
     );
@@ -660,8 +660,11 @@ describe("runEval pair cases", () => {
     expect(code).toBe(EXIT_PASSED);
     const report = readJson(join(paths.outDir, "eval-report.json"));
     expect(report["cases"]).toEqual([
-      expect.objectContaining({ caseId: PAIR_CASE_ID }),
+      expect.objectContaining({ caseId: PAIR_CASE_ID, runsScored: 2 }),
     ]);
+    expect(existsSync(join(paths.outDir, "eval-runs", PAIR_CASE_ID))).toBe(
+      true,
+    );
   });
 
   it("--rebaseline refuses to read as done after a pair failure", async () => {
@@ -684,24 +687,6 @@ describe("runEval pair cases", () => {
     ).toBe(false);
   });
 
-  it("runs a pair case as many times as --runs asks", async () => {
-    const paths = {
-      ...makePaths(),
-      pairsDir: writePairCase(PAIR_CASE_ID, EXPECTED_TS),
-    };
-
-    await runEval(
-      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "2"]),
-      stubBuilt(),
-      paths,
-    );
-
-    const report = readJson(join(paths.outDir, "eval-report.json"));
-    expect(report["cases"]).toEqual([
-      expect.objectContaining({ runsScored: 2 }),
-    ]);
-  });
-
   it("names the run a pair property threw on after an earlier run failed", async () => {
     const paths = {
       ...makePaths(),
@@ -720,23 +705,6 @@ describe("runEval pair cases", () => {
         notes: expect.arrayContaining([THREW_ON_SECOND_RUN]),
       }),
     ]);
-  });
-
-  it("writes pair specimens under the out dir it is given", async () => {
-    const paths = {
-      ...makePaths(),
-      pairsDir: writePairCase(PAIR_CASE_ID, EXPECTED_TS),
-    };
-
-    await runEval(
-      parseArgs(["--no-baseline", "--case", PAIR_CASE_ID, "--runs", "1"]),
-      stubBuilt(),
-      paths,
-    );
-
-    expect(existsSync(join(paths.outDir, "eval-runs", PAIR_CASE_ID))).toBe(
-      true,
-    );
   });
 
   it("anchors a pair run unless --pair-fresh asks otherwise", async () => {

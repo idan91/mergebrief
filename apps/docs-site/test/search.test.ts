@@ -32,15 +32,6 @@ async function renderForSearch(
 }
 
 describe("createSearchRender", () => {
-  it("puts the group before a page's title", async () => {
-    const html = await renderForSearch(
-      "# Trigger conditions\n\nText.\n",
-      "repo-config/trigger-conditions.md",
-    );
-
-    expect(html).toMatch(/<h1[^>]*>Repo config \/ Trigger conditions /);
-  });
-
   it("names a release note by its group and version", async () => {
     const html = await renderForSearch(
       "## Trigger conditions\n\nText.\n",

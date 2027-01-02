@@ -143,7 +143,6 @@ describe("buildNoticesFolder", () => {
   it("writes the notices, the three licence texts and the sources", async () => {
     const built = await buildNoticesFolder(stubFetch(RELEASE_FILES), "1.3.4");
 
-    expect(built.ok).toBe(true);
     const files = built.ok ? built.value : [];
     expect(files.map((file) => file.fileName)).toEqual([
       "GPL-3.0.txt",

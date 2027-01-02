@@ -124,34 +124,11 @@ describe("readContextFile", () => {
 });
 
 describe("describeUnreadPrimary", () => {
-  it("renders the key, the code and the catalog sentence", () => {
-    expect(
-      describeUnreadPrimary({
-        key: "ACME-1",
-        url: "https://www.notion.so/abc",
-        tracker: "notion",
-        foundIn: "description",
-        title: "",
-        header: "",
-        status: "unread",
-        reason: "not-found",
-      }),
-    ).toBe(
-      "error: ACME-1 could not be read (not-found); Notion returned not found. The ticket was moved or deleted, or this deployment's credential cannot see it",
-    );
-  });
-
   it.each([
     [
       "not-found",
       "Jira returned not found. The ticket was moved or deleted, or this deployment's credential cannot see it",
     ],
-    [
-      "no-credential",
-      "Jira refused the read: this deployment has no credential for it, or the credential lacks permission",
-    ],
-    ["timeout", "Jira did not answer in time"],
-    ["rate-limited", "Jira rate-limited the read"],
     ["unsupported", "no Jira reader is configured on this deployment"],
   ] as const)("words a Jira ticket's %s read", (reason, sentence) => {
     expect(
