@@ -10,7 +10,6 @@ import {
   type Role,
   Roles,
   type ChangeGroup,
-  type LineRange,
   type ReadingOrderStep,
 } from "brief-core/types";
 import {
@@ -21,6 +20,7 @@ import {
   type AttributeSource,
   type RepoConfigContext,
 } from "./repo-config";
+import { countRangeLines } from "./line-ranges";
 import {
   GroupViewKinds,
   hydrateRemainderGroup,
@@ -551,14 +551,6 @@ function sumLoc(chunks: BriefChunk[], key: keyof BriefChunk["loc"]): number {
   return chunks.reduce((total, chunk) => total + chunk.loc[key], 0);
 }
 
-/** Ranges arrive engine-canonical (disjoint, ascending), a plain sum counts. */
-function sumRanges(ranges: LineRange[]): number {
-  return ranges.reduce(
-    (total, range) => total + (range.end - range.start + 1),
-    0,
-  );
-}
-
 function buildUnattributedView(
   files: UnattributedFile[] | undefined,
 ): UnattributedView | undefined {
@@ -567,11 +559,11 @@ function buildUnattributedView(
   }
   return {
     added: files.reduce(
-      (total, file) => total + sumRanges(file.addedRanges),
+      (total, file) => total + countRangeLines(file.addedRanges),
       0,
     ),
     deleted: files.reduce(
-      (total, file) => total + sumRanges(file.removedRanges),
+      (total, file) => total + countRangeLines(file.removedRanges),
       0,
     ),
   };

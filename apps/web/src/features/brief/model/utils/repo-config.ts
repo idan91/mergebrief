@@ -1,10 +1,8 @@
 // Display weights use the stored generation-time snapshot, never live policy.
-// Local types avoid pulling the generator engine into the browser bundle; the
-// path matcher comes from its owner, which is browser-safe on its own subpath.
-// A lockstep test still pins the mirrored floor list.
 import type { TFunction } from "i18next";
 import { matchesGlob } from "brief-core/path-matching";
-import type { RepoConfigOutcome } from "repo-config/consts";
+import { FLOOR_ATTRIBUTES } from "brief-core/types";
+import { RepoConfigPaths, type RepoConfigOutcome } from "repo-config/consts";
 
 export interface RepoConfigFileOutcome {
   path: string;
@@ -40,20 +38,9 @@ export interface RepoConfigContext {
   policy: RepoConfigPolicySnapshot | null;
 }
 
-/**
- * Floor attributes, can never be de-emphasized, pinned first in every chip
- * ordering. Mirrors `brief-core`'s FLOOR_ATTRIBUTES (lockstep-tested).
- */
-export const FLOOR_ATTRIBUTES = [
-  "touches-auth",
-  "removes-validation",
-  "relaxes-permissions",
-  "adds-secret",
-  "changes-package-source",
-] as const;
-
 const FLOOR_SET: ReadonlySet<string> = new Set(FLOOR_ATTRIBUTES);
 
+/** A floor attribute can never be de-emphasized, and leads every chip ordering. */
 export function isFloorAttribute(attr: string): boolean {
   return FLOOR_SET.has(attr);
 }
@@ -71,9 +58,9 @@ export function getRepoConfigOutcomeLabel(
 
 /** Canonical slot paths, in the ONLY accepted order (mirrors the artifact schema). */
 export const SLOT_PATHS = [
-  ".mergebrief/instructions.md",
-  ".mergebrief/settings.yaml",
-  ".mergebrief/policy.yaml",
+  RepoConfigPaths.INSTRUCTIONS,
+  RepoConfigPaths.SETTINGS,
+  RepoConfigPaths.POLICY,
 ] as const;
 
 function ruleAppliesTo(rule: DeEmphasisRule, file: string): boolean {

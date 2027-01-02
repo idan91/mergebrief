@@ -204,7 +204,7 @@ const unmetAnyGroupWireSchema = z.object({
   conditions: z.array(z.unknown()),
 });
 
-function isReadableCondition(entry: unknown): boolean {
+export function isReadableCondition(entry: unknown): boolean {
   return z.safeParse(unmetPlainConditionSchema, entry).success;
 }
 

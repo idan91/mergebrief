@@ -1,13 +1,6 @@
+import { READER_INPUT_EVENTS } from "@web/components/DiffRows/consts";
 import { prefersReducedMotion } from "@web/utils/motion";
 import type { ChunkWindowRegistry } from "./chunk-windows";
-
-/** Input that hands the scroll back to the reader. */
-const READER_INPUT_EVENTS = [
-  "wheel",
-  "touchstart",
-  "keydown",
-  "pointerdown",
-] as const;
 
 /** A stop this close to the top is the header regrowing, not the reader. */
 const SHORT_MISS_PX = 120;
