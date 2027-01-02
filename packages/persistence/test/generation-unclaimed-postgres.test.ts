@@ -85,18 +85,12 @@ describe.skipIf(databaseUrl === undefined)(
     it("settle refuses a row re-projected by a tx open at pickup", async () => {
       await runInUnclaimedWorld(async ({ handle, ctx, gen, target, stage }) => {
         await stage("status = 'failed', error_code = 'unknown'");
-        let markResetOpen: () => void = () => undefined;
-        const resetOpen = new Promise<void>((resolve) => {
-          markResetOpen = resolve;
-        });
-        let releaseReset: () => void = () => undefined;
-        const pickupRead = new Promise<void>((resolve) => {
-          releaseReset = resolve;
-        });
+        const resetOpen = Promise.withResolvers<void>();
+        const pickupRead = Promise.withResolvers<void>();
         const reset = internal(handle).transaction(async (tx) => {
           await tx.execute(sql`select 1`);
-          markResetOpen();
-          await pickupRead;
+          resetOpen.resolve();
+          await pickupRead.promise;
           const lagging = new Date(Date.now() - WRITER_CLOCK_LAG_MS);
           vi.useFakeTimers({ toFake: ["Date"], now: lagging });
           try {
@@ -105,10 +99,10 @@ describe.skipIf(databaseUrl === undefined)(
             vi.useRealTimers();
           }
         });
-        await resetOpen;
+        await resetOpen.promise;
 
         const pickedUpAt = await gen.readClock();
-        releaseReset();
+        pickupRead.resolve();
         await reset;
 
         expect(await gen.settleStoredBrief(target, pickedUpAt)).toBeUndefined();

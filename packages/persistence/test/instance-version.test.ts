@@ -2,47 +2,14 @@
 // records the running version; a newer one logs the upgrade; an older one
 // warns that the database is ahead and still records; a dev build never
 // replaces a real version.
-import { createLogger, type Logger } from "logging";
 import { describe, expect, it } from "vitest";
 import {
   recordInstanceVersionWith,
   type VersionQueryExecutor,
 } from "../src/db/instance-version";
-import { registerSharedPglite } from "./helpers";
+import { captureLogLines, registerSharedPglite } from "./helpers";
 
 const shared = registerSharedPglite();
-
-interface CapturedLine {
-  [key: string]: unknown;
-}
-
-interface Logging {
-  readonly log: Logger;
-  lines(): CapturedLine[];
-}
-
-function isRecord(value: unknown): value is CapturedLine {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function stubLogging(): Logging {
-  const written: string[] = [];
-  const log = createLogger({
-    env: { LOG_LEVEL: "debug" },
-    destination: { write: (line: string) => void written.push(line) },
-  });
-  return {
-    log,
-    lines: () =>
-      written.map((line) => {
-        const parsed: unknown = JSON.parse(line);
-        if (!isRecord(parsed)) {
-          throw new Error(`expected an NDJSON object line, got: ${line}`);
-        }
-        return parsed;
-      }),
-  };
-}
 
 function makeExecutor(): VersionQueryExecutor {
   const client = shared.client;
@@ -58,7 +25,7 @@ async function readRow(executor: VersionQueryExecutor) {
 describe("recordInstanceVersion", () => {
   it("writes the running version on first boot", async () => {
     const executor = makeExecutor();
-    const { log, lines } = stubLogging();
+    const { log, lines } = captureLogLines();
 
     await recordInstanceVersionWith(executor, "1.4.0", log);
 
@@ -68,7 +35,7 @@ describe("recordInstanceVersion", () => {
 
   it("logs db.version.upgrade when a newer version boots", async () => {
     const executor = makeExecutor();
-    const { log, lines } = stubLogging();
+    const { log, lines } = captureLogLines();
     await recordInstanceVersionWith(executor, "1.4.0", log);
 
     await recordInstanceVersionWith(executor, "1.5.0", log);
@@ -86,7 +53,7 @@ describe("recordInstanceVersion", () => {
 
   it("warns db.version.ahead and still records when an older version boots", async () => {
     const executor = makeExecutor();
-    const { log, lines } = stubLogging();
+    const { log, lines } = captureLogLines();
     await recordInstanceVersionWith(executor, "1.5.0", log);
 
     await recordInstanceVersionWith(executor, "1.4.0", log);
@@ -104,7 +71,7 @@ describe("recordInstanceVersion", () => {
 
   it("stays silent when the version is unchanged", async () => {
     const executor = makeExecutor();
-    const { log, lines } = stubLogging();
+    const { log, lines } = captureLogLines();
     await recordInstanceVersionWith(executor, "1.4.0", log);
 
     await recordInstanceVersionWith(executor, "1.4.0", log);
@@ -114,7 +81,7 @@ describe("recordInstanceVersion", () => {
 
   it("keeps a real version when a dev build boots in between", async () => {
     const executor = makeExecutor();
-    const { log, lines } = stubLogging();
+    const { log, lines } = captureLogLines();
     await recordInstanceVersionWith(executor, "1.4.0", log);
 
     await recordInstanceVersionWith(executor, "dev", log);
@@ -136,7 +103,7 @@ describe("recordInstanceVersion", () => {
 
   it("records a dev build on an empty row and over another dev build", async () => {
     const executor = makeExecutor();
-    const { log, lines } = stubLogging();
+    const { log, lines } = captureLogLines();
 
     await recordInstanceVersionWith(executor, "dev", log);
     await recordInstanceVersionWith(executor, "0.0.0", log);
@@ -146,7 +113,7 @@ describe("recordInstanceVersion", () => {
   });
 
   it("warns and still returns ok when the row cannot be written", async () => {
-    const { log, lines } = stubLogging();
+    const { log, lines } = captureLogLines();
     const executor: VersionQueryExecutor = async (sql) => {
       if (sql.startsWith("insert")) {
         throw new Error("permission denied for table instance_version");
@@ -167,7 +134,7 @@ describe("recordInstanceVersion", () => {
 
   it("keeps a single row under the id check", async () => {
     const executor = makeExecutor();
-    const { log } = stubLogging();
+    const { log } = captureLogLines();
     await recordInstanceVersionWith(executor, "1.4.0", log);
 
     await expect(

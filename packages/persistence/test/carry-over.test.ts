@@ -41,7 +41,7 @@ import {
   type ReviewerId,
   type ReviewSessionId,
 } from "../src/types";
-import { brandWith, registerSharedPglite } from "./helpers";
+import { countRows, brandWith, registerSharedPglite } from "./helpers";
 
 const TENANT: InstallationId = brandWith(isInstallationId, 1000n);
 const REPO: RepoId = brandWith(isRepoId, 777n);
@@ -146,13 +146,6 @@ async function briefIdFor(
     throw new Error(`no brief at head-${headIndex}`);
   }
   return row.id;
-}
-
-async function countRows(client: PGlite, table: string): Promise<number> {
-  const result = await client.query<{ n: number }>(
-    `select count(*)::int as n from ${table}`,
-  );
-  return result.rows[0]?.n ?? -1;
 }
 
 function unwrapWrite<Value>(
@@ -282,6 +275,18 @@ async function unwrapPreview(
   return read.value;
 }
 
+async function previewCurrent(
+  world: World,
+  current: BriefRowId,
+): Promise<ReviewSessionView> {
+  return unwrapPreview(
+    createTenantRepository(world.handle, CTX).reviewSessions.preview({
+      briefId: current,
+      reviewerId: REVIEWER,
+    }),
+  );
+}
+
 async function seedPreviousFileComment(
   world: World,
   briefId: BriefRowId,
@@ -301,12 +306,7 @@ describe("preview, the read-side evaluation creates nothing", () => {
     const world = await makeWorld();
     const briefId = await seedBrief(world, 1);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, briefId);
 
     expect(view.session).toBeUndefined();
     expect(view.carriedFrom).toBeUndefined();
@@ -353,12 +353,7 @@ describe("preview, the read-side evaluation creates nothing", () => {
     await seedPreviousComment(world, previous);
     const before = await countRows(world.client, "review_session");
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.session).toBeUndefined();
     expect(view.carried.draftComments).toEqual([
@@ -382,12 +377,7 @@ describe("preview, the read-side evaluation creates nothing", () => {
     await seedHop(world, 1, 2);
     await seedPreviousComment(world, previous, OTHER_REVIEWER);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.draftComments).toEqual([]);
   });
@@ -402,12 +392,7 @@ describe("preview, a File comment follows the path not a line-map", () => {
     await seedPreviousFileComment(world, previous);
 
     await seedBriefFacts(world, current, [], [], ["src/app.ts"]);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -429,12 +414,7 @@ describe("preview, a File comment follows the path not a line-map", () => {
     await seedPreviousFileComment(world, previous);
 
     await seedBriefFacts(world, current, [], [], ["src/other.ts"]);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -460,12 +440,7 @@ describe("preview, several pushes are ONE evaluation", () => {
     await seedHop(world, 9, 10);
     await seedPreviousComment(world, previous);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: await briefIdFor(world, 10),
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, await briefIdFor(world, 10));
 
     // Three hops of +3 each, composed once, never three lists summed.
     expect(view.carried.draftComments).toEqual([
@@ -487,12 +462,7 @@ describe("preview, several pushes are ONE evaluation", () => {
     await seedHop(world, 1, 3);
     await seedPreviousComment(world, previous);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -516,12 +486,7 @@ describe("preview, several pushes are ONE evaluation", () => {
     await seedPreviousWork(world, previous);
     await seedBriefFacts(world, current, ["g1"], FIRING);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -548,12 +513,7 @@ describe("preview, several pushes are ONE evaluation", () => {
     // The 8 → 9 hop never landed: the chain cannot be linked end to end.
     await seedPreviousComment(world, previous);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: await briefIdFor(world, 9),
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, await briefIdFor(world, 9));
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -579,12 +539,7 @@ describe("preview, several pushes are ONE evaluation", () => {
     await seedHop(world, 7, 99);
     await seedPreviousComment(world, previous);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: await briefIdFor(world, 9),
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, await briefIdFor(world, 9));
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -690,12 +645,7 @@ describe("preview, what carries, per subject", () => {
     const { world, current } = await twoBriefs(["c5"]);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.readMarks).toEqual(["c5"]);
     expect(
@@ -713,12 +663,7 @@ describe("preview, what carries, per subject", () => {
     const { world, current } = await twoBriefs([]);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.readMarks).toEqual([]);
   });
@@ -734,12 +679,7 @@ describe("preview, what carries, per subject", () => {
     await seedPreviousWork(world, previous, ["c5"]);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.reclassifications).toEqual([]);
   });
@@ -754,12 +694,7 @@ describe("preview, what carries, per subject", () => {
     await seedPreviousWork(world, previous, ["c5"]);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.reclassifications).toEqual([]);
   });
@@ -776,12 +711,7 @@ describe("preview, what carries, per subject", () => {
     await seedPreviousWork(world, previous, ["c5"]);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.reclassifications).toEqual([]);
   });
@@ -796,12 +726,7 @@ describe("preview, what carries, per subject", () => {
     await seedPreviousWork(world, previous, ["c5"]);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(
       view.carried.reclassifications.map((row) => row.changeGroupId),
@@ -825,12 +750,7 @@ describe("preview, what carries, per subject", () => {
     await seedPreviousWork(world, previous, ["c5"]);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.reclassifications).toEqual([]);
   });
@@ -875,12 +795,7 @@ describe("preview, what carries, per subject", () => {
     await seedDisposition(world, previous, 60, 62);
 
     await seedBriefFacts(world, current, [], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     // Row order is the previous session's insertion order: 30-32, then 60-62.
     // Both are remapped, a dropped row ships on current coordinates too, or
@@ -906,12 +821,7 @@ describe("preview, what carries, per subject", () => {
     );
 
     await seedBriefFacts(world, current, [], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.dispositions).toEqual([
       expect.objectContaining({
@@ -930,12 +840,7 @@ describe("preview, what carries, per subject", () => {
     );
 
     await seedBriefFacts(world, current, [], FIRING);
-    const held = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const held = await previewCurrent(world, current);
     expect(held.carried.dispositions).toEqual([
       expect.objectContaining({
         evidenceStatus: null,
@@ -950,12 +855,7 @@ describe("preview, what carries, per subject", () => {
          'checked by hand'`,
     );
     await seedBriefFacts(world, current, [], FIRING);
-    const note = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const note = await previewCurrent(world, current);
     expect(note.carried.dispositions).toEqual([
       expect.objectContaining({ evidenceStatus: null }),
     ]);
@@ -976,12 +876,7 @@ describe("preview, what carries, per subject", () => {
     );
 
     await seedBriefFacts(world, current, [], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.dispositions).toEqual([
       expect.objectContaining({ evidenceStatus: null }),
@@ -1004,12 +899,7 @@ describe("preview, what carries, per subject", () => {
     });
 
     await seedBriefBody(world, current, remainderOnly);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.dispositions).toEqual([
       expect.objectContaining({ carryStatus: "settled" }),
@@ -1019,12 +909,7 @@ describe("preview, what carries, per subject", () => {
   it("drops a disposition whose flag no longer fires", async () => {
     const { world, current } = await twoBriefs(["c5"]);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.dispositions).toEqual([
       expect.objectContaining({ carryStatus: "dropped" }),
@@ -1085,12 +970,7 @@ describe("preview, carry-over across a revision span's hop", () => {
     await seedPreviousWork(world, previous);
     await seedExtra?.(world, previous);
     await seedBriefFacts(world, current, ["g1"], firing);
-    return unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    return previewCurrent(world, current);
   }
 
   it("keeps a draft and settles a disposition across a squash", async () => {
@@ -1167,12 +1047,7 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
 
     const current = await briefIdFor(world, 10);
     await seedBriefFacts(world, current, [], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.readMarks).toEqual([]);
   });
@@ -1190,12 +1065,7 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
 
     const current = await briefIdFor(world, 10);
     await seedBriefFacts(world, current, [], FIRING);
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.readMarks).toEqual(["c5"]);
   });
@@ -1205,7 +1075,6 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
     const previous = await seedBrief(world, 1);
     const current = await seedBrief(world, 2);
     // No hop row: nothing places anything, whichever side it sits on.
-    const repo = createTenantRepository(world.handle, CTX);
     await seedDraft(
       world,
       previous,
@@ -1213,12 +1082,7 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
       "on the removed side",
     );
 
-    const view = await unwrapPreview(
-      repo.reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -1241,7 +1105,6 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
         hunks: [{ oldStart: 30, oldLines: 25, newStart: 30, newLines: 0 }],
       },
     ]);
-    const repo = createTenantRepository(world.handle, CTX);
     const sessionId = await openSession(world, previous);
     for (const [start, end] of [
       [30, 32],
@@ -1257,12 +1120,7 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
     }
 
     await seedBriefFacts(world, current, [], FIRING);
-    const view = await unwrapPreview(
-      repo.reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.dispositions).toEqual([
       expect.objectContaining({
@@ -1279,16 +1137,10 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
     const current = await seedBrief(world, 2, ["c5"]);
     await seedHop(world, 1, 2);
     await seedPreviousWork(world, previous);
-    const repo = createTenantRepository(world.handle, CTX);
     const createdId = await openSession(world, current);
 
     await seedBriefFacts(world, current, ["g1"], FIRING);
-    const view = await unwrapPreview(
-      repo.reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.session?.session.id).toBe(createdId);
     expect(view.carried.draftComments).toEqual([]);
@@ -1301,15 +1153,9 @@ describe("preview, the rules a multi-push chain must not loosen", () => {
   it("reports no source for a materialized first-ever session", async () => {
     const world = await makeWorld();
     const only = await seedBrief(world, 1);
-    const repo = createTenantRepository(world.handle, CTX);
     const createdId = await openSession(world, only);
 
-    const view = await unwrapPreview(
-      repo.reviewSessions.preview({
-        briefId: only,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, only);
 
     expect(view.session?.session.id).toBe(createdId);
     expect(view.carriedFrom).toBeUndefined();
@@ -1417,12 +1263,7 @@ describe("old-side drafts against the PR base", () => {
     await seedHop(world, 1, 2);
     await seedOldSideDraft(world, previous);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     // The hops say nothing about the base, and the base did not move.
     expect(view.carried.draftComments).toEqual([
@@ -1445,12 +1286,7 @@ describe("old-side drafts against the PR base", () => {
     await seedHop(world, 1, 2);
     await seedOldSideDraft(world, previous);
 
-    const view = await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
-    );
+    const view = await previewCurrent(world, current);
 
     expect(view.carried.draftComments).toEqual([
       expect.objectContaining({
@@ -1481,15 +1317,6 @@ describe("two-side drafts, both legs or orphan", () => {
       briefId,
       { kind: CommentAnchorKinds.LINE, file: "src/app.ts", ...anchor },
       "spans both sides",
-    );
-  }
-
-  async function previewCurrent(world: World, current: BriefRowId) {
-    return await unwrapPreview(
-      createTenantRepository(world.handle, CTX).reviewSessions.preview({
-        briefId: current,
-        reviewerId: REVIEWER,
-      }),
     );
   }
 

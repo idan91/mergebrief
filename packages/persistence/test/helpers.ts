@@ -561,6 +561,16 @@ function isCapturedLogLine(value: unknown): value is CapturedLogLine {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export async function countRows(
+  client: PGlite,
+  table: string,
+): Promise<number> {
+  const result = await client.query<{ n: number }>(
+    `select count(*)::int as n from ${table}`,
+  );
+  return result.rows[0]?.n ?? -1;
+}
+
 /** A debug-level logger whose lines a test reads back as objects. */
 export function captureLogLines(): CapturedLog {
   const written: string[] = [];

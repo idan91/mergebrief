@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { internal } from "../src/db/handle";
 import {
   ChargeOutcomes,
-  ClaimOutcomes,
   createGenerationProjection,
   createTenantRepository,
   readSpendBreakdown,
@@ -23,11 +22,7 @@ import {
   type RepoId,
 } from "../src/types";
 import { generationAttempt } from "../src/schema/generation-attempt";
-import {
-  setTestDailyCap,
-  TEST_RUN_MODEL,
-  TEST_SETTINGS_REVISION,
-} from "../src/testing";
+import { claimTestRun, setTestDailyCap } from "../src/testing";
 import { GenerationStatuses, PrStates, DailyCaps } from "types";
 import {
   STALE_RUN_ID,
@@ -49,7 +44,6 @@ const OWNER_CTX: OwnerContext = {
 const OTHER_OWNER_CTX: OwnerContext = {
   ownerUserId: brandWith(isReviewerId, 3302n),
 };
-const LEASE_MS = 120_000;
 const DAY = makeDayAroundNow();
 const BEFORE_MIDNIGHT = new Date("2026-10-27T23:58:00Z");
 const YESTERDAY = utcDayBounds(BEFORE_MIDNIGHT);
@@ -89,17 +83,7 @@ async function makeUnitsHarness(
     async startRun(head) {
       const target = makeBriefTarget(pr.id, head);
       await projection.upsertPending(target);
-      const claimed = await projection.claimRun({
-        settingsRevision: TEST_SETTINGS_REVISION,
-        runModel: TEST_RUN_MODEL,
-        target,
-        leaseMs: LEASE_MS,
-        ...DAY,
-      });
-      if (!claimed.ok || claimed.value.kind !== ClaimOutcomes.CLAIMED) {
-        throw new Error("expected a claim");
-      }
-      return claimed.value.runId;
+      return claimTestRun(projection, target);
     },
   };
 }

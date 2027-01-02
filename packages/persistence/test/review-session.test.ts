@@ -35,6 +35,7 @@ import { ChangeGroupCategories, ReviewOutcomes } from "types/reviews";
 import { DispositionDecisions } from "types/dispositions";
 
 import {
+  countRows,
   brandWith,
   expectCheckViolation,
   registerSharedPglite,
@@ -162,13 +163,6 @@ async function stampAnchorStatus(
     "update review_draft_comment set anchor_status = $1 where id = $2",
     [anchorStatus, draftId.toString()],
   );
-}
-
-async function countRows(client: PGlite, table: string): Promise<number> {
-  const result = await client.query<{ n: number }>(
-    `select count(*)::int as n from ${table}`,
-  );
-  return result.rows[0]?.n ?? -1;
 }
 
 describe("review draft comment anchor CHECK constraints", () => {

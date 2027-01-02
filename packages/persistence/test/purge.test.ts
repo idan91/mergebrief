@@ -39,7 +39,6 @@ import {
   isInstallationId,
   isRepoId,
   isReviewerId,
-  type GrantRowId,
   type InstallationId,
   type PullRequestRowId,
   type RepoId,
@@ -56,29 +55,10 @@ import {
   AccessLevels,
   RetentionCeilingDays,
 } from "types";
-import { brandWith, registerSharedPglite } from "./helpers";
+import { brandWith, makeGrant, registerSharedPglite } from "./helpers";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
 const shared = registerSharedPglite();
-
-/** Seed one grant row so secret-bearing referents can link it. */
-async function insertGrant(db: Db): Promise<GrantRowId> {
-  const rows = await db
-    .insert(githubGrant)
-    .values({
-      userId: brandWith(isReviewerId, 777n),
-      ghTokenCiphertext: "ct",
-      ghRefreshTokenCiphertext: "rct",
-      keyRef: "SESSION_KEY_V1",
-      refreshExpiresAt: new Date("2027-01-01T00:00:00Z"),
-    })
-    .returning({ id: githubGrant.id });
-  const row = rows[0];
-  if (row === undefined) {
-    throw new Error("grant insert returned no row");
-  }
-  return row.id;
-}
 
 type Db = PgliteDatabase;
 
@@ -282,7 +262,7 @@ async function seedFullGraph(
     sessionTokenHash: `sha256:${installationId}:${pullRequestId}`,
     reviewerId: REVIEWER,
     reviewerLogin: "octocat",
-    grantId: await insertGrant(db),
+    grantId: (await makeGrant(shared.handle, REVIEWER)).id,
     expiresAt: new Date(Date.now() + 3_600_000),
   });
 }
@@ -511,7 +491,7 @@ describe("createPurgeRoutines.purgeInstallation, tenant-isolated offboarding", (
       userId: REVIEWER,
       name: "ci-token",
       scope: AccessLevels.EXTERNAL_WRITE,
-      grantId: await insertGrant(raw),
+      grantId: (await makeGrant(shared.handle, REVIEWER)).id,
       expiresAt: null,
     });
 
