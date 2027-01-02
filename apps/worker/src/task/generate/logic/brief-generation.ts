@@ -1,5 +1,4 @@
 import {
-  countPullRequestSecrets,
   generateBrief,
   type Brief,
   type FetchedPr,
@@ -111,10 +110,6 @@ export async function writeFreshBrief(
     log,
     inputs.stops,
   );
-  const secretKinds = countPullRequestSecrets(fetchedPr);
-  if (Object.keys(secretKinds).length > 0) {
-    log.debug("generate: secrets redacted from the prompt", { secretKinds });
-  }
   const options: GenerateBriefOptions = {
     pr: fetchedPr,
     headIndex,

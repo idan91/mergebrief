@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FetchedPr } from "../../src/github/types";
-import { countPullRequestSecrets } from "../../src/generation/pull-request-secrets";
 import {
-  countSecretKinds,
   redactDiffSecrets,
   redactProseSecrets,
 } from "../../src/generation/redaction";
@@ -1510,85 +1507,6 @@ describe("the negative set", () => {
   ])("keeps %s untouched", (_label, text) => {
     expect(redactProseSecrets(text).text).toBe(text);
     expect(redactDiffSecrets(`+${text}`).text).toBe(`+${text}`);
-  });
-});
-
-describe("countSecretKinds", () => {
-  it("counts hits by kind and leaves out kinds with none", () => {
-    const hits = [
-      { kind: SecretKinds.JWT, line: 0 },
-      { kind: SecretKinds.JWT, line: 4 },
-      { kind: SecretKinds.GITHUB_TOKEN, line: 2 },
-    ];
-
-    expect(countSecretKinds(hits)).toEqual({
-      [SecretKinds.JWT]: 2,
-      [SecretKinds.GITHUB_TOKEN]: 1,
-    });
-  });
-});
-
-describe("countPullRequestSecrets", () => {
-  const meta: FetchedPr["meta"] = {
-    title: "t",
-    body: "d",
-    url: "https://github.com/o/r/pull/1",
-    sha: "deadbeef00000000",
-    baseSha: "base0000000000000",
-    commitCount: 1,
-    files: [],
-  };
-
-  it("counts the diff, the prose and the linked text together", () => {
-    const pr: FetchedPr = {
-      locator: { owner: "o", repo: "r", number: 1 },
-      meta: {
-        ...meta,
-        title: `t ${FAKE_SECRETS[SecretKinds.JWT]}`,
-        body: `d ${FAKE_SECRETS[SecretKinds.JWT]}`,
-      },
-      diff: makeFakePemBlock("+").join("\n"),
-      links: [
-        {
-          id: "ctx-1",
-          providerId: "url",
-          source: "https://docs.example/a",
-          text: FAKE_SECRETS[SecretKinds.STRIPE_KEY],
-        },
-      ],
-    };
-
-    expect(countPullRequestSecrets(pr)).toEqual({
-      [SecretKinds.PRIVATE_KEY]: FAKE_PEM_BODY.length,
-      [SecretKinds.JWT]: 2,
-      [SecretKinds.STRIPE_KEY]: 1,
-    });
-  });
-
-  it("counts a secret in the primary ticket header", () => {
-    const pr: FetchedPr = {
-      locator: { owner: "o", repo: "r", number: 1 },
-      meta,
-      diff: "",
-      links: [],
-      primaryTicket: {
-        status: "read",
-        snippet: {
-          providerId: "url",
-          source: "https://github.com/o/r/issues/7",
-          text: "clean body",
-          tracker: "github",
-          key: "",
-          title: "t",
-          header: `t ${FAKE_SECRETS[SecretKinds.GITHUB_TOKEN]} · open`,
-          foundIn: "description",
-        },
-      },
-    };
-
-    expect(countPullRequestSecrets(pr)).toEqual({
-      [SecretKinds.GITHUB_TOKEN]: 1,
-    });
   });
 });
 

@@ -27,7 +27,6 @@ import {
 } from "./helpers";
 
 const OTHER_INSTALLATION = 4242;
-const REDACTION_LINE = "generate: secrets redacted from the prompt";
 
 /** Assembled from parts so the CI secrets scan never reads a token here. */
 function makeFakeSlackToken(): string {
@@ -62,7 +61,7 @@ describe("generate task, observability", () => {
     ).toBe(false);
   });
 
-  it("logs redaction counts at debug and never the value", async () => {
+  it("never logs a token from the pull request body, even at debug", async () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     const token = makeFakeSlackToken();
@@ -71,23 +70,7 @@ describe("generate task, observability", () => {
 
     await makeTask({ github, log: logger })(payload);
 
-    const line = readLines().find((entry) => entry["msg"] === REDACTION_LINE);
-    expect(line).toMatchObject({
-      level: "debug",
-      secretKinds: { "slack-token": 1 },
-    });
     expect(JSON.stringify(readLines())).not.toContain(token);
-  });
-
-  it("logs no redaction line when the prompt holds no secret", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const { logger, readLines } = captureLogger({ LOG_LEVEL: "debug" });
-
-    await makeTask({ github: makeGitHub(HEAD_1), log: logger })(payload);
-
-    expect(readLines().some((entry) => entry["msg"] === REDACTION_LINE)).toBe(
-      false,
-    );
   });
 
   it("logs generation.complete with the model call duration", async () => {

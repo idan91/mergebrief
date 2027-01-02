@@ -64,8 +64,6 @@ export interface SecretRedaction {
   readonly hits: readonly SecretHit[];
 }
 
-export type SecretKindCounts = Partial<Record<SecretKind, number>>;
-
 /**
  * A single-line pattern as regex source in three parts, each valid on its own.
  * Every match holds `required`, so a line without it is skipped; `""` stands
