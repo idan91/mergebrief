@@ -444,13 +444,8 @@ function renderFileList(files: PrMetadata["files"]): string {
     .join("\n");
 }
 
-function renderUser(
-  pr: FetchedPr,
-  repoBlocks = "",
-  anchorBlock = "",
-  primaryBlock = renderPrimaryTicket(readPrimary(pr.primaryTicket)),
-): string {
-  const fileList = renderFileList(pr.meta.files);
+/** The PR text the single, grouping and detail calls all start with. */
+export function renderPrText(pr: FetchedPr, primaryBlock: string): string {
   return `PR: ${pr.meta.url}
 Repo: ${pr.locator.owner}/${pr.locator.repo}
 Number: ${pr.locator.number}
@@ -460,7 +455,17 @@ Title: ${renderPrTitle(pr.meta)}${renderBranchFacts(pr.meta)}
 ${renderPrDescription(pr.meta)}
 
 ${primaryBlock}## Linked context
-${renderLinked(pr.links)}${repoBlocks}${anchorBlock}
+${renderLinked(pr.links)}`;
+}
+
+function renderUser(
+  pr: FetchedPr,
+  repoBlocks = "",
+  anchorBlock = "",
+  primaryBlock = renderPrimaryTicket(readPrimary(pr.primaryTicket)),
+): string {
+  const fileList = renderFileList(pr.meta.files);
+  return `${renderPrText(pr, primaryBlock)}${repoBlocks}${anchorBlock}
 
 ## Files changed
 ${fileList || "(none reported)"}
