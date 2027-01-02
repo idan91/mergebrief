@@ -29,7 +29,6 @@ import { PrStates } from "types/pull-requests";
 import type { Mutable } from "types/utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, type ApiApp } from "../src/index";
-import { INBOX_PAGE_SIZE } from "../src/routes/wire-bounds";
 import { resetLiveReadMemory } from "../src/routes/live-read";
 import { LIVE_READ_MAX_CHUNKS } from "../src/routes/live-read/consts";
 import { testLogger, testLogging, type TestLogging } from "./logging";
@@ -551,7 +550,7 @@ describe("GET /api/inbox", () => {
     });
     expect(body).toMatchObject({
       page: 1,
-      pageSize: INBOX_PAGE_SIZE,
+      pageSize: InboxQueryBounds.PAGE_SIZE,
       total: 2,
       counts: { new: 1, inProgress: 0, reviewed: 0, updated: 0 },
       viewer: {
@@ -1404,9 +1403,13 @@ describe("GET /api/inbox", () => {
     );
 
     it("a listed row the cap left out marks the page as missed until read", async () => {
-      const rowCount = MOST_ROWS_READ + 2 * INBOX_PAGE_SIZE;
+      const rowCount = MOST_ROWS_READ + 2 * InboxQueryBounds.PAGE_SIZE;
       arrangeGitHub(fake);
-      arrangeClosedPulls(fake, rowCount - INBOX_PAGE_SIZE + 1, rowCount);
+      arrangeClosedPulls(
+        fake,
+        rowCount - InboxQueryBounds.PAGE_SIZE + 1,
+        rowCount,
+      );
       const { cookie } = await seedSignIn(harness.handle, kp);
       await seedUnreadRows(harness, rowCount);
 
@@ -1416,7 +1419,7 @@ describe("GET /api/inbox", () => {
       );
 
       expect(capped.items[0]).toMatchObject({
-        prNumber: rowCount - INBOX_PAGE_SIZE,
+        prNumber: rowCount - InboxQueryBounds.PAGE_SIZE,
       });
       expect(capped.liveReadMissed).toBe(true);
       expect(settled).not.toHaveProperty("liveReadMissed");

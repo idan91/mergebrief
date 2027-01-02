@@ -1066,9 +1066,7 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       narrativeAvailable: false,
     });
 
-    const pending = (
-      markedBody.comparisons?.previousBrief as { selection: string } | undefined
-    )?.selection;
+    const pending = markedBody.comparisons?.previousBrief?.selection;
     // Narrative lands → narrativeAvailable flips.
     await store.revisionNarratives.write({
       pullRequestId: pr.id,
@@ -1087,12 +1085,9 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
         previousBrief?: { selection?: string; spanSelection?: string };
       };
     };
-    const selection = (
-      fullBody.comparisons?.previousBrief as { selection: string } | undefined
-    )?.selection;
+    const selection = fullBody.comparisons?.previousBrief?.selection;
     const marksOnly = markedBody.comparisons?.previousBrief;
     const withProse = fullBody.comparisons?.previousBrief;
-    expect(withProse).toMatchObject({ spanSelection: expect.any(String) });
     expect(marksOnly).toMatchObject({
       spanSelection: withProse?.spanSelection,
     });

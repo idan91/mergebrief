@@ -236,7 +236,6 @@ describe("GET video-assets", () => {
 
   describe("behind an operator pass", () => {
     beforeEach(async () => {
-      ({ cookie } = await seedSignIn(harness.handle, kp));
       await seedPullRequest(harness.handle, OWNER);
       fake.failOn(
         "fetchRenderedMediaSources",

@@ -23,7 +23,6 @@ import {
   type AnchorStatus,
   AnchorStatuses,
   CommentAnchorKinds,
-  type DiffSide,
   DiffSides,
   type DraftCommentStatus,
   DraftCommentStatuses,
@@ -148,7 +147,6 @@ async function seedDraft(
   body = "post now",
   status: DraftCommentStatus = DraftCommentStatuses.DRAFT,
   anchorStatus: AnchorStatus | null = null,
-  startSide: DiffSide | null = null,
 ): Promise<{ briefId: BriefRowId; draftId: bigint }> {
   const repo = createTenantRepository(handle, CTX);
   const pr = await repo.pullRequests.getByNumber(
@@ -171,15 +169,13 @@ async function seedDraft(
     body: "{}",
     usedGroupIds: [],
   });
-  const line = {
+  const anchor: DraftAnchor = {
     kind: CommentAnchorKinds.LINE,
     file: "src/index.ts",
     side: DiffSides.NEW,
     startLine: 10,
     endLine: 12,
   };
-  const anchor: DraftAnchor =
-    startSide === null ? line : { ...line, startSide };
   const draftId = await writeDraft(handle, brief.id, anchor, body);
   if (status === DraftCommentStatuses.SUBMITTED) {
     await createTenantRepository(

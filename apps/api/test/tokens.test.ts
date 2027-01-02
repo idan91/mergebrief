@@ -106,25 +106,21 @@ const TOKEN_SUCCESS = {
 interface StubConfig {
   /** `GET /user/installations/{id}/repositories` responses per call. */
   readonly installationRepos?: (call: number, url: string) => Response;
-  /** `GET /user/installations` responses per call. */
-  readonly userInstallations?: (call: number) => Response;
-  /** `GET /repositories/{id}`, the gate's access check, per call. */
-  readonly repositories?: (call: number, url: string) => Response;
+  /** `GET /user/installations` response. */
+  readonly userInstallations?: () => Response;
+  /** `GET /repositories/{id}`, the gate's access check. */
+  readonly repositories?: (url: string) => Response;
   /** OAuth token endpoint (refresh) responses per call. */
   readonly token?: (call: number) => Response;
 }
 interface StubCounts {
   installationRepos: number;
-  userInstallations: number;
-  repositories: number;
   token: number;
 }
 
 function stubGitHub(cfg: StubConfig): StubCounts {
   const counts: StubCounts = {
     installationRepos: 0,
-    userInstallations: 0,
-    repositories: 0,
     token: 0,
   };
   const fetchFn = vi.fn(
@@ -146,14 +142,12 @@ function stubGitHub(cfg: StubConfig): StubCounts {
           : jsonResponse({ message: "nope" }, 500);
       }
       if (url.includes("/user/installations")) {
-        const i = counts.userInstallations++;
         return cfg.userInstallations
-          ? cfg.userInstallations(i)
+          ? cfg.userInstallations()
           : jsonResponse({ message: "nope" }, 500);
       }
       if (cfg.repositories !== undefined && url.includes("/repositories/")) {
-        const i = counts.repositories++;
-        return cfg.repositories(i, url);
+        return cfg.repositories(url);
       }
       return jsonResponse({ message: "unexpected endpoint" }, 404);
     },
@@ -280,7 +274,7 @@ describe("Bearer presentation on /api/*", () => {
         url.includes(`/user/installations/${INSTALLATION_ID}/`)
           ? installationReposOk([{ id: REPO_A, full_name: "octo/hello" }])
           : installationReposOk([{ id: REPO_B, full_name: "acme/other" }]),
-      repositories: (_call, url) =>
+      repositories: (url) =>
         url.endsWith(`/repositories/${REPO_B}`)
           ? jsonResponse({
               id: REPO_B,
