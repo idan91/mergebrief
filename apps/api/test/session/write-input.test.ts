@@ -101,13 +101,7 @@ describe("anchorSchema two-side ranges", () => {
     });
   });
 
-  it("normalizes a startSide equal to side to null", () => {
-    expect(
-      anchorSchema.parse({ ...ANCHOR, startSide: DiffSides.NEW }),
-    ).toMatchObject({ startSide: null });
-  });
-
-  it("still rejects an inverted range once startSide collapses to side", () => {
+  it("rejects an inverted range whose startSide equals its side", () => {
     expect(
       anchorSchema.safeParse({
         ...ANCHOR,
@@ -123,7 +117,6 @@ describe("createDraftSchema", () => {
   it("carries the anchor and the body together", () => {
     expect(createDraftSchema.parse({ ...ANCHOR, body: "hi" })).toEqual({
       ...ANCHOR,
-      startSide: null,
       body: "hi",
     });
   });

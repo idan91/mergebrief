@@ -65,24 +65,6 @@ function hasOrderedLines(anchor: {
   );
 }
 
-/**
- * `startSide` equal to `side` is the single-side shape in disguise: stored
- * and echoed as null, so non-null means genuinely two-side everywhere.
- */
-function normalizeStartSide<
-  T extends {
-    side: DiffSide;
-    startSide?: DiffSide | undefined;
-  },
->(anchor: T): Omit<T, "startSide"> & { startSide: DiffSide | null } {
-  const { startSide, ...rest } = anchor;
-  return {
-    ...rest,
-    startSide:
-      startSide === undefined || startSide === anchor.side ? null : startSide,
-  };
-}
-
 const fileAnchorObject = z.object({
   kind: z.literal(CommentAnchorKinds.FILE),
   filePath: filePathSchema,
@@ -93,20 +75,9 @@ const lineAnchorObject = z.object({
   ...anchorShape,
 });
 
-function withLineAnchorChecks<
-  Schema extends z.ZodType<{
-    side: DiffSide;
-    startSide?: DiffSide | undefined;
-    startLine: number;
-    endLine: number;
-  }>,
->(schema: Schema) {
-  return schema.refine(hasOrderedLines).transform(normalizeStartSide);
-}
-
 export const anchorSchema = z.union([
   fileAnchorObject.strict(),
-  withLineAnchorChecks(lineAnchorObject),
+  lineAnchorObject.refine(hasOrderedLines),
 ]) satisfies z.ZodType<unknown, ReanchorDraftCommentBody>;
 
 export const draftBodySchema = z.object({
@@ -115,9 +86,9 @@ export const draftBodySchema = z.object({
 
 export const createDraftSchema = z.union([
   fileAnchorObject.extend({ body: draftBodySchema.shape.body }).strict(),
-  withLineAnchorChecks(
-    lineAnchorObject.extend({ body: draftBodySchema.shape.body }),
-  ),
+  lineAnchorObject
+    .extend({ body: draftBodySchema.shape.body })
+    .refine(hasOrderedLines),
 ]) satisfies z.ZodType<unknown, CreateDraftCommentBody>;
 
 export const categorySchema = z.object({
