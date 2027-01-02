@@ -21,9 +21,7 @@ export function listAdvancedRows(
 ): readonly AdvancedRow[] {
   return rows.map(({ configKey, entry }) => {
     const editor = editors.find((one) => one.configKey === configKey);
-    return editor === undefined
-      ? { kind: AdvancedRowKinds.READ_ONLY, configKey, entry }
-      : { ...editor, entry };
+    return editor ?? { kind: AdvancedRowKinds.READ_ONLY, configKey, entry };
   });
 }
 

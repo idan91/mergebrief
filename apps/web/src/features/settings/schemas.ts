@@ -300,7 +300,6 @@ export const triggerConditionPullsSchema = z
 const triedConditionSchema = z
   .object({
     kind: z.enum(TriggerConditionKinds),
-    inAny: z.boolean(),
     met: z.boolean(),
     unmet: z.array(unmetPlainConditionSchema).readonly(),
   })
@@ -338,7 +337,6 @@ export const triedPullSchema = z.preprocess(
   keepReadableTriedConditions,
   z
     .object({
-      headSha: z.string(),
       outcome: buildOpenEnumSchema(TriggerConditionsTryOutcomes),
       conditions: z.array(triedConditionSchema).readonly(),
     })

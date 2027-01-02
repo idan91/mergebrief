@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@web/data/apiFetch";
 import {
-  PassphraseProblems,
   SaveFlowKinds,
   SignInSetbacks,
   SignInVerdicts,
@@ -303,7 +302,7 @@ describe("the save flow's steps", () => {
     const again = askForPassphrase({
       change: CHANGE,
       madeBy: OPERATOR,
-      problem: PassphraseProblems.WRONG,
+      wrong: true,
     });
 
     expect(asked).toEqual({
@@ -311,7 +310,7 @@ describe("the save flow's steps", () => {
       change: CHANGE,
       madeBy: OPERATOR,
     });
-    expect(again).toMatchObject({ problem: PassphraseProblems.WRONG });
+    expect(again).toMatchObject({ wrong: true });
   });
 
   it("knows every step that holds a change behind a dialog", () => {
@@ -357,7 +356,7 @@ describe("resumeRefusedSave", () => {
       kind: SaveFlowKinds.PASSPHRASE,
       change: { ...CHANGE, needsPassphrase: true },
       madeBy: OPERATOR,
-      problem: PassphraseProblems.WRONG,
+      wrong: true,
     });
   });
 

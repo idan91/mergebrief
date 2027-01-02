@@ -7,7 +7,6 @@ import { HeldChangeSummary } from "../HeldChangeSummary";
 import { PassphraseField } from "../PassphraseField";
 import { usePassphraseEntry } from "../PassphraseField/usePassphraseEntry";
 import { useOpenCount } from "../hooks/useOpenCount";
-import { PASSPHRASE_PROBLEM_COPY } from "../setting-save/consts";
 import type { PassphraseFlow } from "../setting-save/types";
 import styles from "./PassphraseDialog.module.scss";
 
@@ -38,9 +37,7 @@ function PassphraseForm({
 }: PassphraseFormProps) {
   const { t } = useTranslation();
   const initialProblem =
-    flow.problem === undefined
-      ? undefined
-      : PASSPHRASE_PROBLEM_COPY[flow.problem];
+    flow.wrong === true ? "instance.passphrase.wrong" : undefined;
   const entry = usePassphraseEntry(fieldRef, initialProblem);
 
   return (

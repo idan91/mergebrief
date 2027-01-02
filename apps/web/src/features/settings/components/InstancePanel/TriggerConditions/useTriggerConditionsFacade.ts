@@ -292,14 +292,6 @@ export function useTriggerConditionsFacade({
     submitEdit(liveEdit, saveRef.current ?? undefined);
   }
 
-  function keepTheirs(): void {
-    if (outcome?.kind !== RowOutcomeKinds.STALE) {
-      return;
-    }
-    pendingFocus.current = true;
-    setState(CLEAN_ROW);
-  }
-
   function reviewOwn(): void {
     pendingFocus.current = true;
     setState(clearOutcome);
@@ -375,7 +367,7 @@ export function useTriggerConditionsFacade({
     editValue,
     submit,
     cancel,
-    keepTheirs,
+    keepTheirs: cancel,
     reviewOwn,
   };
 }

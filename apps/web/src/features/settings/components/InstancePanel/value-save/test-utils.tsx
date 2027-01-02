@@ -780,7 +780,7 @@ export function mountInstance(
   function buildPanel(shown: InstanceSectionId) {
     return (
       <QueryClientProvider client={queryClient}>
-        <InstancePanel active namedByRail section={shown} {...address} />
+        <InstancePanel active section={shown} {...address} />
       </QueryClientProvider>
     );
   }

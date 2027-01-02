@@ -139,18 +139,15 @@ describe("findTrialBlock", () => {
 
 describe("readTrialMarks", () => {
   const tried: TriedPull = {
-    headSha: "abc1234",
     outcome: "held",
     conditions: [
       {
         kind: TriggerConditionKinds.READY_FOR_REVIEW,
-        inAny: false,
         met: true,
         unmet: [],
       },
       {
         kind: TriggerConditionKinds.LABELS,
-        inAny: true,
         met: false,
         unmet: [
           {
@@ -162,13 +159,11 @@ describe("readTrialMarks", () => {
       },
       {
         kind: TriggerConditionKinds.TITLE_KEYWORDS,
-        inAny: true,
         met: false,
         unmet: [],
       },
       {
         kind: TriggerConditionKinds.NEVER,
-        inAny: false,
         met: false,
         unmet: [],
       },
@@ -208,7 +203,6 @@ describe("readTrialMarks", () => {
 
 describe("describeTrial", () => {
   const answer: TriedPull = {
-    headSha: "abc1234",
     outcome: "met",
     conditions: [],
   };

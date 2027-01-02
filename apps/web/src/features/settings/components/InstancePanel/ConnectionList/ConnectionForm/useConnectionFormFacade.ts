@@ -127,11 +127,6 @@ export function useConnectionFormFacade({
     focusFirstRefused(problems);
   }
 
-  function clearTyped(): void {
-    setSecret("");
-    setEmail("");
-  }
-
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (confirming) {
@@ -149,17 +144,9 @@ export function useConnectionFormFacade({
     }
     setFieldProblems(checked.problems);
     onSave(checked.body, saveRef.current ?? undefined, {
-      onDone: () => {
-        clearTyped();
-        onClose();
-      },
+      onDone: onClose,
       onFailed: showProblem,
     });
-  }
-
-  function cancel(): void {
-    clearTyped();
-    onClose();
   }
 
   function askRemove(): void {
@@ -174,10 +161,7 @@ export function useConnectionFormFacade({
 
   function confirmRemove(): void {
     onRemove(keepRef.current ?? undefined, {
-      onDone: () => {
-        clearTyped();
-        onClose();
-      },
+      onDone: onClose,
       onFailed: (problem) => {
         returnToRemove.current = true;
         setConfirming(false);
@@ -218,7 +202,7 @@ export function useConnectionFormFacade({
     editEmail: setEmail,
     editSite: setSite,
     submit,
-    cancel,
+    cancel: onClose,
     askRemove,
     keep,
     confirmRemove,

@@ -122,11 +122,6 @@ export function useTrackerFormFacade({
     onSave(checked.value, saveRef.current ?? undefined, guardId);
   }
 
-  function cancel(): void {
-    setDraft(base);
-    onClose();
-  }
-
   return {
     formRef,
     fields: github && !shared ? [] : fields,
@@ -134,13 +129,12 @@ export function useTrackerFormFacade({
     source,
     sourceOptions,
     chooseSource,
-    dirty,
     /** The draft would save a change: an edit that differs, or a new tracker. */
     changed,
     savable: checked.ok && !needsRepository,
     saveRef,
     editField,
     submit,
-    cancel,
+    cancel: onClose,
   };
 }

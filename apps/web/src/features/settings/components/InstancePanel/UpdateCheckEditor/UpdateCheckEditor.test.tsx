@@ -134,14 +134,13 @@ describe("the update check switch", () => {
 
     fireEvent.click(box);
 
-    const line = UNCONFIRMED_LINE;
-    await screen.findByText(line);
+    await screen.findByText(UNCONFIRMED_LINE);
     expect(countReads(server, CONFIG_PATH)).toBeGreaterThan(readsBefore);
     expect(box.checked).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
-    expect(screen.queryByText(line)).toBe(null);
+    expect(screen.queryByText(UNCONFIRMED_LINE)).toBe(null);
     expect(document.activeElement).toBe(box);
   });
 });

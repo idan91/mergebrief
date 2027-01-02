@@ -51,9 +51,6 @@ export function useRepositoryPickerFacade(props: RepositoryPickerProps) {
   }
 
   function select(repo: RepoView) {
-    if (inputRef.current?.matches(":disabled")) {
-      return;
-    }
     close();
     inputRef.current?.focus();
     onSelect(repo);

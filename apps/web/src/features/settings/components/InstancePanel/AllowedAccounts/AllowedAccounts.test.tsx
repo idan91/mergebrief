@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildViewerQueryOptions } from "@web/features/account/queries";
 import { ViewerStates, type ViewerState } from "@web/features/account/types";
-import { hasUnsavedComposerText } from "@web/hooks/useUnsavedComposerGuard";
+import { shouldPromptOnLeave } from "@web/hooks/useUnsavedComposerGuard";
 import { FakeBroadcastChannel } from "@web/test/broadcast-channel";
 import { InstanceSectionIds } from "../../../types";
 import { InstancePanel } from "..";
@@ -177,7 +177,7 @@ function mountAccess(signedInMinutesAgo = 5) {
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
   return render(
     <QueryClientProvider client={queryClient}>
-      <InstancePanel active namedByRail section={InstanceSectionIds.ACCESS} />
+      <InstancePanel active section={InstanceSectionIds.ACCESS} />
     </QueryClientProvider>,
   );
 }
@@ -482,7 +482,7 @@ describe("the accounts whose installations count", () => {
     mountAccess(42);
     const region = await findAccounts();
     await openCandidates(region);
-    expect(hasUnsavedComposerText()).toBe(false);
+    expect(shouldPromptOnLeave()).toBe(false);
 
     fireEvent.click(
       within(region).getByRole("button", { name: "Add widgets" }),
@@ -496,13 +496,13 @@ describe("the accounts whose installations count", () => {
     );
     expect(sentTo("POST", ACCOUNTS_PATH)).toEqual([]);
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(true);
+      expect(shouldPromptOnLeave()).toBe(true);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => {
-      expect(hasUnsavedComposerText()).toBe(false);
+      expect(shouldPromptOnLeave()).toBe(false);
     });
   });
 

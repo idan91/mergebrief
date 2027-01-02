@@ -198,11 +198,6 @@ export function useTrackerEntries({
     }
   }, [editedGone]);
 
-  function takeFocus(control: HTMLButtonElement): void {
-    awaitedControl.current = undefined;
-    control.focus();
-  }
-
   /** Hands focus to a named control now, or once it is on the page. */
   function focusControl(name: string): void {
     const control = controls.current.get(name);
@@ -210,7 +205,8 @@ export function useTrackerEntries({
       awaitedControl.current = name;
       return;
     }
-    takeFocus(control);
+    awaitedControl.current = undefined;
+    control.focus();
   }
 
   function registerControl(

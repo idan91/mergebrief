@@ -59,10 +59,7 @@ export function buildSpendQueryOptions() {
   return queryOptions({
     queryKey: ["spend"],
     queryFn: readSpend,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
     refetchInterval: SPEND_POLL_MS,
-    refetchIntervalInBackground: false,
   });
 }
 
@@ -79,8 +76,6 @@ export function buildInstanceConfigQueryOptions() {
   return queryOptions({
     queryKey: ["instance-config"],
     queryFn: readInstanceConfig,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -97,8 +92,6 @@ export function buildTriggerConditionsQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "trigger-conditions"],
     queryFn: readTriggerConditions,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -115,8 +108,6 @@ export function buildTriggerConditionPullsQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "trigger-condition-pulls"],
     queryFn: listTriggerConditionPulls,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -164,7 +155,6 @@ export function buildTriggerConditionsTryQueryOptions(
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
-    retry: false,
   });
 }
 
@@ -181,8 +171,6 @@ export function buildAllowedListsQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "allowed"],
     queryFn: readAllowedLists,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -212,7 +200,6 @@ export function buildAccountCandidatesQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "account-candidates"],
     queryFn: readAccountCandidates,
-    staleTime: 0,
     refetchOnWindowFocus: false,
   });
 }
@@ -234,10 +221,7 @@ export function buildConnectionsQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "connections"],
     queryFn: readConnections,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
     refetchInterval: (query) => decideConnectionsPollMs(query.state.data),
-    refetchIntervalInBackground: false,
   });
 }
 
@@ -257,7 +241,6 @@ export function prefetchConnectionNotice(
   return queryClient.prefetchQuery({
     ...buildConnectionsQueryOptions(),
     staleTime: CONNECTION_NOTICE_STALE_MS,
-    retry: false,
   });
 }
 
@@ -312,12 +295,11 @@ export function buildModelListStateQueryOptions(type: ConnectionType) {
   return queryOptions({
     queryKey: ["instance-settings", "model-list-state", type],
     queryFn: ({ signal }) => readModelListState(type, signal),
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }
 
-function buildModelListedKeyRoot(type: ConnectionType) {
+/** The key every listed answer of one provider sits under, for a Refresh that lands. */
+export function buildModelListedKeyRoot(type: ConnectionType) {
   return ["instance-settings", "model-listed", type] as const;
 }
 
@@ -342,19 +324,7 @@ export function buildModelListedQueryOptions(
       });
       return page.items.some((row) => row.id === model);
     },
-    staleTime: 0,
   });
-}
-
-export interface ModelListedFilter {
-  readonly queryKey: ReturnType<typeof buildModelListedKeyRoot>;
-}
-
-/** Every listed answer of one provider, for a Refresh that lands. */
-export function buildModelListedFilter(
-  type: ConnectionType,
-): ModelListedFilter {
-  return { queryKey: buildModelListedKeyRoot(type) };
 }
 
 function readTrackers(): Promise<TrackersView> {
@@ -370,8 +340,6 @@ export function buildTrackersQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "trackers"],
     queryFn: readTrackers,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -383,9 +351,6 @@ export function buildReposQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "repos"],
     queryFn: listRepos,
-    retry: false,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -401,8 +366,5 @@ export function buildExplanationPolicyQueryOptions() {
   return queryOptions({
     queryKey: ["instance-settings", "explanation-policy"],
     queryFn: readExplanationPolicy,
-    retry: false,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
   });
 }

@@ -211,7 +211,7 @@ function mountAccess(signedInMinutesAgo = 5) {
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
   return render(
     <QueryClientProvider client={queryClient}>
-      <InstancePanel active namedByRail section={InstanceSectionIds.ACCESS} />
+      <InstancePanel active section={InstanceSectionIds.ACCESS} />
     </QueryClientProvider>,
   );
 }

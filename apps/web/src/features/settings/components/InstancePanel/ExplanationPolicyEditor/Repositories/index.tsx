@@ -44,9 +44,6 @@ export function Repositories({
   }, [repos, repoIds]);
 
   function add({ repoId }: RepoView) {
-    if (full || repoIds.includes(repoId)) {
-      return;
-    }
     onEdit([...repoIds, repoId]);
     search.type("");
   }

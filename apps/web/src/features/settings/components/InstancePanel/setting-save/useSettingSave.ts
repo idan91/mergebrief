@@ -306,7 +306,6 @@ export function useSettingSave(
   return {
     saver: {
       busy: flow.kind !== SaveFlowKinds.IDLE,
-      saving: flow.kind === SaveFlowKinds.SAVING,
       submit,
     },
     signInFlow: isSignInFlow(flow) ? flow : undefined,

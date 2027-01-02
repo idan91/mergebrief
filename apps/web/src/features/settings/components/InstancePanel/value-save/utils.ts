@@ -59,10 +59,6 @@ export function editDraft<Draft, Value>(
   return { edit: { draft, base: liveEdit?.base ?? read }, outcome: undefined };
 }
 
-export function markSaved<Draft, Value>(): RowState<Draft, Value> {
-  return { edit: undefined, outcome: { kind: RowOutcomeKinds.SAVED } };
-}
-
 /**
  * A save that landed. The row is clean and says Saved, unless the Operator
  * typed on while it was out: that draft stays, as an edit of the value just
@@ -75,7 +71,7 @@ export function settleSaved<Draft, Value>(
 ): RowState<Draft, Value> {
   const typed = state.edit;
   if (typed === undefined || Object.is(typed.draft, sent)) {
-    return markSaved();
+    return { edit: undefined, outcome: { kind: RowOutcomeKinds.SAVED } };
   }
   return { edit: { draft: typed.draft, base: answer }, outcome: undefined };
 }

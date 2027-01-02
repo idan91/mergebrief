@@ -3,7 +3,7 @@ import { ConfigValueTypes, type InstanceConfigKey } from "types";
 
 import { BreakablePath } from "@web/components/BreakablePath";
 import type { ConfigValue } from "../../../types";
-import { LINE_LIST_KEYS, UNSET_LABELS } from "../consts";
+import { UNSET_LABELS } from "../consts";
 import styles from "./ConfigValueText.module.scss";
 
 export interface ConfigValueTextProps {
@@ -37,17 +37,6 @@ export function ConfigValueText({ configKey, value }: ConfigValueTextProps) {
     case ConfigValueTypes.LIST: {
       if (value.items.length === 0) {
         return <>{t("instance.value.none")}</>;
-      }
-      if (LINE_LIST_KEYS.has(configKey)) {
-        return (
-          <ul className={styles["lines"]}>
-            {value.items.map((item) => (
-              <li key={item}>
-                <code className={styles["code"]}>{item}</code>
-              </li>
-            ))}
-          </ul>
-        );
       }
       const joined = value.items.join(", ");
       return <code className={styles["code"]}>{joined}</code>;
