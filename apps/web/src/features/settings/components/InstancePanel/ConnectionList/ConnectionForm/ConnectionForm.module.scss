@@ -75,15 +75,6 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     align-items: center;
-    justify-content: space-between;
-  }
-
-  .bar {
-    justify-content: flex-end;
-  }
-
-  .remove {
-    margin-inline-end: auto;
   }
 
   .buttons {

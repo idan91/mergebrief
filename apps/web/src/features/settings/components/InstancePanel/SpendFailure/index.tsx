@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { FailureBlock } from "@web/components/FailureBlock";
 import { useAnnouncer } from "@web/hooks/useAnnouncer";
 import { useFocusHandOff } from "@web/hooks/useFocusHandOff";
-import styles from "./SpendFailure.module.scss";
 
 export interface SpendFailureProps {
   /** Ask again; resolves true once the read settled as a count or a refusal. */
@@ -38,7 +37,7 @@ export function SpendFailure({ onRetry, onFocusHandOff }: SpendFailureProps) {
     <div ref={rootRef}>
       <FailureBlock
         detail={detail}
-        heading={<h2 className={styles["heading"]}>{t("spend.loadFailed")}</h2>}
+        heading={<h2>{t("spend.loadFailed")}</h2>}
         pending={pending}
         retryLabel={t("spend.retry")}
         onRetry={() => {

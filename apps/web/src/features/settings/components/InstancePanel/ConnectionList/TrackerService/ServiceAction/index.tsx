@@ -34,7 +34,6 @@ export function ServiceAction({ action }: ServiceActionProps) {
       {action.label}
       {action.caret ? (
         <Icon
-          className={styles["caret"]}
           name={IconNames.CARET_DOWN}
           rotation={rotation}
           size={IconSizes.SM}
