@@ -18,6 +18,8 @@ import {
   saveUnconfirmedReview,
 } from "../../profile/unconfirmed-reviews";
 import { readPayload } from "../inputs";
+import { passthroughGet } from "../session-read/run";
+import { relayReceipt } from "../session-write/run";
 import type { SpanFlags } from "../span/types";
 import { previewBodySchema, previewIdSchema } from "./schemas";
 import type { BriefSpan, CommandIo, CliDeps } from "../../types";
@@ -71,11 +73,7 @@ export async function runThreadResolution(
     method: ProductOperations[operation].method,
     path: buildRequestPath(operation, { repoId, prNumber, commentId }),
   });
-  if (io.json) {
-    io.stdout(response.bodyText); // verbatim receipt
-    return;
-  }
-  io.stdout(`${response.bodyText}\n`);
+  relayReceipt(response.bodyText, io);
 }
 
 /** POST mark-ready; its success is a 204, so stdout stays empty. */
@@ -124,11 +122,7 @@ export async function runGenerate(
     path: buildRequestPath(ProductActionIds.GENERATE_BRIEF, {}),
     body,
   });
-  if (io.json) {
-    io.stdout(response.bodyText); // verbatim receipt
-    return;
-  }
-  io.stdout(`${response.bodyText}\n`);
+  relayReceipt(response.bodyText, io);
 }
 
 export interface SubmitOptions extends SpanFlags {
@@ -371,9 +365,5 @@ export async function runSharedReviews(
           { repoId, prNumber, id: attempt },
           query,
         );
-  const response = await client.request({
-    method: ProductOperations[ProductQueryIds.READ_SHARED_REVIEWS].method,
-    path,
-  });
-  io.stdout(io.json ? response.bodyText : `${response.bodyText}\n`);
+  await passthroughGet(client, path, io);
 }

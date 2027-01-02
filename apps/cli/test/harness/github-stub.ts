@@ -28,26 +28,15 @@ function answerReachableSet(url: string): Response | undefined {
   if (new URL(url).pathname !== "/user/installations") {
     return undefined;
   }
-  return new Response(
-    JSON.stringify({
-      total_count: 1,
-      installations: [{ id: STUB_INSTALLATION_ID, account: { login: "octo" } }],
-    }),
-    {
-      status: 200,
-      headers: { "content-type": "application/json; charset=utf-8" },
-    },
-  );
+  return Response.json({
+    total_count: 1,
+    installations: [{ id: STUB_INSTALLATION_ID, account: { login: "octo" } }],
+  });
 }
 
 function unexpected(url: string): Response {
-  return new Response(
-    JSON.stringify({ message: `unexpected github endpoint: ${url}` }),
-    {
-      status: 404,
-      headers: { "content-type": "application/json; charset=utf-8" },
-    },
-  );
+  const message = `unexpected github endpoint: ${url}`;
+  return Response.json({ message }, { status: 404 });
 }
 
 /**
@@ -63,11 +52,7 @@ export async function startGitHubStub(): Promise<GitHubStub> {
       const url = `https://api.github.com${request.url ?? ""}`;
       requested.push(request.url ?? "");
       const answer = answerReachableSet(url) ?? (await handler(url));
-      const headers: Record<string, string> = {};
-      for (const [name, value] of answer.headers) {
-        headers[name] = value;
-      }
-      response.writeHead(answer.status, headers);
+      response.writeHead(answer.status, Object.fromEntries(answer.headers));
       response.end(Buffer.from(await answer.arrayBuffer()));
     })();
   });

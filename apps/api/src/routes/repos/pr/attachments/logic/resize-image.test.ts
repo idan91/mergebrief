@@ -1,9 +1,12 @@
 import { crc32, deflateSync } from "node:zlib";
-import { AttachmentThumbnails, type AttachmentThumbnail } from "contract";
+import {
+  AttachmentThumbnails,
+  sniffImageMediaType,
+  type AttachmentThumbnail,
+} from "contract";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import { resizeImage } from "./resize-image";
-import { sniffImageMediaType } from "./sniff-image";
 
 const RED = { r: 255, g: 0, b: 0 };
 const BLUE = { r: 0, g: 0, b: 255 };

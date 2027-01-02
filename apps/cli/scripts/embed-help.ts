@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { runCli } from "../src/program";
 import type { CliDeps } from "../src/types";
-import { listRunnableCommandPaths } from "./command-paths";
+import { INERT_DEPS, listRunnableCommandPaths } from "./command-paths";
 
 const README = join(fileURLToPath(new URL("..", import.meta.url)), "README.md");
 const BEGIN = "<!-- BEGIN GENERATED FLAG APPENDIX (pnpm docs:appendix) -->";
@@ -25,20 +25,7 @@ const COMMANDS: readonly HelpArgv[] = [
 
 async function helpText(argv: string[]): Promise<string> {
   const out: string[] = [];
-  const deps: CliDeps = {
-    fetch: async () => {
-      throw new Error("--help must not fetch");
-    },
-    env: {},
-    configDir: "/nonexistent",
-    cacheDir: "/nonexistent",
-    stdout: (text) => out.push(text),
-    stderr: () => undefined,
-    readStdin: async () => {
-      throw new Error("--help must not read stdin");
-    },
-    gitOriginUrl: () => undefined,
-  };
+  const deps: CliDeps = { ...INERT_DEPS, stdout: (text) => out.push(text) };
   const code = await runCli(argv, deps);
   if (code !== 0) {
     throw new Error(`help for "${argv.join(" ")}" exited ${code}`);

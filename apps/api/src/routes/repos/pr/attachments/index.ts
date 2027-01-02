@@ -18,6 +18,7 @@ import {
   parseAttachmentFileName,
   ProductActionIds,
   ProductQueryIds,
+  sniffImageMediaType,
   type AttachmentAssetId,
   type AttachmentFile,
   type AttachmentMediaType,
@@ -101,7 +102,6 @@ import {
   takeKeptImage,
 } from "./logic/resized-images";
 import { sliceStream } from "./logic/slice-stream";
-import { sniffImageMediaType } from "./logic/sniff-image";
 import { createStreamPermits } from "./logic/stream-permits";
 import { reserveUpload } from "./logic/upload-quota";
 import { createViewerDownload } from "./logic/viewer-download";

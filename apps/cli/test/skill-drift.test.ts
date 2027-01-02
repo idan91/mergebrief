@@ -69,31 +69,6 @@ function collectRequiredIds(text: string): ReadonlySet<string> {
   return ids;
 }
 
-// `mergebrief a b|c` names the alternatives `a b` and `a c`; placeholders and
-// flags end the path.
-function collectInvocations(text: string): readonly string[] {
-  const invocations: string[] = [];
-  for (const match of text.matchAll(
-    /`mergebrief ([a-z|<>-]+)(?: ((?!--)[a-z|<>-]+))?/g,
-  )) {
-    const first = match[1];
-    if (first === undefined || first.startsWith("<")) {
-      continue;
-    }
-    const second = match[2];
-    for (const firstAlt of first.split("|")) {
-      if (second === undefined || second.startsWith("<")) {
-        invocations.push(firstAlt);
-        continue;
-      }
-      for (const secondAlt of second.split("|")) {
-        invocations.push(`${firstAlt} ${secondAlt}`);
-      }
-    }
-  }
-  return invocations;
-}
-
 /** Each flag a `mergebrief` invocation spells, with the command path it sits on. */
 function collectInvocationFlags(
   text: string,
@@ -138,6 +113,15 @@ function expandCommandSpan(span: string): readonly string[] {
     );
   }
   return paths;
+}
+
+function collectInvocations(text: string): readonly string[] {
+  const spans = text.matchAll(
+    /`mergebrief ([a-z|<>-]+(?: (?!--)[a-z|<>-]+)?)/g,
+  );
+  return [...spans]
+    .flatMap((match) => expandCommandSpan(match[1] ?? ""))
+    .filter((path) => path !== "");
 }
 
 function collectNamedCommands(passage: string): readonly string[] {

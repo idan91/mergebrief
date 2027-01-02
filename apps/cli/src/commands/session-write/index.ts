@@ -26,7 +26,7 @@ import { parseSpanFlags, runPrivateWrite } from "../span";
 import type { SpanFlags } from "../span/types";
 import { parsePrNumber, resolveRepoTarget } from "../target";
 import { readAttachmentFile, runAttach } from "./attach";
-import { runChunkMarks, runSessionOperation } from "./run";
+import { runChunkMarks, runPrivateOperation } from "./run";
 import type { AnchorFlags, RiskFlags, RiskOperationId } from "./types";
 import {
   buildCreateDraftPayload,
@@ -65,15 +65,7 @@ function registerDraftCreateCommand(
   addSpanOptions(create).action(
     async (
       raw: string,
-      options: AnchorFlags & {
-        payload?: string;
-        body?: string;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
-      },
+      options: AnchorFlags & SpanFlags & { payload?: string; body?: string },
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
@@ -82,19 +74,14 @@ function registerDraftCreateCommand(
         payload: await readOptionalPayload(context.deps, options.payload),
       });
 
-      const target = await resolveRepoTarget(context);
-      const { client, repoId, io } = target;
-      await runPrivateWrite(target, prNumber, selection, (span) =>
-        runSessionOperation(
-          client,
-          {
-            id: ProductActionIds.CREATE_DRAFT_COMMENT,
-            params: { repoId, prNumber },
-            span,
-            payload,
-          },
-          io,
-        ),
+      await runPrivateOperation(
+        context,
+        { prNumber, selection },
+        (address) => ({
+          id: ProductActionIds.CREATE_DRAFT_COMMENT,
+          params: address,
+          payload,
+        }),
       );
     },
   );
@@ -118,15 +105,7 @@ function registerDraftUpdateCommand(
     async (
       raw: string,
       draftId: string,
-      options: {
-        payload?: string;
-        body?: string;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
-      },
+      options: SpanFlags & { payload?: string; body?: string },
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
@@ -135,19 +114,14 @@ function registerDraftUpdateCommand(
         payload: await readOptionalPayload(context.deps, options.payload),
       });
 
-      const target = await resolveRepoTarget(context);
-      const { client, repoId, io } = target;
-      await runPrivateWrite(target, prNumber, selection, (span) =>
-        runSessionOperation(
-          client,
-          {
-            id: ProductActionIds.UPDATE_DRAFT_COMMENT,
-            params: { repoId, prNumber, draftId },
-            span,
-            payload,
-          },
-          io,
-        ),
+      await runPrivateOperation(
+        context,
+        { prNumber, selection },
+        (address) => ({
+          id: ProductActionIds.UPDATE_DRAFT_COMMENT,
+          params: { ...address, draftId },
+          payload,
+        }),
       );
     },
   );
@@ -169,14 +143,7 @@ function registerDraftReanchorCommand(
     async (
       raw: string,
       draftId: string,
-      options: AnchorFlags & {
-        payload?: string;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
-      },
+      options: AnchorFlags & SpanFlags & { payload?: string },
     ) => {
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
@@ -185,19 +152,14 @@ function registerDraftReanchorCommand(
         payload: await readOptionalPayload(context.deps, options.payload),
       });
 
-      const target = await resolveRepoTarget(context);
-      const { client, repoId, io } = target;
-      await runPrivateWrite(target, prNumber, selection, (span) =>
-        runSessionOperation(
-          client,
-          {
-            id: ProductActionIds.REANCHOR_DRAFT_COMMENT,
-            params: { repoId, prNumber, draftId },
-            span,
-            payload,
-          },
-          io,
-        ),
+      await runPrivateOperation(
+        context,
+        { prNumber, selection },
+        (address) => ({
+          id: ProductActionIds.REANCHOR_DRAFT_COMMENT,
+          params: { ...address, draftId },
+          payload,
+        }),
       );
     },
   );
@@ -217,18 +179,13 @@ function registerDraftDeleteCommand(
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
 
-      const target = await resolveRepoTarget(context);
-      const { client, repoId, io } = target;
-      await runPrivateWrite(target, prNumber, selection, (span) =>
-        runSessionOperation(
-          client,
-          {
-            id: ProductActionIds.DELETE_DRAFT_COMMENT,
-            params: { repoId, prNumber, draftId },
-            span,
-          },
-          io,
-        ),
+      await runPrivateOperation(
+        context,
+        { prNumber, selection },
+        (address) => ({
+          id: ProductActionIds.DELETE_DRAFT_COMMENT,
+          params: { ...address, draftId },
+        }),
       );
     },
   );
@@ -293,15 +250,10 @@ export function registerChunkReadCommand(
     async (
       raw: string,
       chunkIds: string[],
-      options: {
+      options: SpanFlags & {
         group?: string;
         read?: boolean;
         unread?: boolean;
-        revision?: string;
-
-        base?: string;
-
-        head?: string;
       },
     ) => {
       const prNumber = parsePrNumber(raw);
@@ -350,15 +302,11 @@ function createRiskAction(
     );
     const payload = buildRiskPayload(flagsPayload, options.reason);
 
-    const target = await resolveRepoTarget(context);
-    const { client, repoId, io } = target;
-    await runPrivateWrite(target, prNumber, selection, (span) =>
-      runSessionOperation(
-        client,
-        { id, params: { repoId, prNumber }, span, payload },
-        io,
-      ),
-    );
+    await runPrivateOperation(context, { prNumber, selection }, (address) => ({
+      id,
+      params: address,
+      payload,
+    }));
   };
 }
 
@@ -426,19 +374,14 @@ export function registerReclassifyCommand(
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
 
-      const target = await resolveRepoTarget(context);
-      const { client, repoId, io } = target;
-      await runPrivateWrite(target, prNumber, selection, (span) =>
-        runSessionOperation(
-          client,
-          {
-            id: ProductActionIds.RECLASSIFY_GROUP,
-            params: { repoId, prNumber, groupId },
-            span,
-            payload: { category: options.category },
-          },
-          io,
-        ),
+      await runPrivateOperation(
+        context,
+        { prNumber, selection },
+        (address) => ({
+          id: ProductActionIds.RECLASSIFY_GROUP,
+          params: { ...address, groupId },
+          payload: { category: options.category },
+        }),
       );
     },
   );
@@ -458,19 +401,14 @@ export function registerOutcomeCommand(
       const prNumber = parsePrNumber(raw);
       const selection = parseSpanFlags(options);
 
-      const target = await resolveRepoTarget(context);
-      const { client, repoId, io } = target;
-      await runPrivateWrite(target, prNumber, selection, (span) =>
-        runSessionOperation(
-          client,
-          {
-            id: ProductActionIds.SET_REVIEW_OUTCOME,
-            params: { repoId, prNumber },
-            span,
-            payload: { outcome },
-          },
-          io,
-        ),
+      await runPrivateOperation(
+        context,
+        { prNumber, selection },
+        (address) => ({
+          id: ProductActionIds.SET_REVIEW_OUTCOME,
+          params: address,
+          payload: { outcome },
+        }),
       );
     },
   );

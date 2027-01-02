@@ -14,6 +14,7 @@ import type { ApiClient } from "../../client";
 import type { BriefSpan, CommandIo } from "../../types";
 import { CliError, ExitCodes } from "../../exit";
 import { readGroupChunks } from "../brief-chunks";
+import { passthroughGet } from "../session-read/run";
 import { fetchPrMeta } from "../span/pr-meta";
 import type { SpanFlags } from "../span/types";
 import { filterDiffByChunks, type ChunkSpan } from "./diff-filter";
@@ -100,17 +101,11 @@ export async function runConversation(
   prNumber: number,
   io: CommandIo,
 ): Promise<void> {
-  const response = await client.request({
-    path: buildRequestPath(ProductQueryIds.READ_CONVERSATION, {
-      repoId,
-      prNumber,
-    }),
+  const path = buildRequestPath(ProductQueryIds.READ_CONVERSATION, {
+    repoId,
+    prNumber,
   });
-  if (io.json) {
-    io.stdout(response.bodyText); // verbatim
-    return;
-  }
-  io.stdout(`${response.bodyText}\n`);
+  await passthroughGet(client, path, io);
 }
 
 export interface DiffOptions {
@@ -293,14 +288,8 @@ export async function runCollaborators(
   repoId: string,
   io: CommandIo,
 ): Promise<void> {
-  const response = await client.request({
-    path: buildRequestPath(ProductQueryIds.LIST_COLLABORATORS, { repoId }),
-  });
-  if (io.json) {
-    io.stdout(response.bodyText); // verbatim
-    return;
-  }
-  io.stdout(`${response.bodyText}\n`);
+  const path = buildRequestPath(ProductQueryIds.LIST_COLLABORATORS, { repoId });
+  await passthroughGet(client, path, io);
 }
 
 // ---------------------------------------------------------------------------

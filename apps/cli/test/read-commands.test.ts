@@ -940,80 +940,46 @@ describe("delta checkpoint resolution over controlled PR-meta bodies", () => {
     revisions: [{ baseSha: BASE_SHA, headSha: HEAD_SHA, headIndex: 1 }],
   };
 
-  it("no checkpoint reports available false with reason no-checkpoint", async () => {
-    const { out, io: sinks } = sinkPair();
-    await runDelta(
-      controlledClient({ ...READY_META, comparisons: {} }),
-      "1",
-      7,
-      {},
-      sinks,
-    );
-    expect(JSON.parse(out.join(""))).toEqual({
-      available: false,
-      reason: "no-checkpoint",
-    });
-  });
-
-  it("server unavailability reasons pass through the union", async () => {
-    for (const reason of ["pending", "baseline-unavailable"]) {
-      const { out, io: sinks } = sinkPair();
-      await runDelta(
-        controlledClient({
-          ...READY_META,
-          comparisons: { lastReview: { unavailable: reason } },
-        }),
-        "1",
-        7,
-        {},
-        sinks,
-      );
-      expect(JSON.parse(out.join(""))).toEqual({ available: false, reason });
-    }
-  });
-
-  it("marks without a delta core → delta-not-generated", async () => {
-    const { out, io: sinks } = sinkPair();
-    await runDelta(
-      controlledClient({
-        ...READY_META,
-        comparisons: {
-          lastReview: { deltaAvailable: false, baselineSha: BASE_SHA },
-        },
-      }),
-      "1",
-      7,
-      {},
-      sinks,
-    );
-    expect(JSON.parse(out.join(""))).toEqual({
-      available: false,
+  it.each([
+    { when: "no checkpoint", comparisons: {}, reason: "no-checkpoint" },
+    {
+      when: "a comparison still pending",
+      comparisons: { lastReview: { unavailable: "pending" } },
+      reason: "pending",
+    },
+    {
+      when: "a baseline the server lacks",
+      comparisons: { lastReview: { unavailable: "baseline-unavailable" } },
+      reason: "baseline-unavailable",
+    },
+    {
+      when: "marks without a delta core",
+      comparisons: {
+        lastReview: { deltaAvailable: false, baselineSha: BASE_SHA },
+      },
       reason: "delta-not-generated",
-    });
-  });
-
-  it("a span with no change of the PR's own reads unchanged", async () => {
+    },
+    {
+      when: "no change of the PR's own",
+      comparisons: {
+        lastReview: {
+          deltaAvailable: false,
+          deltaUnchanged: true,
+          baselineSha: BASE_SHA,
+        },
+      },
+      reason: "unchanged",
+    },
+  ])("$when reads unavailable, $reason", async ({ comparisons, reason }) => {
     const { out, io: sinks } = sinkPair();
     await runDelta(
-      controlledClient({
-        ...READY_META,
-        comparisons: {
-          lastReview: {
-            deltaAvailable: false,
-            deltaUnchanged: true,
-            baselineSha: BASE_SHA,
-          },
-        },
-      }),
+      controlledClient({ ...READY_META, comparisons }),
       "1",
       7,
       {},
       sinks,
     );
-    expect(JSON.parse(out.join(""))).toEqual({
-      available: false,
-      reason: "unchanged",
-    });
+    expect(JSON.parse(out.join(""))).toEqual({ available: false, reason });
   });
 
   it("a resolved checkpoint fetches the span and wraps the artifact", async () => {

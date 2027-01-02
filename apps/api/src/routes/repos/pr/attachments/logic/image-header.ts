@@ -1,7 +1,7 @@
+import { sniffImageMediaType } from "contract";
 import sharp from "sharp";
 import type { Result } from "types/utils";
 import { PREVIEWED_MEDIA_TYPES } from "../consts";
-import { sniffImageMediaType } from "./sniff-image";
 
 const PNG_ANIMATION_CHUNK = "acTL";
 const PNG_IMAGE_DATA_CHUNK = "IDAT";
