@@ -150,30 +150,20 @@ export function groupComparisonRuns(
     return [];
   }
   const runs: ComparisonRun[] = [];
-  let current: { rowIndexes: number[]; hasAdded: boolean; end: number } | null =
-    null;
+  let current: ComparisonRun | null = null;
   for (let index = 0; index < diff.length; index += 1) {
     const kind = marks.get(index);
     if (kind === undefined) {
       current = null;
       continue;
     }
-    if (current && index === current.end + 1) {
-      current.rowIndexes.push(index);
-      current.end = index;
-      current.hasAdded ||= kind === "added";
-    } else {
-      current = { rowIndexes: [index], hasAdded: kind === "added", end: index };
-      runs.push({
-        chunkId: chunk.id,
-        file: chunk.file,
-        rowIndexes: current.rowIndexes,
-        kind: kind,
-      });
+    if (current === null) {
+      current = { chunkId: chunk.id, file: chunk.file, rowIndexes: [], kind };
+      runs.push(current);
     }
-    const run = runs.at(-1);
-    if (run) {
-      run.kind = current.hasAdded ? "added" : "removed";
+    current.rowIndexes.push(index);
+    if (kind === "added") {
+      current.kind = kind;
     }
   }
   return runs;

@@ -162,26 +162,14 @@ export interface Brief extends Omit<
 }
 
 /**
- * @description Top-level fields of a `.comparison.json` marks sidecar
- * needed to determine comparison availability. `files` is intentionally omitted
- * here - availability only needs the header; readers that need per-line marks
- * fetch the full sidecar separately.
+ * The `.comparison.json` marks sidecar. Its marks alone decide which lines
+ * are highlighted; narrative and Delta summaries never do.
  */
-export interface ComparisonMarksSummary {
+export interface ComparisonMarks {
   baselineSha: string;
   headSha: string;
   baselineLabel: ComparisonBaselineLabel;
   baselineIndex?: number;
-}
-
-/**
- * @description Full `.comparison.json` marks sidecar: the header fields plus
- * the per-file mechanical changed-line ranges. Structurally the same `files`
- * shape as `RevisionChanges`, so both feed the same FE mark-join. These marks
- * are the *sole* source of truth for which lines are highlighted - narrative
- * and Delta summaries never decide marks.
- */
-export interface ComparisonMarks extends ComparisonMarksSummary {
   files: RevisionChangeFile[];
 }
 

@@ -194,13 +194,13 @@ describe("resolveExpansionRange", () => {
 
   it("stops where the other edge of the gap already read", () => {
     expect(
-      resolveExpansionRange({ gap, blocked: [{ start: 15, end: 40 }] }),
+      resolveExpansionRange({ gap, blocked: { start: 15, end: 40 } }),
     ).toEqual({ start: 10, end: 14 });
   });
 
   it("refuses an edge whose every line the other edge read", () => {
     expect(
-      resolveExpansionRange({ gap, blocked: [{ start: 1, end: 400 }] }),
+      resolveExpansionRange({ gap, blocked: { start: 1, end: 400 } }),
     ).toBeUndefined();
   });
 

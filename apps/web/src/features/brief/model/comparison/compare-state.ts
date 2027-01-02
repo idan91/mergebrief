@@ -51,29 +51,17 @@ export interface CompareOptionFlags {
   lastReview: boolean;
 }
 
-export const PREVIOUS_BRIEF_UNAVAILABLE_TITLE_KEY: TranslationKey =
-  "brief.compareTitles.previousBriefUnavailable";
-export const LAST_REVIEW_UNAVAILABLE_TITLE_KEY: TranslationKey =
-  "brief.compareTitles.lastReviewUnavailable";
-export const LAST_REVIEW_PENDING_TITLE_KEY: TranslationKey =
-  "brief.compareTitles.lastReviewPending";
-export const LAST_REVIEW_BASELINE_UNAVAILABLE_TITLE_KEY: TranslationKey =
-  "brief.compareTitles.lastReviewBaselineUnavailable";
-const LAST_REVIEW_TOO_LARGE_TITLE_KEY: TranslationKey =
-  "brief.compareTitles.lastReviewTooLarge";
-export const LAST_REVIEW_REASON_UNKNOWN_TITLE_KEY: TranslationKey =
-  "brief.compareTitles.lastReviewUnavailableReason";
-
 const LAST_REVIEW_REASON_TITLE_KEYS: Record<
   LastReviewUnavailableReason | UnknownValue,
   TranslationKey
 > = {
-  [LastReviewUnavailableReasons.PENDING]: LAST_REVIEW_PENDING_TITLE_KEY,
+  [LastReviewUnavailableReasons.PENDING]:
+    "brief.compareTitles.lastReviewPending",
   [LastReviewUnavailableReasons.BASELINE_UNAVAILABLE]:
-    LAST_REVIEW_BASELINE_UNAVAILABLE_TITLE_KEY,
+    "brief.compareTitles.lastReviewBaselineUnavailable",
   [LastReviewUnavailableReasons.SPAN_TOO_LARGE]:
-    LAST_REVIEW_TOO_LARGE_TITLE_KEY,
-  [UnknownValues.UNKNOWN]: LAST_REVIEW_REASON_UNKNOWN_TITLE_KEY,
+    "brief.compareTitles.lastReviewTooLarge",
+  [UnknownValues.UNKNOWN]: "brief.compareTitles.lastReviewUnavailableReason",
 };
 
 const PREVIOUS_BRIEF_REASON_TITLE_KEYS: Record<
@@ -90,9 +78,8 @@ const PREVIOUS_BRIEF_REASON_TITLE_KEYS: Record<
 };
 
 /**
- * Honest reason copy for a previous brief that EXISTS but whose span has no
- * marks. Distinct from `PREVIOUS_BRIEF_UNAVAILABLE_TITLE_KEY`, which covers a
- * revision with no previous brief at all.
+ * Why a previous brief that exists has no marks. A revision with no previous
+ * brief at all reads `compareUnavailableTitle` instead.
  */
 export function previousBriefUnavailableReasonTitle(
   t: TFunction,
@@ -102,10 +89,9 @@ export function previousBriefUnavailableReasonTitle(
 }
 
 /**
- * Honest reason copy for a checkpoint that EXISTS but cannot be compared.
- * Distinct from `LAST_REVIEW_UNAVAILABLE_TITLE_KEY`, which covers "never
- * submitted" (the field-absent case). A reason this bundle predates gets
- * the neutral line.
+ * Why a checkpoint that exists cannot be compared. A reviewer who never
+ * submitted reads `compareUnavailableTitle` instead. A reason this bundle
+ * predates gets the neutral line.
  */
 export function lastReviewUnavailableReasonTitle(
   t: TFunction,
@@ -215,7 +201,8 @@ export function defaultComparison(
   return CompareParams.OFF;
 }
 
-function isAvailable(
+/** Whether a Compare option is selectable for the current availability. */
+export function isCompareAvailable(
   compare: CompareParam,
   availability: CompareOptionFlags,
 ): boolean {
@@ -237,7 +224,7 @@ export function normalizeBriefSearch(
   availability: CompareOptionFlags,
 ): BriefSearch {
   const { compare } = search;
-  if (!isAvailable(compare, availability)) {
+  if (!isCompareAvailable(compare, availability)) {
     return { view: "full", compare: CompareParams.OFF };
   }
 
@@ -287,14 +274,6 @@ export function withCompare(
   return normalizeBriefSearch({ view: current.view, compare }, availability);
 }
 
-/** Whether a Compare option is selectable for the current availability. */
-export function isCompareAvailable(
-  compare: CompareParam,
-  availability: CompareOptionFlags,
-): boolean {
-  return isAvailable(compare, availability);
-}
-
 /** Short, honest reason a Compare option is disabled. */
 export function compareUnavailableTitle(
   t: TFunction,
@@ -302,8 +281,8 @@ export function compareUnavailableTitle(
 ): string {
   return t(
     compare === CompareParams.PREVIOUS_BRIEF
-      ? PREVIOUS_BRIEF_UNAVAILABLE_TITLE_KEY
-      : LAST_REVIEW_UNAVAILABLE_TITLE_KEY,
+      ? "brief.compareTitles.previousBriefUnavailable"
+      : "brief.compareTitles.lastReviewUnavailable",
   );
 }
 
