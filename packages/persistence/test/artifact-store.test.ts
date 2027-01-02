@@ -492,7 +492,6 @@ describe("createArtifactStore.revisionNarratives brief anchoring", () => {
       {
         prevHeadSha: "prev",
         headSha: "head",
-        unchanged: false,
         skipped: false,
       },
     ]);
@@ -1114,10 +1113,10 @@ describe("createArtifactStore query shape", () => {
       'select "id", "base_sha", "head_sha", "head_index", "created_at" from "brief" where ("brief"."installation_id" = $1 and "brief"."pull_request_id" = $2) order by "brief"."head_index"',
     ]);
     expect(deltas.statements).toEqual([
-      'select "baseline_sha", "head_sha", "skipped", "unchanged" from "delta" where ("delta"."installation_id" = $1 and "delta"."pull_request_id" = $2)',
+      'select "baseline_sha", "head_sha", "skipped" from "delta" where ("delta"."installation_id" = $1 and "delta"."pull_request_id" = $2)',
     ]);
     expect(narratives.statements).toEqual([
-      'select "prev_head_sha", "head_sha", "unchanged", "skipped" from "revision_narrative" where ("revision_narrative"."installation_id" = $1 and "revision_narrative"."pull_request_id" = $2)',
+      'select "prev_head_sha", "head_sha", "skipped" from "revision_narrative" where ("revision_narrative"."installation_id" = $1 and "revision_narrative"."pull_request_id" = $2)',
     ]);
     expect(hops.statements).toEqual([
       `select ${HUNK_COLUMNS} from "hunk_span" where ("hunk_span"."installation_id" = $1 and "hunk_span"."pull_request_id" = $2) order by "hunk_span"."id" asc`,
