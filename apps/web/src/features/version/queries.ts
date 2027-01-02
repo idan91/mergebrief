@@ -10,7 +10,6 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   apiFetch,
   apiJsonFromResponse,
-  errorFromResponse,
   SIGNED_OUT_READ,
 } from "../../data/apiFetch";
 import { parseVersion } from "./schemas";
@@ -31,9 +30,6 @@ export function buildVersionQueryOptions() {
       const response = await apiFetch(VERSION_PATH, SIGNED_OUT_READ);
       if (response.status === 401) {
         return { kind: VersionStates.SIGNED_OUT };
-      }
-      if (!response.ok) {
-        throw await errorFromResponse(response, VERSION_PATH);
       }
       const parsed = parseVersion(
         await apiJsonFromResponse(response, VERSION_PATH),

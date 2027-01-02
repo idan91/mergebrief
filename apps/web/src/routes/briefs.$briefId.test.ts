@@ -8,11 +8,10 @@ const BRIEF_ID = "repo-7_2_bbbbbbbb";
 
 type ReadOutcome = () => Promise<unknown>;
 
-/** Keyed by each query key's head: the Brief, its diffs and the listing. */
+/** Keyed by each query key's head: the Brief and its diffs. */
 interface LoaderReads {
   brief: ReadOutcome;
   briefDiffs: ReadOutcome;
-  briefs: ReadOutcome;
 }
 
 function stubRefusal(code: ApiErrorCode, status: number): ApiError {
@@ -28,7 +27,7 @@ function makeLateRejection(error: ApiError): Promise<never> {
 async function runLoader(reads: LoaderReads): Promise<unknown> {
   const ensureQueryData = vi.fn((options: { queryKey: readonly unknown[] }) => {
     const head = String(options.queryKey[0]);
-    if (head === "brief" || head === "briefDiffs" || head === "briefs") {
+    if (head === "brief" || head === "briefDiffs") {
       return reads[head]();
     }
     throw new Error(`unexpected read ${head}`);
@@ -49,7 +48,6 @@ describe("brief route loader", () => {
     const reads: LoaderReads = {
       brief: async () => ({}),
       briefDiffs: async () => [],
-      briefs: async () => [],
     };
 
     await expect(runLoader(reads)).resolves.toBeUndefined();
@@ -61,7 +59,6 @@ describe("brief route loader", () => {
       briefDiffs: async () => {
         throw stubRefusal(ApiErrorCodes.ARTIFACT_UNREADABLE, 404);
       },
-      briefs: async () => [],
     };
 
     await expect(runLoader(reads)).rejects.toSatisfy(isNotFound);
@@ -73,7 +70,6 @@ describe("brief route loader", () => {
         throw stubRefusal(ApiErrorCodes.ARTIFACT_UNREADABLE, 200);
       },
       briefDiffs: async () => [],
-      briefs: async () => [],
     };
 
     await expect(runLoader(reads)).rejects.toMatchObject({

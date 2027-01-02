@@ -2,8 +2,6 @@ import { useEffect } from "react";
 
 import { useLatestRef } from "./useLatestRef";
 
-const DEFAULT_READING_LINE_PX = 150;
-
 export interface ScrollSpySync {
   /** What the caller's store names now; other writers can move it past the spy. */
   readActive: () => string | undefined;
@@ -79,23 +77,22 @@ function findOnScreen(ids: string[], readingLine: number): string | undefined {
 
 /**
  * Generic scroll-spy: reports the id of the element currently crossing the
- * reading line (default 150px from the top) through `onActive`, state lives
- * with the caller (a store, not the hook), so a spy tick re-renders only the
- * caller's subscribers. Fires on changes to a non-null answer; while nothing
- * crosses the line the last answer stands. Pass an empty list to disable. A
- * function offset is read on every tick, for a line that follows the page.
- * `sync` compares each answer with the caller's store instead of the last one
- * reported, so a scroll that lands off an explicit write corrects it.
+ * reading line through `onActive`, state lives with the caller (a store, not
+ * the hook), so a spy tick re-renders only the caller's subscribers. Fires on
+ * changes to a non-null answer; while nothing crosses the line the last answer
+ * stands. Pass an empty list to disable. `readLine` is read on every tick, for
+ * a line that follows the page. `sync` compares each answer with the caller's
+ * store, so a scroll that lands off an explicit write corrects it.
  */
 export function useScrollSpy(
   ids: string[],
   onActive: (id: string) => void,
-  offset: number | (() => number) = DEFAULT_READING_LINE_PX,
-  resetKey = "",
-  sync?: ScrollSpySync,
+  readLine: () => number,
+  resetKey: string,
+  sync: ScrollSpySync,
 ): void {
   const onActiveRef = useLatestRef(onActive);
-  const offsetRef = useLatestRef(offset);
+  const readLineRef = useLatestRef(readLine);
   const syncRef = useLatestRef(sync);
   // resetKey re-initialises the observer even when the id list is
   // char-identical: positional ids (c1..cN) collide across brief revisions.
@@ -106,30 +103,26 @@ export function useScrollSpy(
       return;
     }
     let frame: number | null = null;
-    let lastId: string | undefined;
     const update = () => {
-      if (syncRef.current?.isHeld() === true) {
+      if (syncRef.current.isHeld()) {
         return;
       }
-      const line = offsetRef.current;
-      const readingLine = typeof line === "function" ? line() : line;
-      const exact = syncRef.current?.isExact() === true;
+      const readingLine = readLineRef.current();
+      const exact = syncRef.current.isExact();
       const current = exact
         ? findOnScreen(ids, readingLine)
         : findCrossing(ids, readingLine);
-      const answered =
-        syncRef.current === undefined ? lastId : syncRef.current.readActive();
+      const answered = syncRef.current.readActive();
       const answerStands =
-        syncRef.current?.isAtPageEnd() === true &&
+        syncRef.current.isAtPageEnd() &&
         isShownBelowLine(answered, readingLine);
       if (current === answered || answerStands) {
         return;
       }
-      lastId = current;
       if (current !== undefined) {
         onActiveRef.current(current);
       } else if (exact) {
-        syncRef.current?.clearActive(isBelowLine(answered, readingLine));
+        syncRef.current.clearActive(isBelowLine(answered, readingLine));
       }
     };
     const scheduleUpdate = () => {
@@ -142,17 +135,17 @@ export function useScrollSpy(
       });
     };
     const layoutObserver = new ResizeObserver(() => {
-      if (syncRef.current?.isExact() === true) {
+      if (syncRef.current.isExact()) {
         scheduleUpdate();
       }
     });
     layoutObserver.observe(document.body);
-    const removeHoldEnded = syncRef.current?.subscribeHoldEnded(scheduleUpdate);
+    const removeHoldEnded = syncRef.current.subscribeHoldEnded(scheduleUpdate);
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
     update();
     return () => {
       window.removeEventListener("scroll", scheduleUpdate);
-      removeHoldEnded?.();
+      removeHoldEnded();
       layoutObserver.disconnect();
       if (frame !== null) {
         window.cancelAnimationFrame(frame);
