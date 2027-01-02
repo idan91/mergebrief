@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { appI18n } from "@web/i18n/I18nProvider";
-import {
-  describeCap,
-  parseCapDraft,
-  readSavedCap,
-  toCapConfigValue,
-  toCapDraft,
-} from "./utils";
+import { describeCap, parseCapDraft, readSavedCap, toCapDraft } from "./utils";
 
 describe("toCapDraft", () => {
   it("writes a cap as its digits and no cap as a ticked box", () => {
@@ -80,16 +74,6 @@ describe("readSavedCap", () => {
     expect(readSavedCap(worded)).toBeUndefined();
     expect(readSavedCap(unknown)).toBeUndefined();
     expect(readSavedCap(valueless)).toBeUndefined();
-  });
-});
-
-describe("toCapConfigValue", () => {
-  it("writes a cap as the config read answers it", () => {
-    expect(toCapConfigValue(50)).toEqual({ type: "scalar", scalar: 50 });
-    expect(toCapConfigValue("unlimited")).toEqual({
-      type: "scalar",
-      scalar: "unlimited",
-    });
   });
 });
 

@@ -10,10 +10,10 @@ import { ApiError } from "@web/data/apiFetch";
 import { describeUnmetReasons } from "@web/utils/unmet-conditions";
 import type { TrialRequest } from "../../../../queries";
 import type { TriedPull } from "../../../../types";
-import { INSTANCE_CONDITION_KINDS } from "../consts";
 import {
   findConditionFaults,
   hasFaults,
+  isInstanceKind,
   writeStoredBlock,
 } from "../stored-block";
 import type {
@@ -144,10 +144,6 @@ export function findTriedPull(
       title: undefined,
     }
   );
-}
-
-function isInstanceKind(kind: string): kind is InstanceConditionKind {
-  return INSTANCE_CONDITION_KINDS.some((member) => member === kind);
 }
 
 /** Each row's mark for the pull request tried; a kind no row shows, such as Only on Generate's, has none. */

@@ -19,17 +19,19 @@ import {
 } from "../../../writes";
 import type { ListNotice } from "../allowed-lists/types";
 import { NumberKeypads } from "../NumberField/types";
-import type { ParsedDraft, ValueSaveCopy } from "../value-save/types";
+import type { ValueSaveCopy } from "../value-save/types";
 import { buildKeyCodec } from "../value-save/utils";
 import { FULL_REGENERATION_WORD_KEYS, MS_PER_SECOND } from "./consts";
 import type { KnobSpec, NumberKnobSpec } from "./types";
 import {
+  keepDraft,
   parseConcurrencyDraft,
   parseRatioDraft,
   parseTimerDraft,
   readSavedNumber,
   readSavedRegeneration,
   readSavedSwitch,
+  takeChoice,
   toKnobConfigValue,
   toNumberDraft,
   toTimerDraft,
@@ -56,14 +58,6 @@ const TIMER_RULE: ListNotice = {
   key: "instance.knobs.timerRule",
   values: { max: GeneratorKnobLimits.MAX_TIMEOUT_MS / MS_PER_SECOND },
 };
-
-function takeChoice<Value>(draft: Value): ParsedDraft<Value> {
-  return { ok: true, value: draft };
-}
-
-function keepDraft<Value>(value: Value): Value {
-  return value;
-}
 
 export const FULL_REGENERATION_KNOB: KnobSpec<
   FullRegeneration | undefined,
@@ -195,65 +189,52 @@ function describeSeconds(t: TFunction, ms: number): string {
   return t("instance.knobs.seconds", { count: ms / MS_PER_SECOND });
 }
 
-export const HARD_TIMEOUT_KNOB: NumberKnobSpec = {
-  configKey: InstanceConfigKeys.HARD_TIMEOUT,
-  labelKey: "instance.knobs.hardTimeout.label",
-  hintKey: "instance.knobs.hardTimeout.hint",
-  unitKey: "instance.knobs.secondsUnit",
-  keypad: NumberKeypads.DECIMAL,
-  rule: TIMER_RULE,
-  codec: buildKeyCodec({
+function buildTimerKnob(
+  timer: Pick<NumberKnobSpec, "configKey" | "labelKey" | "hintKey">,
+  save: typeof setHardTimeout,
+): NumberKnobSpec {
+  return {
+    ...timer,
+    unitKey: "instance.knobs.secondsUnit",
+    keypad: NumberKeypads.DECIMAL,
+    rule: TIMER_RULE,
+    codec: buildKeyCodec({
+      configKey: timer.configKey,
+      readEntry: readSavedNumber,
+      toConfigValue: toKnobConfigValue,
+      toDraft: toTimerDraft,
+      parseDraft: parseTimerDraft,
+    }),
+    copy: TIMER_COPY,
+    send: (value, readRevision) => save({ value: value ?? null, readRevision }),
+    describe: describeSeconds,
+    savesOnChange: false,
+  };
+}
+
+export const HARD_TIMEOUT_KNOB = buildTimerKnob(
+  {
     configKey: InstanceConfigKeys.HARD_TIMEOUT,
-    readEntry: readSavedNumber,
-    toConfigValue: toKnobConfigValue,
-    toDraft: toTimerDraft,
-    parseDraft: parseTimerDraft,
-  }),
-  copy: TIMER_COPY,
-  send: (value, readRevision) =>
-    setHardTimeout({ value: value ?? null, readRevision }),
-  describe: describeSeconds,
-  savesOnChange: false,
-};
+    labelKey: "instance.knobs.hardTimeout.label",
+    hintKey: "instance.knobs.hardTimeout.hint",
+  },
+  setHardTimeout,
+);
 
-export const INACTIVITY_TIMEOUT_KNOB: NumberKnobSpec = {
-  configKey: InstanceConfigKeys.INACTIVITY_TIMEOUT,
-  labelKey: "instance.knobs.inactivityTimeout.label",
-  hintKey: "instance.knobs.inactivityTimeout.hint",
-  unitKey: "instance.knobs.secondsUnit",
-  keypad: NumberKeypads.DECIMAL,
-  rule: TIMER_RULE,
-  codec: buildKeyCodec({
+export const INACTIVITY_TIMEOUT_KNOB = buildTimerKnob(
+  {
     configKey: InstanceConfigKeys.INACTIVITY_TIMEOUT,
-    readEntry: readSavedNumber,
-    toConfigValue: toKnobConfigValue,
-    toDraft: toTimerDraft,
-    parseDraft: parseTimerDraft,
-  }),
-  copy: TIMER_COPY,
-  send: (value, readRevision) =>
-    setInactivityTimeout({ value: value ?? null, readRevision }),
-  describe: describeSeconds,
-  savesOnChange: false,
-};
+    labelKey: "instance.knobs.inactivityTimeout.label",
+    hintKey: "instance.knobs.inactivityTimeout.hint",
+  },
+  setInactivityTimeout,
+);
 
-export const KILL_GRACE_KNOB: NumberKnobSpec = {
-  configKey: InstanceConfigKeys.KILL_GRACE,
-  labelKey: "instance.knobs.killGrace.label",
-  hintKey: "instance.knobs.killGrace.hint",
-  unitKey: "instance.knobs.secondsUnit",
-  keypad: NumberKeypads.DECIMAL,
-  rule: TIMER_RULE,
-  codec: buildKeyCodec({
+export const KILL_GRACE_KNOB = buildTimerKnob(
+  {
     configKey: InstanceConfigKeys.KILL_GRACE,
-    readEntry: readSavedNumber,
-    toConfigValue: toKnobConfigValue,
-    toDraft: toTimerDraft,
-    parseDraft: parseTimerDraft,
-  }),
-  copy: TIMER_COPY,
-  send: (value, readRevision) =>
-    setKillGrace({ value: value ?? null, readRevision }),
-  describe: describeSeconds,
-  savesOnChange: false,
-};
+    labelKey: "instance.knobs.killGrace.label",
+    hintKey: "instance.knobs.killGrace.hint",
+  },
+  setKillGrace,
+);

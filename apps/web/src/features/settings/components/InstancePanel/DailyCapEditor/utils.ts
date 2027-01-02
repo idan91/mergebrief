@@ -1,4 +1,3 @@
-import type { ScalarConfigValue } from "contract";
 import type { TFunction } from "i18next";
 import { ConfigValueTypes, DailyCaps, type DailyCap } from "types";
 
@@ -41,10 +40,6 @@ export function readSavedCap(
   const { scalar } = entry.value;
   const isCap = typeof scalar === "number" || scalar === DailyCaps.UNLIMITED;
   return isCap ? { value: scalar } : undefined;
-}
-
-export function toCapConfigValue(cap: DailyCap): ScalarConfigValue {
-  return { type: ConfigValueTypes.SCALAR, scalar: cap };
 }
 
 /** A cap in words, for the lines that name a change. */

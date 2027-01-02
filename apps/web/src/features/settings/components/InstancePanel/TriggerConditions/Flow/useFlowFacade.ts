@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { SegmentedOption } from "@web/components/SegmentedControl";
 import { useMobileViewport } from "@web/hooks/useMobileViewport";
 import type { UnknownValue } from "@web/utils/open-enum/types";
+import { pickFocusAfterRemoval } from "../../utils";
 import {
   ConditionPlacements,
   type ConditionPlacement,
@@ -13,12 +14,7 @@ import {
   type TriggerMode,
 } from "../types";
 import { END_NAME_KEYS } from "./consts";
-import {
-  arrangeFlow,
-  findFlowEnd,
-  findUnplacedKind,
-  pickFocusAfterRemoval,
-} from "./utils";
+import { arrangeFlow, findFlowEnd, findUnplacedKind } from "./utils";
 
 export interface FlowOptions {
   readonly rows: readonly ConditionRowView[];

@@ -3,9 +3,8 @@ import { InstanceConfigKeys, type InstanceConfigKey } from "types";
 import { DailyCapEditor } from "../../DailyCapEditor";
 import { readSavedCap } from "../../DailyCapEditor/utils";
 import { DraftWaitEditor } from "../../DraftWaitEditor";
-import { readSavedWait } from "../../DraftWaitEditor/utils";
 import { FullRegenerationEditor } from "../../FullRegenerationEditor";
-import { readSavedRegeneration } from "../../knob-save/utils";
+import { readSavedNumber, readSavedRegeneration } from "../../knob-save/utils";
 import { RetentionEditor } from "../../RetentionEditor";
 import {
   AUDIT_RETENTION_SPEC,
@@ -57,7 +56,7 @@ export function EditedRow({
   }
   const wait =
     configKey === InstanceConfigKeys.DRAFT_DEBOUNCE
-      ? readSavedWait(entry)
+      ? readSavedNumber(entry)
       : undefined;
   if (wait !== undefined) {
     return (

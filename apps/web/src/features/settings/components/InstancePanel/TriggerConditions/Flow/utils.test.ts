@@ -16,7 +16,6 @@ import {
   arrangeFlow,
   findFlowEnd,
   findUnplacedKind,
-  pickFocusAfterRemoval,
   readNodeState,
 } from "./utils";
 
@@ -85,32 +84,6 @@ describe("findFlowEnd", () => {
     [undefined, FlowEnds.REST],
   ])("reads %s as %s", (outcome, end) => {
     expect(findFlowEnd(outcome)).toBe(end);
-  });
-});
-
-describe("pickFocusAfterRemoval", () => {
-  const order = [
-    TriggerConditionKinds.READY_FOR_REVIEW,
-    TriggerConditionKinds.CI,
-    TriggerConditionKinds.LABELS,
-  ];
-
-  it("moves to the next node, else the one before", () => {
-    expect(pickFocusAfterRemoval(order, TriggerConditionKinds.CI)).toBe(
-      TriggerConditionKinds.LABELS,
-    );
-    expect(pickFocusAfterRemoval(order, TriggerConditionKinds.LABELS)).toBe(
-      TriggerConditionKinds.CI,
-    );
-  });
-
-  it("names no node once the last is gone", () => {
-    expect(
-      pickFocusAfterRemoval(
-        [TriggerConditionKinds.CI],
-        TriggerConditionKinds.CI,
-      ),
-    ).toBe(undefined);
   });
 });
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_DRAFT } from "../../consts";
 import { holdsRefusedBound } from "../../stored-block";
 import { BoundEnds } from "./types";
-import { readSizeText, typeSizeText, withBound, writeBound } from "./utils";
+import { readSizeText, typeSizeText, withBound } from "./utils";
 
 describe("withBound", () => {
   it("sets one end and clears it again", () => {
@@ -20,8 +20,6 @@ describe("withBound", () => {
         min: 5,
       },
     );
-    expect(writeBound(both[measure].max)).toBe("50");
-    expect(writeBound(undefined)).toBe("");
   });
 });
 

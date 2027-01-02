@@ -26,6 +26,7 @@ import {
   type RowState,
   type ValueReading,
 } from "../value-save/types";
+import { useSendMark } from "../value-save/useSendMark";
 import {
   clearOutcome,
   editDraft,
@@ -91,7 +92,7 @@ export function useExplanationPolicyEditorFacade({
   const keyed = useKeyedProviders(shown);
   const search = useRepositorySearch(shown);
   const [state, setState] = useState<PolicyRow>(CLEAN_ROW);
-  const [sending, setSending] = useState(false);
+  const { sending, sendMarked } = useSendMark();
   const focusesMode = useRef(false);
   // A refused save settles after a read, and the draft may have moved meanwhile.
   const committedState = useCommittedRef(state);
@@ -197,17 +198,6 @@ export function useExplanationPolicyEditorFacade({
   function reviewOwn(): void {
     focusesMode.current = true;
     setState(clearOutcome);
-  }
-
-  async function sendMarked<Answer>(
-    send: () => Promise<Answer>,
-  ): Promise<Answer> {
-    setSending(true);
-    try {
-      return await send();
-    } finally {
-      setSending(false);
-    }
   }
 
   async function settleStaleRefusal(): Promise<void> {

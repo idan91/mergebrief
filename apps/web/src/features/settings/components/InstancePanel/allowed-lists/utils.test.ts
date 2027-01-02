@@ -6,7 +6,6 @@ import { ApiError } from "@web/data/apiFetch";
 import {
   explainSaveFailure,
   findListBlock,
-  pickFocusAfterRemoval,
   withEntryAdded,
   withEntryRemoved,
 } from "./utils";
@@ -163,14 +162,5 @@ describe("the lists as a save leaves them", () => {
     expect(people.accounts).toBe(LISTS.accounts);
     expect(accounts.accounts.map((account) => account.id)).toEqual(["10"]);
     expect(accounts.users).toBe(LISTS.users);
-  });
-});
-
-describe("pickFocusAfterRemoval", () => {
-  it("lands on the next row, else the one before, else nowhere", () => {
-    expect(pickFocusAfterRemoval(LISTS.users, "1")).toBe("2");
-    expect(pickFocusAfterRemoval(LISTS.users, "3")).toBe("2");
-    expect(pickFocusAfterRemoval([LISTS.users[0]!], "1")).toBeUndefined();
-    expect(pickFocusAfterRemoval(LISTS.users, "404")).toBeUndefined();
   });
 });
