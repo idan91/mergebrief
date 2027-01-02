@@ -9,13 +9,9 @@ import {
   dispatchExplanation,
   readExplanationJob,
 } from "persistence";
-import {
-  EXPLANATION_INPUT_TOKENS,
-  EXPLANATION_SETTING_KEY,
-  ExplanationModes,
-} from "brief-core/explanation-policy";
-import { GENERATED_FILE, GENERATED_ROW, policy, pull } from "./consts";
-import { readTestPostgresUrl, setTestSettingValue } from "persistence/testing";
+import { EXPLANATION_INPUT_TOKENS } from "brief-core/explanation-policy";
+import { GENERATED_FILE, GENERATED_ROW, pull } from "./consts";
+import { readTestPostgresUrl } from "persistence/testing";
 import { ExplanationAttemptStates } from "types/explanation";
 import { expect, it, vi } from "vitest";
 
@@ -565,25 +561,34 @@ it.skipIf(!url)(
 );
 
 it.skipIf(!url)(
-  "rechecks the waiting attempt after counting and before reserving",
+  "names a failed access check apart from a missing pull request",
   async () => {
-    const { request, drain, fetch, countCharges, handle, readAnswers } =
-      await openJourney(url);
-    const { id } = await request();
-    fetch.mockImplementationOnce(async () => {
-      await setTestSettingValue(handle, EXPLANATION_SETTING_KEY, {
-        ...policy,
-        mode: ExplanationModes.OFF,
-      });
-      return Response.json({
-        object: "response.input_tokens",
-        input_tokens: 700,
-      });
-    });
-    expect(await drain()).toEqual([id]);
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(await countCharges()).toBe(0);
-    expect(await readAnswers()).toEqual([]);
+    const journey = await openJourney(url);
+    const reader = await journey.openReader();
+    const { id } = await journey.request();
+    journey.authorize
+      .mockResolvedValueOnce(reader)
+      .mockResolvedValueOnce(reader)
+      .mockResolvedValueOnce(reader)
+      .mockRejectedValueOnce(new Error("connection terminated"));
+    expect(await journey.drain()).toEqual([id]);
+    expect(await journey.countCharges()).toBe(0);
+    const line = { attemptId: String(id) };
+    expect(journey.readLogs()).toEqual([
+      expect.objectContaining({
+        ...line,
+        level: "warn",
+        evt: "explanation.step.fail",
+        headSha: journey.inputs.headSha,
+        step: "access-check",
+        error: "connection terminated",
+      }),
+      expect.objectContaining({
+        ...line,
+        evt: "explanation.skip",
+        reason: "access-check-failed",
+      }),
+    ]);
   },
 );
 

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  GenerationKinds,
-} from "persistence";
+import { createArtifactStore, GenerationKinds } from "persistence";
 import {
   BASE,
   captureLogger,
@@ -12,13 +8,13 @@ import {
   HEAD_1,
   HEAD_2,
   makeGitHub,
-  makeReviewerId,
   makeTask,
   PR_REF,
   setUpHarness,
   stubGenerator,
   trigger,
   type StubGenerator,
+  submitCheckpoint,
 } from "./helpers";
 
 const UNEXPECTED_SHAPE_WARNING =
@@ -140,13 +136,7 @@ describe("generate task, stored artifact bodies", () => {
     const { logger, readLines } = captureLogger();
     const task = makeTask({ generator, github, log: logger });
     await task(first.payload);
-    const repo = createTenantRepository(harness.handle, ctx);
-    await repo.checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, HEAD_1);
     const delta = generator.outputs["delta"] as object;
     stubUnparsedOutput(generator, "delta", {
       ...delta,

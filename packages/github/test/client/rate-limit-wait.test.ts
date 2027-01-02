@@ -79,10 +79,10 @@ function makeToken(): string {
 function bindThrottled(
   route: RouteHandler,
   options: { readonly maxRetryAfterSeconds?: number },
-  token = makeToken(),
 ) {
   const stub = stubGitHubFetch(route);
   const onRateLimit = vi.fn();
+  const token = makeToken();
   const operator = makeToken();
   const bindings = {
     ...options,

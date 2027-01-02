@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { runExplanation } from "../../src/task/explanation-run";
 import {
   ID,
@@ -13,18 +13,6 @@ import {
   makePrepared,
   packet,
 } from "./helpers";
-
-it("stands down on redelivery without opening a Connection", async () => {
-  const deps = makeDeps();
-  deps.readQueued.mockResolvedValue(undefined);
-
-  await runExplanation(ID, deps);
-
-  expect(deps.readQueued).toHaveBeenCalledWith(ID);
-  expect(deps.reprepare).not.toHaveBeenCalled();
-  expect(deps.dispatch).not.toHaveBeenCalled();
-  expect(deps.openConnection).not.toHaveBeenCalled();
-});
 
 it("stops a changed source version before reserving a run", async () => {
   const deps = makeDeps();
@@ -87,15 +75,10 @@ it("leaves a refused reservation without credentials or a provider call", async 
   expect(deps.settle).not.toHaveBeenCalled();
 });
 
-it("retains one uncertain run after a transport loss and a redelivery", async () => {
+it("retains one uncertain run after a transport loss", async () => {
   const deps = makeDeps();
-  deps.dispatch.mockImplementation(async () => {
-    deps.readQueued.mockResolvedValue(undefined);
-    return { ok: true, value: { runId: RUN } };
-  });
   deps.fetch.mockRejectedValue(new Error("synthetic-api-key"));
 
-  await runExplanation(ID, deps);
   await runExplanation(ID, deps);
 
   expect(deps.dispatch).toHaveBeenCalledOnce();
@@ -130,7 +113,6 @@ it("reads cited files at pinned refs and settles inclusive usage", async () => {
   expect(outcome).toMatchObject({
     dispatch: "terminal",
     usage,
-    historical: false,
     answer: {
       outcomes: [
         {
@@ -143,7 +125,7 @@ it("reads cited files at pinned refs and settles inclusive usage", async () => {
   });
 });
 
-it("keeps a late answer historical when the head returns", async () => {
+it("settles an answer that arrives after the head moved", async () => {
   const deps = makeDeps();
   deps.checkAccess
     .mockResolvedValueOnce({ ok: true, value: { current: true } })
@@ -154,7 +136,7 @@ it("keeps a late answer historical when the head returns", async () => {
   expect(deps.settle).toHaveBeenCalledWith(
     ID,
     RUN,
-    expect.objectContaining({ historical: true, usage }),
+    expect.objectContaining({ answer: expect.anything(), usage }),
   );
 });
 
@@ -219,12 +201,11 @@ it("screens the excerpts added by the evidence reader", async () => {
 });
 
 it.each(["dispatch", "settle"] as const)(
-  "never resends after a crash at %s",
+  "writes nothing more after a crash at %s",
   async (stage) => {
     const deps = makeDeps();
     const crash = new Error("sensitive database detail");
     deps.dispatch.mockImplementation(async () => {
-      deps.readQueued.mockResolvedValue(undefined);
       if (stage === "dispatch") {
         throw crash;
       }
@@ -232,10 +213,10 @@ it.each(["dispatch", "settle"] as const)(
     });
     deps.settle.mockRejectedValue(crash);
 
-    await expect(runExplanation(ID, deps)).rejects.toThrow(
-      "Explanation storage failed",
-    );
-    await runExplanation(ID, deps);
+    await expect(runExplanation(ID, deps)).rejects.toMatchObject({
+      message: "Explanation storage failed",
+      cause: crash,
+    });
 
     expect(deps.dispatch).toHaveBeenCalledOnce();
     expect(deps.fetch).toHaveBeenCalledTimes(stage === "dispatch" ? 0 : 1);
@@ -408,4 +389,38 @@ it("stops before source reads if validation no longer owns the run", async () =>
     reason: "unavailable",
     usage,
   });
+});
+
+it.each([
+  ["reprepare", "prepare"],
+  ["openConnection", "answer"],
+  ["validating", "answer"],
+  ["readFile", "answer"],
+] as const)("reports the error %s threw", async (stage, step) => {
+  const deps = makeDeps();
+  const error = new Error("connection terminated");
+  deps[stage].mockRejectedValue(error);
+
+  await runExplanation(ID, deps);
+
+  expect(deps.reportError.mock.calls).toEqual([[ID, step, error]]);
+});
+
+it("reports an access check that threw before a call goes out again", async () => {
+  const deps = makeDeps();
+  const error = new Error("connection terminated");
+  deps.checkAccess
+    .mockResolvedValueOnce({ ok: true, value: { current: true } })
+    .mockRejectedValueOnce(error);
+  const gate: typeof deps.fetch = vi.fn(
+    (send: typeof fetch): typeof fetch =>
+      async (address, init) => {
+        await send(address, init);
+        return send(address, init);
+      },
+  );
+
+  await runExplanation(ID, { ...deps, gate });
+
+  expect(deps.reportError.mock.calls).toEqual([[ID, "access-check", error]]);
 });

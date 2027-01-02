@@ -11,6 +11,7 @@ import { z } from "zod/v4";
 import {
   GitHubApiErrorCodes,
   mapGraphqlError,
+  pullRequestNotFoundError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
@@ -38,10 +39,6 @@ export interface SetReviewThreadResolutionResult {
 }
 
 const CONTEXT = "set review thread resolution";
-
-// ---------------------------------------------------------------------------
-// Wire schemas, Zod-validated at the boundary (no bare `as` off the wire).
-// ---------------------------------------------------------------------------
 
 // Deliberately lean: this walk can burn up to 20 pages, and every extra field
 // multiplies GraphQL node cost against the shared rate budget.
@@ -86,9 +83,7 @@ const unresolveMutationResponseSchema = z.object({
   unresolveReviewThread: z.object({ thread: threadStateSchema }).nullable(),
 });
 
-// ---------------------------------------------------------------------------
 // Queries take variables only; nothing caller-supplied is ever interpolated.
-// ---------------------------------------------------------------------------
 
 // `$cursor` is NULLABLE so one query serves both the first page and every
 // continuation (`after: null` reads from the start).
@@ -136,15 +131,6 @@ mutation UnresolveReviewThread($threadId: ID!) {
  */
 const MAX_THREAD_PAGES = 20;
 
-/** Sanitized not-found for a null repository/pullRequest field. */
-function pullRequestNotFoundError(): GitHubApiError {
-  return {
-    code: GitHubApiErrorCodes.NOT_FOUND,
-    message: `failed to ${CONTEXT}: pull request not found`,
-  };
-}
-
-/** Sanitized not-found for a `rootCommentId` that matches no thread on the PR. */
 function threadNotFoundError(): GitHubApiError {
   return {
     code: GitHubApiErrorCodes.NOT_FOUND,
@@ -188,14 +174,6 @@ function findThreadByRootComment(
   return undefined;
 }
 
-/**
- * Resolve or unresolve one PR review thread, acting as whoever the octokit's
- * token identifies. Walks the PR's review threads (capped, cursor-paged) to map
- * `rootCommentId` to the thread's node id, then runs the matching mutation. A
- * thread already in the requested state converges without mutating; a
- * `rootCommentId` matching no thread, including one past the cap, is
- * not-found.
- */
 export async function setReviewThreadResolution(
   octokit: Octokit,
   input: SetReviewThreadResolutionInput,
@@ -227,7 +205,7 @@ export async function setReviewThreadResolution(
     const pullRequest = parsed.data.repository?.pullRequest;
     if (pullRequest === null || pullRequest === undefined) {
       // Also covers the PR vanishing mid-walk (deleted / access revoked).
-      return { ok: false, error: pullRequestNotFoundError() };
+      return { ok: false, error: pullRequestNotFoundError(CONTEXT) };
     }
 
     const connection = pullRequest.reviewThreads;
@@ -251,7 +229,6 @@ export async function setReviewThreadResolution(
     return { ok: false, error: threadNotFoundError() };
   }
 
-  // Already in the requested state at read time: converged, no mutation.
   if (thread.isResolved === input.resolved) {
     return { ok: true, value: { alreadyInTargetState: true } };
   }

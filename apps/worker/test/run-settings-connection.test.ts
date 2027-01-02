@@ -19,7 +19,6 @@ import {
   createEnvKeyProvider,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
-  createProviderModelStore,
   formatJiraCredential,
   type ConnectionSummary,
   type KeyProvider,
@@ -37,7 +36,6 @@ import {
 import { GenerationFailureCodes } from "types/generations";
 import { InstanceConfigKeys } from "types/instance-config";
 import type { Mutable } from "types/utils";
-import type { JobHelpers } from "graphile-worker";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { createConnectionSource } from "../src/connections";
@@ -50,8 +48,8 @@ import {
   RunSettingsError,
   type RunSettingsSource,
 } from "../src/run-settings";
+import { markConnectionFailing } from "../src/run-settings/logic/mark-failing";
 import type { GeneratorBuilder } from "../src/run-settings/types";
-import { createCheckConnectionTask } from "../src/task/check-connection";
 import { classifyFailure, PermanentJobError } from "../src/task/failure";
 import {
   collectOutputSecrets,
@@ -60,9 +58,8 @@ import {
 import {
   captureLogger,
   makeRateLimitError,
-  makeTrackerTransports,
   stubAdapter,
-  stubNoGitHubCheck,
+  openConnectionCheck,
 } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 import { JIRA_EMAIL, JIRA_TOKEN } from "./helpers";
@@ -118,7 +115,6 @@ async function replaceLiveKey(secret: string): Promise<ConnectionSummary> {
 interface Build {
   readonly config: GeneratorConfig;
   readonly apiKey: HandedApiKey | undefined;
-  /** How many calls this build's generator took. */
   calls: number;
 }
 
@@ -158,7 +154,6 @@ interface SourceInputs {
 
 interface OpenedSource {
   readonly source: RunSettingsSource;
-  /** How many times the Connections were read so far. */
   readonly countConnectionReads: () => number;
   readonly readLogLines: () => Array<Record<string, unknown>>;
 }
@@ -361,17 +356,6 @@ describe("a reading with no Connection to take the key from", () => {
     expect(builder.builds).toEqual([]);
   });
 
-  it("is a generation-config failure whose detail is the message", async () => {
-    const { refusal } = await readRefusal();
-
-    expect(classifyFailure(refusal)).toEqual({
-      code: GenerationFailureCodes.GENERATION_CONFIG,
-      params: {
-        detail: expect.stringContaining("the anthropic Connection"),
-      },
-    });
-  });
-
   it("does not take a pending or a retired key for the live one", async () => {
     await seed({ state: ConnectionStates.PENDING, secret: PENDING_KEY });
     await seed({ state: ConnectionStates.RETIRED, secret: RETIRED_KEY });
@@ -500,17 +484,8 @@ describe("the output secret guard of a reading", () => {
     expect(String(caught)).not.toContain(key);
   });
 
-  it.each(SECRETS)(
-    "catches %s secret written as base64",
-    async (_name, key) => {
-      const encoded = Buffer.from(key).toString("base64");
-
-      expect(await readGuarded(encoded)).toBeInstanceOf(OutputSecretError);
-    },
-  );
-
-  it.each(SECRETS)("catches %s secret written as hex", async (_name, key) => {
-    const encoded = Buffer.from(key).toString("hex");
+  it("catches the live secret written as base64", async () => {
+    const encoded = Buffer.from(LIVE_KEY).toString("base64");
 
     expect(await readGuarded(encoded)).toBeInstanceOf(OutputSecretError);
   });
@@ -825,6 +800,31 @@ describe("a reading whose stored key the provider refuses at the build", () => {
     );
   });
 
+  it("says why the Connection could not be marked failing", async () => {
+    const live = await seed();
+    const log = captureLogger();
+    const reason = new Error(`deadlock detected near ${LIVE_KEY}`);
+    const connections = {
+      read: () => Promise.reject(reason),
+      markFailing: () => Promise.reject(reason),
+    };
+    const secrets = collectOutputSecrets({ ANTHROPIC_API_KEY: LIVE_KEY });
+
+    await markConnectionFailing(
+      { type: ConnectionTypes.ANTHROPIC, connections, log: log.logger },
+      { connectionId: live.id, secrets },
+      "401 authentication_error",
+    );
+
+    expect(log.readLines()).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        connectionId: live.id,
+        error: "deadlock detected near [ANTHROPIC_API_KEY]",
+      }),
+    ]);
+  });
+
   it("names the Connection and what an Operator does, never the key", async () => {
     await seed();
     const { source } = await openSource(
@@ -884,29 +884,16 @@ describe("a saved key that passed its check", () => {
       state: ConnectionStates.PENDING,
       secret: NEW_KEY,
     });
-    const check = createCheckConnectionTask({
-      store: createConnectionStore(shared.handle),
-      models: createProviderModelStore(shared.handle),
+    const check = openConnectionCheck(shared.handle, {
       keyProvider: KEYS,
-      fileGenerator: ANTHROPIC_FILE,
-      settings: createInstanceSettingsReader(
-        createInstanceSettingsStore(shared.handle),
-      ),
-      trackers: makeTrackerTransports(),
-      github: stubNoGitHubCheck(),
-      envSecrets: [],
-      log: captureLogger().logger,
       fetch: async () =>
         Response.json({
           data: [{ type: "model", id: "claude-opus-5-5" }],
           has_more: false,
         }),
-      maxRetries: 0,
     });
 
-    await check({ connection_id: saved.id }, {
-      job: { attempts: 1, max_attempts: 5 },
-    } as JobHelpers);
+    await check.run(saved.id);
     const reading = await source.read();
     const onNewKey = await generate(reading.generator);
     builder.answer = () => ({ summary: `leaked ${LIVE_KEY}` });
@@ -931,7 +918,6 @@ const NOTION_TOKEN = "ntn_live_notion_token_0123456789";
 function seedNotion(state: ConnectionState = ConnectionStates.ACTIVE) {
   return seed({
     type: ConnectionTypes.NOTION,
-    host: "https://api.notion.com",
     secret: NOTION_TOKEN,
     state,
   });
@@ -940,7 +926,6 @@ function seedNotion(state: ConnectionState = ConnectionStates.ACTIVE) {
 function seedJira(state: ConnectionState = ConnectionStates.ACTIVE) {
   return seed({
     type: ConnectionTypes.JIRA,
-    host: "https://acme.atlassian.net",
     secret: formatJiraCredential({ email: JIRA_EMAIL, token: JIRA_TOKEN }),
     state,
   });

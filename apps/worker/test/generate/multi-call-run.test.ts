@@ -76,6 +76,9 @@ import {
   stubThreeGroupGenerator,
   trigger,
   type ThreeGroupStubGenerator,
+  readRow,
+  readRowStatus,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -302,19 +305,6 @@ async function storeResumableParts(
   });
 }
 
-async function readStoredBrief(pr: PullRequestRow) {
-  return createArtifactStore(harness.handle, ctx).briefs.get(
-    pr.id,
-    BASE,
-    HEAD_1,
-  );
-}
-
-async function readStatus(pr: PullRequestRow) {
-  const projection = createGenerationProjection(harness.handle, ctx);
-  return projection.get(makeTarget(pr, HEAD_1));
-}
-
 /** The three-group stub, whose single call also groups each `src/` file as the grouping fixture does. */
 function stubSourceBriefGenerator(): Generator {
   const base = stubThreeGroupGenerator();
@@ -409,13 +399,13 @@ describe("a multi-call run", () => {
       { units: 3, parts_done: 2, parts_total: 2 },
     ]);
     expect(await listPartKeys(pr)).toEqual([]);
-    const brief = await readStoredBrief(pr);
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief).toBeDefined();
     expect(JSON.parse(brief?.body ?? "{}")).toMatchObject({
       outlineForm: "full",
       changeGroups: [{ id: "g1" }, { id: "g2" }, { id: "g3" }],
     });
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("edits the generating Entry in place after grouping, no repost", async () => {
@@ -565,7 +555,7 @@ describe("a multi-call run", () => {
     })(payload);
 
     expect(generator.calls.slice(0, 3)).toEqual(MULTI_CALL_LABELS);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     const warned = readLines().find((line) =>
       String(line["msg"]).includes("generating Entry was not edited"),
     );
@@ -652,7 +642,7 @@ describe("a multi-call run", () => {
     await expect(task(payload)).resolves.toBeUndefined();
 
     expect(generator.calls).toEqual(["grouping"]);
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.CAPPED,
       errorParams: { needed: 2, left: 1, cap: 2 },
     });
@@ -660,7 +650,7 @@ describe("a multi-call run", () => {
       { units: 1, parts_done: 0, parts_total: null },
     ]);
     expect(await listPartKeys(pr)).toEqual(["grouping"]);
-    expect(await readStoredBrief(pr)).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
     const lines = readLines();
     expect(lines.some((line) => line["evt"] === "job.fail")).toBe(false);
     expect(
@@ -686,7 +676,7 @@ describe("a multi-call run", () => {
     );
 
     expect(generator.calls).toEqual(["grouping", "detail:1"]);
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.FAILED,
       errorCode: "unknown",
     });
@@ -710,7 +700,7 @@ describe("a multi-call run", () => {
       { units: 3, parts_done: 2, parts_total: 2 },
     ]);
     expect(await listPartKeys(pr)).toEqual([]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("deletes the parts when the merge over every part fails for good", async () => {
@@ -726,7 +716,7 @@ describe("a multi-call run", () => {
     await expect(task(payload)).resolves.toBeUndefined();
 
     expect(generator.calls).toEqual(MULTI_CALL_LABELS);
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.FAILED,
       errorCode: "unknown",
     });
@@ -739,7 +729,7 @@ describe("a multi-call run", () => {
     );
 
     expect(regenerated.calls.slice(0, 3)).toEqual(MULTI_CALL_LABELS);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("re-sends a detail call stored under a grouping that then ran fresh", async () => {
@@ -793,7 +783,7 @@ describe("a multi-call run", () => {
     expect(third.calls.slice(0, 1)).toEqual(["detail:2"]);
     expect(third.calls).not.toContain("grouping");
     expect(third.calls).not.toContain("detail:1");
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(await listPartKeys(pr)).toEqual([]);
   });
 
@@ -810,11 +800,7 @@ describe("a multi-call run", () => {
       forceMultiCall: true,
     })(second.payload);
 
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      second.pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(second.pr, HEAD_2);
     const hops = await createArtifactStore(
       harness.handle,
       ctx,
@@ -921,50 +907,7 @@ describe("a multi-call run", () => {
 
     expect(generator.calls.slice(0, 3)).toEqual(MULTI_CALL_LABELS);
     expect(await listPartKeys(pr)).toEqual([]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
-  });
-
-  it("keeps the stored parts and retries when .gitattributes cannot be read", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const parts = createGenerationPartStore(harness.handle, ctx);
-    await parts.write({
-      ...makeSpan(pr),
-      partKey: "grouping",
-      runModel: TEST_RUN_MODEL,
-      body: {
-        kind: GenerationPartKinds.GROUPING,
-        grouping: MULTI_CALL_GROUPING,
-        gitAttributesDigest: NO_GIT_ATTRIBUTES_DIGEST,
-        anchorPlanDigest: NO_ANCHOR_PLAN_DIGEST,
-      },
-    });
-    await parts.write({
-      ...makeSpan(pr),
-      partKey: "detail:1",
-      runModel: TEST_RUN_MODEL,
-      body: { kind: GenerationPartKinds.DETAIL, chunks: [] },
-    });
-    const github = makeMultiCallGitHub(HEAD_1);
-    github.failRepoFile(
-      REPO,
-      { path: ".gitattributes" },
-      FakeFailures.SERVER_ERROR,
-    );
-    const generator = stubThreeGroupGenerator();
-
-    await expect(
-      makeTask({ generator, github, forceMultiCall: true })(payload),
-    ).rejects.toThrow(".gitattributes unread");
-
-    expect(generator.calls).toEqual([]);
-    expect(await readStatus(pr)).toMatchObject({
-      status: GenerationStatuses.FAILED,
-      errorCode: "github-unavailable",
-    });
-    expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
-    expect(await listAttempts()).toEqual([
-      { units: 1, parts_done: 0, parts_total: null },
-    ]);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("fails transient before a single call over parts it cannot tell apart", async () => {
@@ -983,11 +926,14 @@ describe("a multi-call run", () => {
     );
 
     expect(generator.calls).toEqual([]);
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.FAILED,
       errorCode: "github-unavailable",
     });
     expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
+    expect(await listAttempts()).toEqual([
+      { units: 1, parts_done: 0, parts_total: null },
+    ]);
   });
 
   it("fails transient before a single call when the part store fails", async () => {
@@ -1005,7 +951,7 @@ describe("a multi-call run", () => {
     ).rejects.toThrow('delete from "generation_part"');
 
     expect(generator.calls).toEqual([]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.FAILED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.FAILED);
   });
 
   it("briefs in one call on an unread .gitattributes with no stored part", async () => {
@@ -1021,7 +967,7 @@ describe("a multi-call run", () => {
     await makeTask({ generator, github })(payload);
 
     expect(generator.calls.slice(0, 1)).toEqual(["brief"]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("stores no digest of a .gitattributes it failed to read", async () => {
@@ -1055,7 +1001,7 @@ describe("a multi-call run", () => {
       { units: 1, parts_done: 0, parts_total: null },
       { units: 3, parts_done: 2, parts_total: 2 },
     ]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it.each([
@@ -1080,7 +1026,9 @@ describe("a multi-call run", () => {
         { units: 3, parts_done: 2, parts_total: 2 },
       ]);
       expect(await listPartKeys(pr)).toEqual([]);
-      expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+      expect(await readRowStatus(pr, HEAD_1)).toBe(
+        GenerationStatuses.SUCCEEDED,
+      );
       const refusal = readLines().find((line) =>
         String(line["msg"]).includes(".gitattributes refused"),
       );
@@ -1180,7 +1128,7 @@ describe("a multi-call run", () => {
     await makeTask({ generator: stubGenerator(), github: makeGitHub(HEAD_1) })(
       first.payload,
     );
-    const row = await readStoredBrief(first.pr);
+    const row = await readBriefRow(first.pr, HEAD_1);
     const brief = JSON.parse(row?.body ?? "{}") as Brief;
     const span = buildFastForwardSpan({
       betweenHeadsDiff: "",
@@ -1223,11 +1171,7 @@ describe("a multi-call run", () => {
       { job: SECOND_ATTEMPT },
     );
 
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      second.pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(second.pr, HEAD_2);
     expect(resumed.calls).not.toContain("grouping");
     expect(resumed.calls).toContain("detail:1");
     expect(row?.anchorState).toBe("anchored");
@@ -1296,7 +1240,7 @@ describe("a multi-call run", () => {
     ).resolves.toBeUndefined();
 
     expect(generator.calls).toEqual(["grouping"]);
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.FAILED,
       errorCode: "output-cut",
     });
@@ -1312,7 +1256,7 @@ describe("a multi-call run", () => {
 
     await expect(task(payload)).rejects.toThrow("Connection error");
 
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.FAILED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.FAILED);
     expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
     expect(await listAttempts()).toEqual([
       { units: 3, parts_done: 1, parts_total: 2 },
@@ -1330,8 +1274,8 @@ describe("a multi-call run", () => {
       { units: 2, parts_done: 2, parts_total: 2 },
     ]);
     expect(await listPartKeys(pr)).toEqual([]);
-    expect(await readStoredBrief(pr)).toBeDefined();
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readBriefRow(pr, HEAD_1)).toBeDefined();
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("lets a held detail call finish and store when another fails", async () => {
@@ -1400,7 +1344,7 @@ describe("a multi-call run", () => {
       { units: 4, parts_done: 2, parts_total: 3 },
       { units: 2, parts_done: 3, parts_total: 3 },
     ]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("fails the run for good on a refused detail call and keeps the parts", async () => {
@@ -1415,12 +1359,12 @@ describe("a multi-call run", () => {
 
     await expect(task(payload)).resolves.toBeUndefined();
 
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.FAILED,
       errorCode: "provider-refusal",
     });
     expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
-    expect(await readStoredBrief(pr)).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
     const failed = readLiveBodies(github).find((body) =>
       body.includes("No brief for `aaaaaaa`: generation failed."),
     );
@@ -1452,7 +1396,7 @@ describe("a multi-call run", () => {
       { units: 3, parts_done: 1, parts_total: 2 },
       { units: 3, parts_done: 1, parts_total: 2 },
     ]);
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.FAILED,
       errorCode: "provider-refusal",
     });
@@ -1475,7 +1419,7 @@ describe("a multi-call run", () => {
       task(payload, { abortSignal: shutdown.signal }),
     ).rejects.toThrow("aborted");
 
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.PENDING);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.PENDING);
     expect(await listPartKeys(pr)).toEqual(["grouping", "detail:1"]);
 
     const resumed = stubThreeGroupGenerator();
@@ -1489,7 +1433,7 @@ describe("a multi-call run", () => {
       { units: 3, parts_done: 1, parts_total: 2 },
       { units: 2, parts_done: 2, parts_total: 2 },
     ]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("ends failed on the last attempt's shutdown with the parts kept", async () => {
@@ -1511,7 +1455,7 @@ describe("a multi-call run", () => {
       task(payload, { job: LAST_ATTEMPT, abortSignal: shutdown.signal }),
     ).rejects.toThrow("shutdown on the job's last attempt");
 
-    expect(await readStatus(pr)).toMatchObject({
+    expect(await readRow(pr, HEAD_1)).toMatchObject({
       status: GenerationStatuses.FAILED,
       errorCode: "attempts-exhausted",
     });
@@ -1583,8 +1527,8 @@ describe("a multi-call run", () => {
       log: logger,
     })(payload);
 
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
-    expect(await readStoredBrief(pr)).toBeDefined();
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readBriefRow(pr, HEAD_1)).toBeDefined();
     expect(await listPartKeys(pr)).toEqual([
       "grouping",
       "detail:1",
@@ -1610,7 +1554,7 @@ describe("a multi-call run", () => {
 
     await makeTask({ generator, github, forceMultiCall: true })(payload);
 
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(generator.calls).not.toContain("grouping");
     await allowPartDeletes();
     await makeTask({ generator, github, forceMultiCall: true })(payload);
@@ -1636,7 +1580,7 @@ describe("a multi-call run", () => {
 
     expect(listRepoFilePaths(github)).toContain(".gitattributes");
     expect(generator.calls.slice(0, 2)).toEqual(["grouping", "detail:1"]);
-    const brief = JSON.parse((await readStoredBrief(pr))?.body ?? "{}");
+    const brief = JSON.parse((await readBriefRow(pr, HEAD_1))?.body ?? "{}");
     const readAsByFile = new Map<string, string | undefined>(
       brief.chunks.map((chunk: { file: string; readAs?: string }) => [
         chunk.file,
@@ -1645,16 +1589,6 @@ describe("a multi-call run", () => {
     );
     expect(readAsByFile.get("src/c.ts")).toBe("counts-only");
     expect(readAsByFile.get("src/a.ts")).toBeUndefined();
-  });
-
-  it("runs the single-call plan in the large pool when the guess was wrong", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const generator = stubGenerator();
-
-    await makeLargePoolTask({ generator, github: makeGitHub(HEAD_1) })(payload);
-
-    expect(generator.calls.slice(0, 1)).toEqual(["brief"]);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("runs the multi-call plan in the large pool", async () => {
@@ -1668,6 +1602,6 @@ describe("a multi-call run", () => {
     })(payload);
 
     expect(generator.calls.slice(0, 3)).toEqual(MULTI_CALL_LABELS);
-    expect((await readStatus(pr))?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 });

@@ -194,15 +194,6 @@ export function buildRepoReader(
         answer: () => readPullRequest(world, input, (pull) => pull.diff),
       });
     },
-    fetchCompareDiff(span) {
-      const input = { ...span, ...bound };
-      return run({
-        operation: "fetchCompareDiff",
-        input,
-        reach: { commits: [span.base, span.head] },
-        answer: () => readCompare(world, input, (compare) => compare.diff),
-      });
-    },
     fetchCheckedCompareDiff(span) {
       const input = { ...span, ...bound };
       return run({

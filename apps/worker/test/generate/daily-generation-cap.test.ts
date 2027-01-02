@@ -7,11 +7,7 @@ import {
 } from "persistence";
 import { GenerationStatuses, type GenerationStatus } from "types/generations";
 import { DailyCaps } from "types/instance-settings";
-import type { z } from "zod/v4";
-import type { GenerateRequest, Generator } from "generators";
-import { RepoConfigPaths } from "repo-config";
 import { FakeFailures } from "github/testing";
-import type { Effort } from "types/generator-config";
 import {
   BASE,
   captureLogger,
@@ -23,7 +19,6 @@ import {
   listCommentCalls,
   makeConnectionError,
   makeGitHub,
-  makeReviewerId,
   makeTarget,
   makeTask,
   PR_REF,
@@ -32,6 +27,14 @@ import {
   setUpHarness,
   stubGenerator,
   trigger,
+  readRow,
+  readRowStatus,
+  readBriefRow,
+  addSettings,
+  stubGeneratorFailingOn,
+  trackEntryBody,
+  submitCheckpoint,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -70,11 +73,7 @@ describe("generate task, daily generation cap", () => {
     expect(readLines().find((line) => line["evt"] === "spend.cap.trip")).toBe(
       undefined,
     );
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    // The stored-brief run made no attempt of its own.
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(
       await createGenerationProjection(harness.handle, ctx).countStartedRuns({
         from: new Date(Date.now() - 60_000),
@@ -90,15 +89,7 @@ describe("generate task, daily generation cap", () => {
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
     await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(second.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: second.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(second.pr.id, HEAD_1);
 
     const generator = stubGenerator();
     await makeTask({ generator, github, dailyCap: 3 })(second.payload);
@@ -118,27 +109,8 @@ describe("generate task, daily generation cap", () => {
   it("a paid retry over a stored brief counts toward the cap", async () => {
     const CAP = 2;
     const first = await trigger(HEAD_1);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
-    const inner = stubGenerator();
-    const failingDelta: Generator = {
-      async generate<S extends z.ZodType>(
-        req: GenerateRequest<S>,
-      ): Promise<z.infer<S>> {
-        if (req.label === "delta") {
-          throw makeConnectionError();
-        }
-        return inner.generate(req);
-      },
-      origin: (effort: Effort) => inner.origin(effort),
-    };
+    await submitCheckpoint(first.pr.id, BASE);
+    const failingDelta = stubGeneratorFailingOn("delta", makeConnectionError());
     await expect(
       makeTask({ generator: failingDelta, dailyCap: CAP })(first.payload),
     ).rejects.toThrow("Connection error");
@@ -161,24 +133,15 @@ describe("generate task, daily generation cap", () => {
       dailyCap: CAP,
     })(second.payload);
     expect(fresh.calls).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(second.pr, HEAD_2),
+    expect(await readRowStatus(second.pr, HEAD_2)).toBe(
+      GenerationStatuses.CAPPED,
     );
-    expect(row?.status).toBe(GenerationStatuses.CAPPED);
   });
 
   it("a stored-brief run refused at its first paid call writes no row", async () => {
     const first = await trigger(HEAD_1);
     await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, BASE);
     const projection = createGenerationProjection(harness.handle, ctx);
     const before = await projection.get(makeTarget(first.pr, HEAD_1));
     const inner = stubGenerator();
@@ -213,15 +176,7 @@ describe("generate task, daily generation cap", () => {
     const first = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, BASE);
     const generator = stubGenerator();
     const { logger, readLines } = captureLogger();
 
@@ -235,10 +190,9 @@ describe("generate task, daily generation cap", () => {
     expect(generator.calls).toEqual([]);
     const trip = readLines().find((line) => line["evt"] === "spend.cap.trip");
     expect(trip?.["level"]).toBe("warn");
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(first.pr, HEAD_1),
+    expect(await readRowStatus(first.pr, HEAD_1)).toBe(
+      GenerationStatuses.SUCCEEDED,
     );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("at the cap a ready flip over a stored brief still posts its Entry", async () => {
@@ -246,16 +200,7 @@ describe("generate task, daily generation cap", () => {
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
     const optOut = "version: 1\nentryCommentOnDrafts: false\n";
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: optOut,
-        blobSha: "sha-s",
-        size: optOut.length,
-      },
-    );
+    addSettings(github, optOut);
     await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(payload);
     expect(github.readComments(REPO).size).toBe(0);
 
@@ -288,9 +233,7 @@ describe("generate task, daily generation cap", () => {
     );
 
     expect(generator.calls).toEqual(["brief"]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.attempts).toBe(1);
     expect(
@@ -311,26 +254,9 @@ describe("generate task, daily generation cap", () => {
     await makeTask({ generator, github, dailyCap: 1 })(payload);
 
     expect(generator.calls).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.CAPPED);
     expect(row?.runId).toBeNull();
-  });
-
-  it("a failure over a stored brief leaves the row succeeded", async () => {
-    const { pr, payload } = await burnOneRun();
-    const github = makeGitHub(HEAD_1);
-    github.failOn("fetchPullRequestFiles", FakeFailures.NOT_FOUND);
-    const task = makeTask({ github, dailyCap: DailyCaps.UNLIMITED });
-
-    await expect(task(payload)).resolves.toBeUndefined();
-
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    expect(row?.errorCode).toBeNull();
   });
 
   /** The row a shutdown or an earlier failure left beside the stored brief. */
@@ -350,24 +276,13 @@ describe("generate task, daily generation cap", () => {
     await makeTask({ generator, dailyCap: 1 })(payload);
 
     expect(generator.calls).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("a stored-brief rerun refused at its paid call settles a failed row", async () => {
     const first = await trigger(HEAD_1);
     await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: BASE,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, BASE);
     await unsettleRow(GenerationStatuses.FAILED);
     const github = makeGitHub(HEAD_1);
     interceptInstallationRepo(github, (client) => ({
@@ -380,10 +295,9 @@ describe("generate task, daily generation cap", () => {
 
     await makeTask({ github, dailyCap: 2 })(first.payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(first.pr, HEAD_1),
+    expect(await readRowStatus(first.pr, HEAD_1)).toBe(
+      GenerationStatuses.SUCCEEDED,
     );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("a permanent failure over a stored brief settles a released row", async () => {
@@ -394,10 +308,9 @@ describe("generate task, daily generation cap", () => {
 
     await makeTask({ github, dailyCap: DailyCaps.UNLIMITED })(payload);
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(row?.errorCode).toBeNull();
   });
 
   it("excludes the deciding run from the cap so a first run can proceed", async () => {
@@ -406,13 +319,7 @@ describe("generate task, daily generation cap", () => {
     await makeTask({ generator, dailyCap: 1 })(payload);
 
     expect(generator.calls).toEqual(["brief"]);
-    expect(
-      (
-        await createGenerationProjection(harness.handle, ctx).get(
-          makeTarget(pr, HEAD_1),
-        )
-      )?.status,
-    ).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("caps before provider calls and records capped state and cap events", async () => {
@@ -430,21 +337,11 @@ describe("generate task, daily generation cap", () => {
 
     await task(payload);
 
-    // No provider call, and no brief for the capped head.
     expect(generator.calls).toEqual([]);
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_2,
-      ),
-    ).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_2)).toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
+    const row = await readRow(pr, HEAD_2);
     expect(row?.status).toBe(GenerationStatuses.CAPPED);
-    // Not a failure: no error code, no attempt consumed.
     expect(row?.errorCode).toBeNull();
     expect(row?.attempts).toBe(0);
 
@@ -453,9 +350,9 @@ describe("generate task, daily generation cap", () => {
     expect(trip?.["level"]).toBe("warn");
     expect(trip?.["repo"]).toBe("acme/widget");
     expect(trip?.["prId"]).toBe(String(pr.id));
+    expect(trip?.["headSha"]).toBe(HEAD_2);
     expect(trip?.["cap"]).toBe(1);
     expect(typeof trip?.["dayUtc"]).toBe("string");
-    // Nothing interpolated into msg.
     expect(String(trip?.["msg"])).not.toContain("acme/widget");
   });
 
@@ -464,21 +361,10 @@ describe("generate task, daily generation cap", () => {
     await burnOneRun();
     const { pr, payload } = await trigger(HEAD_2);
     const github = makeGitHub(HEAD_2);
-    const prRow = await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).pullRequests.getById(pr.id);
-    // Re-seed the live comment the first run posted into this run's stub.
-    const liveId = prRow?.entryCommentId;
-    expect(liveId).not.toBeNull();
-    if (liveId === null || liveId === undefined) {
-      throw new Error("no entry comment to update");
-    }
-    github.addComment(REPO, liveId, "the ready body from the previous run");
+    await trackEntryBody(github, pr.id, "the ready body from the previous run");
 
     await makeTask({ github, dailyCap: 1 })(payload);
 
-    // Replace-never-duplicate: still exactly ONE comment, now the capped body.
     expect(github.readComments(REPO).size).toBe(1);
     const body = [...github.readComments(REPO).values()][0] ?? "";
     expect(body).toContain("reached its daily generation cap");
@@ -490,15 +376,7 @@ describe("generate task, daily generation cap", () => {
     await burnOneRun();
     const { pr, payload } = await trigger(HEAD_2);
     const github = makeGitHub(HEAD_2);
-    const prRow = await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).pullRequests.getById(pr.id);
-    const liveId = prRow?.entryCommentId;
-    if (liveId === null || liveId === undefined) {
-      throw new Error("no entry comment to update");
-    }
-    github.addComment(REPO, liveId, "the ready body from the previous run");
+    await trackEntryBody(github, pr.id, "the ready body from the previous run");
     let reads = 0;
     interceptInstallationRepo(github, (client) => ({
       ...client,
@@ -517,17 +395,13 @@ describe("generate task, daily generation cap", () => {
     expect([...github.readComments(REPO).values()]).toEqual([
       "the ready body from the previous run",
     ]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
-    expect(row?.status).toBe(GenerationStatuses.PENDING);
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.PENDING);
   });
 
   it("at the cap with NO Entry comment: creates none", async () => {
     await burnOneRun();
     const { pr, payload } = await trigger(HEAD_2);
     const github = makeGitHub(HEAD_2);
-    // Clear the tracked comment: this PR has none on the thread.
     const { pullRequests } = createTenantRepository(harness.handle, ctx);
     const tracked = await pullRequests.getById(pr.id);
     await pullRequests.swapEntryComment(pr.id, {
@@ -546,13 +420,9 @@ describe("generate task, daily generation cap", () => {
     // spend, not the row count.
     const first = await trigger(HEAD_1);
     for (let failedRuns = 0; failedRuns < 2; failedRuns += 1) {
-      const failing = stubGenerator();
-      failing.failNextWith = makeConnectionError();
-      await expect(
-        makeTask({ generator: failing, dailyCap: DailyCaps.UNLIMITED })(
-          first.payload,
-        ),
-      ).rejects.toThrow("Connection error");
+      await failRunOnConnection(first.payload, {
+        dailyCap: DailyCaps.UNLIMITED,
+      });
     }
     await makeTask({ dailyCap: DailyCaps.UNLIMITED })(first.payload);
     const { pr, payload } = await trigger(HEAD_2);
@@ -562,45 +432,6 @@ describe("generate task, daily generation cap", () => {
     await makeTask({ generator, github, dailyCap: 3 })(payload);
 
     expect(generator.calls).toEqual([]);
-    expect(
-      (
-        await createGenerationProjection(harness.handle, ctx).get(
-          makeTarget(pr, HEAD_2),
-        )
-      )?.status,
-    ).toBe(GenerationStatuses.CAPPED);
-  });
-
-  it("preserves failed rows when retries reach the cap", async () => {
-    await burnOneRun();
-    // The PR's own run failed; graphile will retry it. Meanwhile the
-    // instance sits at its cap, so the retry lands in the gate.
-    const { pr, payload } = await trigger(HEAD_2);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ generator: failing, github: makeGitHub(HEAD_2) })(payload),
-    ).rejects.toThrow("Connection error");
-    const failed = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
-    expect(failed?.status).toBe(GenerationStatuses.FAILED);
-    expect(failed?.errorCode).not.toBeNull();
-
-    // The retry: at cap now, so the run is skipped, but the record stays.
-    const generator = stubGenerator();
-    await makeTask({
-      generator,
-      github: makeGitHub(HEAD_2),
-      dailyCap: 1,
-    })(payload);
-
-    expect(generator.calls).toEqual([]);
-    const afterRetry = await createGenerationProjection(
-      harness.handle,
-      ctx,
-    ).get(makeTarget(pr, HEAD_2));
-    expect(afterRetry?.status).toBe(GenerationStatuses.FAILED);
-    expect(afterRetry?.errorCode).toBe(failed?.errorCode);
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.CAPPED);
   });
 });

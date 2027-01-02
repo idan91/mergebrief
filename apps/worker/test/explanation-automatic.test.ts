@@ -149,6 +149,20 @@ it("resolves with one warning when the queue breaks", async () => {
   ]);
 });
 
+it("names the database's reason when a run cannot store its result", async () => {
+  const { explainNow } = await openAutomatic();
+  const reason = new Error("value violates a check constraint");
+  const { lines } = await explainNow(undefined, async () => {
+    throw new Error("Explanation storage failed", { cause: reason });
+  });
+  expect(lines).toContainEqual(
+    expect.objectContaining({
+      evt: "explanation.run.fail",
+      error: "Explanation storage failed: value violates a check constraint",
+    }),
+  );
+});
+
 async function openQueuedOnPostgres(dailyCap: DailyCap = DailyCaps.UNLIMITED) {
   const journey = await openJourney(url);
   await setTestDailyCap(journey.handle, dailyCap);

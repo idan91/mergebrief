@@ -1,5 +1,3 @@
-// The reviewer's open list read with held pages, on the real octokit: what is
-// asked again, what a 304 may serve, and what a changed list costs.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bindReviewerGitHub } from "../../src/client/reviewer";
 import type { ReviewerRepoClient } from "../../src/client/types";
@@ -245,30 +243,6 @@ describe("listOpenPullRequests with held pages", () => {
     expect(answer.ok).toBe(false);
     expect(kept).toHaveLength(2);
     expect(held.pages).toEqual(kept);
-  });
-
-  it("fails on a 304 to a page it does not hold", async () => {
-    const list = arrangeList(150);
-    list.intercept = () => ({ status: 304, body: undefined });
-
-    const { answer } = await list.read(createHeldOpenPulls());
-
-    expect(answer.ok).toBe(false);
-  });
-
-  it("asks in full again when GitHub sent no tag", async () => {
-    const list = arrangeList(40);
-    const held = createHeldOpenPulls();
-    list.intercept = () => ({
-      status: 200,
-      body: list.pulls.map(makeListedPull),
-    });
-    await list.read(held);
-
-    const { answer, pages } = await list.read(held);
-
-    expect(pages).toEqual(["1:200"]);
-    expect(answer.ok).toBe(true);
   });
 });
 

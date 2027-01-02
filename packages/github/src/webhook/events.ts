@@ -31,10 +31,6 @@ import {
   type GitHubAppAuthorizationAction,
 } from "./types";
 
-// ---------------------------------------------------------------------------
-// Closed vocabularies (kebab-case values; SHOUT_CASE keys).
-// ---------------------------------------------------------------------------
-
 export const ParsedWebhookEventKinds = {
   PULL_REQUEST: "pull-request",
   PULL_REQUEST_REVIEW: "pull-request-review",
@@ -106,8 +102,6 @@ const RAW_INSTALLATION_REPOSITORIES_ACTION: Readonly<
   removed: InstallationRepositoriesActions.REMOVED,
 };
 
-// The `x-github-event` names this parser understands. Typed against
-// `@octokit/webhooks`'s `WebhookEventName` so a typo can't slip in.
 const HANDLED_EVENT_NAMES = {
   PULL_REQUEST: "pull_request",
   PULL_REQUEST_REVIEW: "pull_request_review",
@@ -118,18 +112,19 @@ const HANDLED_EVENT_NAMES = {
   STATUS: "status",
 } as const satisfies Record<string, WebhookEventName>;
 
-// ---------------------------------------------------------------------------
-// Parsed event shapes, a discriminated union keyed by `kind`.
-// ---------------------------------------------------------------------------
-
-export interface ParsedPullRequestEvent {
-  readonly kind: typeof ParsedWebhookEventKinds.PULL_REQUEST;
-  readonly action: PullRequestAction;
+/** One commit of a repository, which every delivery but an installation's or a revocation's is about. */
+interface ParsedRepositoryDelivery {
   readonly installationId: InstallationId;
   readonly repoId: RepoId;
   /** The account holding the repository, which `allowed.accounts` matches. */
   readonly repoOwnerId?: bigint;
   readonly repoFullName: string;
+  /** The pull request's head, or the commit a run or status reports on. */
+  readonly headSha: string;
+}
+
+/** The author fields are the pull request author's, never the reviewer's. */
+interface ParsedPullRequestDelivery extends ParsedRepositoryDelivery {
   /**
    * Private and not internal, so only invited people see it. A missing or
    * malformed `private` or `visibility` reads not private.
@@ -138,23 +133,23 @@ export interface ParsedPullRequestEvent {
   readonly prNumber: number;
   /** The PR title, a purgeable display label, refreshed on every event. */
   readonly title: string;
-  readonly headSha: string;
-  readonly baseSha: string;
-  readonly draft: boolean;
   /**
    * Absent when GitHub omits the author (a deleted account sends
    * `pull_request.user: null`); an omitted value preserves the stored one
    * instead of nulling it.
    */
   readonly authorLogin?: string;
-  /** The PR author's `author_association`; absent when GitHub omits it or sends a value we do not know. */
+  /** The author's `author_association`; absent when GitHub omits it or sends a value we do not know. */
   readonly authorAssociation?: AuthorAssociation;
-  /** The PR author's account is a `Bot`; false when the author is gone or untyped. */
+  /** The author's account is a `Bot`; false when the author is gone or untyped. */
   readonly authorIsBot: boolean;
-  /** Present on `synchronize`, the pre-push head, for force-push detection. */
-  readonly before?: string;
-  /** Present on `synchronize`, the post-push head. */
-  readonly after?: string;
+}
+
+export interface ParsedPullRequestEvent extends ParsedPullRequestDelivery {
+  readonly kind: typeof ParsedWebhookEventKinds.PULL_REQUEST;
+  readonly action: PullRequestAction;
+  readonly baseSha: string;
+  readonly draft: boolean;
   /** Present on `closed`, whether the PR was merged vs. just closed. */
   readonly merged?: boolean;
   /** GitHub's `pull_request.updated_at`; orders late deliveries at ingest. */
@@ -171,36 +166,14 @@ export interface ParsedPullRequestEvent {
   readonly requestedReviewerIsBot?: boolean;
 }
 
-export interface ParsedPullRequestReviewEvent {
+export interface ParsedPullRequestReviewEvent extends ParsedPullRequestDelivery {
   readonly kind: typeof ParsedWebhookEventKinds.PULL_REQUEST_REVIEW;
-  readonly installationId: InstallationId;
-  readonly repoId: RepoId;
-  /** The account holding the repository, which `allowed.accounts` matches. */
-  readonly repoOwnerId?: bigint;
-  readonly repoFullName: string;
-  /**
-   * Private and not internal, so only invited people see it. A missing or
-   * malformed `private` or `visibility` reads not private.
-   */
-  readonly repoPrivate: boolean;
-  readonly prNumber: number;
-  /** The PR title, a purgeable display label, refreshed on every event. */
-  readonly title: string;
-  readonly headSha: string;
-  /** The PR author's login, not the reviewer's; absent for a gone or loginless author. */
-  readonly authorLogin?: string;
-  /** The PR author's `author_association`, not the reviewer's; absent when omitted or unknown. */
-  readonly authorAssociation?: AuthorAssociation;
-  /** The PR author's account is a `Bot`, not the reviewer's. */
-  readonly authorIsBot: boolean;
   readonly reviewerId: ReviewerId;
   readonly reviewerLogin: string;
   /** The reviewer's GitHub account type, the checkpoint bot filter key; absent when GitHub sends a type we do not know. */
   readonly reviewerType?: GitHubAccountType;
   /** The reviewer's `review.author_association`; absent when GitHub omits it or sends a value we do not know. */
   readonly reviewerAssociation?: AuthorAssociation;
-  /** GitHub review state, e.g. `approved` / `changes_requested` / `commented`. */
-  readonly reviewState: string;
   /** The SHA the review was submitted against, the checkpoint SHA. */
   readonly commitId: string;
   /** GitHub's `review.submitted_at`, drives newest-submission-wins upserts. */
@@ -211,28 +184,13 @@ export interface ParsedInstallationEvent {
   readonly kind: typeof ParsedWebhookEventKinds.INSTALLATION;
   readonly action: InstallationAction;
   readonly installationId: InstallationId;
-  /** Repos included in the install/uninstall payload, when present. */
-  readonly repoIds?: readonly RepoId[];
-  readonly senderId: bigint;
 }
 
 export interface ParsedInstallationRepositoriesEvent {
   readonly kind: typeof ParsedWebhookEventKinds.INSTALLATION_REPOSITORIES;
   readonly action: InstallationRepositoriesAction;
   readonly installationId: InstallationId;
-  readonly repoIdsAdded: readonly RepoId[];
   readonly repoIdsRemoved: readonly RepoId[];
-}
-
-/** What a status check names: a commit in a repository, never a PR a fork opened. */
-interface ParsedStatusCheck {
-  readonly installationId: InstallationId;
-  readonly repoId: RepoId;
-  /** The account holding the repository, which `allowed.accounts` matches. */
-  readonly repoOwnerId?: bigint;
-  readonly repoFullName: string;
-  /** The commit the run or status reports on. */
-  readonly headSha: string;
 }
 
 /** What a delivery says of its run. Deliveries come late and out of order, so it is a hint, never proof. */
@@ -247,7 +205,8 @@ export type ReportedCommitStatus = Pick<
   "context" | "state" | "creatorId"
 >;
 
-export interface ParsedCheckRunEvent extends ParsedStatusCheck {
+/** A run names a commit, never a PR a fork opened. */
+export interface ParsedCheckRunEvent extends ParsedRepositoryDelivery {
   readonly kind: typeof ParsedWebhookEventKinds.CHECK_RUN;
   readonly action: CheckRunAction;
   /** Absent when the delivery names no run. */
@@ -255,7 +214,7 @@ export interface ParsedCheckRunEvent extends ParsedStatusCheck {
 }
 
 /** A commit status in any state; a status names no PR. */
-export interface ParsedStatusEvent extends ParsedStatusCheck {
+export interface ParsedStatusEvent extends ParsedRepositoryDelivery {
   readonly kind: typeof ParsedWebhookEventKinds.STATUS;
   /** Absent when the delivery names no context, or a state we do not know. */
   readonly status?: ReportedCommitStatus;
@@ -285,10 +244,6 @@ export type ParsedWebhookEvent =
   | ParsedCheckRunEvent
   | ParsedStatusEvent;
 
-// ---------------------------------------------------------------------------
-// Errors.
-// ---------------------------------------------------------------------------
-
 export const EventParseErrorCodes = {
   INVALID_PAYLOAD: "invalid-payload",
   MISSING_EVENT_NAME: "missing-event-name",
@@ -301,10 +256,6 @@ export interface EventParseError {
   /** `path: reason` per failing field. Never carries the offending values. */
   readonly issues?: readonly string[];
 }
-
-// ---------------------------------------------------------------------------
-// Zod schemas, only the fields downstream reads.
-// ---------------------------------------------------------------------------
 
 const installationRefSchema = z.object({ id: installationIdSchema });
 const repositoryRefSchema = z.object({
@@ -334,8 +285,6 @@ const visibleRepositorySchema = repositoryRefSchema.extend({
 const pullRequestEventSchema = z.object({
   action: z.string(),
   number: z.number().int(),
-  before: z.string().min(1).optional(),
-  after: z.string().min(1).optional(),
   changes: z
     .object({
       base: z.object({}).optional(),
@@ -382,7 +331,6 @@ const pullRequestReviewEventSchema = z.object({
       .catch(undefined),
   }),
   review: z.object({
-    state: z.string().min(1),
     commit_id: z.string().min(1),
     submitted_at: githubTimestampSchema,
     author_association: authorAssociationSchema,
@@ -396,13 +344,10 @@ const pullRequestReviewEventSchema = z.object({
 
 const installationEventSchema = z.object({
   installation: installationRefSchema,
-  repositories: z.array(z.object({ id: repoIdSchema })).optional(),
-  sender: z.object({ id: positiveBigIntSchema }),
 });
 
 const installationRepositoriesEventSchema = z.object({
   installation: installationRefSchema,
-  repositories_added: z.array(z.object({ id: repoIdSchema })).default([]),
   repositories_removed: z.array(z.object({ id: repoIdSchema })).default([]),
 });
 
@@ -437,8 +382,6 @@ const githubAppAuthorizationEventSchema = z.object({
   sender: z.object({ id: reviewerIdSchema }),
 });
 
-// Minimal probe for the raw `action`, used to (a) classify before a full parse
-// and (b) annotate `ignored` results. Missing/non-string `action` → undefined.
 const actionProbeSchema = z.object({ action: z.string() });
 
 function readAction(payload: unknown): string | undefined {
@@ -482,9 +425,22 @@ function ignored(
     : { kind: ParsedWebhookEventKinds.IGNORED, eventName, action };
 }
 
-// ---------------------------------------------------------------------------
-// Per-event parsers.
-// ---------------------------------------------------------------------------
+function shapeRepositoryDelivery(
+  installationId: InstallationId,
+  repository: z.infer<typeof repositoryRefSchema>,
+  headSha: string,
+): Mutable<ParsedRepositoryDelivery> {
+  const delivery: Mutable<ParsedRepositoryDelivery> = {
+    installationId,
+    repoId: repository.id,
+    repoFullName: repository.full_name,
+    headSha,
+  };
+  if (repository.owner !== undefined) {
+    delivery.repoOwnerId = BigInt(repository.owner.id);
+  }
+  return delivery;
+}
 
 function parsePullRequest(
   payload: unknown,
@@ -496,22 +452,20 @@ function parsePullRequest(
   }
   const data = parsed.data;
   const event: Mutable<ParsedPullRequestEvent> = {
+    ...shapeRepositoryDelivery(
+      data.installation.id,
+      data.repository,
+      data.pull_request.head.sha,
+    ),
     kind: ParsedWebhookEventKinds.PULL_REQUEST,
     action,
-    installationId: data.installation.id,
-    repoId: data.repository.id,
-    repoFullName: data.repository.full_name,
     repoPrivate: isPrivateRepository(data.repository),
     prNumber: data.number,
     title: data.pull_request.title,
-    headSha: data.pull_request.head.sha,
     baseSha: data.pull_request.base.sha,
     draft: data.pull_request.draft,
     authorIsBot: isBotAccount(data.pull_request.user),
   };
-  if (data.repository.owner !== undefined) {
-    event.repoOwnerId = BigInt(data.repository.owner.id);
-  }
 
   const author = data.pull_request.user;
   if (author !== null && author !== undefined) {
@@ -520,12 +474,6 @@ function parsePullRequest(
   const authorAssociation = data.pull_request.author_association;
   if (authorAssociation !== undefined) {
     event.authorAssociation = authorAssociation;
-  }
-  if (data.before !== undefined) {
-    event.before = data.before;
-  }
-  if (data.after !== undefined) {
-    event.after = data.after;
   }
   const merged = data.pull_request.merged;
   if (action === PullRequestActions.CLOSED && merged !== undefined) {
@@ -568,24 +516,21 @@ function parsePullRequestReview(
   }
   const data = parsed.data;
   const event: Mutable<ParsedPullRequestReviewEvent> = {
+    ...shapeRepositoryDelivery(
+      data.installation.id,
+      data.repository,
+      data.pull_request.head.sha,
+    ),
     kind: ParsedWebhookEventKinds.PULL_REQUEST_REVIEW,
-    installationId: data.installation.id,
-    repoId: data.repository.id,
-    repoFullName: data.repository.full_name,
     repoPrivate: isPrivateRepository(data.repository),
     prNumber: data.pull_request.number,
     title: data.pull_request.title,
-    headSha: data.pull_request.head.sha,
     authorIsBot: isBotAccount(data.pull_request.user),
     reviewerId: data.review.user.id,
     reviewerLogin: data.review.user.login,
-    reviewState: data.review.state,
     commitId: data.review.commit_id,
     submittedAt: data.review.submitted_at,
   };
-  if (data.repository.owner !== undefined) {
-    event.repoOwnerId = BigInt(data.repository.owner.id);
-  }
 
   const reviewerType = data.review.user.type;
   if (reviewerType !== undefined) {
@@ -615,20 +560,14 @@ function parseInstallation(
   if (!parsed.success) {
     return invalidPayload(HANDLED_EVENT_NAMES.INSTALLATION, parsed.error);
   }
-  const data = parsed.data;
-  const repoIds = data.repositories?.map((repo) => repo.id);
-  const event: Mutable<ParsedInstallationEvent> = {
-    kind: ParsedWebhookEventKinds.INSTALLATION,
-    action,
-    installationId: data.installation.id,
-    senderId: data.sender.id,
+  return {
+    ok: true,
+    value: {
+      kind: ParsedWebhookEventKinds.INSTALLATION,
+      action,
+      installationId: parsed.data.installation.id,
+    },
   };
-
-  if (repoIds !== undefined) {
-    event.repoIds = repoIds;
-  }
-
-  return { ok: true, value: event };
 }
 
 function parseInstallationRepositories(
@@ -649,7 +588,6 @@ function parseInstallationRepositories(
       kind: ParsedWebhookEventKinds.INSTALLATION_REPOSITORIES,
       action,
       installationId: data.installation.id,
-      repoIdsAdded: data.repositories_added.map((repo) => repo.id),
       repoIdsRemoved: data.repositories_removed.map((repo) => repo.id),
     },
   };
@@ -673,23 +611,6 @@ function parseGitHubAppAuthorization(
       userId: parsed.data.sender.id,
     },
   };
-}
-
-function shapeStatusCheck(
-  installationId: InstallationId,
-  repository: z.infer<typeof repositoryRefSchema>,
-  headSha: string,
-): Mutable<ParsedStatusCheck> {
-  const statusCheck: Mutable<ParsedStatusCheck> = {
-    installationId,
-    repoId: repository.id,
-    repoFullName: repository.full_name,
-    headSha,
-  };
-  if (repository.owner !== undefined) {
-    statusCheck.repoOwnerId = BigInt(repository.owner.id);
-  }
-  return statusCheck;
 }
 
 function shapeReportedRun(
@@ -740,13 +661,13 @@ function parseCheckRun(
   if (startedUnfinished) {
     return { ok: true, value: ignored(HANDLED_EVENT_NAMES.CHECK_RUN, action) };
   }
-  const statusCheck = shapeStatusCheck(
+  const delivery = shapeRepositoryDelivery(
     installation.id,
     repository,
     checkRun.head_sha,
   );
   const event: Mutable<ParsedCheckRunEvent> = {
-    ...statusCheck,
+    ...delivery,
     kind: ParsedWebhookEventKinds.CHECK_RUN,
     action,
   };
@@ -766,7 +687,7 @@ function parseStatus(
   }
   const { installation, repository, sha } = parsed.data;
   const event: Mutable<ParsedStatusEvent> = {
-    ...shapeStatusCheck(installation.id, repository, sha),
+    ...shapeRepositoryDelivery(installation.id, repository, sha),
     kind: ParsedWebhookEventKinds.STATUS,
   };
   const status = shapeReportedStatus(parsed.data);
@@ -775,10 +696,6 @@ function parseStatus(
   }
   return { ok: true, value: event };
 }
-
-// ---------------------------------------------------------------------------
-// Entry point.
-// ---------------------------------------------------------------------------
 
 export interface ParseWebhookEventInput {
   /** The `x-github-event` header value. */

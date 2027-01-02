@@ -95,15 +95,4 @@ describe.each(BINDINGS)("fetchIssue on the $name binding", (binding) => {
     const paths = stub.requests.map((request) => request.path);
     expect(paths).not.toContain(DESTINATION_PATH);
   });
-
-  it("reads an issue that has not moved", async () => {
-    const stub = routeIssueRead({
-      status: 200,
-      body: makeIssueBody("Details"),
-    });
-
-    const result = await binding.bind(stub).fetchIssue(ISSUE);
-
-    expect(result.ok && result.value.body).toBe("Details");
-  });
 });

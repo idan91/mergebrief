@@ -26,12 +26,7 @@ import {
 } from "../../entry-comment";
 import type { ParsedGeneratePayload } from "../../payload";
 import { CLAIM_LEASE_MS, ENTRY_SYNC_DELAY_SECONDS } from "../consts";
-import {
-  HeadReadings,
-  type RunContext,
-  type SpendCharge,
-  type SpendGateInputs,
-} from "../types";
+import { HeadReadings, type RunContext, type SpendCharge } from "../types";
 import { requireRunSettings } from "../utils";
 import { getAfterLeaseDelaySeconds } from "./claim-recovery";
 import { queueEntrySync, queueEntrySyncOnLostWrite } from "./entry-sync";
@@ -48,7 +43,7 @@ import { ClaimLostSignal, SpendCappedSignal } from "./run-signals";
  */
 export async function applySpendGate(
   payload: ParsedGeneratePayload,
-  inputs: SpendGateInputs,
+  inputs: RunContext,
 ): Promise<ClaimRunOutcome> {
   const { projection, job, log } = inputs;
 
@@ -81,7 +76,7 @@ export async function applySpendGate(
 
 function buildClaimInput(
   payload: ParsedGeneratePayload,
-  inputs: SpendGateInputs,
+  inputs: RunContext,
   day: UtcDay,
 ): ClaimRunInput {
   const { target, existingBrief, pickedUpAt } = inputs;
@@ -118,10 +113,7 @@ function buildClaimInput(
  * ready Entry the run owes, which reaches no model. Count only, no lock and
  * no row transition; a run that goes on to pay is charged by `createSpendCharge`.
  */
-export async function refuseAtCap(
-  payload: ParsedGeneratePayload,
-  inputs: SpendGateInputs,
-): Promise<boolean> {
+export async function refuseAtCap(inputs: RunContext): Promise<boolean> {
   const { projection, repoSlug, log } = inputs;
 
   const day = readToday();
@@ -139,7 +131,6 @@ export async function refuseAtCap(
       repoSlug,
       cap: reached.cap,
       day,
-      headSha: payload.headSha,
     }),
   );
   return true;
@@ -164,7 +155,7 @@ export function createSpendCharge(context: RunContext): SpendCharge {
 }
 
 async function chargeStoredBriefRun(context: RunContext): Promise<void> {
-  const { payload, projection, target, repoSlug, log } = context;
+  const { projection, target, repoSlug, log } = context;
 
   const day = readToday();
   const settings = requireRunSettings(context.run);
@@ -190,7 +181,6 @@ async function chargeStoredBriefRun(context: RunContext): Promise<void> {
       repoSlug,
       cap: charge.value.cap,
       day,
-      headSha: payload.headSha,
     }),
   );
   throw new SpendCappedSignal("daily generation cap reached");
@@ -240,7 +230,6 @@ export async function claimRunUnits(
       repoSlug,
       cap: needs.cap,
       day,
-      headSha: payload.headSha,
     }),
     needed: needs.needed,
     left: needs.left,
@@ -268,7 +257,6 @@ interface CapTripFacts {
   readonly repoSlug: string;
   readonly cap: number;
   readonly day: UtcDay;
-  readonly headSha: string;
 }
 
 function buildCapTripFields(facts: CapTripFacts): LogFields {
@@ -277,7 +265,6 @@ function buildCapTripFields(facts: CapTripFacts): LogFields {
     repo: facts.repoSlug,
     cap: facts.cap,
     dayUtc: facts.day.label,
-    headSha: facts.headSha,
   };
 }
 
@@ -288,10 +275,7 @@ function buildCapTripFields(facts: CapTripFacts): LogFields {
  * Postgres stamps both while this reads the process clock, so skew is
  * clamped rather than surfacing as a negative wait.
  */
-function measureQueueWait(
-  job: SpendGateInputs["job"],
-  createdAt: Date,
-): number {
+function measureQueueWait(job: RunContext["job"], createdAt: Date): number {
   const since = job === undefined ? createdAt : job.run_at;
   return Math.max(0, Date.now() - since.getTime());
 }
@@ -310,7 +294,7 @@ interface CappedEntryFacts {
 }
 
 type CappedEntryInputs = Pick<
-  SpendGateInputs,
+  RunContext,
   | "deps"
   | "projection"
   | "target"
@@ -392,7 +376,7 @@ const CAPPED_END_STATUSES: Partial<Record<ClaimEnd, GenerationStatus>> = {
 
 async function recordCappedRun(
   payload: ParsedGeneratePayload,
-  inputs: SpendGateInputs,
+  inputs: RunContext,
   claim: CappedClaim,
   facts: CappedRunFacts,
 ): Promise<void> {

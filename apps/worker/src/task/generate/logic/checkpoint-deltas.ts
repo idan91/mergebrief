@@ -25,7 +25,6 @@ import {
 } from "persistence";
 import type { ParsedGeneratePayload } from "../../payload";
 import {
-  MarksDuties,
   MarksStates,
   type CheckpointDeltasInputs,
   type FetchedSpan,
@@ -113,8 +112,8 @@ async function warmCheckpointSpan(
   const { headSha } = payload;
   const isWithheld =
     prevSpan?.baselineSha === baselineSha &&
-    "marksDuty" in prevSpan &&
-    prevSpan.marksDuty === MarksDuties.WITHHELD;
+    "marksWithheld" in prevSpan &&
+    prevSpan.marksWithheld;
   if (isWithheld || (await isDeltaCurrent(payload, inputs, baselineSha))) {
     inputs.measure?.(isWithheld ? "withheld" : "reused");
     return false;
@@ -261,8 +260,7 @@ async function readCheckpointSpan(
   const read = await inputs.readSpan(baseline);
   if (read.ok) {
     const refs = readSpanBaseRefs(baseline, baseSha);
-    const marksDuty = MarksDuties.OWN;
-    return { baselineSha, span: read.value, refs, marksDuty };
+    return { baselineSha, span: read.value, refs, marksWithheld: false };
   }
   const diffTooLarge = read.error.kind === PrSpanFailureKinds.TOO_LARGE;
   if (!diffTooLarge) {

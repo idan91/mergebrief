@@ -1,19 +1,17 @@
 // One settings reading per run: taken at the claim, kept to the run's end,
 // its revision recorded on the run's attempt row and on the brief it writes.
-import type { GenerateRequest, Generator, GeneratorConfig } from "generators";
+import type { Generator, GeneratorConfig } from "generators";
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
 import {
   createArtifactStore,
   createInstanceSettingsReader,
   createInstanceSettingsStore,
-  createTenantRepository,
   type PullRequestRowId,
 } from "persistence";
 import { setTestSettingValue } from "persistence/testing";
 import type { Effort } from "types/generator-config";
 import { describe, expect, it } from "vitest";
-import type { z } from "zod/v4";
 import {
   BASE,
   captureLogger,
@@ -23,7 +21,6 @@ import {
   HEAD_2,
   makeConnectionError,
   makeGitHub,
-  makeReviewerId,
   makeTask,
   PR_REF,
   setUpHarness,
@@ -32,6 +29,7 @@ import {
   stubRunSettingsSource,
   trigger,
   type StubRunSettingsSource,
+  submitCheckpoint,
 } from "./helpers";
 import { seedInstanceSettings } from "../../src/first-boot";
 import { createRateLimitGates } from "../../src/rate-limit-gate";
@@ -61,36 +59,6 @@ async function readBriefRevision(
   const store = createArtifactStore(harness.handle, ctx);
   const brief = await store.briefs.get(pullRequestId, BASE, headSha);
   return brief?.settingsRevision;
-}
-
-/** A reviewer's checkpoint, so a run over the head owes that reviewer a delta. */
-async function submitCheckpoint(
-  pullRequestId: PullRequestRowId,
-  lastSubmittedSha: string,
-): Promise<void> {
-  const repository = createTenantRepository(harness.handle, ctx);
-  await repository.checkpoints.upsertOnSubmit({
-    pullRequestId,
-    reviewerId: makeReviewerId(100n),
-    lastSubmittedSha,
-    submittedAt: new Date(),
-  });
-}
-
-/** `inner`, running `onCall` as each labelled call arrives. */
-function interceptCalls(
-  inner: Generator,
-  onCall: (label: string) => void,
-): Generator {
-  return {
-    async generate<S extends z.ZodType>(
-      req: GenerateRequest<S>,
-    ): Promise<z.infer<S>> {
-      onCall(req.label);
-      return inner.generate(req);
-    },
-    origin: (effort: Effort) => inner.origin(effort),
-  };
 }
 
 /** `source`, its settings moving to `later` as soon as a run has taken its reading. */
@@ -225,9 +193,8 @@ describe("a run's settings reading", () => {
   it("is taken again by a retry", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const retried = stubGenerator();
-    const failing = interceptCalls(stubGenerator(), () => {
-      throw makeConnectionError();
-    });
+    const failing = stubGenerator();
+    failing.failNextWith = makeConnectionError();
     const runSettings = stubRunSettingsSource({
       revision: READ_REVISION,
       generator: failing,

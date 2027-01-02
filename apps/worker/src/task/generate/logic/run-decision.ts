@@ -85,7 +85,7 @@ async function decideUnclaimedStoredBriefRun(
   context: RunContext,
   storedBrief: BriefSpanRow,
 ): Promise<RunDecision | undefined> {
-  const { payload, run, projection, target } = context;
+  const { run, projection, target } = context;
   const claim = await projection.readClaim(target);
   if (claim?.claimed === true) {
     return undefined;
@@ -93,9 +93,9 @@ async function decideUnclaimedStoredBriefRun(
 
   run.leaveRow = true;
   run.standsOnStoredBrief = true;
-  const refused = await refuseAtCap(payload, context);
+  const refused = await refuseAtCap(context);
   if (refused) {
-    return { kind: RunDecisionKinds.CAPPED, storedBrief };
+    return { kind: RunDecisionKinds.CAPPED };
   }
 
   // Taken only once the cap let the run on; its charge records the revision.
@@ -197,7 +197,7 @@ function decideFromClaim(
     return { kind: RunDecisionKinds.FRESH, runId: claim.runId };
   }
   if (claim.kind === ClaimOutcomes.CAPPED) {
-    return { kind: RunDecisionKinds.CAPPED, storedBrief: existingBrief };
+    return { kind: RunDecisionKinds.CAPPED };
   }
 
   run.leaveRow = true;

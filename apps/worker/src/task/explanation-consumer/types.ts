@@ -16,6 +16,8 @@ export const SendRefusals = {
   /** The caller lost access, or a source was erased. */
   DENIED: "denied",
   PULL_REQUEST: "pull-request-unavailable",
+  /** The check of both threw, so neither is known to be gone. */
+  ACCESS_CHECK: "access-check-failed",
   /** This worker cannot use the provider or its routing. */
   ROUTE: "provider-unavailable",
   CONNECTION: "connection-unavailable",
@@ -42,11 +44,11 @@ export type ExplanationReader = Pick<
 export interface ConsumerOptions {
   readonly handle: AppDatabase;
   readonly logger: Pick<Logger, "info" | "warn">;
-  readonly subscription?: {
+  readonly subscription: {
     readonly file: GeneratorConfig;
     readonly env: Record<string, string | undefined>;
   };
-  readonly route?: ExplanationRoute;
+  readonly route: ExplanationRoute;
   readonly authorize: (
     request: StoredExplanationRequest,
     verifyInstallation: boolean,
@@ -55,7 +57,7 @@ export interface ConsumerOptions {
   readonly fetch: typeof fetch;
   /** Shared with the briefs, whose calls spend the same limit. */
   readonly rateLimits: RateLimitGates;
-  readonly secrets?: readonly OutputSecret[];
+  readonly secrets: readonly OutputSecret[];
   /** Where a rejected reply is kept for diagnosis; the failure-dump sweep empties it. */
   readonly failureDir: string;
 }

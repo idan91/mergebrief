@@ -168,6 +168,31 @@ describe("findOutputSecret over spaced forms", () => {
     ).toEqual({ fieldPath: "summary", envVar: "PASS_SECRET" });
   });
 
+  it.each([
+    ["blank", " ".repeat(12)],
+    ["two letters far apart", `a${" ".repeat(11)}b`],
+    ["a row of dashes", "- - - - - - -"],
+  ])("takes no form that matches prose from a value of %s", (_label, value) => {
+    const secrets = collectOutputSecrets({ LINEAR_API_KEY: value });
+    const summary = `A table about${" ".repeat(20)}labels\n| ------- |`;
+
+    expect(findOutputSecret({ summary }, secrets)).toBeUndefined();
+  });
+
+  it.each([
+    ["trailing spaces left out", "hunter2-pwd   ", "hunter2-pwd"],
+    ["its words run together", "tr0ub4 or 3!", "tr0ub4or3!"],
+    ["its words on two lines", "correct hors", "correct\nhors"],
+  ])("finds a secret with spaces written with %s", (_label, value, written) => {
+    const secrets = collectOutputSecrets({ PASS_SECRET: value });
+    const summary = `uses ${written} to sign in`;
+
+    expect(findOutputSecret({ summary }, secrets)).toEqual({
+      fieldPath: "summary",
+      envVar: "PASS_SECRET",
+    });
+  });
+
   it("finds a letters-only secret spaced one char at a time", () => {
     const secrets = collectOutputSecrets({ RANDOM_TOKEN: "QwErTyUiOpAsDf" });
 
@@ -344,24 +369,8 @@ describe("guardGeneratorOutput", () => {
       .catch((error: unknown) => error);
 
     expect(caught).toBeInstanceOf(OutputSecretError);
-    const message = caught instanceof Error ? caught.message : "";
-    expect(message).toContain("GITHUB_APP_PRIVATE_KEY");
-    expect(message).toContain("summary");
-    expect(message).not.toContain(PEM_LINE);
-  });
-
-  it("refuses an encoded secret naming only the var and field", async () => {
-    const encoded = "bGluX2FwaV8wMTIzNDU2Nzg5YWJjZGVm";
-    const output = { summary: `b64 ${encoded}`, groups: [] };
-    const guarded = guardGeneratorOutput(stubFixedGenerator(output), SECRETS);
-
-    const caught = await guarded
-      .generate(makeRequest())
-      .catch((error: unknown) => error);
-
-    expect(caught).toBeInstanceOf(OutputSecretError);
     expect(caught instanceof Error ? caught.message : "").toBe(
-      "generation output contained the value of MY_LINEAR_TOKEN at summary",
+      "generation output contained the value of GITHUB_APP_PRIVATE_KEY at summary",
     );
   });
 
@@ -473,22 +482,8 @@ describe("guardGeneratorOutput side channels", () => {
     expect(warnings).toEqual(["dropped [GITHUB_APP_PRIVATE_KEY]"]);
   });
 
-  it("masks a secret in a log line and fails the run", async () => {
-    const lines: string[] = [];
-    const guarded = guardGeneratorOutput(
-      stubSideChannelGenerator((req) => req.log?.(`raw: ${DB_PASSWORD}`)),
-      SECRETS,
-    );
-
-    const caught = await guarded
-      .generate({ ...makeRequest(), log: (line) => lines.push(line) })
-      .catch((error: unknown) => error);
-
-    expect(caught).toBeInstanceOf(OutputSecretError);
-    expect(lines.join("\n")).not.toContain(DB_PASSWORD);
-  });
-
   it.each([
+    ["raw", DB_PASSWORD, "raw: [DATABASE_URL]"],
     ["base64", "bGluX2FwaV8wMTIzNDU2Nzg5YWJjZGVm", "raw: [MY_LINEAR_TOKEN]"],
     [
       "spaced",

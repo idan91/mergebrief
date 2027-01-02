@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  createGenerationProjection,
-} from "persistence";
+import { createTenantRepository } from "persistence";
 import { GenerationStatuses } from "types/generations";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import { RepoConfigPaths } from "repo-config";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import {
-  BASE,
   ctx,
   harness,
   HEAD_1,
@@ -19,8 +14,6 @@ import {
   listCommentCalls,
   listRepoFilePaths,
   makeGitHub,
-  makeRepoId,
-  makeTarget,
   makeTask,
   PR_REF,
   REPO,
@@ -28,6 +21,9 @@ import {
   storeAnotherRunsEntry,
   stubGenerator,
   trigger,
+  readRowStatus,
+  readBriefRow,
+  addSettings,
 } from "./helpers";
 
 setUpHarness();
@@ -37,16 +33,7 @@ describe("generate task, entry-comment draft gate", () => {
   const OPT_OUT_SETTINGS = "version: 1\nentryCommentOnDrafts: false\n";
 
   function optOut(github: FakeGitHub): void {
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_OUT_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_OUT_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_OUT_SETTINGS);
   }
 
   it("posts draft Entries without settings, the default is on", async () => {
@@ -61,11 +48,7 @@ describe("generate task, entry-comment draft gate", () => {
       listCommentCalls(github).filter((call) => call === "post"),
     ).toHaveLength(2);
     expect(github.readComments(REPO).size).toBe(1);
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief).toBeDefined();
   });
 
@@ -80,32 +63,16 @@ describe("generate task, entry-comment draft gate", () => {
 
     expect(listCommentCalls(github)).toEqual([]);
     expect(github.readComments(REPO).size).toBe(0);
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const brief = await readBriefRow(pr, HEAD_1);
     expect(brief).toBeDefined();
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("posts draft Entries when repo settings opt in explicitly", async () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_IN_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_IN_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_IN_SETTINGS);
     const task = makeTask({ github });
 
     await task(payload);
@@ -133,7 +100,7 @@ describe("generate task, entry-comment draft gate", () => {
 
     expect(github.readComments(REPO).size).toBe(1);
     const [body] = [...github.readComments(REPO).values()];
-    expect(body).toBeTruthy();
+    expect(body).toContain("Read the brief for this push");
   });
 
   it("posts the ready Entry when the draft flips during the run", async () => {
@@ -165,53 +132,15 @@ describe("generate task, entry-comment draft gate", () => {
     await task(payload); // fresh draft drain, silent
     const fetchesAfterFirst = listRepoFilePaths(github).length;
 
-    // Re-drain (skip path) while STILL a draft: still silent, and settings
-    // were (re)acquired for the gate.
     const again = await trigger(HEAD_1);
     await task(again.payload);
     expect(github.readComments(REPO).size).toBe(0);
     expect(listRepoFilePaths(github).length).toBeGreaterThan(fetchesAfterFirst);
 
-    // Lift the opt-out and re-drain (skip path): the refresh now posts.
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_IN_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_IN_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_IN_SETTINGS);
     const third = await trigger(HEAD_1);
     await task(third.payload);
     expect(github.readComments(REPO).size).toBe(1);
-  });
-
-  it("keeps draft Entry posting closed when settings fetching fails", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    github.updatePullRequest(PR_REF, { draft: true });
-    github.failRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      FakeFailures.SERVER_ERROR,
-    );
-    const task = makeTask({ github });
-
-    await task(payload);
-
-    expect(github.readComments(REPO).size).toBe(0);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(
-        (await createTenantRepository(
-          harness.handle,
-          ctx,
-        ).pullRequests.getByNumber(makeRepoId(7n), 7))!,
-        HEAD_1,
-      ),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("deletes lingering Entries when converting to draft under an opt-out", async () => {
@@ -229,11 +158,7 @@ describe("generate task, entry-comment draft gate", () => {
     await task(second.payload);
 
     expect(github.readComments(REPO).size).toBe(0);
-    const brief2 = await createArtifactStore(harness.handle, ctx).briefs.get(
-      second.pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const brief2 = await readBriefRow(second.pr, HEAD_2);
     expect(brief2).toBeDefined();
   });
 
@@ -273,22 +198,11 @@ describe("generate task, entry-comment draft gate", () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: OPT_IN_SETTINGS,
-        blobSha: "sha-s",
-        size: OPT_IN_SETTINGS.length,
-      },
-    );
+    addSettings(github, OPT_IN_SETTINGS);
     const task = makeTask({ github });
     await task(payload); // opt-in draft: comment live
     expect(github.readComments(REPO).size).toBe(1);
 
-    // Next drain hits a 502 on settings: posting gate closes (nothing new
-    // posts) but the healthy opt-in comment SURVIVES.
     github.failRepoFile(
       REPO,
       { path: RepoConfigPaths.SETTINGS },

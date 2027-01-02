@@ -5,7 +5,7 @@ import type { ConsumeExplanation } from "../src/task/explanation";
 import { buildTaskList } from "../src/task-list";
 
 function getTask(
-  consumeExplanation?: ConsumeExplanation,
+  consumeExplanation: ConsumeExplanation,
   name: QueueTask = QueueTasks.EXPLANATION,
 ) {
   const skip = (): undefined => undefined;
@@ -46,13 +46,6 @@ it("runs a large explanation like any other", async () => {
   expect(consume).toHaveBeenCalledExactlyOnceWith(7n);
 });
 
-it("refuses a job while the explanation consumer is disabled", async () => {
-  const run = getTask();
-  await expect(run({ version: 1, attempt_id: "7" })).rejects.toThrow(
-    "disabled",
-  );
-});
-
 it("drops unknown versions, malformed ids and foreign payloads", async () => {
   const consume = vi.fn(async () => {});
   const run = getTask(consume);
@@ -66,10 +59,13 @@ it("drops unknown versions, malformed ids and foreign payloads", async () => {
 });
 
 it("keeps consumer failure details out of the Graphile job", async () => {
+  const cause = new Error("private input");
   const run = getTask(async () => {
-    throw new Error("private input");
+    throw cause;
   });
-  await expect(run({ version: 1, attempt_id: "7" })).rejects.toThrow(
-    /^Explanation consumer failed$/,
-  );
+  // The queue stores the message alone; the cause is for the failed-job line.
+  await expect(run({ version: 1, attempt_id: "7" })).rejects.toMatchObject({
+    message: "Explanation consumer failed",
+    cause,
+  });
 });

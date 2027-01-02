@@ -10,6 +10,7 @@ import type { InstallationRepoClient } from "github";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { describe, expect, it, vi } from "vitest";
 import {
+  captureLogger,
   ctx,
   FIRST_ATTEMPT,
   harness,
@@ -22,6 +23,7 @@ import {
   makeRecoveryTask,
   makeTarget,
   makeTask,
+  openPerTestHarness,
   PR_REF,
   REPO,
   setUpHarness,
@@ -276,6 +278,30 @@ describe("generate task, the reads before the model call", () => {
 
     const row = await pullRequests.getById(second.pr.id);
     expect(row?.stack).toEqual(newer);
+  });
+
+  it("writes the brief when the stack cannot be recorded", async () => {
+    await openPerTestHarness();
+    const github = makeGitHub(HEAD_1);
+    const { pr, payload } = await trigger(HEAD_1);
+    arrangeChildPullRequest(github);
+    await harness.raw(
+      "alter table pull_request add constraint no_stack check (stack is null)",
+    );
+    const { logger, readLines } = captureLogger();
+
+    await makeTask({ github, log: logger })(payload, { job: FIRST_ATTEMPT });
+
+    const projection = createGenerationProjection(harness.handle, ctx);
+    const row = await projection.get(makeTarget(pr, HEAD_1));
+    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(readLines()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        msg: "generate: stack could not be recorded",
+        error: expect.stringContaining("Failed query"),
+      }),
+    );
   });
 
   it("records the stack but no config when the span read fails", async () => {

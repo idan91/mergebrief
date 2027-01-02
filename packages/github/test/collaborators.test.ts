@@ -1,27 +1,16 @@
-// Collaborators primitive: everyone who can collaborate on the repo, direct
-// collaborators AND org/team-granted members (`affiliation: ALL` is critical).
-// Drives the wire→domain mapping, the capped cursor loop, and the sanitized
-// failure paths.
-import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { listRepoCollaborators } from "../src/operations/collaborators";
 import { GitHubApiErrorCodes } from "../src/errors";
 import {
   collaboratorsResponse,
-  gqlCollaborator,
+  makeGqlUser,
 } from "./fixtures/collaborators-graphql";
 import {
   LEAKED_TOKEN,
   UPSTREAM_TEXT,
   graphqlResponseError,
 } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  // The double assertion injects a structural mock where the full `Octokit`
-  // type is expected.
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit } from "./helpers";
 
 const INPUT = { owner: "o", repo: "r" } as const;
 
@@ -30,8 +19,8 @@ describe("listRepoCollaborators mapping", () => {
     const graphql = vi.fn().mockResolvedValue(
       collaboratorsResponse({
         nodes: [
-          gqlCollaborator({ login: "alice", name: "Alice Example" }),
-          gqlCollaborator({ login: "bob", name: null }),
+          makeGqlUser({ login: "alice", name: "Alice Example" }),
+          makeGqlUser({ login: "bob", name: null }),
         ],
       }),
     );
@@ -39,10 +28,7 @@ describe("listRepoCollaborators mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.hasMore).toBe(false);
     expect(result.value.collaborators).toEqual([
       {
@@ -62,17 +48,14 @@ describe("listRepoCollaborators mapping", () => {
   it("skips null node elements and treats a null nodes list as empty", async () => {
     const graphql = vi.fn().mockResolvedValue(
       collaboratorsResponse({
-        nodes: [null, gqlCollaborator({ login: "carol" }), null],
+        nodes: [null, makeGqlUser({ login: "carol" }), null],
       }),
     );
     const result = await listRepoCollaborators(
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(
       result.value.collaborators.map((collaborator) => collaborator.login),
     ).toEqual(["carol"]);
@@ -84,10 +67,7 @@ describe("listRepoCollaborators mapping", () => {
       mockGraphqlOctokit(nullList),
       INPUT,
     );
-    expect(emptyResult.ok).toBe(true);
-    if (!emptyResult.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(emptyResult.ok);
     expect(emptyResult.value.collaborators).toEqual([]);
   });
 });
@@ -98,22 +78,19 @@ describe("listRepoCollaborators pagination", () => {
       .fn()
       .mockResolvedValueOnce(
         collaboratorsResponse({
-          nodes: [gqlCollaborator({ login: "alice" })],
+          nodes: [makeGqlUser({ login: "alice" })],
           hasNextPage: true,
           endCursor: "cursor-1",
         }),
       )
       .mockResolvedValueOnce(
-        collaboratorsResponse({ nodes: [gqlCollaborator({ login: "bob" })] }),
+        collaboratorsResponse({ nodes: [makeGqlUser({ login: "bob" })] }),
       );
     const result = await listRepoCollaborators(
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(
       result.value.collaborators.map((collaborator) => collaborator.login),
     ).toEqual(["alice", "bob"]);
@@ -130,7 +107,7 @@ describe("listRepoCollaborators pagination", () => {
         Promise.resolve(
           collaboratorsResponse({
             nodes: [
-              gqlCollaborator({ login: `user-${variables.cursor ?? "first"}` }),
+              makeGqlUser({ login: `user-${variables.cursor ?? "first"}` }),
             ],
             hasNextPage: true,
             endCursor: `cursor-${variables.cursor ?? "0"}`,
@@ -141,10 +118,7 @@ describe("listRepoCollaborators pagination", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     // Cap is 3 pages × 100; past that the pool is noise, not autocomplete.
     expect(graphql).toHaveBeenCalledTimes(3);
     expect(result.value.collaborators).toHaveLength(3);
@@ -159,10 +133,7 @@ describe("listRepoCollaborators failures", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(result.error.message).not.toContain("o/r");
   });
@@ -175,10 +146,7 @@ describe("listRepoCollaborators failures", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 
@@ -192,10 +160,7 @@ describe("listRepoCollaborators failures", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(result.error.message).not.toContain(LEAKED_TOKEN);
     expect(result.error.message).not.toContain(UPSTREAM_TEXT);
@@ -209,10 +174,7 @@ describe("listRepoCollaborators failures", () => {
       mockGraphqlOctokit(malformed),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
 
     const midPage = vi
@@ -225,10 +187,7 @@ describe("listRepoCollaborators failures", () => {
       mockGraphqlOctokit(midPage),
       INPUT,
     );
-    expect(midResult.ok).toBe(false);
-    if (midResult.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!midResult.ok);
     expect(midResult.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 });

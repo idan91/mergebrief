@@ -69,11 +69,6 @@
       "count": 1
     }
   },
-  "packages/logging/src/sanitize.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "packages/persistence/drizzle.config.ts": {
     "house/no-em-dash": {
       "count": 1

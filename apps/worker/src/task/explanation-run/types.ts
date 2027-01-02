@@ -14,8 +14,8 @@ import type { ExplanationPackets } from "brief-core/explanation-packet";
 import type { ExplanationInputs } from "persistence";
 
 export interface ExplanationDeps {
-  /** Only the authorised waiting attempt. Replays never resume a dispatch. */
-  readQueued(id: string): Promise<ExplanationInputs | undefined>;
+  /** Only the authorised waiting attempt. */
+  readQueued(id: string): Promise<ExplanationInputs>;
   /** Rebuild under the initiating grant with fresh sources, policy and quoteExplanation. */
   reprepare(id: string): Promise<Result<PreparedExplanation, unknown>>;
   /** Recheck initiating grant, every pinned source version and revision freshness. */
@@ -65,7 +65,7 @@ export interface ExplanationDeps {
   readonly signal?: AbortSignal | undefined;
   /** When the run around this one stops it, in epoch milliseconds. */
   readonly deadline?: number | undefined;
-  /** Fence by run and original revision. Recheck access on write. Never promote historical results.
+  /** Fence by run and original revision. Recheck access on write.
    * Keep uncertain reservations until reconciled. Absent usage is unknown. */
   settle(
     id: string,
@@ -74,6 +74,8 @@ export interface ExplanationDeps {
   ): Promise<void>;
   /** Best effort and synchronous. The reply holds no secret the caller was given. */
   keepRejected(id: string, reply: Pick<FailureDump, "raw" | "error">): void;
+  /** Logs an error the attempt goes on or ends without, which nothing it stores names. */
+  reportError(id: string, step: ExplanationStep, error: unknown): void;
   /** Conditionally stop a waiting attempt only. */
   stop(id: string, reason: ExplanationStop): Promise<void>;
 }
@@ -81,6 +83,18 @@ export interface ExplanationDeps {
 interface PreparedExplanation extends ExplanationPackets {
   readonly inputs: ExplanationInputs;
 }
+
+/** What an attempt was doing when an error was thrown. */
+export const ExplanationSteps = {
+  PREPARE: "prepare",
+  ACCESS: "access-check",
+  ANSWER: "answer",
+  /** Deciding on a second call, and counting its run. */
+  RETRY: "second-call",
+  /** Giving back a run counted for a second call that was never sent. */
+  RELEASE: "release-run",
+} as const;
+export type ExplanationStep = ValueOf<typeof ExplanationSteps>;
 
 /** What a second call asks for. */
 export const ExplanationRetryCauses = {
@@ -123,7 +137,6 @@ interface ExplanationFile extends Pick<ExplanationSource, "ref" | "path"> {
 interface Completion {
   readonly dispatch: typeof ExplanationDispatches.TERMINAL;
   readonly usage?: ExplanationUsage;
-  readonly historical: boolean;
   readonly answer: ExplanationAnswer;
   /** Parts nobody explained, when the pull request was read in parts. */
   readonly failedParts?: number;

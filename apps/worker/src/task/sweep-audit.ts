@@ -11,7 +11,6 @@ import type { Logger } from "logging";
 import { readRetentionWindow } from "./retention-reading";
 import { buildScheduledJobCrontab } from "./scheduled-job-crontab";
 
-/** The registered task name; the crontab line below names the same string. */
 export const SWEEP_AUDIT_TASK = "sweep-audit";
 
 /**
@@ -30,10 +29,6 @@ export interface SweepAuditTaskDeps {
   readonly log: Logger;
 }
 
-/**
- * Build the audit-retention sweep task. The returned function is graphile's
- * `Task` shape (the cron payload is unused); tests call it directly.
- */
 export function createSweepAuditTask(
   deps: SweepAuditTaskDeps,
 ): () => Promise<void> {

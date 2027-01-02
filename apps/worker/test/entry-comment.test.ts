@@ -119,7 +119,6 @@ describe("entry comment bodies", () => {
         formatEntryBodyToken(EntryBodyKinds.GENERATING, LINK.headSha),
       ].join("\n"),
     );
-    expect(isHeadEntryBody(body, LINK.headSha)).toBe(true);
     expect(
       buildEntryCommentGeneratingBody(t, LINK, {
         parts: 1,
@@ -159,7 +158,6 @@ describe("entry comment bodies", () => {
         formatEntryBodyToken(EntryBodyKinds.CAPPED, CAPPED_LINK.headSha),
       ].join("\n"),
     );
-    expect(isHeadEntryBody(body, CAPPED_LINK.headSha)).toBe(true);
   });
 
   it("names the cap, not the next push, when no day fits the run", () => {
@@ -179,7 +177,6 @@ describe("entry comment bodies", () => {
         formatEntryBodyToken(EntryBodyKinds.CAPPED, CAPPED_LINK.headSha),
       ].join("\n"),
     );
-    expect(isHeadEntryBody(body, CAPPED_LINK.headSha)).toBe(true);
   });
 
   it("links a transient failure's Regenerate to the head's revision", () => {

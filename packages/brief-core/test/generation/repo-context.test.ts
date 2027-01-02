@@ -2,9 +2,9 @@
 // the assembly-time budget guard, and the path-scope glob matcher. The class
 // list's verbatim presence in the assembled prompt is pinned in prompt.test.ts;
 // its shape is pinned here.
+import { RepoInstructionsLimits } from "types/repo-config";
 import { describe, expect, it } from "vitest";
 import {
-  INSTRUCTIONS_INJECTION_BUDGET_BYTES,
   sanitizeCustomAttributes,
   REPO_INSTRUCTION_CLASSES,
   inAttributeScope,
@@ -127,7 +127,7 @@ describe("renderRepoInstructions", () => {
   it("omits the whole block with a ⚠ warning over the injected budget", () => {
     const rendered = renderRepoInstructions({
       ...base,
-      content: "x".repeat(INSTRUCTIONS_INJECTION_BUDGET_BYTES + 1),
+      content: "x".repeat(RepoInstructionsLimits.MAX_BYTES + 1),
     });
     expect(rendered.block).toBeUndefined();
     if (rendered.block !== undefined) {
@@ -142,7 +142,7 @@ describe("renderRepoInstructions", () => {
   it("measures the budget in UTF-8 bytes, not characters", () => {
     // 4 bytes per char: exactly at the cap passes, one more char rejects.
     const fourByte = "𝄞";
-    const atCap = fourByte.repeat(INSTRUCTIONS_INJECTION_BUDGET_BYTES / 4);
+    const atCap = fourByte.repeat(RepoInstructionsLimits.MAX_BYTES / 4);
     expect(
       renderRepoInstructions({ ...base, content: atCap }).block,
     ).toBeDefined();

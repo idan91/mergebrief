@@ -1,4 +1,4 @@
-import { createArtifactStore, createGenerationProjection } from "persistence";
+import { createArtifactStore } from "persistence";
 import { GenerationFailureCodes, GenerationStatuses } from "types/generations";
 import { describe, expect, it } from "vitest";
 import {
@@ -16,12 +16,13 @@ import {
   makeMultiCallGitHub,
   MULTI_CALL_GROUPING,
   PR_REF,
-  makeTarget,
   makeTask,
   setUpHarness,
   stubGenerator,
   stubThreeGroupGenerator,
   trigger,
+  readRow,
+  readRowStatus,
 } from "./helpers";
 
 const DB_PASSWORD = "s3cr3t-db-password-value";
@@ -47,9 +48,7 @@ describe("generate task, secret in the output", () => {
 
     await expect(task(payload)).resolves.toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.OUTPUT_SECRET);
     expect(await harness.raw("select * from brief")).toHaveLength(0);
@@ -87,9 +86,7 @@ describe("generate task, secret in the output", () => {
       expect(await harness.raw("select * from generation_part")).toHaveLength(
         0,
       );
-      const row = await createGenerationProjection(harness.handle, ctx).get(
-        makeTarget(pr, HEAD_1),
-      );
+      const row = await readRow(pr, HEAD_1);
       expect(row?.errorCode).toBe(GenerationFailureCodes.OUTPUT_SECRET);
     },
   );
@@ -122,10 +119,9 @@ describe("generate task, secret in the output", () => {
     expect(
       await store.revisionNarratives.get(second.pr.id, HEAD_1, HEAD_2),
     ).toBeUndefined();
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(second.pr, HEAD_2),
+    expect(await readRowStatus(second.pr, HEAD_2)).toBe(
+      GenerationStatuses.SUCCEEDED,
     );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     const leakLine = readLines().find(
       (line) =>
         line["level"] === "error" &&

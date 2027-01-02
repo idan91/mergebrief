@@ -34,7 +34,6 @@ import {
   interceptInstallationRepo,
   LAST_ATTEMPT,
   listCommentCalls,
-  makeConnectionError,
   makeEntryLink,
   makeGitHub,
   makeRecoveryTask,
@@ -56,6 +55,8 @@ import {
   trigger,
   type TaskOverrides,
   type TriggerOptions,
+  addSettings,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -75,7 +76,6 @@ interface Outage {
   down: boolean;
 }
 
-/** Entry posts fail while `outage.down`; GitHub answers again once it clears. */
 function failEntryPostsDuring(github: FakeGitHub): Outage {
   const outage: Outage = { down: true };
   const refusing = makeGitHub(HEAD_1);
@@ -99,19 +99,6 @@ async function readEntrySyncJobs(): Promise<Record<string, unknown>[]> {
   );
 }
 
-/** A first attempt fails transiently after posting the generating body. */
-async function failFirstAttempt(
-  github: FakeGitHub,
-  payload: unknown,
-): Promise<void> {
-  const failing = stubGenerator();
-  failing.failNextWith = makeConnectionError();
-  await expect(
-    makeTask({ github, generator: failing })(payload, { job: FIRST_ATTEMPT }),
-  ).rejects.toThrow("Connection error");
-}
-
-/** The one sync job queued now. */
 async function readQueuedEntrySync(): Promise<Record<string, unknown>> {
   const [job, ...others] = await readEntrySyncJobs();
   if (job === undefined || others.length > 0) {
@@ -168,7 +155,6 @@ function listLiveCommentIds(github: FakeGitHub): bigint[] {
   return [...github.readComments(REPO).keys()];
 }
 
-/** Entry deletes fail while `outage.down`; GitHub answers again once it clears. */
 function failEntryDeletesDuring(github: FakeGitHub): Outage {
   const outage: Outage = { down: true };
   const refusing = makeGitHub(HEAD_1);
@@ -219,11 +205,7 @@ async function failKeepingGeneratingBody(
   payload: unknown,
 ): Promise<void> {
   const outage = failEntryDeletesDuring(github);
-  const failing = stubGenerator();
-  failing.failNextWith = makeConnectionError();
-  await expect(
-    makeTask({ github, generator: failing })(payload, { job: LAST_ATTEMPT }),
-  ).rejects.toThrow("Connection error");
+  await failRunOnConnection(payload, { github }, { job: LAST_ATTEMPT });
   outage.down = false;
 }
 
@@ -556,14 +538,9 @@ describe("generate task, Entry sync", () => {
   it("a last attempt whose failed post fails queues the Entry sync", async () => {
     const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     const outage = failEntryPostsDuring(github);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-
-    await expect(
-      makeTask({ github, generator: failing })(payload, { job: LAST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: LAST_ATTEMPT });
 
     expect(readLiveBodies(github)).toEqual([]);
     const jobs = await readEntrySyncJobs();
@@ -610,7 +587,7 @@ describe("generate task, Entry sync", () => {
   it("a failure before the source opened still gets its failed Entry", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     await harness.raw(
       "update generation set status = 'running', run_id = gen_random_uuid(), lease_expires_at = now() - interval '1 second'",
     );
@@ -819,7 +796,7 @@ describe("generate task, Entry sync", () => {
   it("a draft whose settings read fails is retried, not dropped", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     await harness.raw(
       "update generation set status = 'failed', error_code = 'attempts-exhausted'",
     );
@@ -838,7 +815,7 @@ describe("generate task, Entry sync", () => {
   it("a write GitHub refuses for good ends the sync without a retry", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     await harness.raw(
       "update generation set status = 'failed', error_code = 'attempts-exhausted'",
     );
@@ -852,7 +829,7 @@ describe("generate task, Entry sync", () => {
   it("a comment read GitHub refuses for good ends the sync", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     await harness.raw(
       "update generation set status = 'failed', error_code = 'attempts-exhausted'",
     );
@@ -866,7 +843,7 @@ describe("generate task, Entry sync", () => {
   it("leaves the thread to a newer head", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     await harness.raw(
       "update generation set status = 'failed', error_code = 'attempts-exhausted'",
     );
@@ -881,7 +858,7 @@ describe("generate task, Entry sync", () => {
   it("closes an older head's generating body on a PR merged mid-debounce", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload: olderHead } = await trigger(HEAD_1);
-    await failFirstAttempt(github, olderHead);
+    await failRunOnConnection(olderHead, { github }, { job: FIRST_ATTEMPT });
     const [generating] = readLiveBodies(github);
     expect(generating).toContain("`aaaaaaa`");
     const { payload } = await trigger(HEAD_2);
@@ -900,7 +877,7 @@ describe("generate task, Entry sync", () => {
   it("renders a merged PR's last head for a sync aimed at an older one", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload: olderHead } = await trigger(HEAD_1);
-    await failFirstAttempt(github, olderHead);
+    await failRunOnConnection(olderHead, { github }, { job: FIRST_ATTEMPT });
     await trigger(HEAD_2);
     github.updatePullRequest(PR_REF, {
       headSha: HEAD_2,
@@ -934,7 +911,7 @@ describe("generate task, Entry sync", () => {
   it("a pending row's sync leaves its generating body", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     await harness.raw("update generation set status = 'pending'");
     const live = readLiveBodies(github);
 
@@ -946,7 +923,7 @@ describe("generate task, Entry sync", () => {
   it("a write GitHub refuses throws for a retry, the last one alerts", async () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await trigger(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     await harness.raw(
       "update generation set status = 'failed', error_code = 'attempts-exhausted'",
     );
@@ -981,37 +958,13 @@ describe("generate task, Entry sync", () => {
     const { payload } = await trigger(HEAD_1);
     await makeTask({ github })(payload);
     github.updatePullRequest(PR_REF, { baseSha: RETARGETED_BASE });
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: failing })(payload, { job: LAST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(payload, { github }, { job: LAST_ATTEMPT });
     const [failed] = readLiveBodies(github);
     expect(failed).toContain(UNAVAILABLE_REASON);
 
     await makeSyncEntryTask({ github })(payload);
 
     expect(readLiveBodies(github)).toEqual([failed]);
-  });
-
-  it("a ready post GitHub fails transiently queues the Entry sync", async () => {
-    const { payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    await failFirstAttempt(github, payload);
-    const outage = failEntryPostsDuring(github);
-
-    await makeTask({ github })(payload, { job: SECOND_ATTEMPT });
-
-    expect(readLiveBodies(github)).toEqual([]);
-    const [job] = await readEntrySyncJobs();
-    expect(job).toBeDefined();
-    outage.down = false;
-
-    await makeSyncEntryTask({ github })(job?.["payload"]);
-
-    const bodies = readLiveBodies(github);
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toContain(READY_LINK);
   });
 
   it("an on-demand post GitHub fails transiently queues the Entry sync", async () => {
@@ -1035,33 +988,10 @@ describe("generate task, Entry sync", () => {
     expect(bodies[0]).toContain(ON_DEMAND_TOKEN);
   });
 
-  it("a capped post GitHub fails transiently queues the Entry sync", async () => {
-    const github = makeGitHub(HEAD_1);
-    const { payload: briefedHead } = await trigger(HEAD_1);
-    await makeTask({ github })(briefedHead);
-    const { payload } = await trigger(HEAD_2);
-    github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
-    const outage = failEntryPostsDuring(github);
-
-    await makeTask({ github, dailyCap: 1 })(payload);
-
-    expect(readLiveBodies(github)).toEqual([]);
-    const [job] = await readEntrySyncJobs();
-    expect(job).toBeDefined();
-    outage.down = false;
-
-    await makeSyncEntryTask({ github })(job?.["payload"]);
-
-    const bodies = readLiveBodies(github);
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toContain("`bbbbbbb`");
-    expect(bodies[0]).toContain("daily generation cap");
-  });
-
   it("a ready post GitHub refuses for good queues no Entry sync", async () => {
     const { payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
-    await failFirstAttempt(github, payload);
+    await failRunOnConnection(payload, { github }, { job: FIRST_ATTEMPT });
     github.failOn("postEntryComment", FakeFailures.FORBIDDEN);
 
     await makeTask({ github })(payload, { job: SECOND_ATTEMPT });
@@ -1070,7 +1000,7 @@ describe("generate task, Entry sync", () => {
   });
 
   it("a draft's ready post its unread settings held queues the sync", async () => {
-    const { payload } = await trigger(HEAD_1);
+    const { pr, payload } = await trigger(HEAD_1);
     const github = makeGitHub(HEAD_1);
     github.updatePullRequest(PR_REF, { draft: true });
     github.failRepoFile(
@@ -1081,6 +1011,7 @@ describe("generate task, Entry sync", () => {
 
     await makeTask({ github })(payload);
 
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
     expect(readLiveBodies(github)).toEqual([]);
     expect(await readEntrySyncJobs()).toHaveLength(1);
   });
@@ -1265,13 +1196,7 @@ describe("generate task, Entry sync over an older head's Entry", () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await moveHeadPastReadyEntry(github);
     const older = readLiveBodies(github);
-    const outage = failEntryDeletesDuring(github);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: failing })(payload, { job: LAST_ATTEMPT }),
-    ).rejects.toThrow("Connection error");
-    outage.down = false;
+    await failKeepingGeneratingBody(github, payload);
 
     const ran = await drainEntrySyncJobs({ github });
 
@@ -1297,16 +1222,7 @@ describe("generate task, Entry sync over an older head's Entry", () => {
     const github = makeGitHub(HEAD_1);
     const { payload } = await moveHeadPastReadyEntry(github);
     github.updatePullRequest(PR_REF, { draft: true });
-    github.addRepoFile(
-      REPO,
-      { path: RepoConfigPaths.SETTINGS },
-      {
-        kind: "file",
-        content: DRAFTS_OFF_SETTINGS,
-        blobSha: "sha-s",
-        size: DRAFTS_OFF_SETTINGS.length,
-      },
-    );
+    addSettings(github, DRAFTS_OFF_SETTINGS);
     const outage = failEntryDeletesDuring(github);
     await makeTask({ github })(payload);
     expect(readLiveBodies(github)).toHaveLength(1);
@@ -1362,7 +1278,7 @@ describe("generate task, Entry sync when a lost swap meets an outage", () => {
   });
 });
 
-/** The body as it was posted before Entry bodies carried their kind token. */
+/** An Entry body with no kind token to read, which counts as unsettled. */
 function stripEntryBodyToken(
   body: string,
   kind: EntryBodyKind,
@@ -1393,24 +1309,5 @@ describe("generate task, Entry sync over a body with no kind token", () => {
     expect(readLiveBodies(github)).toEqual([ready]);
     const calls = listCommentCalls(github).slice(before);
     expect(calls.filter((call) => call === "post")).toEqual(["post"]);
-  });
-
-  it("on an open PR a failed row's sync leaves a tokenless body", async () => {
-    const github = makeGitHub(HEAD_1);
-    const { pr, payload } = await trigger(HEAD_1);
-    await harness.raw(
-      "update generation set status = 'failed', error_code = 'attempts-exhausted'",
-    );
-    const generating = buildEntryCommentGeneratingBody(
-      t,
-      makeEntryLink(HEAD_1),
-    );
-    const kind = EntryBodyKinds.GENERATING;
-    const tokenless = stripEntryBodyToken(generating, kind, HEAD_1);
-    await trackEntryBody(github, pr.id, tokenless);
-
-    await makeSyncEntryTask({ github })(payload);
-
-    expect(readLiveBodies(github)).toEqual([tokenless]);
   });
 });

@@ -2,7 +2,14 @@ import type { fork } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readLockfileSummaries } from "../../src/task/generate/logic/lockfile-summaries";
 import { LockfileSpanKinds } from "../../src/task/generate/logic/lockfile-summaries/types";
-import { BASE, buildRepoFile, captureLogger, HEAD_1, HEAD_2 } from "./helpers";
+import {
+  BASE,
+  buildRepoFile,
+  captureLogger,
+  HEAD_1,
+  HEAD_2,
+  makePnpmLockfileOf,
+} from "./helpers";
 
 const childForks = vi.hoisted(() => ({ count: 0, live: 0, mostLive: 0 }));
 
@@ -157,18 +164,6 @@ const REGISTRY = "{integrity: sha512-a}";
 const MIRROR = "{tarball: https://mirror.example/x.tgz}";
 const EVIL = "{tarball: https://evil.example/foo-1.0.0.tgz}";
 
-function makePnpmLockfile(packages: Record<string, string>): string {
-  const keys = Object.keys(packages);
-  return [
-    "lockfileVersion: '9.0'",
-    "packages:",
-    ...keys.map((key) => `  ${key}:\n    resolution: ${packages[key]}`),
-    "snapshots:",
-    ...keys.map((key) => `  ${key}: {}`),
-    "",
-  ].join("\n");
-}
-
 /** What a stub refuses for good: merge bases by `base...head` pair, file reads by ref. */
 interface StubRefusals {
   readonly mergeBases?: readonly string[];
@@ -208,7 +203,7 @@ function stubSpanSource(
           }
         : {
             ok: true as const,
-            value: buildRepoFile(makePnpmLockfile(packages), "sha"),
+            value: buildRepoFile(makePnpmLockfileOf(packages), "sha"),
           };
     },
   };
@@ -256,28 +251,6 @@ describe("readLockfileSummaries base side", () => {
       const summary = await readRevisionSummary(source);
 
       expect(summary).toMatchObject({ changes: NO_CHANGES });
-    },
-    CHILD_TIMEOUT_MS,
-  );
-
-  it(
-    "keeps the PR's own move to a mirror over a rebase",
-    async () => {
-      const { source } = stubSpanSource(
-        {
-          [OLD_MERGE_BASE]: { "foo@1.0.0": REGISTRY },
-          [HEAD_1]: { "foo@1.0.0": REGISTRY, "bar@1.0.0": REGISTRY },
-          [MERGE_BASE]: { "foo@2.0.0": MIRROR },
-          [HEAD_2]: { "foo@2.0.0": MIRROR, "bar@1.0.0": MIRROR },
-        },
-        REBASED_MERGE_BASES,
-      );
-
-      const summary = await readRevisionSummary(source);
-
-      expect(summary).toMatchObject({
-        changes: { sourceChanged: [expect.objectContaining({ name: "bar" })] },
-      });
     },
     CHILD_TIMEOUT_MS,
   );

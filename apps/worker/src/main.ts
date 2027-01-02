@@ -85,7 +85,7 @@ import { createSweepGenerationPartsTask } from "./task/sweep-generation-parts";
 import { createSweepPullRequestsTask } from "./task/sweep-pull-requests";
 import { createSweepSessionsTask } from "./task/sweep-sessions";
 import { createSweepWebhookDeliveriesTask } from "./task/sweep-webhook-deliveries";
-import { loadEnvFiles } from "./env-file";
+import { loadEnvFiles, warnUnreadEnvFiles } from "./env-file";
 import { scheduleFailureDumpSweep } from "./failure-dump-sweep";
 import { startWorker, type WorkerRunner } from "./runner";
 import {
@@ -94,7 +94,6 @@ import {
   buildTaskList,
 } from "./task-list";
 import { WORKER_CRONTAB } from "./worker-crontab";
-import { shapePlainHttpLogLine } from "./plain-http-warning";
 import { buildToolAccessWarning } from "./tool-access";
 import {
   collectOutputSecrets,
@@ -107,16 +106,13 @@ const QUIET_TASKS: ReadonlySet<string> = new Set([REQUEUE_STRANDED_HEADS_TASK]);
 /** Where failed-generation raw outputs are dumped for debugging (ephemeral). */
 const FAILURE_DUMP_DIR = "out";
 
-function readEnv(): NodeJS.ProcessEnv {
-  loadEnvFiles(process.cwd());
-  return applyDefaultConfigPath(process.env, process.cwd());
-}
+const unreadEnvFiles = loadEnvFiles(process.cwd());
+const env = applyDefaultConfigPath(process.env, process.cwd());
 
 // The one process logger: everything here, composition, task, graphile
 // lifecycle, logs through it. Its own construction can fail on config (bad
 // LOG_LEVEL); that too must stay down, and with the boundary broken, bare
 // console is the only channel left.
-const env = readEnv();
 const logger = (() => {
   try {
     return createLogger({ env });
@@ -126,6 +122,7 @@ const logger = (() => {
     process.exit(0);
   }
 })();
+warnUnreadEnvFiles(unreadEnvFiles, logger);
 
 /**
  * Config errors exit 0: a restart can never fix one, so under compose's
@@ -153,10 +150,8 @@ async function buildGenerator(
     // warn, not info: everything the registry surfaces here is
     // degraded/suspicious and should be alertable.
     log: (message) => logger.warn(message),
-    onPlainHttp: (warning) => {
-      const line = shapePlainHttpLogLine(warning);
-      logger.warn(line.message, line.fields);
-    },
+    onPlainHttp: ({ message, host }) =>
+      logger.warn(message, { evt: "generator.plain-http", host }),
   };
   if (apiKey !== undefined) {
     deps.apiKey = apiKey;
@@ -174,7 +169,6 @@ async function buildGenerator(
 }
 
 async function main(): Promise<void> {
-  // The DATABASE_URL_FILE shadow warning must reach the operator.
   const config = loadConfig(env, {
     onWarning: (message) => logger.warn(message),
   });
@@ -183,8 +177,6 @@ async function main(): Promise<void> {
       `worker composition: invalid configuration — ${config.error.issues.join("; ")}`,
     );
   }
-  // The worker authenticates to GitHub as the App (installation tokens) to
-  // fetch PR data, same credential set the web tier already requires.
   const githubConfig = loadGitHubConfig(env, {
     onWarning: (message) => logger.warn(message),
   });
@@ -227,9 +219,6 @@ async function main(): Promise<void> {
     store: connectionStore,
     onFailure: createRecheckFailureLog(logger),
   });
-  // The URL fallback token's Connection, opened per url-box job for its
-  // owner; a job denied while no check has read the owner retries. That job,
-  // and one whose read GitHub refuses the token on, asks for its check again.
   const urlBoxDeps: UrlBoxAuthDeps = {
     handle,
     keyProvider,
@@ -399,14 +388,11 @@ async function main(): Promise<void> {
     largePool: {
       concurrency: config.value.largeConcurrency,
       taskList: buildLargePoolTaskList({
-        generateLarge: (payload, helpers) => generateLarge(payload, helpers),
-        recoverGenerationLarge: (payload, helpers) =>
-          recoverGenerationLarge(payload, helpers),
+        generateLarge,
+        recoverGenerationLarge,
       }),
     },
-    checkTasks: buildCheckTaskList({
-      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
-    }),
+    checkTasks: buildCheckTaskList({ checkConnection }),
     poolMax: config.value.poolMax,
     // helpers.abortSignal is graphile's graceful-shutdown signal: SIGTERM
     // aborts an in-flight stream (job back to queue) instead of riding out the
@@ -414,23 +400,21 @@ async function main(): Promise<void> {
     // the failure events read.
     taskList: buildTaskList({
       consumeExplanation,
-      generate: (payload, helpers) => generate(payload, helpers),
-      recoverGeneration: (payload, helpers) =>
-        recoverGeneration(payload, helpers),
-      syncEntry: (payload, helpers) => syncEntry(payload, helpers),
-      checkConnection: (payload, helpers) => checkConnection(payload, helpers),
-      sweepAudit: () => sweepAudit(),
-      sweepSessions: () => sweepSessions(),
-      sweepPullRequests: () => sweepPullRequests(),
-      sweepWebhookDeliveries: () => sweepWebhookDeliveries(),
-      sweepGenerationParts: () => sweepGenerationParts(),
-      sweepConnections: () => sweepConnections(),
-      reconcileWebhookDeliveries: () => reconcileWebhookDeliveries(),
-      requeueStrandedHeads: () => requeueStrandedHeads(),
+      generate,
+      recoverGeneration,
+      syncEntry,
+      checkConnection,
+      sweepAudit,
+      sweepSessions,
+      sweepPullRequests,
+      sweepWebhookDeliveries,
+      sweepGenerationParts,
+      sweepConnections,
+      reconcileWebhookDeliveries,
+      requeueStrandedHeads,
     }),
     // No stored window → a retention job still runs and deletes nothing.
     crontab: WORKER_CRONTAB,
-    // graphile's lifecycle logs flow through the logging boundary.
     logger: new GraphileLogger(createGraphileLogFactory(logger, QUIET_TASKS)),
   });
   const slots = `${config.value.concurrency} + ${config.value.largeConcurrency} large`;

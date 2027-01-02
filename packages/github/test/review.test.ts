@@ -1,10 +1,9 @@
-// Pending-review create: the REST POST carries the pinned commit and nothing
-// else, both ids come back, and a 422 classifies without leaking its body.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { createPullRequestReview } from "../src/operations/review";
 import { LEAKED_TOKEN } from "./fixtures/graphql-error";
+import { makeRequestError } from "./helpers";
 
 function mockOctokit(createReview: ReturnType<typeof vi.fn>): Octokit {
   const stub = { rest: { pulls: { createReview } } };
@@ -34,17 +33,6 @@ function makeValidation422(body: unknown): RequestError {
   });
 }
 
-function makeRequestError(status: number): RequestError {
-  return new RequestError(`status ${status}`, status, {
-    request: {
-      method: "POST",
-      url: "https://api.github.com",
-      headers: { authorization: `token ${LEAKED_TOKEN}` },
-    },
-    response: { status, url: "https://api.github.com", headers: {}, data: {} },
-  });
-}
-
 describe("createPullRequestReview", () => {
   it("opens a pending review pinned to the commit and returns both ids", async () => {
     const createReview = vi
@@ -55,10 +43,7 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual({
       reviewId: 512n,
       reviewNodeId: "PRR_kwDOABCD",
@@ -80,10 +65,7 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -94,10 +76,7 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -120,10 +99,7 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.status).toBe(422);
     expect(result.error.code).toBe(GitHubApiErrorCodes.UNKNOWN_COMMIT);
     const serialized = JSON.stringify(result.error);
@@ -144,32 +120,9 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.UNKNOWN_COMMIT);
     expect(JSON.stringify(result.error)).not.toContain("deadbeef");
-  });
-
-  it("classifies a stale pending review 422 as pending-review-exists", async () => {
-    const createReview = vi.fn().mockRejectedValue(
-      makeValidation422({
-        message: "Validation Failed",
-        errors: ["User can only have one pending review per pull request"],
-      }),
-    );
-    const result = await createPullRequestReview(
-      mockOctokit(createReview),
-      INPUT,
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.PENDING_REVIEW_EXISTS);
-    expect(JSON.stringify(result.error)).not.toContain("pending review");
   });
 
   it("prefers pending-review-exists when the body also mentions a commit", async () => {
@@ -186,11 +139,9 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.PENDING_REVIEW_EXISTS);
+    expect(JSON.stringify(result.error)).not.toContain("pending review");
   });
 
   it("keeps an unrecognizable 422 body a plain request failure", async () => {
@@ -202,10 +153,7 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
     expect(result.error.status).toBe(422);
   });
@@ -217,10 +165,7 @@ describe("createPullRequestReview", () => {
       INPUT,
     );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(result.error.message).not.toContain(LEAKED_TOKEN);
   });

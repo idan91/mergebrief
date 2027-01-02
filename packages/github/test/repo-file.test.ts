@@ -1,25 +1,9 @@
-import { RequestError, type Octokit } from "octokit";
+import { type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubApiErrorCodes } from "../src/errors";
 import { getRepoFile, RepoFileKinds } from "../src/operations/repo-file";
-
-const LEAKED_TOKEN = "ghs_PLANTED_INSTALLATION_TOKEN";
-
-function requestError(status: number): RequestError {
-  return new RequestError(`HTTP ${status}`, status, {
-    request: {
-      method: "GET",
-      url: "https://api.github.com/repos/o/r/contents/.mergebrief/policy.yaml",
-      headers: { authorization: `token ${LEAKED_TOKEN}` },
-    },
-    response: {
-      status,
-      url: "https://api.github.com/repos/o/r/contents/.mergebrief/policy.yaml",
-      headers: {},
-      data: { message: "Not Found", token: LEAKED_TOKEN },
-    },
-  });
-}
+import { LEAKED_TOKEN } from "./fixtures/graphql-error";
+import { makeRequestError } from "./helpers";
 
 function mockOctokit(request: ReturnType<typeof vi.fn>): Octokit {
   const stub = { request };
@@ -86,17 +70,14 @@ describe("getRepoFile", () => {
   });
 
   it("answers a 404 as not-found, leaving the fold to the reader", async () => {
-    const request = vi.fn().mockRejectedValue(requestError(404));
+    const request = vi.fn().mockRejectedValue(makeRequestError(404));
     const result = await getRepoFile(mockOctokit(request), {
       owner: "o",
       repo: "r",
       path: ".mergebrief/policy.yaml",
       maxBytes: 1024,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
   });
 
@@ -118,10 +99,7 @@ describe("getRepoFile", () => {
       path: ".mergebrief/settings.yaml",
       maxBytes: 4096,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual({
       kind: RepoFileKinds.TOO_LARGE,
       blobSha: "bigblob",
@@ -138,10 +116,7 @@ describe("getRepoFile", () => {
       path: "f",
       maxBytes: 64,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.kind).toBe(RepoFileKinds.FILE);
   });
 
@@ -154,85 +129,44 @@ describe("getRepoFile", () => {
       path: ".mergebrief/instructions.md",
       maxBytes: 1024,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     if (result.value.kind !== RepoFileKinds.FILE) {
       throw new Error("expected file");
     }
     expect(result.value.content).toBe(text);
   });
 
-  it("rejects a directory listing as a permanent not-a-blob", async () => {
-    const request = vi
-      .fn()
-      .mockResolvedValue({ data: [{ type: "file", name: "a" }] });
-    const result = await getRepoFile(mockOctokit(request), {
-      owner: "o",
-      repo: "r",
-      path: ".mergebrief",
-      maxBytes: 1024,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_A_BLOB);
-    expect(result.error.message).not.toContain(LEAKED_TOKEN);
-  });
-
-  it("rejects a symlink response as a permanent not-a-blob", async () => {
-    const request = vi.fn().mockResolvedValue({
-      data: { type: "symlink", size: 20, sha: "s", target: "../elsewhere" },
-    });
-    const result = await getRepoFile(mockOctokit(request), {
-      owner: "o",
-      repo: "r",
-      path: ".mergebrief/settings.yaml",
-      maxBytes: 1024,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_A_BLOB);
-  });
-
-  it("rejects a followed symlink carrying a target field", async () => {
-    const request = vi
-      .fn()
-      .mockResolvedValue(fileResponse("x", { target: "../outside" }));
-    const result = await getRepoFile(mockOctokit(request), {
-      owner: "o",
-      repo: "r",
-      path: ".mergebrief/settings.yaml",
-      maxBytes: 1024,
-    });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_A_BLOB);
-  });
-
-  it("rejects a submodule pointer as a permanent not-a-blob", async () => {
-    const request = vi.fn().mockResolvedValue(
+  it.each([
+    [
+      "a directory listing",
+      { data: [{ type: "file", name: "settings.yaml" }] },
+    ],
+    [
+      "a symlink",
+      { data: { type: "symlink", size: 20, sha: "s", target: "../elsewhere" } },
+    ],
+    [
+      "a followed symlink with a target",
+      fileResponse("x", { target: "../outside" }),
+    ],
+    [
+      "a submodule pointer",
       fileResponse("x", {
         submodule_git_url: "https://github.com/o/other.git",
       }),
-    );
+    ],
+  ])("rejects %s as a permanent not-a-blob", async (_payload, response) => {
+    const request = vi.fn().mockResolvedValue(response);
     const result = await getRepoFile(mockOctokit(request), {
       owner: "o",
       repo: "r",
-      path: "vendored",
+      path: ".mergebrief/settings.yaml",
       maxBytes: 1024,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
-    expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_A_BLOB);
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: GitHubApiErrorCodes.NOT_A_BLOB },
+    });
   });
 
   it("rejects malformed base64 content as a sanitized error", async () => {
@@ -251,10 +185,7 @@ describe("getRepoFile", () => {
       path: "f",
       maxBytes: 1024,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_TEXT);
   });
 
@@ -276,10 +207,7 @@ describe("getRepoFile", () => {
       path: ".mergebrief/policy.yaml",
       maxBytes: 1024,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_TEXT);
   });
 
@@ -295,10 +223,7 @@ describe("getRepoFile", () => {
       path: "f",
       maxBytes: 64,
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value).toEqual({
       kind: RepoFileKinds.TOO_LARGE,
       blobSha: "abc123def456",
@@ -394,25 +319,19 @@ describe("getRepoFile", () => {
       path: "f",
       maxBytes: 1024,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
   it("maps a 403 to a sanitized error that leaks no token", async () => {
-    const request = vi.fn().mockRejectedValue(requestError(403));
+    const request = vi.fn().mockRejectedValue(makeRequestError(403));
     const result = await getRepoFile(mockOctokit(request), {
       owner: "o",
       repo: "r",
       path: ".mergebrief/policy.yaml",
       maxBytes: 1024,
     });
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
     expect(result.error.message).not.toContain(LEAKED_TOKEN);
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);

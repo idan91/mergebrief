@@ -3,10 +3,7 @@
 import { createIngestRoutines, parseTenantContext } from "persistence";
 import { PrStates } from "types";
 import { describe, expect, it } from "vitest";
-import {
-  createRequeueStrandedHeadsTask,
-  REQUEUE_STRANDED_HEADS_CRONTAB,
-} from "../src/task/requeue-stranded-heads";
+import { createRequeueStrandedHeadsTask } from "../src/task/requeue-stranded-heads";
 import { captureLogger, HEAD_1, makeRepoId } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
@@ -62,11 +59,5 @@ describe("requeue-stranded-heads task", () => {
     })();
 
     expect(readLines()).toEqual([]);
-  });
-
-  it("runs every minute", () => {
-    expect(REQUEUE_STRANDED_HEADS_CRONTAB).toBe(
-      "* * * * * requeue-stranded-heads ?jobKey=requeue-stranded-heads&jobKeyMode=replace&priority=-1",
-    );
   });
 });

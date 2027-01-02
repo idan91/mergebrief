@@ -1,18 +1,12 @@
 // A push during a multi-call run: before the first detail call it ends the
 // run superseded as any push does; from the first detail call on, the run is
 // pinned and finishes on its head, its Entry posts standing down.
-import {
-  createArtifactStore,
-  createGenerationProjection,
-  createTenantRepository,
-  parseScopeContext,
-} from "persistence";
+import { createArtifactStore, createGenerationProjection } from "persistence";
 import { GeneratorError, GeneratorErrorKinds } from "generators";
 import type { FakeGitHub } from "github/testing";
 import { createI18n } from "i18n";
 import { claimTestRun } from "persistence/testing";
 import { GenerationStatuses } from "types/generations";
-import { PrStates } from "types/pull-requests";
 import { describe, expect, it } from "vitest";
 import {
   BASE,
@@ -24,19 +18,19 @@ import {
   makeGitHub,
   makeMultiCallGitHub,
   makeRecoveryTask,
-  makeRepoId,
   makeTarget,
   makeTask,
   PR_REF,
   readLiveBodies,
   readQueuedPayloads,
-  seedViewerGrant,
   setUpHarness,
   stubGenerator,
   stubPushPolicy,
   stubThreeGroupGenerator,
   trigger,
   type ThreeGroupStubGenerator,
+  readBriefRow,
+  seedUrlBoxJob,
 } from "./helpers";
 
 setUpHarness();
@@ -111,13 +105,7 @@ describe("a push during a multi-call run", () => {
     const row = await projection.get(makeTarget(pr, HEAD_1));
     expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(generator.calls).not.toContain("detail:2");
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeUndefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeUndefined();
   });
 
   it("finishes on its head once a detail call started and posts no Entry", async () => {
@@ -141,13 +129,7 @@ describe("a push during a multi-call run", () => {
     const projection = createGenerationProjection(harness.handle, ctx);
     const row = await projection.get(makeTarget(pr, HEAD_1));
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    expect(
-      await createArtifactStore(harness.handle, ctx).briefs.get(
-        pr.id,
-        BASE,
-        HEAD_1,
-      ),
-    ).toBeDefined();
+    expect(await readBriefRow(pr, HEAD_1)).toBeDefined();
     // The generating post and its edit went up before the push; the ready post stood down.
     expect(listEntryWrites(github)).toEqual(["post", "edit"]);
     expect(readLiveBodies(github)[0]).toContain("generated in 2 parts");
@@ -253,19 +235,8 @@ describe("a push during a multi-call run", () => {
   ])(
     "schedules the moved head for a url-box PR when a pinned run %s",
     async (_ending, detailFailure, status) => {
-      const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-      const grantId = await seedViewerGrant();
-      const pr = await createTenantRepository(
-        harness.handle,
-        ownerCtx,
-      ).pullRequests.upsert({
-        repoId: makeRepoId(7n),
-        prNumber: 7,
-        repoSlug: "acme/widget",
-        state: PrStates.OPEN,
-      });
+      const { ownerCtx, pr, payload } = await seedUrlBoxJob();
       const projection = createGenerationProjection(harness.handle, ownerCtx);
-      await projection.upsertPending(makeTarget(pr, HEAD_1));
       const github = makeMultiCallGitHub(HEAD_1);
       const generator = stubThreeGroupGenerator();
       pushHeadDuring(generator, github, "detail:1");
@@ -278,12 +249,7 @@ describe("a push during a multi-call run", () => {
         github,
         forceMultiCall: true,
         headPollIntervalMs: POLL_MS,
-      })({
-        owner_user_id: "555",
-        grant_id: String(grantId),
-        pull_request_id: String(pr.id),
-        head_sha: HEAD_1,
-      });
+      })(payload);
 
       expect((await projection.get(makeTarget(pr, HEAD_1)))?.status).toBe(
         status,
@@ -296,7 +262,7 @@ describe("a push during a multi-call run", () => {
       );
       expect(jobs).toHaveLength(1);
       expect(jobs[0]?.["payload"]).toMatchObject({
-        grant_id: String(grantId),
+        grant_id: payload.grant_id,
         head_sha: HEAD_2,
       });
     },

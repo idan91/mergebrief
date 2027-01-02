@@ -225,10 +225,14 @@ export interface RateLimitPatience {
   readonly maxRetryAfterSeconds: number;
 }
 
-/** `CallRunner` whose caller may bring a patience for one call. */
+/** Runs one call on the reviewer's token, whose failures name no call. */
+export type ReviewerCallRunner = <Value>(
+  call: OctokitCall<Value>,
+) => GitHubCall<Value>;
+
+/** `ReviewerCallRunner` whose caller may bring a patience for one call. */
 export type PatientCallRunner = <Value>(
   call: OctokitCall<Value>,
-  context: string,
   patience?: RateLimitPatience,
 ) => GitHubCall<Value>;
 
@@ -259,7 +263,7 @@ export interface ReviewerRunners {
   /** The reviewer's token only. */
   readonly own: PatientCallRunner;
   /** The reviewer's token on a retry-off client. */
-  readonly create: CallRunner;
+  readonly create: ReviewerCallRunner;
 }
 
 /**
@@ -277,8 +281,6 @@ export interface RepoReader {
   fetchPullRequestFiles(prNumber: number): GitHubCall<PullRequestFile[]>;
   /** Operator fallback: only for `operatorReads.prNumber`. */
   fetchDiff(prNumber: number): GitHubCall<string>;
-  /** Operator fallback: only when base and head are both known commits. */
-  fetchCompareDiff(span: RepoScoped<CompareDiffRef>): GitHubCall<string>;
   /** Operator fallback: only when base and head are both known commits. */
   fetchCheckedCompareDiff(
     span: RepoScoped<CheckedCompareDiffRef>,
@@ -314,9 +316,6 @@ export interface ReviewerRepoClient extends RepoReader {
    * GitHub then sends again only the pages that changed.
    */
   listOpenPullRequests(held?: HeldOpenPulls): GitHubCall<OpenPullRequest[]>;
-  findPendingPullRequestReview(
-    prNumber: number,
-  ): GitHubCall<PendingReview | undefined>;
   listPendingReviewComments(
     reviewNodeId: string,
     patience?: RateLimitPatience,
@@ -327,9 +326,6 @@ export interface ReviewerRepoClient extends RepoReader {
   readPendingReviewThreads(
     input: PendingReviewThreadsInput,
   ): GitHubCall<PendingReviewThreads>;
-  hasPullRequestReviewPublished(
-    review: RepoScoped<DeletePendingPullRequestReviewInput>,
-  ): GitHubCall<boolean>;
   listReviewsByAuthor(
     input: RepoScoped<ListReviewsByAuthorInput>,
     patience?: RateLimitPatience,

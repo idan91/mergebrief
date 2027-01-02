@@ -1,26 +1,20 @@
 import { describe, expect, it } from "vitest";
-import {
-  createArtifactStore,
-  createGenerationProjection,
-  type PullRequestRow,
-} from "persistence";
+import type { PullRequestRow } from "persistence";
 import { GenerationStatuses } from "types/generations";
 import { RepoConfigPaths, repoConfigArtifactSchema } from "repo-config";
 import { FakeFailures } from "github/testing";
 import {
-  BASE,
   buildRepoFile,
-  ctx,
-  harness,
   HEAD_1,
   listRepoFilePaths,
   makeGitHub,
-  makeTarget,
   makeTask,
   REPO,
   setUpHarness,
   stubGenerator,
   trigger,
+  readRowStatus,
+  readBriefRow,
 } from "./helpers";
 
 setUpHarness();
@@ -76,11 +70,7 @@ deEmphasize:
   };
 
   async function readStoredRepoConfig(pr: PullRequestRow, headSha: string) {
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      headSha,
-    );
+    const brief = await readBriefRow(pr, headSha);
     expect(brief?.repoConfig).toBeTruthy();
     const parsed: unknown = JSON.parse(brief?.repoConfig ?? "null");
     return repoConfigArtifactSchema.parse(parsed);
@@ -118,10 +108,8 @@ deEmphasize:
         RepoConfigPaths.POLICY,
       ].toSorted(),
     );
-    // The brief request carried the injected context, fenced data + contract,
-    // and its schema ACCEPTED the custom token (the stub parses the canned
-    // output through the request's own schema, so this line having passed IS
-    // the enum-extension proof).
+    // The stub parses its output through the request's own schema, so getting
+    // here proves the schema accepted the custom token.
     const request = generator.requests.find(
       (candidate) => candidate.label === "brief",
     );
@@ -200,11 +188,7 @@ deEmphasize:
     expect(byPath.get(RepoConfigPaths.SETTINGS)?.outcome).toBe("invalid");
     expect(byPath.get(RepoConfigPaths.SETTINGS)?.blobSha).toBe("sha-bad");
     expect(byPath.get(RepoConfigPaths.INSTRUCTIONS)?.outcome).toBe("applied");
-    // Job still succeeds, repo-config problems never fail a generation.
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("generates despite per-file fetch failures and records their outcomes", async () => {
@@ -228,10 +212,7 @@ deEmphasize:
     const byPath = new Map(artifact.files.map((file) => [file.path, file]));
     expect(byPath.get(RepoConfigPaths.POLICY)?.outcome).toBe("fetch-failed");
     expect(byPath.get(RepoConfigPaths.SETTINGS)?.outcome).toBe("applied");
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.SUCCEEDED);
   });
 
   it("records pre-decode oversize refusals as over-budget with fetch facts", async () => {

@@ -305,4 +305,6 @@ export interface FakeGitHub extends FakeGitHubArrange {
   listCalls(operation: GitHubOperation): FakeGitHubCall[];
   /** The repository's live comments by id, in posting order. */
   readComments(repo: RepositoryRef): ReadonlyMap<bigint, string>;
+  /** The pull request's live reviews, a pending one included. */
+  readReviews(ref: PullRequestRef): readonly FakeReview[];
 }

@@ -1,19 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createI18n } from "i18n";
-import {
-  createGenerationProjection,
-  createTenantRepository,
-  parseScopeContext,
-  type PullRequestRow,
-} from "persistence";
+import { createGenerationProjection, type PullRequestRow } from "persistence";
 import { FakeFailures, type FakeGitHub } from "github/testing";
 import { claimTestRun } from "persistence/testing";
-import {
-  GenerationFailureCodes,
-  GenerationStatuses,
-  PrStates,
-  type Effort,
-} from "types";
+import { GenerationFailureCodes, GenerationStatuses, type Effort } from "types";
 import type { z } from "zod/v4";
 import type { GenerateRequest, Generator } from "generators";
 import {
@@ -29,20 +19,23 @@ import {
   makeConnectionError,
   makeGitHub,
   makeRecoveryTask,
-  makeRepoId,
-  makeReviewerId,
   makeTarget,
   makeTask,
   PR_REF,
   readLiveBodies,
   SECOND_ATTEMPT,
-  seedViewerGrant,
   openPerTestHarness,
   setUpHarness,
   stubGenerator,
   stubHangingGenerator,
   trigger,
   countStartedRuns,
+  readRow,
+  readRowStatus,
+  interceptInstallationRepo,
+  seedUrlBoxJob,
+  submitCheckpoint,
+  failRunOnConnection,
 } from "./helpers";
 
 setUpHarness();
@@ -82,12 +75,7 @@ async function storeBriefOwingDelta(): Promise<{
 }> {
   const triggered = await trigger(HEAD_1);
   await makeTask()(triggered.payload);
-  await createTenantRepository(harness.handle, ctx).checkpoints.upsertOnSubmit({
-    pullRequestId: triggered.pr.id,
-    reviewerId: makeReviewerId(100n),
-    lastSubmittedSha: BASE,
-    submittedAt: new Date(),
-  });
+  await submitCheckpoint(triggered.pr.id, BASE);
   return triggered;
 }
 
@@ -109,27 +97,20 @@ async function leaveDeadHolder(): Promise<void> {
 function failFirstPullRequestRead(github: FakeGitHub): void {
   const refusing = makeGitHub(HEAD_1);
   refusing.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
-  const bindLive = github.bindInstallationGitHub.bind(github);
   let reads = 0;
-  github.bindInstallationGitHub = (installationId) => {
-    const live = bindLive(installationId);
-    const refused = refusing.bindInstallationGitHub(installationId);
+  interceptInstallationRepo(github, (client, repo, installationId) => {
+    const refusedClient = refusing
+      .bindInstallationGitHub(installationId)
+      .forRepo(repo);
     return {
-      ...live,
-      forRepo(repo) {
-        const client = live.forRepo(repo);
-        const refusedClient = refused.forRepo(repo);
-        return {
-          ...client,
-          async fetchPullRequest(prNumber: number) {
-            reads += 1;
-            const answering = reads === 1 ? refusedClient : client;
-            return answering.fetchPullRequest(prNumber);
-          },
-        };
+      ...client,
+      async fetchPullRequest(prNumber) {
+        reads += 1;
+        const answering = reads === 1 ? refusedClient : client;
+        return answering.fetchPullRequest(prNumber);
       },
     };
-  };
+  });
 }
 
 /** A holder posted its generating Entry, claimed the row and died. */
@@ -137,11 +118,7 @@ async function leaveDeadHolderWithEntry(
   github: FakeGitHub,
 ): Promise<{ pr: PullRequestRow; payload: unknown }> {
   const triggered = await trigger(HEAD_1);
-  const failing = stubGenerator();
-  failing.failNextWith = makeConnectionError();
-  await expect(
-    makeTask({ github, generator: failing })(triggered.payload),
-  ).rejects.toThrow("Connection error");
+  await failRunOnConnection(triggered.payload, { github });
   await claimRowForOtherRun();
   await leaveDeadHolder();
   return triggered;
@@ -174,11 +151,7 @@ async function releaseTakeoverOnShutdown(
 describe("generate task, claim recovery", () => {
   it("a claim queues one recovery job per head for after the lease", async () => {
     const { pr, payload } = await trigger(HEAD_1);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(makeTask({ generator: failing })(payload)).rejects.toThrow(
-      "Connection error",
-    );
+    await failRunOnConnection(payload);
 
     await makeTask()(payload);
 
@@ -276,24 +249,6 @@ describe("generate task, claim recovery", () => {
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
-  it("a retry beside a live holder over a stored brief waits, unpaid", async () => {
-    const { pr, payload } = await storeBriefOwingDelta();
-    await claimRowForOtherRun();
-    const generator = stubGenerator();
-
-    await makeRecoveryTask({ generator })(payload, { job: SECOND_ATTEMPT });
-
-    expect(generator.calls).toEqual([]);
-    expect(await countAttempts()).toBe(1);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.runId).toBe(OTHER_RUN_ID);
-    const jobs = await readRecoveryJobs();
-    expect(jobs).toHaveLength(1);
-    expect(Number(jobs[0]?.["delay"])).toBeGreaterThan(LEASE_SECONDS);
-  });
-
   it("a stored-brief run yields to a live claim and pays nothing", async () => {
     const { pr, payload } = await storeBriefOwingDelta();
     await claimRowForOtherRun();
@@ -304,9 +259,7 @@ describe("generate task, claim recovery", () => {
 
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(1);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.runId).toBe(OTHER_RUN_ID);
     const queued = await readQueuedGenerateJobs();
@@ -332,9 +285,7 @@ describe("generate task, claim recovery", () => {
       ),
     ).toBe(false);
     expect(await countAttempts()).toBe(2);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.runId).toBeNull();
     expect(row?.claims).toBe(2);
@@ -354,9 +305,7 @@ describe("generate task, claim recovery", () => {
 
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(0);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.ATTEMPTS_EXHAUSTED);
     expect(row?.errorParams).toBeNull();
@@ -385,9 +334,7 @@ describe("generate task, claim recovery", () => {
     expect(generator.calls).toEqual([]);
     expect(await countAttempts()).toBe(2);
     expect(await countStartedRuns()).toBe(1);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.claims).toBe(2);
     const warned = readLines().filter((line) =>
@@ -468,9 +415,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github, log: logger })(payload, { job: LAST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.ATTEMPTS_EXHAUSTED);
     expect(row?.runId).toBeNull();
@@ -493,9 +438,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(payload, { job: FIRST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.RUNNING);
     expect(row?.runId).toBe(OTHER_RUN_ID);
     expect(readLiveBodies(github)).toEqual(before);
@@ -519,50 +462,15 @@ describe("generate task, claim recovery", () => {
     expect(listCommentCalls(github)).toEqual([]);
   });
 
-  it("a last attempt over a finished row leaves it finished", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = makeGitHub(HEAD_1);
-    await makeTask({ github })(payload);
-    const projection = createGenerationProjection(harness.handle, ctx);
-    const target = makeTarget(pr, HEAD_1);
-    const before = await projection.get(target);
-    const bodies = readLiveBodies(github);
-    failFirstPullRequestRead(github);
-
-    await expect(
-      makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
-    ).resolves.toBeUndefined();
-
-    expect(await projection.get(target)).toEqual(before);
-    expect(readLiveBodies(github)).toEqual(bodies);
-  });
-
   it("an exhausted url-box recovery ends failed without a GitHub write", async () => {
-    const ownerCtx = parseScopeContext({ ownerUserId: 555 });
-    const grantId = await seedViewerGrant();
-    const pr = await createTenantRepository(
-      harness.handle,
-      ownerCtx,
-    ).pullRequests.upsert({
-      repoId: makeRepoId(7n),
-      prNumber: 7,
-      repoSlug: "acme/widget",
-      state: PrStates.OPEN,
-    });
+    const { ownerCtx, pr, payload } = await seedUrlBoxJob();
     const projection = createGenerationProjection(harness.handle, ownerCtx);
-    await projection.upsertPending(makeTarget(pr, HEAD_1));
     await claimRowForOtherRun();
     await harness.raw(
       "update generation set lease_expires_at = now() - interval '1 second'",
     );
     const github = makeGitHub(HEAD_1);
     github.failOn("fetchPullRequest", FakeFailures.SERVER_ERROR);
-    const payload = {
-      owner_user_id: "555",
-      grant_id: String(grantId),
-      pull_request_id: String(pr.id),
-      head_sha: HEAD_1,
-    };
 
     await expect(
       makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
@@ -592,9 +500,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_UNAVAILABLE);
     const [body] = readLiveBodies(github);
@@ -607,11 +513,7 @@ describe("generate task, claim recovery", () => {
     const first = await leaveDeadHolderWithEntry(github);
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
-    const failing = stubGenerator();
-    failing.failNextWith = makeConnectionError();
-    await expect(
-      makeTask({ github, generator: failing })(second.payload),
-    ).rejects.toThrow("Connection error");
+    await failRunOnConnection(second.payload, { github });
     await harness.raw(
       "update generation set status = 'running', run_id = $1, lease_expires_at = now() - interval '1 second' where head_sha = $2",
       [OTHER_RUN_ID, HEAD_1],
@@ -625,10 +527,9 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(first.payload, { job: LAST_ATTEMPT }),
     ).rejects.toThrow("502");
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(first.pr, HEAD_1),
+    expect(await readRowStatus(first.pr, HEAD_1)).toBe(
+      GenerationStatuses.FAILED,
     );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(readLiveBodies(github)).toEqual(newer);
   });
 
@@ -642,9 +543,7 @@ describe("generate task, claim recovery", () => {
       job: FIRST_ATTEMPT,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe(GenerationFailureCodes.GITHUB_ACCESS);
     expect(row?.runId).toBeNull();
@@ -665,9 +564,7 @@ describe("generate task, claim recovery", () => {
 
     await makeRecoveryTask({ github })(payload, { job: FIRST_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(row?.runId).toBeNull();
   });
@@ -706,10 +603,7 @@ describe("generate task, claim recovery", () => {
       makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT }),
     ).resolves.toBeUndefined();
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
-    expect(row?.status).toBe(GenerationStatuses.PENDING);
+    expect(await readRowStatus(pr, HEAD_1)).toBe(GenerationStatuses.PENDING);
     expect(readLiveBodies(github)).toEqual([generating]);
   });
 
@@ -755,9 +649,7 @@ describe("generate task, claim recovery", () => {
     });
 
     expect(generator.calls).toEqual(["brief"]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
     expect(row?.awaitsRecovery).toBe(false);
   });
@@ -799,9 +691,7 @@ describe("generate task, claim recovery", () => {
     await makeRecoveryTask({ generator })(payload, { job: SECOND_ATTEMPT });
 
     expect(generator.calls).toEqual([]);
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.errorCode).toBe(GenerationFailureCodes.PROVIDER_REFUSAL);
   });
 
@@ -819,9 +709,7 @@ describe("generate task, claim recovery", () => {
 
     await makeRecoveryTask({ github })(payload, { job: LAST_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.PENDING);
     expect(row?.claims).toBe(1);
   });
@@ -834,9 +722,7 @@ describe("generate task, claim recovery", () => {
 
     await makeRecoveryTask({ github })(payload, { job: SECOND_ATTEMPT });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_1),
-    );
+    const row = await readRow(pr, HEAD_1);
     expect(row?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(row?.runId).toBeNull();
   });

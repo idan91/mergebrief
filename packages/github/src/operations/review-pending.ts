@@ -1,23 +1,19 @@
-// The pending review's REST lifecycle around a submit: find the viewer's
-// stale one, delete one that will never be submitted. GitHub allows one
-// PENDING review per user per PR, and shows a pending review only to its
-// author, so with the viewer's own token any PENDING entry in the list is
-// theirs.
+// The pending review's REST lifecycle around a submit: list the viewer's
+// reviews and what a pending one holds, delete one that will never be
+// submitted. GitHub allows one PENDING review per user per PR, and shows a
+// pending review only to its author, so with the viewer's own token any
+// PENDING entry in the list is theirs.
 import type { Octokit } from "octokit";
-import { RequestError } from "octokit";
 import { z } from "zod/v4";
 import {
+  isNotFoundResponse,
   mapGraphqlErrorWithWait,
   mapRequestError,
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
-import { HttpStatuses, type Mutable, type Result } from "types";
-import {
-  PullRequestReviewStates,
-  type PendingReview,
-  type PullRequestReviewState,
-} from "./review";
+import type { Mutable, Result } from "types/utils";
+import { PullRequestReviewStates, type PullRequestReviewState } from "./review";
 import { readReviewList } from "./review-list";
 
 export interface PullRequestReviewRef {
@@ -28,77 +24,6 @@ export interface PullRequestReviewRef {
 
 export interface DeletePendingPullRequestReviewInput extends PullRequestReviewRef {
   readonly reviewId: bigint;
-}
-
-const reviewListEntrySchema = z.object({
-  id: z.number(),
-  node_id: z.string(),
-  state: z.string(),
-});
-
-/**
- * The viewer's pending review on a PR, `undefined` when there is none. Only
- * the create-review 422 path calls this, to clear a pending review a
- * previous request left behind.
- */
-export async function findPendingPullRequestReview(
-  octokit: Octokit,
-  ref: PullRequestReviewRef,
-): Promise<Result<PendingReview | undefined, GitHubApiError>> {
-  const context = "find pending pull request review";
-  const listed = await readReviewList(octokit, ref, context);
-  if (!listed.ok) {
-    return listed;
-  }
-
-  for (const entry of listed.value) {
-    const parsed = reviewListEntrySchema.safeParse(entry);
-    if (
-      !parsed.success ||
-      parsed.data.state !== PullRequestReviewStates.PENDING
-    ) {
-      continue;
-    }
-    // JSON.parse rounds ints past 2^53 before we see them.
-    if (!Number.isSafeInteger(parsed.data.id)) {
-      return { ok: false, error: unexpectedResponseError(context) };
-    }
-    return {
-      ok: true,
-      value: {
-        reviewId: BigInt(parsed.data.id),
-        reviewNodeId: parsed.data.node_id,
-      },
-    };
-  }
-  return { ok: true, value: undefined };
-}
-
-/**
- * Whether the review with this id is listed in a state other than PENDING:
- * the proof a submit whose acknowledgement was lost still published it. A
- * review missing from the list was deleted, never published.
- */
-export async function hasPullRequestReviewPublished(
-  octokit: Octokit,
-  input: DeletePendingPullRequestReviewInput,
-): Promise<Result<boolean, GitHubApiError>> {
-  const context = "check pull request review state";
-  const listed = await readReviewList(octokit, input, context);
-  if (!listed.ok) {
-    return listed;
-  }
-
-  const reviewId = Number(input.reviewId);
-  const published = listed.value.some((entry) => {
-    const parsed = reviewListEntrySchema.safeParse(entry);
-    return (
-      parsed.success &&
-      parsed.data.id === reviewId &&
-      parsed.data.state !== PullRequestReviewStates.PENDING
-    );
-  });
-  return { ok: true, value: published };
 }
 
 export interface ListReviewsByAuthorInput extends PullRequestReviewRef {
@@ -326,10 +251,7 @@ export async function deletePendingPullRequestReview(
     });
     return { ok: true, value: undefined };
   } catch (error) {
-    if (
-      error instanceof RequestError &&
-      error.status === HttpStatuses.NOT_FOUND
-    ) {
+    if (isNotFoundResponse(error)) {
       return { ok: true, value: undefined };
     }
     return {

@@ -17,10 +17,7 @@ describe("parseGeneratePayload", () => {
       pull_request_id: "7",
       head_sha: "a".repeat(40),
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("expected success");
-    }
+    expect.assert(parsed.ok);
     expect(parsed.value.ctx).toEqual({ installationId: 42n });
     expect(parsed.value.grantId).toBeUndefined();
     expect(parsed.value.pullRequestId).toBe(7n);
@@ -33,10 +30,7 @@ describe("parseGeneratePayload", () => {
       pull_request_id: "7",
       head_sha: "a".repeat(40),
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("expected success");
-    }
+    expect.assert(parsed.ok);
     expect(parsed.value.ctx).toEqual({ ownerUserId: 555n });
     expect(parsed.value.grantId).toBe(31n);
   });
@@ -49,10 +43,7 @@ describe("parseGeneratePayload", () => {
       pull_request_id: "7",
       head_sha: "a".repeat(40),
     });
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      throw new Error("expected success");
-    }
+    expect.assert(parsed.ok);
     expect(parsed.value.ctx).toEqual({ installationId: 42n });
     expect(parsed.value.grantId).toBeUndefined();
   });
@@ -90,6 +81,25 @@ describe("parseGeneratePayload", () => {
         head_sha: "",
       }).ok,
     ).toBe(false);
+  });
+});
+
+describe("parseGeneratePayload with a zero id", () => {
+  const target = { pull_request_id: "7", head_sha: "a".repeat(40) };
+
+  it.each([
+    [
+      { installation_id: "0" },
+      "installation_id is not a valid installation id",
+    ],
+    [
+      { owner_user_id: "0", grant_id: "31" },
+      "owner_user_id is not a valid user id",
+    ],
+  ])("refuses the scope of %o", (scope, error) => {
+    const parsed = parseGeneratePayload({ ...target, ...scope });
+
+    expect(parsed).toEqual({ ok: false, error });
   });
 });
 

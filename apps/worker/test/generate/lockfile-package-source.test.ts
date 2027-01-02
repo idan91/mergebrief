@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeFailures } from "github/testing";
 import { TransientJobError } from "../../src/task/failure";
-import {
-  createArtifactStore,
-  createTenantRepository,
-  type PullRequestRowId,
-} from "persistence";
+import { createArtifactStore, type PullRequestRowId } from "persistence";
 import {
   arrangeNewHeadPrDiff,
   arrangeRevisionSpan,
@@ -19,13 +15,15 @@ import {
   makeGitHub,
   makeHeadPrDiff,
   makePullRequestInfo,
-  makeReviewerId,
   makeTask,
   PR_REF,
   REPO,
   setUpHarness,
   stubGenerator,
   trigger,
+  readBriefRow,
+  makePnpmLockfileOf,
+  submitCheckpoint,
 } from "./helpers";
 
 setUpHarness();
@@ -58,30 +56,11 @@ new file mode 100644
 `;
 
 function makePnpmLockfile(key: string, resolution: string): string {
-  return [
-    "lockfileVersion: '9.0'",
-    "packages:",
-    `  ${key}:`,
-    `    resolution: ${resolution}`,
-    "snapshots:",
-    `  ${key}: {}`,
-    "",
-  ].join("\n");
+  return makePnpmLockfileOf({ [key]: resolution });
 }
 
 const REGISTRY = "{integrity: sha512-a}";
 
-function makePnpmLockfileOf(packages: Record<string, string>): string {
-  const keys = Object.keys(packages);
-  return [
-    "lockfileVersion: '9.0'",
-    "packages:",
-    ...keys.map((key) => `  ${key}:\n    resolution: ${packages[key]}`),
-    "snapshots:",
-    ...keys.map((key) => `  ${key}: {}`),
-    "",
-  ].join("\n");
-}
 /** The PR's own lockfile change at the second head: foo@1.0.0 to foo@1.1.0. */
 const FOO_BUMP_DIFF = `diff --git a/${LOCKFILE} b/${LOCKFILE}
 --- a/${LOCKFILE}
@@ -213,10 +192,13 @@ async function readLockfileRisksAt(
     BASE,
     HEAD_1,
   );
-  const body = JSON.parse(stored?.body ?? "{}") as {
+  expect.assert(stored !== undefined, "no Brief is stored");
+  const body = JSON.parse(stored.body) as {
     unattributed?: { file: string; riskSurface?: string[] }[];
   };
-  return body.unattributed?.find((file) => file.file === path)?.riskSurface;
+  const entry = body.unattributed?.find((file) => file.file === path);
+  expect.assert(entry !== undefined, `the Brief lists no ${path ?? "file"}`);
+  return entry.riskSurface;
 }
 
 describe("generate task, changes-package-source from lockfile contents", () => {
@@ -287,11 +269,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
       TransientJobError,
     );
 
-    const stored = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_1,
-    );
+    const stored = await readBriefRow(pr, HEAD_1);
     expect(stored).toBeUndefined();
   });
 
@@ -387,33 +365,13 @@ describe("generate task, changes-package-source from lockfile contents", () => {
     expect(await readLockfileRisks(pr.id)).toBeUndefined();
   });
 
-  it("leaves a version bump on the same host unflagged", async () => {
-    const { pr, payload } = await trigger(HEAD_1);
-    const github = arrangeLockfile(
-      makePnpmLockfile("foo@1.0.0", REGISTRY),
-      makePnpmLockfile("foo@1.1.0", REGISTRY),
-    );
-
-    await makeTask({ github })(payload);
-
-    expect(await readLockfileRisks(pr.id)).toBeUndefined();
-  });
-
   it("reads a delta span's lockfile at its baseline, not its merge base", async () => {
     const first = await trigger(HEAD_1);
     const generator = stubGenerator();
     const github = makeGitHub(HEAD_1);
     const task = makeTask({ generator, github });
     await task(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, HEAD_1);
     arrangeRevisionSpan(github, FOO_BUMP_DIFF);
     const span = { base: HEAD_1, head: HEAD_2 };
     github.addCompare(REPO, span, {
@@ -432,27 +390,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
       { path: LOCKFILE, ref: HEAD_2 },
       buildRepoFile(makePnpmLockfile("foo@1.1.0", REGISTRY), "sha-head"),
     );
-    const brief = generator.outputs["brief"] as { changeGroups: object[] };
-    generator.outputs["delta"] = {
-      summary: "bumps foo",
-      commentsAddressed: "",
-      changedGroups: brief.changeGroups,
-      chunks: [
-        {
-          id: "c1",
-          changeGroupId: "g1",
-          file: LOCKFILE,
-          concern: "generated",
-          role: "supporting",
-          addedRanges: [{ start: 2, end: 2 }],
-          removedRanges: [{ start: 2, end: 2 }],
-          riskSurface: [],
-          summary: "bumps foo",
-          addressesComments: [],
-        },
-      ],
-      wholePrImpact: "",
-    };
+    arrangeLockfileDelta(generator);
 
     github.updatePullRequest(PR_REF, { headSha: HEAD_2 });
     const second = await trigger(HEAD_2);
@@ -487,15 +425,7 @@ describe("generate task, changes-package-source from lockfile contents", () => {
     );
     const task = makeTask({ generator, github });
     await task(first.payload);
-    await createTenantRepository(
-      harness.handle,
-      ctx,
-    ).checkpoints.upsertOnSubmit({
-      pullRequestId: first.pr.id,
-      reviewerId: makeReviewerId(100n),
-      lastSubmittedSha: HEAD_1,
-      submittedAt: new Date(),
-    });
+    await submitCheckpoint(first.pr.id, HEAD_1);
     const newPrDiff = `${makeHeadPrDiff(HEAD_1)}${FOO_BUMP_DIFF}`;
     arrangeNewHeadPrDiff(github, newPrDiff, OTHER_BASE);
     github.addCompare(

@@ -1,4 +1,5 @@
 import { redactSecrets } from "generators";
+import { readMessageLines } from "logging";
 import { maskSecrets } from "../../task/generate/logic/output-secret";
 import type { ActiveGenerator, FollowConnectionDeps } from "../types";
 
@@ -31,10 +32,11 @@ export async function markConnectionFailing(
       "the provider refused a Connection's key, so the Connection is marked failing",
       fields,
     );
-  } catch {
+  } catch (error) {
+    const reason = maskSecrets(readMessageLines(error), refused.secrets);
     deps.log.warn(
       "run settings: could not mark a Connection failing after the provider refused its key",
-      fields,
+      { ...fields, error: reason },
     );
   }
 }

@@ -100,7 +100,6 @@ export interface RunSettingsSourceOptions {
   readonly log: Pick<Logger, "error" | "warn">;
 }
 
-/** One reading's values as composed from its settings. */
 export interface ComposedRunValues {
   /** Refused when the stored provider's own schema refuses the block. */
   readonly values: Result<RunValues, ConfigError>;

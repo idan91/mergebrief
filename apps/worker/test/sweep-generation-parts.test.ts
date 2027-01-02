@@ -1,6 +1,3 @@
-// The scheduled generation part sweep against a real migrated schema (the
-// `persistence/testing` PGlite harness). Parts are seeded through the store a
-// multi-call run writes with.
 import {
   createGenerationPartStore,
   GenerationPartKinds,

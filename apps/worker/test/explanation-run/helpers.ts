@@ -195,6 +195,7 @@ export interface StubbedDeps {
   readonly validating: Mock<ExplanationDeps["validating"]>;
   readonly settle: Mock<ExplanationDeps["settle"]>;
   readonly keepRejected: Mock<ExplanationDeps["keepRejected"]>;
+  readonly reportError: Mock<ExplanationDeps["reportError"]>;
 }
 
 export function makeDeps(): StubbedDeps {
@@ -230,5 +231,6 @@ export function makeDeps(): StubbedDeps {
     validating: vi.fn<ExplanationDeps["validating"]>().mockResolvedValue(true),
     settle: vi.fn<ExplanationDeps["settle"]>(),
     keepRejected: vi.fn<ExplanationDeps["keepRejected"]>(),
+    reportError: vi.fn<ExplanationDeps["reportError"]>(),
   } satisfies ExplanationDeps;
 }

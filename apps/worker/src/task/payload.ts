@@ -6,8 +6,9 @@
 import {
   isConnectionId,
   isGrantRowId,
+  isInstallationId,
   isPullRequestRowId,
-  parseScopeContext,
+  isReviewerId,
   type ConnectionId,
   type GrantRowId,
   type OwnerContext,
@@ -76,29 +77,22 @@ const CONTRACT_PIN: ContractIsParseable = true;
 void CONTRACT_PIN;
 
 function parseTenantPayload(
-  installationId: string,
+  rawInstallationId: string,
   target: GeneratePayloadTarget,
 ): Result<TenantGeneratePayload, string> {
-  let ctx;
-  try {
-    ctx = parseScopeContext({ installation_id: installationId });
-  } catch {
+  const installationId = BigInt(rawInstallationId);
+  if (!isInstallationId(installationId)) {
     return {
       ok: false,
       error: "installation_id is not a valid installation id",
     };
   }
 
-  if ("ownerUserId" in ctx) {
-    // Unreachable with the schema above; guards the narrowing honestly.
-    return { ok: false, error: "installation payload parsed as owner" };
-  }
-
-  return { ok: true, value: { ...target, ctx } };
+  return { ok: true, value: { ...target, ctx: { installationId } } };
 }
 
 function parseOwnerPayload(
-  ownerUserId: string,
+  rawOwnerUserId: string,
   rawGrantId: string,
   target: GeneratePayloadTarget,
 ): Result<OwnerGeneratePayload, string> {
@@ -107,18 +101,12 @@ function parseOwnerPayload(
     return { ok: false, error: "grant_id is not a valid grant row id" };
   }
 
-  let ctx;
-  try {
-    ctx = parseScopeContext({ owner_user_id: ownerUserId });
-  } catch {
+  const ownerUserId = BigInt(rawOwnerUserId);
+  if (!isReviewerId(ownerUserId)) {
     return { ok: false, error: "owner_user_id is not a valid user id" };
   }
 
-  if ("installationId" in ctx) {
-    return { ok: false, error: "owner payload parsed as installation" };
-  }
-
-  return { ok: true, value: { ...target, ctx, grantId } };
+  return { ok: true, value: { ...target, ctx: { ownerUserId }, grantId } };
 }
 
 /**

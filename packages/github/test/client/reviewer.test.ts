@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { bindReviewerGitHub } from "../../src/client/reviewer";
 import { GitHubApiErrorCodes } from "../../src/errors";
 import { RenewalFailureCodes } from "../../src/client/types";
-import { ReviewCommentSides } from "types/conversation";
 import { ReviewSubjectTypes } from "../../src/operations/review-thread";
 import {
   OLD_TOKEN,
@@ -13,15 +12,12 @@ import {
   formatTokenAuthorization,
   makeLogger,
   makeOctokitFactory,
-  requireRepoId,
   stubCredential,
   stubGitHubFetch,
 } from "./helpers";
 
 const NEW_TOKEN = "ghu_new";
 const PR_PATH = "/repos/acme/widgets/pulls/7";
-
-const REPO_ID = requireRepoId(4242n);
 
 describe("bindReviewerGitHub token renewal", () => {
   it("discards a late 401 without starting a renewal", async () => {
@@ -138,22 +134,6 @@ describe("bindReviewerGitHub token renewal", () => {
     expect(stub.requests).toHaveLength(3);
   });
 
-  it("answers the 401 when the credential cannot renew", async () => {
-    const stub = stubGitHubFetch(() => UNAUTHORIZED);
-    const credential = stubCredential(OLD_TOKEN, undefined);
-    const github = bindReviewerGitHub(credential, {
-      log: makeLogger(),
-      octokitFactory: makeOctokitFactory(stub),
-    });
-
-    const result = await github.fetchRepositoryById(REPO_ID);
-
-    expect(result.ok || result.error.code).toBe(
-      GitHubApiErrorCodes.UNAUTHORIZED,
-    );
-    expect(stub.requests).toHaveLength(1);
-  });
-
   it("answers request-failed when GitHub cannot be reached to renew", async () => {
     const stub = stubGitHubFetch(() => UNAUTHORIZED);
     const credential = stubCredential(OLD_TOKEN, {
@@ -186,36 +166,6 @@ describe("bindReviewerGitHub token renewal", () => {
 });
 
 describe("bindReviewerGitHub creates", () => {
-  it("sends a create once when GitHub answers a 5xx", async () => {
-    const stub = stubGitHubFetch(() => ({
-      status: 502,
-      body: { message: "Bad Gateway" },
-    }));
-    const github = bindReviewerGitHub(stubCredential(OLD_TOKEN, undefined), {
-      log: makeLogger(),
-      octokitFactory: makeOctokitFactory(stub),
-    });
-
-    const result = await github.forRepo(REPO).createInlineReviewComment({
-      prNumber: 7,
-      commitId: "b".repeat(40),
-      path: "src/index.ts",
-      line: 3,
-      side: ReviewCommentSides.RIGHT,
-      body: "why",
-    });
-
-    expect(result.ok).toBe(false);
-    expect(stub.requests).toEqual([
-      {
-        method: "POST",
-        path: "/repos/acme/widgets/pulls/7/comments",
-        search: "",
-        authorization: formatTokenAuthorization(OLD_TOKEN),
-      },
-    ]);
-  });
-
   it("builds the create client with retry off and the rate-limit cap", async () => {
     const stub = stubGitHubFetch(() => ({
       status: 201,

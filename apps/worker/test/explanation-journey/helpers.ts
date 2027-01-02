@@ -348,7 +348,11 @@ export interface Journey {
     changes?: Partial<StoredBriefTarget>,
   ) => Promise<LogLine[]>;
   /** `extendTo` records the time the explanation asked for. */
-  readonly explainNow: (signal?: AbortSignal) => Promise<{
+  readonly explainNow: (
+    signal?: AbortSignal,
+    /** Absent, the journey's own consumer. */
+    consume?: ConsumeExplanation,
+  ) => Promise<{
     readonly lines: LogLine[];
     readonly extendTo: Mock<BriefExplanationLimit["extendTo"]>;
   }>;
@@ -482,17 +486,18 @@ export async function seedJourney(
       connections,
       fetch,
       rateLimits: createRateLimitGates(warnings.logger, QUICK_WAITS),
+      secrets: [],
       failureDir,
     });
   const openReader = vi.fn(
     async (): Promise<typeof reader | undefined> => reader,
   );
-  const makeExplainer = () =>
+  const makeExplainer = (consume = makeConsumer()) =>
     createBriefExplainer({
       handle,
       route: routes,
       openReader,
-      consume: makeConsumer(),
+      consume,
     });
   const brief: StoredBriefTarget = { ...target, repoSlug: pull.repoFullName };
   return {
@@ -509,12 +514,12 @@ export async function seedJourney(
       await makeExplainer().queue({ ...brief, ...changes }, logs.logger);
       return logs.readLines();
     },
-    async explainNow(signal = new AbortController().signal) {
+    async explainNow(signal = new AbortController().signal, consume) {
       const logs = captureLogger();
       const startedAt = Date.now();
       const extendTo = vi.fn((limitMs: number) => startedAt + limitMs);
       const limit = { signal, extendTo };
-      await makeExplainer().write(brief, logs.logger, limit);
+      await makeExplainer(consume).write(brief, logs.logger, limit);
       return { lines: logs.readLines(), extendTo };
     },
     async isOwed(changes: Partial<StoredBriefTarget> = {}) {

@@ -1,10 +1,10 @@
 // Read the three fixed default-branch paths fresh and validate for injection and snapshots.
 // Failures must never reject acquisition: degrade to no config with explicit per-file outcomes.
 import type { CustomRiskAttributeInput, RepoContext } from "brief-core";
+import { RepoInstructionsLimits } from "types/repo-config";
 import type { Mutable } from "types/utils";
 import { RepoFileKinds, type GitHubCallFailure } from "github";
 import {
-  INSTRUCTIONS_BUDGET_BYTES,
   repoConfigArtifactSchema,
   repoConfigOriginSchema,
   POLICY_MAX_BYTES,
@@ -13,7 +13,6 @@ import {
   SETTINGS_MAX_BYTES,
   validateRepoConfig,
   type CustomAttribute,
-  type FiredCustomAttribute,
   type RepoConfigArtifact,
   type RepoConfigFileInput,
   type RepoConfigFileOutcome,
@@ -33,7 +32,7 @@ const SLOTS = [
   {
     key: "instructions",
     path: RepoConfigPaths.INSTRUCTIONS,
-    cap: INSTRUCTIONS_BUDGET_BYTES,
+    cap: RepoInstructionsLimits.MAX_BYTES,
   },
   { key: "settings", path: RepoConfigPaths.SETTINGS, cap: SETTINGS_MAX_BYTES },
   { key: "policy", path: RepoConfigPaths.POLICY, cap: POLICY_MAX_BYTES },
@@ -239,12 +238,9 @@ function validateAndShape(
  * failed/superseded runs keep their outcomes.
  */
 export function buildRepoConfigOrigin(acquired: AcquiredRepoConfig): string {
-  return JSON.stringify(
-    repoConfigOriginSchema.parse({
-      files: acquired.files.map((file) => ({ ...file })),
-      collisions: [...acquired.collisions],
-    }),
-  );
+  const { files, collisions } = acquired;
+  const origin = repoConfigOriginSchema.parse({ files, collisions });
+  return JSON.stringify(origin);
 }
 
 /** A policy attribute as brief-core takes it; scope and implication ride only when set. */
@@ -267,23 +263,6 @@ function shapeCustomAttribute(
   return attribute;
 }
 
-/** The same attribute as the stored artifact carries it (own copy of `paths`). */
-function shapeFiredCustomAttribute(
-  name: string,
-  def: CustomAttribute,
-): FiredCustomAttribute {
-  const attribute: FiredCustomAttribute = { name, criteria: def.criteria };
-
-  if (def.implication !== undefined) {
-    attribute.implication = def.implication;
-  }
-  if (def.paths !== undefined) {
-    attribute.paths = [...def.paths];
-  }
-
-  return attribute;
-}
-
 /**
  * Serialize the `brief.repo_config` snapshot: the merged per-file outcome
  * table, collision disclosures, and, when a policy applied, the definitions
@@ -299,7 +278,7 @@ export function buildRepoConfigArtifact(
     const firedNames = new Set(chunks.flatMap((chunk) => chunk.riskSurface));
     const firedCustomAttributes = Object.entries(acquired.policy.attributes)
       .filter(([name]) => firedNames.has(name))
-      .map(([name, def]) => shapeFiredCustomAttribute(name, def));
+      .map(([name, def]) => ({ name, ...def }));
     policy = {
       firedCustomAttributes,
       deEmphasize: [...acquired.policy.deEmphasize],

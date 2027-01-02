@@ -10,14 +10,13 @@ import {
   unexpectedResponseError,
   type GitHubApiError,
 } from "../errors";
-import type { Result, ValueOf } from "types/utils";
+import type { Result } from "types/utils";
 
 export const RepoFileKinds = {
   FILE: "file",
   ABSENT: "absent",
   TOO_LARGE: "too-large",
 } as const;
-export type RepoFileKind = ValueOf<typeof RepoFileKinds>;
 
 export interface RepoFileContent {
   readonly kind: typeof RepoFileKinds.FILE;
@@ -197,7 +196,6 @@ export async function getRepoFile(
   }
 
   if (Array.isArray(body)) {
-    // Directory listing, the path is not a file.
     return { ok: false, error: notABlobError("fetch repo file") };
   }
   const parsed = contentsFileSchema.safeParse(body);

@@ -1,5 +1,6 @@
 import {
   GitHubApiErrorCodes,
+  PullRequestReviewStates,
   RenewalFailureCodes,
   ReviewSubjectTypes,
   type ReviewerRepoClient,
@@ -8,6 +9,7 @@ import {
   FakeFailures,
   makeFakeGitHub,
   type FakeGitHub,
+  type FakeReview,
   type GitHubOperation,
 } from "github/testing";
 import type { Logger } from "logging";
@@ -67,6 +69,13 @@ function makeFakeWithPullRequest(): FakeGitHub {
   const fake = makeFakeGitHub();
   arrangeFakePullRequest(fake, { repoId: 424242 });
   return fake;
+}
+
+function findPendingReview(fake: FakeGitHub): FakeReview | undefined {
+  const ref = { owner: REPO_OWNER, repo: REPO_NAME, prNumber: PR_NUMBER };
+  return fake
+    .readReviews(ref)
+    .find((review) => review.state === PullRequestReviewStates.PENDING);
 }
 
 function makeReviewInput(
@@ -235,10 +244,7 @@ describe("publishReview", () => {
     expect(result).toEqual({ ok: false, error: { kind: "publish-expired" } });
     expect(fake.listCalls("submitPullRequestReview")).toEqual([]);
     expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
-    expect(await repo.findPendingPullRequestReview(PR_NUMBER)).toEqual({
-      ok: true,
-      value: undefined,
-    });
+    expect(findPendingReview(fake)).toBeUndefined();
   });
 
   it("stops posting threads once the deadline passes mid-loop", async () => {
@@ -406,9 +412,9 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
       const fake = makeFakeWithPullRequest();
       const client = bindFakeRepoClient(fake);
       async function typeOnGitHub(): Promise<void> {
-        const pending = await client.findPendingPullRequestReview(PR_NUMBER);
-        expect.assert(pending.ok && pending.value);
-        const { reviewNodeId } = pending.value;
+        const pending = findPendingReview(fake);
+        expect.assert(pending);
+        const { reviewNodeId } = pending;
         const subjectType = ReviewSubjectTypes.FILE;
         await client.addPullRequestReviewThread({
           reviewNodeId,
@@ -426,9 +432,9 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
       );
 
       expect(fake.listCalls("deletePendingPullRequestReview")).toEqual([]);
-      const pending = await client.findPendingPullRequestReview(PR_NUMBER);
-      expect.assert(pending.ok && pending.value);
-      const { reviewNodeId } = pending.value;
+      const pending = findPendingReview(fake);
+      expect.assert(pending);
+      const { reviewNodeId } = pending;
       const held = await client.listPendingReviewComments(reviewNodeId);
       expect(held).toMatchObject({
         ok: true,
@@ -451,8 +457,7 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
       );
 
       await publishing.catch(() => undefined);
-      const pending = await client.findPendingPullRequestReview(PR_NUMBER);
-      expect(pending).toEqual({ ok: true, value: undefined });
+      expect(findPendingReview(fake)).toBeUndefined();
     },
   );
 
@@ -522,8 +527,7 @@ describe("publishReview when the reviewer writes on GitHub meanwhile", () => {
       );
 
       expect(result).not.toEqual(UNCONFIRMED);
-      const pending = await client.findPendingPullRequestReview(PR_NUMBER);
-      expect(pending).toEqual({ ok: true, value: undefined });
+      expect(findPendingReview(fake)).toBeUndefined();
     },
   );
 
@@ -587,10 +591,7 @@ describe("publishReview when a call throws", () => {
     await expect(published).rejects.toBe(threadThrow);
     expect(fake.listCalls("submitPullRequestReview")).toEqual([]);
     expect(fake.listCalls("deletePendingPullRequestReview")).toHaveLength(1);
-    expect(await repo.findPendingPullRequestReview(PR_NUMBER)).toEqual({
-      ok: true,
-      value: undefined,
-    });
+    expect(findPendingReview(fake)).toBeUndefined();
   });
 
   it("deletes only the pending review this run opened", async () => {

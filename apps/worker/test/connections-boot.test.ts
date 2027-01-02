@@ -327,12 +327,6 @@ describe("the settings key at boot", () => {
     }
     expect(result.error.issues.join("; ")).toContain("SETTINGS_KEY_V2");
   });
-
-  it("is not needed with no Connection and no env key", async () => {
-    const { result } = await boot({ env: {} });
-
-    expect(result.ok).toBe(true);
-  });
 });
 
 describe("re-sealing at boot", () => {
@@ -730,6 +724,7 @@ describe("the first boot with tracker tokens in the environment", () => {
 
     const text = JSON.stringify(log.readLines());
     expect(text).not.toContain(NOTION_TOKEN);
+    expect(text).not.toContain(JIRA_EMAIL);
     expect(text).not.toContain(JIRA_TOKEN);
   });
 

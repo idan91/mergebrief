@@ -9,13 +9,6 @@ afterEach(async () => {
   tracing = undefined;
 });
 
-function requireTracing(): TestTracing {
-  if (tracing === undefined) {
-    throw new Error("tracing not started");
-  }
-  return tracing;
-}
-
 describe("traceStep", () => {
   it("opens a named child span carrying its attributes", async () => {
     tracing = startTestTracing();
@@ -30,7 +23,7 @@ describe("traceStep", () => {
       );
     });
 
-    const [step] = requireTracing().readFinishedSpans();
+    const [step] = tracing.readFinishedSpans();
     expect(step).toMatchObject({
       name: "generation.decide",
       parentSpanId: parent.spanId,
@@ -58,7 +51,7 @@ describe("traceStep", () => {
     );
 
     await expect(failing).rejects.toThrow("provider down");
-    const [step] = requireTracing().readFinishedSpans();
+    const [step] = tracing.readFinishedSpans();
     expect(step?.failed).toBe(true);
     expect(JSON.stringify(step)).not.toContain("provider down");
   });
@@ -75,7 +68,7 @@ describe("traceStep failure predicate", () => {
     );
 
     await expect(expected).rejects.toThrow("not found");
-    const [step] = requireTracing().readFinishedSpans();
+    const [step] = tracing.readFinishedSpans();
     expect(step?.failed).toBe(false);
   });
 });
@@ -97,8 +90,7 @@ describe("traceMethods", () => {
   }
 
   function findSpan(name: string) {
-    const spans = requireTracing().readFinishedSpans();
-    return spans.find((span) => span.name === name);
+    return tracing?.readFinishedSpans().find((span) => span.name === name);
   }
 
   it("names a span for each async method call and keeps its result", async () => {
@@ -187,7 +179,7 @@ describe("traceMethods", () => {
 
     await store.get(7);
 
-    const spans = requireTracing().readFinishedSpans();
+    const spans = tracing.readFinishedSpans();
     expect(spans).toEqual([]);
   });
 
@@ -218,7 +210,7 @@ describe("nameRequestSpan", () => {
       nameRequestSpan("POST", "/api/webhooks/github");
     });
 
-    const [request] = requireTracing().readFinishedSpans();
+    const [request] = tracing.readFinishedSpans();
     expect(request?.name).toBe("POST /api/webhooks/github");
     expect(request?.attributes["http.route"]).toBe("/api/webhooks/github");
   });

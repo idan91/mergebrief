@@ -7,10 +7,6 @@ import { readFileSync } from "node:fs";
 import { z } from "zod/v4";
 import type { Result, ValueOf } from "types/utils";
 
-// ---------------------------------------------------------------------------
-// Public config shape.
-// ---------------------------------------------------------------------------
-
 export interface GitHubConfig {
   readonly appId: number;
   /** PEM-encoded App private key, from the inline env var or the key file. */
@@ -28,10 +24,6 @@ export interface LoadConfigOptions {
   readonly onWarning?: (message: string) => void;
 }
 
-// ---------------------------------------------------------------------------
-// Errors: expected failure (bad/missing env). Never throws.
-// ---------------------------------------------------------------------------
-
 export const ConfigErrorCodes = {
   INVALID: "invalid",
 } as const;
@@ -46,10 +38,6 @@ export interface ConfigError {
    */
   readonly issues: readonly string[];
 }
-
-// ---------------------------------------------------------------------------
-// Schema.
-// ---------------------------------------------------------------------------
 
 /** GitHub lower-cases an App's name and joins its words with hyphens. */
 const APP_SLUG_PATTERN = /^[a-z0-9-]+$/;
@@ -124,10 +112,6 @@ const ConfigSchema = z
 
 type ParsedEnv = z.infer<typeof ConfigSchema>;
 
-// ---------------------------------------------------------------------------
-// Private-key resolution, the one step that isn't pure Zod parsing.
-// ---------------------------------------------------------------------------
-
 function invalidConfigError(issue: string): ConfigError {
   return {
     code: ConfigErrorCodes.INVALID,
@@ -179,15 +163,6 @@ function resolvePrivateKey(data: ParsedEnv): Result<string, ConfigError> {
   return { ok: true, value: pem };
 }
 
-// ---------------------------------------------------------------------------
-// Loader.
-// ---------------------------------------------------------------------------
-
-/**
- * Parse GitHub client config from an injected env map, or a `ConfigError`
- * listing invalid fields (values omitted, they are credentials). Never reads
- * `process.env` itself; the caller passes it.
- */
 export function loadConfig(
   env: NodeJS.ProcessEnv | Record<string, string | undefined>,
   options: LoadConfigOptions = {},

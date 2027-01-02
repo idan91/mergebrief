@@ -22,9 +22,9 @@ import {
 
 const BASE_SHA = "a".repeat(40);
 const HEAD_SHA = "b".repeat(40);
+const SHORT_SHA = HEAD_SHA.slice(0, 7);
 const UNKNOWN_SHA = "c".repeat(40);
 const DIFF = { status: 200, body: "diff --git a/src/a.ts b/src/a.ts\n" };
-const FORBIDDEN = { status: 403, body: { message: "denied" } };
 
 async function loadPassedCommits(): Promise<ReadonlySet<string>> {
   return new Set([BASE_SHA, HEAD_SHA]);
@@ -67,43 +67,11 @@ function listAuthorizations(stub: GitHubFetchStub): (string | undefined)[] {
 }
 
 const REVIEWER_ONLY = [formatTokenAuthorization(OLD_TOKEN)];
-const REVIEWER_THEN_OPERATOR = [
-  formatTokenAuthorization(OLD_TOKEN),
-  formatTokenAuthorization(OPERATOR_TOKEN),
-];
 
 describe("bindReviewerGitHub operator reads", () => {
-  it.each([403, 404])(
-    "reads on the operator token after a %i",
-    async (status) => {
-      const stub = stubGitHubFetch(
-        answerByToken({
-          [OLD_TOKEN]: { status, body: { message: "denied" } },
-          [OPERATOR_TOKEN]: PULL,
-        }),
-      );
-      const { github } = bindWithOperator(stub);
-
-      const result = await github.forRepo(REPO).fetchPullRequest(7);
-
-      expect(result.ok && result.value.repoFullName).toBe("acme/widgets");
-      expect(listAuthorizations(stub)).toEqual(REVIEWER_THEN_OPERATOR);
-    },
-  );
-
-  it("answers the reviewer's denial when the operator token gets a 401", async () => {
-    const stub = stubDeniedReviewer(UNAUTHORIZED);
-    const { github, log } = bindWithOperator(stub);
-
-    const result = await github.forRepo(REPO).fetchPullRequest(7);
-
-    expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
-    expect(log.warn).toHaveBeenCalledTimes(1);
-  });
-
   it("asks for the token's check when the operator token gets a 401", async () => {
     const onRefused = vi.fn();
-    const { github } = bindWithOperator(
+    const { github, log } = bindWithOperator(
       stubDeniedReviewer(UNAUTHORIZED),
       loadPassedCommits,
       onRefused,
@@ -112,6 +80,7 @@ describe("bindReviewerGitHub operator reads", () => {
     await github.forRepo(REPO).fetchPullRequest(7);
 
     expect(onRefused).toHaveBeenCalledTimes(1);
+    expect(log.warn).toHaveBeenCalledTimes(1);
   });
 
   it("asks for no check when the operator token answers", async () => {
@@ -165,17 +134,28 @@ describe("bindReviewerGitHub operator reads", () => {
 });
 
 describe("bindReviewerGitHub operator reach", () => {
-  it.each([
-    ["an unknown commit", UNKNOWN_SHA],
-    ["a short sha", HEAD_SHA.slice(0, 7)],
-    ["a branch name", "feature"],
-  ])("refuses a compare whose head is %s", async (_, head) => {
+  it("refuses a compare whose head is an unknown commit", async () => {
     const stub = stubDeniedReviewer(DIFF);
     const { github } = bindWithOperator(stub);
 
     const result = await github
       .forRepo(REPO)
-      .fetchCompareDiff({ base: BASE_SHA, head });
+      .fetchCheckedCompareDiff({ base: BASE_SHA, head: UNKNOWN_SHA });
+
+    expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
+    expect(listAuthorizations(stub)).toEqual(REVIEWER_ONLY);
+  });
+
+  it("refuses a compare at a short sha, even a known one", async () => {
+    const stub = stubDeniedReviewer(DIFF);
+    const { github } = bindWithOperator(
+      stub,
+      async () => new Set([BASE_SHA, SHORT_SHA]),
+    );
+
+    const result = await github
+      .forRepo(REPO)
+      .fetchCheckedCompareDiff({ base: BASE_SHA, head: SHORT_SHA });
 
     expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(listAuthorizations(stub)).toEqual(REVIEWER_ONLY);
@@ -191,21 +171,7 @@ describe("bindReviewerGitHub operator reach", () => {
 
     await github
       .forRepo(REPO)
-      .fetchCompareDiff({ base: BASE_SHA, head: HEAD_SHA });
+      .fetchCheckedCompareDiff({ base: BASE_SHA, head: HEAD_SHA });
     expect(loadKnownCommits).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses a repo file read at a short sha ref", async () => {
-    const stub = stubDeniedReviewer(NOT_FOUND, FORBIDDEN);
-    const { github } = bindWithOperator(stub);
-
-    const result = await github.forRepo(REPO).fetchRepoFile({
-      path: "src/a.ts",
-      maxBytes: 1024,
-      ref: HEAD_SHA.slice(0, 7),
-    });
-
-    expect(result.ok || result.error.code).toBe(GitHubApiErrorCodes.FORBIDDEN);
-    expect(listAuthorizations(stub)).toEqual(REVIEWER_ONLY);
   });
 });

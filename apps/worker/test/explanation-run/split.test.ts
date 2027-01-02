@@ -136,7 +136,6 @@ describe("an explanation in parts", () => {
     expect(settled).toMatchObject({
       dispatch: "terminal",
       usage: countUsage(4),
-      historical: false,
       failedParts: 0,
       answer: {
         headline: "All names change.",
@@ -272,7 +271,6 @@ describe("a part that fails", () => {
 
     expect(deps.claimRetry).not.toHaveBeenCalled();
     expect(readSettled(deps)).toMatchObject({
-      historical: true,
       answer: { unexplained: ["Group 2"] },
     });
   });
@@ -541,6 +539,32 @@ describe("a stop in the middle of the parts", () => {
     expect(readSettled(deps)).toMatchObject({ reason: "unavailable" });
   });
 
+  it.each([
+    ["validating", "answer"],
+    ["claimRetry", "second-call"],
+  ] as const)("reports the error %s threw", async (stage, step) => {
+    const { deps } = openSplit(2, { 1: [misquote] });
+    const error = new Error("connection terminated");
+    deps[stage].mockRejectedValue(error);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.reportError.mock.calls).toEqual([[ID, step, error]]);
+  });
+
+  it("reports an access check that threw and then passed", async () => {
+    const { deps } = openSplit(2);
+    const error = new Error("connection terminated");
+    deps.checkAccess
+      .mockResolvedValueOnce(granted)
+      .mockRejectedValueOnce(error);
+
+    await runExplanation(ID, deps);
+
+    expect(deps.reportError.mock.calls).toEqual([[ID, "access-check", error]]);
+    expect(readSettled(deps)).toHaveProperty("answer");
+  });
+
   it("joins nothing once access is lost after the last part", async () => {
     const { deps, asked } = openSplit(2);
     deps.readConcurrency.mockResolvedValue(1);
@@ -669,6 +693,22 @@ describe("the time an explanation in parts has", () => {
 
     expect(asked.filter((target) => target === 1)).toHaveLength(1);
     await expect.poll(() => deps.releaseRetry.mock.calls).toEqual([[ID, RUN]]);
+  });
+
+  it("reports a run that could not be given back", async () => {
+    const { deps } = openSplit(2, { 1: [misquote] }, LATE.timeoutMs);
+    const error = new Error("connection terminated");
+    deps.releaseRetry.mockRejectedValue(error);
+    deps.claimRetry.mockImplementation(async () => {
+      await sleep(PARTS_OVER_MS);
+      return true;
+    });
+
+    await runExplanation(ID, deps);
+
+    await expect
+      .poll(() => deps.reportError.mock.calls)
+      .toEqual([[ID, "release-run", error]]);
   });
 
   it("does not wait for a run to be given back", async () => {

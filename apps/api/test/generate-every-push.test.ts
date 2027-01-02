@@ -267,7 +267,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/generate-every-push", () => {
     fake.addRepository({
       repoId: BRANDED_REPO_ID,
       fullName: REPO_SLUG,
-      private: true,
       viewerCanPush: false,
       viewerIsAdmin: false,
     });

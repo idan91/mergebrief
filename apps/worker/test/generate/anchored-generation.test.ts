@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createArtifactStore, createGenerationProjection } from "persistence";
+import { createArtifactStore } from "persistence";
 import type { ContextProvider } from "brief-core";
 import { GenerationStatuses } from "types/generations";
 import { GeneratorError } from "generators";
@@ -28,7 +28,6 @@ import {
   makeConnectionError,
   makeGitHub,
   makeHeadPrDiff,
-  makeTarget,
   makeTask,
   PR_REF,
   REPO,
@@ -38,6 +37,9 @@ import {
   trigger,
   type TaskOverrides,
   countStartedRuns,
+  readRow,
+  readRowStatus,
+  readBriefRow,
 } from "./helpers";
 
 /** The hop entry of a file the push left as it was. */
@@ -153,7 +155,6 @@ function makeTwoGroupBriefOutput(
 const BUILT_IN_RISK = "dense-logic";
 const OTHER_INSTALLATION = 4242;
 
-/** Every hunk_span insert throws a Postgres error, as a lost connection would. */
 /** A context read that moves the row out of the job's scope on its way. */
 function stubRowMovingProvider(
   pullRequestId: bigint,
@@ -377,58 +378,46 @@ describe("generate task, anchored generation", () => {
     expect(carried?.changeGroupId).toBe("gA");
   });
 
-  it("passes the write check on a carried chunk whose attribute is gone", async () => {
-    const rev1Output = makeTwoGroupBriefOutput("gA", "alpha", "gB", "beta") as {
-      chunks: { file: string }[];
-    };
-    const firingChunks = rev1Output.chunks.map((chunk) =>
-      chunk.file === "a.ts" ? { ...chunk, riskSurface: [CUSTOM_RISK] } : chunk,
-    );
-    const { pr, readLines } = await runTwoRevisions({
-      rev1Output: { ...rev1Output, chunks: firingChunks },
-      rev1OnlyPolicy: CUSTOM_RISK_POLICY,
-    });
+  it.each([
+    [
+      "whose attribute is gone",
+      CUSTOM_RISK,
+      { rev1OnlyPolicy: CUSTOM_RISK_POLICY },
+    ],
+    ["with a built-in risk", BUILT_IN_RISK, {}],
+  ])(
+    "passes the write check on a carried chunk %s",
+    async (_case, risk, policy) => {
+      const rev1Output = makeTwoGroupBriefOutput(
+        "gA",
+        "alpha",
+        "gB",
+        "beta",
+      ) as {
+        chunks: { file: string }[];
+      };
+      const firingChunks = rev1Output.chunks.map((chunk) =>
+        chunk.file === "a.ts" ? { ...chunk, riskSurface: [risk] } : chunk,
+      );
+      const { pr, readLines } = await runTwoRevisions({
+        ...policy,
+        rev1Output: { ...rev1Output, chunks: firingChunks },
+      });
 
-    const store = createArtifactStore(harness.handle, ctx);
-    const row = await store.briefs.get(pr.id, BASE, HEAD_2);
-    expect(row?.anchorState).toBe("anchored");
-    expect(row?.carriedChunkIds).toEqual(["gAc"]);
-    const body = JSON.parse(row?.body ?? "{}") as {
-      chunks: { id: string; riskSurface: string[] }[];
-    };
-    const carried = body.chunks.find((chunk) => chunk.id === "gAc");
-    expect(carried?.riskSurface).toEqual([CUSTOM_RISK]);
-    expect(
-      readLines().some((line) => line["evt"] === "artifact.check.fail"),
-    ).toBe(false);
-  });
-
-  it("passes the write check on a carried chunk with a built-in risk", async () => {
-    const rev1Output = makeTwoGroupBriefOutput("gA", "alpha", "gB", "beta") as {
-      chunks: { file: string }[];
-    };
-    const firingChunks = rev1Output.chunks.map((chunk) =>
-      chunk.file === "a.ts"
-        ? { ...chunk, riskSurface: [BUILT_IN_RISK] }
-        : chunk,
-    );
-    const { pr, readLines } = await runTwoRevisions({
-      rev1Output: { ...rev1Output, chunks: firingChunks },
-    });
-
-    const store = createArtifactStore(harness.handle, ctx);
-    const row = await store.briefs.get(pr.id, BASE, HEAD_2);
-    expect(row?.anchorState).toBe("anchored");
-    expect(row?.carriedChunkIds).toEqual(["gAc"]);
-    const body = JSON.parse(row?.body ?? "{}") as {
-      chunks: { id: string; riskSurface: string[] }[];
-    };
-    const carried = body.chunks.find((chunk) => chunk.id === "gAc");
-    expect(carried?.riskSurface).toEqual([BUILT_IN_RISK]);
-    expect(
-      readLines().some((line) => line["evt"] === "artifact.check.fail"),
-    ).toBe(false);
-  });
+      const store = createArtifactStore(harness.handle, ctx);
+      const row = await store.briefs.get(pr.id, BASE, HEAD_2);
+      expect(row?.anchorState).toBe("anchored");
+      expect(row?.carriedChunkIds).toEqual(["gAc"]);
+      const body = JSON.parse(row?.body ?? "{}") as {
+        chunks: { id: string; riskSurface: string[] }[];
+      };
+      const carried = body.chunks.find((chunk) => chunk.id === "gAc");
+      expect(carried?.riskSurface).toEqual([risk]);
+      expect(
+        readLines().some((line) => line["evt"] === "artifact.check.fail"),
+      ).toBe(false);
+    },
+  );
 
   it("carries the brief with no model call when the push changed nothing", async () => {
     const { pr, generator } = await runTwoRevisions({
@@ -444,18 +433,13 @@ describe("generate task, anchored generation", () => {
       changeGroups?: { id: string; title: string }[];
     };
     expect(briefCalls).toHaveLength(1);
+    expect(await countStartedRuns()).toBe(1);
     expect(row?.anchorState).toBe("anchored");
     expect(body.changeGroups?.map((group) => group.title)).toEqual([
       "alpha",
       "beta",
     ]);
     expect(await store.hunkSpans.listForPullRequest(pr.id)).toHaveLength(1);
-  });
-
-  it("charges no unit for a brief carried with no model call", async () => {
-    await runTwoRevisions({ rev2Arrange: arrangeUnchangedPush });
-
-    expect(await countStartedRuns()).toBe(1);
   });
 
   it("gives the unit back before a success write that then fails", async () => {
@@ -592,9 +576,7 @@ describe("generate task, anchored generation", () => {
       rev2HopRefused: true,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
+    const row = await readRow(pr, HEAD_2);
     expect(row?.status).toBe(GenerationStatuses.FAILED);
     expect(row?.errorCode).toBe("unknown");
     const briefRequests = generator.requests.filter(
@@ -617,10 +599,7 @@ describe("generate task, anchored generation", () => {
       rev2RowLeavesScope: true,
     });
 
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
-    expect(row?.status).toBe(GenerationStatuses.FAILED);
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.FAILED);
     const jobFail = readLines().find((line) => line["evt"] === "job.fail");
     expect(jobFail?.["permanent"]).toBe(true);
     const store = createArtifactStore(harness.handle, ctx);
@@ -672,11 +651,7 @@ describe("generate task, anchored generation", () => {
 
   it("`on-model-swap` with an unchanged model anchors normally", async () => {
     const { pr } = await runTwoRevisions({ fullRegeneration: "on-model-swap" });
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(pr, HEAD_2);
     expect(row?.anchorState).toBe("anchored");
   });
 
@@ -705,11 +680,7 @@ describe("generate task, anchored generation", () => {
     const { pr, generator } = await runTwoRevisions({
       rev2MergeBaseError: FakeFailures.NOT_FOUND,
     });
-    const row = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_2,
-    );
+    const row = await readBriefRow(pr, HEAD_2);
     // The job still runs and still anchors: the previous brief and the chain's
     // ids survive. Nothing carries, because only the span confirms a group's
     // PR change held, and it never arrived.
@@ -804,15 +775,8 @@ describe("generate task, anchored generation", () => {
       concernView: [{ concern: "implementation", added: 4, deleted: 0 }],
     };
     const { pr } = await runTwoRevisions({ rev2Output });
-    const row = await createGenerationProjection(harness.handle, ctx).get(
-      makeTarget(pr, HEAD_2),
-    );
-    expect(row?.status).toBe(GenerationStatuses.SUCCEEDED);
-    const brief = await createArtifactStore(harness.handle, ctx).briefs.get(
-      pr.id,
-      BASE,
-      HEAD_2,
-    );
+    expect(await readRowStatus(pr, HEAD_2)).toBe(GenerationStatuses.SUCCEEDED);
+    const brief = await readBriefRow(pr, HEAD_2);
     const body = JSON.parse(brief?.body ?? "{}") as {
       chunks?: { file: string; changeGroupId: string }[];
     };

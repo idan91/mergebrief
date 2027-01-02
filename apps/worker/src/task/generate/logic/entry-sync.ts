@@ -73,7 +73,6 @@ interface EntrySyncFacts {
   readonly prInfo: PullRequestInfo;
   readonly briefs: readonly BriefSpanRow[];
   readonly row: GenerationRow | undefined;
-  readonly headSha: string;
 }
 
 /**
@@ -247,7 +246,6 @@ export async function syncEntryComment(
     prInfo,
     briefs,
     row,
-    headSha: prInfo.headSha,
   });
   await writeEntrySync({ deps, payload, log }, entryCommentManager, plan);
 }
@@ -391,7 +389,8 @@ async function queueSyncSuccessor(
  * this head's brief replaces its closed body, posted while the run generated.
  */
 function planEntrySync(facts: EntrySyncFacts): EntrySyncPlan | undefined {
-  const { translate, entryCommentManager, prInfo, briefs, headSha } = facts;
+  const { translate, entryCommentManager, prInfo, briefs } = facts;
+  const { headSha } = prInfo;
   const open = prInfo.state === "open";
   const isOwnBody = selectOwnBodyMatcher(headSha, open);
 
@@ -520,14 +519,14 @@ function planCappedEntry(
   facts: EntrySyncFacts,
   row: GenerationRow,
 ): EntrySyncPlan {
-  const { translate, publicBaseUrl, prRow, headSha } = facts;
+  const { translate, publicBaseUrl, prRow, prInfo } = facts;
   const params = row.errorParams;
   const units = params !== null && "needed" in params ? params : undefined;
   const body = buildEntryCommentCappedBody(translate, {
     publicBaseUrl,
     repoId: prRow.repoId,
     prNumber: prRow.prNumber,
-    headSha,
+    headSha: prInfo.headSha,
     resetsAt: utcDayBounds(row.updatedAt).to,
     units,
   });

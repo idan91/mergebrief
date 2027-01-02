@@ -35,7 +35,6 @@ export interface PullRequestInfo {
   /** The base repository is private and not internal, as the webhooks read it. */
   readonly repoPrivate: boolean;
   readonly headSha: string;
-  /** Head branch name, as GitHub reports it. */
   readonly headRef: string;
   readonly baseSha: string;
   /** Base branch name; omitted when GitHub sends none or empty. */
@@ -50,13 +49,10 @@ export interface PullRequestInfo {
   readonly body: string;
   /** The PR's html page URL (generation metadata, never fetched from). */
   readonly htmlUrl: string;
-  /** Number of commits on the PR at this head. */
   readonly commitCount: number;
   /** GitHub's `changed_files`: the files the head changes against the base. */
   readonly changedFiles: number;
-  /** GitHub's `additions`: the lines the head adds against the base. */
   readonly additions: number;
-  /** GitHub's `deletions`: the lines the head removes against the base. */
   readonly deletions: number;
   /** The label names the pull request carries, as GitHub spells them. */
   readonly labels: readonly string[];

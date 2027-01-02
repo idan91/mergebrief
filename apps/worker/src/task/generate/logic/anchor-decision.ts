@@ -4,7 +4,7 @@ import { AnchorStates, FreshRestartReasons } from "types/generations";
 import { FullRegenerations } from "types/generator-config";
 import type { ParsedGeneratePayload } from "../../payload";
 import type { AnchorDecision, AnchorDecisionInputs } from "../types";
-import { recoverCompleteBrief, recoverStoredBody } from "../utils";
+import { recoverBrief } from "../utils";
 import { buildPreviousBriefInput } from "./anchored-run";
 
 /**
@@ -18,7 +18,7 @@ export async function decideAnchor(
 ): Promise<AnchorDecision> {
   const {
     store,
-    fullRegeneration,
+    fullRegeneration: policy,
     generator,
     effort,
     prevBrief,
@@ -28,7 +28,6 @@ export async function decideAnchor(
   } = inputs;
   const { pullRequestId } = payload;
 
-  const policy = fullRegeneration ?? FullRegenerations.NEVER;
   let anchor: Anchor = { state: AnchorStates.NONE };
   let previous: PreviousBriefInput | undefined;
 
@@ -43,13 +42,8 @@ export async function decideAnchor(
           prevBrief.baseSha,
           prevBrief.headSha,
         );
-  const prevRead =
-    prevRow === undefined ? undefined : recoverStoredBody(prevRow.body, log);
-  const prevStored = prevRead?.ok ? prevRead.value : undefined;
   const previousRead =
-    prevStored === undefined
-      ? undefined
-      : recoverCompleteBrief(prevStored, log);
+    prevRow === undefined ? undefined : recoverBrief(prevRow.body, log);
   const previousBody = previousRead?.ok ? previousRead.value : undefined;
 
   // The chain reads off the NEWEST prior row, not `prevBrief`, that

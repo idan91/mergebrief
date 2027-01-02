@@ -1,4 +1,3 @@
-// The failure dump sweep over a real folder.
 import {
   existsSync,
   mkdirSync,
@@ -52,11 +51,20 @@ describe("sweepFailureDumps", () => {
     mkdirSync(folder);
     utimesSync(folder, longAgo, longAgo);
     writeAgedFile(dir, "brief-1.failed.json", 8);
-    const { logger } = captureLogger();
+    const { logger, readLines } = captureLogger();
 
     await sweepFailureDumps({ dir, log: logger, now: () => NOW });
 
     expect(readdirSync(dir)).toEqual(["a-folder.failed.json"]);
+    expect(readLines()).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        msg: "failure dump sweep: could not delete 1 failure dumps, the first for this reason",
+        err: expect.objectContaining({
+          message: expect.stringContaining("unlink"),
+        }),
+      }),
+    );
   });
 
   it("does nothing when no generation ever failed", async () => {
@@ -73,6 +81,23 @@ describe("sweepFailureDumps", () => {
 describe("scheduleFailureDumpSweep", () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("warns when the dump folder cannot be listed", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "dump-sweep-")), "out");
+    writeFileSync(dir, "a file where the folder belongs");
+    const { logger, readLines } = captureLogger();
+
+    scheduleFailureDumpSweep({ dir, log: logger, now: () => NOW });
+
+    await vi.waitFor(() => {
+      expect(readLines()).toEqual([
+        expect.objectContaining({
+          level: "warn",
+          msg: "failure dump sweep: failed",
+        }),
+      ]);
+    });
   });
 
   it("sweeps at boot and again a day later in the same process", async () => {

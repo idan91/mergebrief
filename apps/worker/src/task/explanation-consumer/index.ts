@@ -15,6 +15,7 @@ import {
   readGeneratorSettings,
 } from "generators/generator-settings";
 import { collectGuardSecrets } from "../../run-settings/utils";
+import { maskSecrets } from "../generate/logic/output-secret";
 import type { Provider } from "types/generator-config";
 
 import {
@@ -49,13 +50,16 @@ import { gateFetch } from "../../rate-limit-gate";
 import type { ConsumeExplanation } from "../explanation";
 import { runExplanation } from "../explanation-run";
 import {
+  ExplanationSteps,
   ExplanationStops,
   type ExplanationSettlement,
   type ExplanationDeps,
   type ExplanationRetry,
+  type ExplanationStep,
   type ExplanationStop,
 } from "../explanation-run/types";
 import { checkInputs, MAX_COUNTING_MS } from "./check-inputs";
+import { describeError } from "./describe-error";
 import {
   SendRefusals,
   type ConsumerOptions,
@@ -142,7 +146,7 @@ async function openConnection(
     return refused;
   }
   const secrets = guardOutput
-    ? collectGuardSecrets(options.secrets ?? [], reading)
+    ? collectGuardSecrets(options.secrets, reading)
     : [];
   return {
     ok: true,
@@ -273,6 +277,21 @@ function bindAttempt(
   let capReached = false;
   /** Why the attempt was not sent, for the log. The row keeps a broader reason. */
   let refusal: string | undefined;
+  let guardSecrets = options.secrets;
+  function reportError(
+    attemptId: string,
+    step: ExplanationStep,
+    error: unknown,
+  ) {
+    options.logger.warn("a step of a high-level explanation threw", {
+      evt: "explanation.step.fail",
+      attemptId,
+      prId: String(request.pullRequestId),
+      headSha: inputs.headSha,
+      step,
+      error: maskSecrets(describeError(error), guardSecrets),
+    });
+  }
   function refuse(reason: SendRefusal) {
     refusal = signal?.aborted ? SendRefusals.CANCELLED : reason;
     return refused;
@@ -295,14 +314,11 @@ function bindAttempt(
   return {
     signal,
     deadline,
-    providerRouting: route?.providerRouting,
+    providerRouting: route.providerRouting,
     fetch: options.fetch,
     gate: gateCalls(options, request),
     readQueued: async () => inputs,
     async reprepare() {
-      if (!route) {
-        return refuse(SendRefusals.ROUTE);
-      }
       reader = await readAccess(options, request);
       if (!reader) {
         return refuse(SendRefusals.DENIED);
@@ -316,13 +332,14 @@ function bindAttempt(
       return prepared;
     },
     checkAccess,
-    async dispatch(_id, quoted, packets) {
+    reportError,
+    async dispatch(id, quoted, packets) {
       const selected = quoted.route;
-      if (!route?.providers.includes(selected.provider)) {
+      if (!route.providers.includes(selected.provider)) {
         return refuse(SendRefusals.ROUTE);
       }
       if (isSubscriptionProvider(selected.provider)) {
-        if (!options.subscription || quoted.connectionId !== undefined) {
+        if (quoted.connectionId !== undefined) {
           return refuse(SendRefusals.SUBSCRIPTION);
         }
         const reading = await createInstanceSettingsStore(handle).read();
@@ -361,8 +378,9 @@ function bindAttempt(
         local = {
           config: block.value,
           env,
-          secrets: collectGuardSecrets(options.secrets ?? [], credentials),
+          secrets: collectGuardSecrets(options.secrets, credentials),
         };
+        guardSecrets = local.secrets;
       } else {
         if (!quoted.connectionId) {
           return refuse(SendRefusals.CONNECTION);
@@ -411,6 +429,8 @@ function bindAttempt(
             ),
             atOnce: await readConcurrency(handle),
             maxMs: Math.min(MAX_COUNTING_MS, remaining),
+            reportError: (error) =>
+              reportError(id, ExplanationSteps.ACCESS, error),
             async canCount() {
               const access = await checkAccess();
               if (!access.ok || !access.value.current) {
@@ -441,8 +461,11 @@ function bindAttempt(
         signal: signal ?? new AbortController().signal,
         until: deadline,
       };
-      const access = await settleInTime(checkAccess(), limit).catch(() =>
-        refuse(SendRefusals.PULL_REQUEST),
+      const access = await settleInTime(checkAccess(), limit).catch(
+        (error: unknown) => {
+          reportError(id, ExplanationSteps.ACCESS, error);
+          return refuse(SendRefusals.ACCESS_CHECK);
+        },
       );
       if (!access) {
         return refuse(SendRefusals.CANCELLED);
@@ -480,8 +503,14 @@ function bindAttempt(
     readConcurrency: () => readConcurrency(handle),
     validating: (_id, runId) =>
       markExplanationValidating(handle, request, runId),
-    openConnection: (_id, connectionId) =>
-      openConnection(options, connectionId, inputs.route.provider),
+    async openConnection(_id, connectionId) {
+      const { provider } = inputs.route;
+      const opened = await openConnection(options, connectionId, provider);
+      if (opened.ok) {
+        guardSecrets = opened.value.secrets;
+      }
+      return opened;
+    },
     openSubscription: async () => local,
     async readFile(_id, file) {
       const { path, ref, maxBytes } = file;

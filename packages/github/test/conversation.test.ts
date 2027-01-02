@@ -1,8 +1,3 @@
-// Conversation primitive: `fetchPullRequestConversation` returns the
-// pre-threaded conversation in one query. Drives the wire→domain mapping
-// (human thread, reply chain, resolved, outdated, bot author, PR-level comment,
-// pagination page) and the sanitized failure paths. There is no fallback
-// tier, so a GraphQL failure is the section's error state.
 import { RequestError, type Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -22,13 +17,7 @@ import {
   UPSTREAM_TEXT,
   graphqlResponseError,
 } from "./fixtures/graphql-error";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  // The double assertion injects a structural mock where the full `Octokit`
-  // type is expected.
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit } from "./helpers";
 
 const INPUT = { owner: "o", repo: "r", prNumber: 7 } as const;
 
@@ -53,10 +42,7 @@ describe("fetchPullRequestConversation mapping", () => {
     );
     const octokit = mockGraphqlOctokit(graphql);
     const result = await fetchPullRequestConversation(octokit, INPUT);
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads).toHaveLength(1);
     const thread = result.value.threads[0];
     if (thread === undefined) {
@@ -71,7 +57,6 @@ describe("fetchPullRequestConversation mapping", () => {
     expect(thread.isOutdated).toBe(false);
     expect(thread.anchorSha).toBe("a".repeat(40));
     expect(thread.hasMoreComments).toBe(false);
-    // Reply chain preserved in order; review join carried per comment.
     expect(thread.comments.map((comment) => comment.commentId)).toEqual([
       1001, 1002,
     ]);
@@ -105,10 +90,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads[0]?.isResolved).toBe(true);
     const outdated = result.value.threads[1];
     expect(outdated?.isOutdated).toBe(true);
@@ -132,23 +114,21 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     const thread = result.value.threads[0];
     expect(thread?.startLine).toBe(25);
     expect(thread?.startSide).toBe("LEFT");
     expect(thread?.side).toBe("LEFT");
   });
 
-  it("flags a bot author by __typename and keeps a file thread's subject", async () => {
+  it("flags a bot author and drops the lines of a file-level thread", async () => {
     const graphql = vi.fn().mockResolvedValue(
       conversationResponse({
         threads: [
           gqlThread({
             subjectType: "FILE",
-            line: null,
+            line: 1,
+            startLine: 1,
             comments: [gqlComment({ login: "checkbot", typename: "Bot" })],
           }),
         ],
@@ -158,10 +138,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     const thread = result.value.threads[0];
     expect(thread?.comments[0]?.author).toEqual({
       login: "checkbot",
@@ -170,6 +147,7 @@ describe("fetchPullRequestConversation mapping", () => {
     });
     expect(thread?.subjectType).toBe("FILE");
     expect(thread?.line).toBeUndefined();
+    expect(thread?.startLine).toBeUndefined();
   });
 
   it("normalizes a deleted author to ghost", async () => {
@@ -182,10 +160,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads[0]?.comments[0]?.author).toEqual({
       login: "ghost",
       isBot: false,
@@ -213,10 +188,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.reviews.map((review) => review.reviewId)).toEqual([
       500, 502,
     ]);
@@ -267,10 +239,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads).toHaveLength(1);
     expect(
       result.value.threads[0]?.comments.map((comment) => comment.commentId),
@@ -306,10 +275,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads[0]?.rootCommentId).toBe(5_000_000_000);
     expect(result.value.threads[0]?.comments[0]?.reviewId).toBe(4_647_663_464);
     expect(result.value.reviews[0]?.reviewId).toBe(4_647_663_464);
@@ -334,10 +300,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads.map((thread) => thread.rootCommentId)).toEqual([
       2001,
     ]);
@@ -365,10 +328,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(
       result.value.threads[0]?.comments.map((comment) => comment.commentId),
     ).toEqual([1001]);
@@ -405,10 +365,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads.map((thread) => thread.rootCommentId)).toEqual([
       1001,
     ]);
@@ -439,10 +396,7 @@ describe("fetchPullRequestConversation mapping", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads).toHaveLength(1);
   });
 });
@@ -474,16 +428,12 @@ describe("fetchPullRequestConversation pagination and overflow", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads.map((thread) => thread.rootCommentId)).toEqual([
       1001, 2001,
     ]);
     expect(result.value.hasMoreThreads).toBe(false);
     expect(graphql).toHaveBeenCalledTimes(2);
-    // The follow-up page passes the cursor as a variable and re-fetches ONLY threads.
     const [pageQuery, pageVariables] = graphql.mock.calls[1] ?? [];
     expect(pageVariables).toMatchObject({
       owner: "o",
@@ -505,10 +455,7 @@ describe("fetchPullRequestConversation pagination and overflow", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(graphql).toHaveBeenCalledTimes(20);
     expect(result.value.hasMoreThreads).toBe(true);
   });
@@ -525,10 +472,7 @@ describe("fetchPullRequestConversation pagination and overflow", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.threads[0]?.hasMoreComments).toBe(true);
     expect(result.value.hasMoreReviews).toBe(true);
     expect(result.value.hasMorePrComments).toBe(true);
@@ -547,10 +491,7 @@ describe("fetchPullRequestConversation failure paths", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     const serialized = JSON.stringify(result.error);
     expect(serialized).not.toContain(LEAKED_TOKEN);
@@ -569,10 +510,7 @@ describe("fetchPullRequestConversation failure paths", () => {
         mockGraphqlOctokit(graphql),
         INPUT,
       );
-      expect(result.ok).toBe(false);
-      if (result.ok) {
-        throw new Error("unreachable");
-      }
+      expect.assert(!result.ok);
       expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
       expect(result.error.message).not.toContain("unexpected");
     }
@@ -584,10 +522,7 @@ describe("fetchPullRequestConversation failure paths", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
     expect(result.error.message).toContain(
       "unexpected GitHub API response shape",
@@ -609,10 +544,7 @@ describe("fetchPullRequestConversation failure paths", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.reviews).toEqual([]);
     expect(result.value.hasMoreReviews).toBe(false);
     expect(result.value.threads).toHaveLength(1);
@@ -634,10 +566,7 @@ describe("fetchPullRequestConversation failure paths", () => {
       mockGraphqlOctokit(graphql),
       INPUT,
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.RATE_LIMITED);
   });
 });
@@ -662,10 +591,7 @@ describe("createReviewCommentReply", () => {
         body: "a follow-up",
       },
     );
-    expect(result.ok).toBe(true);
-    if (!result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(result.ok);
     expect(result.value.commentId).toBe(7001);
     expect(createReply).toHaveBeenCalledWith({
       owner: "o",
@@ -690,10 +616,7 @@ describe("createReviewCommentReply", () => {
         body: "x",
       },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.REQUEST_FAILED);
   });
 
@@ -723,10 +646,7 @@ describe("createReviewCommentReply", () => {
         body: "x",
       },
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      throw new Error("unreachable");
-    }
+    expect.assert(!result.ok);
     expect(result.error.code).toBe(GitHubApiErrorCodes.NOT_FOUND);
     expect(JSON.stringify(result.error)).not.toContain(LEAKED_TOKEN);
   });

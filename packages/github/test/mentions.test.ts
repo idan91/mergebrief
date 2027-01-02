@@ -1,4 +1,3 @@
-import type { Octokit } from "octokit";
 import { describe, expect, it, vi } from "vitest";
 import {
   resolveMentionTargets,
@@ -7,27 +6,20 @@ import {
 } from "../src/operations/mentions";
 import { MentionTargetKinds } from "../src/operations/mentions/types";
 import { GitHubApiErrorCodes } from "../src/errors";
+import { makeGqlUser } from "./fixtures/collaborators-graphql";
 import { graphqlResponseError } from "./fixtures/graphql-error";
 import {
-  makeGqlMentionableTeam,
-  makeGqlMentionableUser,
   makeMentionableTeamsResponse,
   makeMentionableUsersResponse,
   makePartialAliasError,
 } from "./fixtures/mentions-graphql";
-
-function mockGraphqlOctokit(graphql: ReturnType<typeof vi.fn>): Octokit {
-  // The double assertion injects a structural mock where the full `Octokit`
-  // type is expected.
-  const stub = { graphql };
-  return stub as unknown as Octokit;
-}
+import { mockGraphqlOctokit } from "./helpers";
 
 describe("searchMentionableUsers", () => {
   it("maps users and sends the typed text only as a variable", async () => {
     const usersResponse = makeMentionableUsersResponse([
-      makeGqlMentionableUser({ login: "cara", name: "Cara Example" }),
-      makeGqlMentionableUser({ login: "carl", name: null }),
+      makeGqlUser({ login: "cara", name: "Cara Example" }),
+      makeGqlUser({ login: "carl", name: null }),
     ]);
     const graphql = vi.fn().mockResolvedValue(usersResponse);
 
@@ -78,7 +70,7 @@ describe("searchMentionableUsers failures", () => {
 describe("searchMentionableTeams", () => {
   it("maps the org's teams the viewer can see", async () => {
     const teamsResponse = makeMentionableTeamsResponse([
-      makeGqlMentionableTeam("acme/backend", "Backend"),
+      { combinedSlug: "acme/backend", name: "Backend" },
       null,
     ]);
     const graphql = vi.fn().mockResolvedValue(teamsResponse);

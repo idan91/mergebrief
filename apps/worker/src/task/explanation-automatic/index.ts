@@ -2,7 +2,7 @@ import {
   ExplanationModes,
   readExplanationPolicy,
 } from "brief-core/explanation-policy";
-import type { Logger } from "logging";
+import { readMessageLines, type Logger } from "logging";
 import {
   AutomaticRefusals,
   ExplanationOrigins,
@@ -83,10 +83,9 @@ function reportSkip(log: Logger, reason: string) {
 }
 
 function reportQueueFailure(log: Logger, error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
   log.warn("automatic explanation could not be queued", {
     evt: "explanation.enqueue.fail",
-    error: message,
+    error: readMessageLines(error),
   });
 }
 
@@ -102,11 +101,10 @@ async function runAttempt(
     await consume(attemptId, signal, deadline);
     return true;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
     log.warn("automatic explanation stopped before its attempt was settled", {
       evt: "explanation.run.fail",
       attemptId: String(attemptId),
-      error: message,
+      error: readMessageLines(error),
     });
     return false;
   }

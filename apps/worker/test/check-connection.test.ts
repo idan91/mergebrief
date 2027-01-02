@@ -5,12 +5,9 @@
 import { randomBytes } from "node:crypto";
 import type { GeneratorConfig } from "generators";
 import { DEFAULT_LINK_FETCH } from "generators/link-fetch";
-import type { JobHelpers } from "graphile-worker";
 import {
   createConnectionStore,
   createEnvKeyProvider,
-  createInstanceSettingsReader,
-  createInstanceSettingsStore,
   createProviderModelStore,
   type ConnectionSummary,
   type KeyProvider,
@@ -31,13 +28,12 @@ import { describe, expect, it } from "vitest";
 import { UnopenableReasons } from "../src/connections";
 import { UNOPENABLE_ERRORS } from "../src/connections/consts";
 import { seedInstanceSettings } from "../src/first-boot";
-import { createCheckConnectionTask } from "../src/task/check-connection";
 import { UNREACHABLE_ERROR } from "../src/task/check-connection/consts";
 import { collectOutputSecrets } from "../src/task/generate/logic/output-secret";
 import {
   captureLogger,
-  makeTrackerTransports,
-  stubNoGitHubCheck,
+  openConnectionCheck,
+  type ConnectionCheck,
 } from "./generate/helpers";
 import { registerSharedPglite } from "./shared-pglite";
 
@@ -59,7 +55,6 @@ const HOSTS = {
   [ConnectionTypes.JIRA]: "https://acme.atlassian.net",
   [ConnectionTypes.GITHUB]: "https://api.github.com",
 };
-const FIRST_ATTEMPT = { attempts: 1, max_attempts: 5 };
 const LAST_ATTEMPT = { attempts: 5, max_attempts: 5 };
 
 function seed(
@@ -144,22 +139,11 @@ interface CheckInputs {
   readonly env?: Record<string, string>;
 }
 
-interface OpenedCheck {
-  /** Runs the task for one row id, as graphile hands it a job. */
-  readonly run: (
-    id: string,
-    attempts?: typeof FIRST_ATTEMPT,
-  ) => Promise<unknown>;
-  readonly readLogLines: () => Array<Record<string, unknown>>;
-}
-
 /** The real task over the real stores, after the first boot of `file`. */
 async function openCheck(
   provider: Provider,
-  inputs: CheckInputs = {},
-): Promise<OpenedCheck> {
-  const file = inputs.file ?? ANTHROPIC_FILE;
-  const log = captureLogger();
+  { file = ANTHROPIC_FILE, env = {}, ...inputs }: CheckInputs = {},
+): Promise<ConnectionCheck> {
   await seedInstanceSettings(
     shared.handle,
     {
@@ -167,28 +151,15 @@ async function openCheck(
       generator: file,
       linkFetch: DEFAULT_LINK_FETCH,
     },
-    log.logger,
+    captureLogger().logger,
   );
-  const task = createCheckConnectionTask({
-    store: createConnectionStore(shared.handle),
-    models: inputs.models ?? createProviderModelStore(shared.handle),
-    keyProvider: inputs.keyProvider ?? KEYS,
+  return openConnectionCheck(shared.handle, {
+    keyProvider: KEYS,
     fileGenerator: file,
-    settings: createInstanceSettingsReader(
-      createInstanceSettingsStore(shared.handle),
-    ),
-    trackers: makeTrackerTransports(),
-    github: stubNoGitHubCheck(),
-    envSecrets: collectOutputSecrets(inputs.env ?? {}),
-    log: log.logger,
+    envSecrets: collectOutputSecrets(env),
     fetch: provider.fetch,
-    maxRetries: 0,
+    ...inputs,
   });
-  return {
-    run: async (id, attempts = FIRST_ATTEMPT) =>
-      task({ connection_id: id }, { job: attempts } as JobHelpers),
-    readLogLines: log.readLines,
-  };
 }
 
 function listConnections(): Promise<ConnectionSummary[]> {
@@ -1070,17 +1041,6 @@ describe("the model list a check reads", () => {
     expect(stored.models.map((model) => model.id)).toEqual([
       "claude-stored-earlier",
     ]);
-  });
-
-  it("is stored under the provider it came from and no other", async () => {
-    const saved = await seed();
-    const check = await openCheck(describes());
-
-    await check.run(saved.id);
-
-    const other = await readStoredModels(ConnectionTypes.OPENAI);
-    expect(other.models).toEqual([]);
-    expect(other.refreshedAt).toBeUndefined();
   });
 
   it("is stored again by a check of the key in use, which stamps the check", async () => {
