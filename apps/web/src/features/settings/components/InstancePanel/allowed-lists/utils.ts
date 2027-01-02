@@ -19,7 +19,6 @@ import {
 } from "./consts";
 import type { AllowedListKey, EntryRow, ListNotice } from "./types";
 
-/** The entries of the list `listKey` names. */
 export function readListEntries(
   lists: AllowedListsView,
   listKey: AllowedListKey,

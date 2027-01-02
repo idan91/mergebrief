@@ -35,7 +35,6 @@ function AdvancedRowView({ row, busy }: AdvancedRowViewProps) {
   );
 }
 
-/** The advanced rows, opened in place by a button that says how many it opens. */
 export function AdvancedSettings(props: AdvancedSettingsProps) {
   const { t } = useTranslation();
   const regionId = useId();

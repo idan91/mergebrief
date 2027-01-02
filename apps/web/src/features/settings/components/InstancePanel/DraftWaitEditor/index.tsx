@@ -19,7 +19,6 @@ export interface DraftWaitEditorProps {
   refreshConfig: () => Promise<boolean>;
 }
 
-/** The draft wait as a row an Operator edits: a number of seconds, or an empty field for no wait. Enter in the field saves. */
 export function DraftWaitEditor({
   saved,
   saver,

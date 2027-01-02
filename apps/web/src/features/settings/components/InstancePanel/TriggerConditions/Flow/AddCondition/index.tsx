@@ -14,7 +14,6 @@ import styles from "./AddCondition.module.scss";
 export interface AddConditionProps {
   /** Names the control and its list: where a chosen condition lands. */
   label: string;
-  /** The conditions still Off. */
   unplaced: readonly ConditionRowView[];
   /** Rises as a sheet on a phone. */
   sheet: boolean;

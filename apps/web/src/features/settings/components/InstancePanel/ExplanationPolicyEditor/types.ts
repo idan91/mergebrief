@@ -6,7 +6,6 @@ import type { TranslationKey } from "i18n";
 import type { Provider } from "types/generator-config";
 import type { ValueOf } from "types/utils";
 
-/** The two answers to which repositories explanations cover. */
 export const RepositoryScopes = {
   ALL: "all",
   SELECTED: "selected",

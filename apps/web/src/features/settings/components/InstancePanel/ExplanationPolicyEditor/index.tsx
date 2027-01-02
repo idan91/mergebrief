@@ -31,7 +31,6 @@ export interface ExplanationPolicyEditorProps {
   refreshConfig: () => Promise<boolean>;
 }
 
-/** When high-level explanations are generated, for which repositories and by which model, under one Save. */
 export function ExplanationPolicyEditor(props: ExplanationPolicyEditorProps) {
   const { t } = useTranslation();
   const headingId = useId();

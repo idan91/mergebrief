@@ -17,7 +17,6 @@ import styles from "./FullRegenerationEditor.module.scss";
 
 export interface FullRegenerationEditorProps extends FullRegenerationEditorOptions {}
 
-/** When a new revision is briefed from scratch, as a row an Operator edits: a word from a menu, saved on its own. */
 export function FullRegenerationEditor({
   ...options
 }: FullRegenerationEditorProps) {

@@ -12,7 +12,6 @@ export const MINUTES_PER_HOUR = 60;
 
 export const SPEND_HEADING_ID = "spend-heading";
 
-/** Every Instance sub-tab, in tab order, and the rows each one shows. */
 export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   {
     id: InstanceSectionIds.OVERVIEW,
@@ -151,7 +150,6 @@ export const INSTANCE_SECTIONS: readonly InstanceSection[] = [
   },
 ];
 
-/** Each key's row label. */
 export const KEY_LABELS: Readonly<Record<InstanceConfigKey, TranslationKey>> = {
   [InstanceConfigKeys.DAILY_CAP]: "instance.key.dailyCap",
   [InstanceConfigKeys.UPDATE_CHECK]: "instance.key.updateCheck",

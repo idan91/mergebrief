@@ -58,7 +58,6 @@ export function toWaitReading(
   return { revision: answer.revision, value: answer.value ?? undefined };
 }
 
-/** A wait in words, for the lines that name a change. */
 export function describeWait(t: TFunction, wait: DraftWait): string {
   return wait === undefined
     ? t("instance.draftWait.noWait")

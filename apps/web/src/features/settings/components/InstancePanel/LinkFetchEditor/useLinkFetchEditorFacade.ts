@@ -73,15 +73,6 @@ function explainRefusal(error: unknown): ListNotice {
     : explainValueSaveFailure(error, LINK_FETCH_COPY);
 }
 
-/**
- * The link fetching form as one save: the mode, the allowlist's hosts and
- * the character budget. It follows the config read until something is
- * typed, and its save names the revision the draft began on, as every
- * single-value row does. A wider mode or a new host loosens the guard, so
- * that save asks for the host passphrase where one is set. Focus lands on
- * the chosen mode after a save, a cancel, Keep and Review, on a host row
- * that was added, and on the next row, or Add host, after a removal.
- */
 export function useLinkFetchEditorFacade({
   saved,
   saver,
@@ -104,6 +95,8 @@ export function useLinkFetchEditorFacade({
   // A refused save settles after a read, and typing may have moved the draft meanwhile.
   const committedState = useCommittedRef(state);
 
+  // The save names the revision the draft began on, so the stale check still sees
+  // another Operator's change after a refetch.
   const liveEdit = pickLiveLinkFetchEdit(state.edit, read);
   const dirty = liveEdit !== undefined && isDirtyLinkFetchEdit(liveEdit);
   const draft = liveEdit?.draft ?? toLinkFetchDraft(read.value);

@@ -18,15 +18,6 @@ import { listUnlistedCandidates, pickFocusAfterAdd } from "./utils";
 
 const LIST_KEY = InstanceConfigKeys.ALLOWED_ACCOUNTS;
 
-/**
- * The accounts list and the installed accounts that add to it. The
- * candidates read calls GitHub, so it runs only once Add an account is
- * pressed, again on each opening, and never when the tab shows.
- *
- * Focus: opening leaves it on Add an account; closing returns it there.
- * An add lands on the next candidate's Add, else on Add an account; a
- * removal follows the shared rule, ending on Add an account.
- */
 export function useAllowedAccountsFacade(shown: boolean, saver: SettingSaver) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -35,6 +26,7 @@ export function useAllowedAccountsFacade(shown: boolean, saver: SettingSaver) {
   const [open, setOpen] = useState(false);
   const [addProblem, setAddProblem] = useState<ListNotice>();
   const candidatesQuery = buildAccountCandidatesQueryOptions();
+  // This read calls GitHub, so it waits until Add an account is pressed.
   const candidates = useQuery({ ...candidatesQuery, enabled: shown && open });
   const addButtons = useRef(new Map<string, HTMLButtonElement>());
 

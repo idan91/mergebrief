@@ -39,14 +39,6 @@ function decideChoiceEffect(from: StoredChoice, to: StoredChoice) {
   return decideGeneratorEffect(from, to);
 }
 
-/**
- * The provider, model and effort as one form an Operator saves at once. An
- * API provider with no key in use cannot be saved, so it is offered as
- * unavailable; while the keys are unread, the server alone refuses it. A
- * changed provider or model loosens the guard, so its save asks for the host
- * passphrase where one is set; an effort alone does not. Focus lands on the
- * provider after a save, Cancel, Keep and Review.
- */
 export function useGeneratorFormFacade({
   saved,
   providers,
@@ -58,6 +50,7 @@ export function useGeneratorFormFacade({
 }: GeneratorFormOptions) {
   const { t } = useTranslation();
   const keyed = useKeyedProviders(shown);
+  // While the keys are unread, only the server refuses a provider that has none.
   const canSave = (provider: Provider): boolean =>
     canSaveProvider(provider, keyed);
 

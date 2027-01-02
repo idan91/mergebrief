@@ -23,7 +23,6 @@ export interface RetentionEditorProps {
   refreshConfig: () => Promise<boolean>;
 }
 
-/** One retention window as a row an Operator edits: a window from a menu, or keep forever. A shorter window asks to be typed back before it saves. */
 export function RetentionEditor({
   spec,
   saved,

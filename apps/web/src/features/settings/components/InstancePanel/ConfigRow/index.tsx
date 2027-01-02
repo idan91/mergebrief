@@ -22,7 +22,6 @@ export interface ConfigRowProps {
   layout?: ConfigRowLayout;
 }
 
-/** One key, read-only: its label, its value in effect, where it lives, and the config file's line or the environment variable a moved key left behind. */
 export function ConfigRow({
   configKey,
   entry,

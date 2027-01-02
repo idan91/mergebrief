@@ -154,7 +154,6 @@ export function useSettingSave(
     moveTo(startWaiting(current, attempts.current, passphrase));
   }
 
-  /** Sends the change the passphrase dialog holds, with what was typed. */
   function submitPassphrase(passphrase: string): void {
     const current = latestFlow.current;
     if (current.kind !== SaveFlowKinds.PASSPHRASE) {

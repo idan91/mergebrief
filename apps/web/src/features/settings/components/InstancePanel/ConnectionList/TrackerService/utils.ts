@@ -25,7 +25,6 @@ export interface TrackerLayoutInput {
   readonly count: number;
 }
 
-/** The layout a tracker service's row takes, from its Connection and its stored trackers. */
 export function pickTrackerLayout({
   kind,
   connection,
@@ -138,7 +137,6 @@ export interface TrackerRowInput {
   readonly purpose: string;
 }
 
-/** The header row a tracker service draws in its layout. */
 export function sayTrackerServiceRow(
   t: TFunction,
   { layout, kind, row, trackers, purpose }: TrackerRowInput,

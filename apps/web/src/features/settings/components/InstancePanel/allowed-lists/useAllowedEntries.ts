@@ -74,13 +74,8 @@ export interface AllowedEntries {
 }
 
 /**
- * One `allowed` list as a block edits it. A saved change lands in the cached
- * reading at the revision the save answered. Saved or refused, the lists are
- * then read again, which drops a read still out from before the save. A
- * removal is confirmed by name first, and only the confirm sends it.
- * Focus after a removal: the next row's Remove, else the one before, else
- * `addStart`; a kept one returns to its own Remove. A saved change is said
- * in a line under the list.
+ * Saved or refused, the lists are read again, which drops a read still out
+ * from before the save.
  */
 export function useAllowedEntries({
   listKey,

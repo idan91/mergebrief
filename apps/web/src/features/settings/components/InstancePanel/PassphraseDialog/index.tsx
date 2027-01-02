@@ -13,7 +13,6 @@ import styles from "./PassphraseDialog.module.scss";
 export interface PassphraseDialogProps {
   /** Absent while no change waits on the passphrase; the dialog is then closed. */
   flow: PassphraseFlow | undefined;
-  /** Sends the change with the passphrase typed. */
   onSubmit: (passphrase: string) => void;
   /** Drops the change; it stays unsaved in its field. */
   onCancel: () => void;

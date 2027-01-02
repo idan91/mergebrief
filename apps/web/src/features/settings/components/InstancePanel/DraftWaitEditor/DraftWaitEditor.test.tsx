@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The draft wait's row through the Instance panel that mounts it: the real
-// save over a stubbed server.
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

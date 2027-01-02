@@ -48,7 +48,6 @@ export function placeCondition(
   return { ...draft, mode, placements };
 }
 
-/** The draft with some of the rows' values replaced. */
 export function editValues(
   draft: TriggerConditionsDraft,
   values: Partial<ConditionValues>,

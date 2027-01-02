@@ -64,15 +64,6 @@ function explainRefusal(error: unknown): ListNotice {
     : explainValueSaveFailure(error, LINK_HOSTS_SAVE_COPY);
 }
 
-/**
- * The Jira link hosts as one save, apart from the Jira token: the list
- * never loosens the guard, so its save asks for no passphrase. It follows
- * the config read until something is typed, and its save names the
- * revision the draft began on. Focus lands on a host row that was added,
- * on the next row, or Add link host, after a removal, and on Add link host
- * after a save, Keep and Review. Closing the form, from Cancel or Edit,
- * drops the draft and hands focus to Edit.
- */
 export function useJiraLinkHostsEditorFacade({
   saved,
   saver,
@@ -96,6 +87,8 @@ export function useJiraLinkHostsEditorFacade({
   // A refused save settles after a read, and typing may have moved the draft meanwhile.
   const committedState = useCommittedRef(state);
 
+  // The save names the revision the draft began on, so the stale check still sees
+  // another Operator's change after a refetch.
   const liveEdit = pickLiveLinkHostsEdit(state.edit, read);
   const dirty = liveEdit !== undefined && isDirtyLinkHostsEdit(liveEdit);
   const draft = liveEdit?.draft ?? toLinkHostsDraft(read.value);

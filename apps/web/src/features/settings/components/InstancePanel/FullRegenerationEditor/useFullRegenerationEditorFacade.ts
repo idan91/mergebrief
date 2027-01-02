@@ -14,11 +14,6 @@ export interface FullRegenerationEditorOptions {
   readonly refreshConfig: () => Promise<boolean>;
 }
 
-/**
- * Full regeneration as its row edits it: a word chosen from a menu, saved
- * with Save, or the default saved at once with Use the default. A phone
- * opens the menu as a sheet.
- */
 export function useFullRegenerationEditorFacade(
   options: FullRegenerationEditorOptions,
 ) {

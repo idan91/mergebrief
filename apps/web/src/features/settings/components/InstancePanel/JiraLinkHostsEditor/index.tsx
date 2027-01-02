@@ -20,14 +20,6 @@ export interface JiraLinkHostsEditorProps {
   refreshConfig: () => Promise<boolean>;
 }
 
-/**
- * The Jira link hosts, under the Jira Connection's row: one line that
- * names the saved hosts, and Edit, which opens the form under it. The form
- * holds one field per custom domain, Add link host, Cancel and one Save;
- * Enter in a field saves. Closing it, from Cancel or from Edit, drops the
- * draft and leaves focus on Edit. It saves apart from the Jira token, so
- * changing a host never asks for the token again.
- */
 export function JiraLinkHostsEditor({
   saved,
   saver,

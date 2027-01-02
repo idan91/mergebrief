@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Full regeneration's row through the Instance panel that mounts it: the
-// real save and its dialogs over a stubbed server.
 import {
   act,
   fireEvent,

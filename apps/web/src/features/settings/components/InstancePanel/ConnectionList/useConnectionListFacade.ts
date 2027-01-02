@@ -61,17 +61,6 @@ export interface ConnectionListOptions {
   readonly shown: boolean;
 }
 
-/**
- * The Connections list: the read, its rows by group, the one open
- * Connection form, the writes and the result line, and the trackers each
- * tracker service's row carries. A check that ends between two reads is
- * said once. The tracker services keep their rows when the Connections
- * could not be read, so their boards stay in reach.
- *
- * Focus: the row's action when its form closes, by Cancel or by a write
- * that landed. An action that leaves the page while it holds focus hands it
- * to the action its service draws next.
- */
 export function useConnectionListFacade({
   entries,
   saver,
@@ -148,6 +137,7 @@ export function useConnectionListFacade({
   const providers = MODEL_PROVIDERS.flatMap(
     (service) => readItem(service) ?? [],
   );
+  // The rows stay when the Connections cannot be read, so their boards stay in reach.
   const trackerServices = trackers.kinds.map((kind) => {
     const service = TRACKER_SERVICES.find(
       (candidate) => candidate.type === KIND_CONNECTIONS[kind.kind],

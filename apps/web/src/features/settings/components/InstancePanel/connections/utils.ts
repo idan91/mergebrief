@@ -64,7 +64,6 @@ const CLOCK_TIME: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
-/** The rows one type holds, in the read's order. */
 export function listTypeRows(
   connections: readonly ConnectionEntry[],
   type: ConnectionType,
@@ -292,7 +291,6 @@ function sayNotConnectedDetail(
   return t(context.purposeKey);
 }
 
-/** The second line under a status's badge. */
 function sayStatusDetail(
   t: TFunction,
   rows: readonly ConnectionEntry[],
@@ -365,7 +363,6 @@ export function buildTrackerServiceRow(
   };
 }
 
-/** One service's row from the rows its type holds. */
 export function readService(
   t: TFunction,
   rows: readonly ConnectionEntry[],

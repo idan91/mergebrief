@@ -17,7 +17,6 @@ export interface AllowedAccountsProps {
   saver: SettingSaver;
 }
 
-/** The organizations and personal accounts whose App installations let people sign in: the list, a Remove on each row, and the installed accounts to add from. */
 export function AllowedAccounts({ shown, saver }: AllowedAccountsProps) {
   const { t } = useTranslation();
   const candidatesId = useId();
