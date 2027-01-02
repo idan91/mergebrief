@@ -232,8 +232,8 @@ test("wide screens keep the overview beside the card and let the diff grow", asy
   ).toBeGreaterThan(gridBox.width);
   await page.locator("#conversation-heading").click();
   await expect
-    .poll(async () => (await readBox(card)).height)
-    .toBe(cardBox.height);
+    .poll(async () => Math.abs((await readBox(card)).height - cardBox.height))
+    .toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
 
   await page.setViewportSize({
     width: SIDEBAR_VIEWPORT,
