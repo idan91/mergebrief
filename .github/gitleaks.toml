@@ -30,6 +30,8 @@ regexes = [
   '''ATATT3xFfGF0abcDEF123_ghiJKL456=9A8B7C6D''',
   # packages/brief-core/test/generation/redaction.test.ts: a pair redaction leaves alone
   '''^abcdef123456$''',
+  # packages/brief-core/test/generation/redaction.test.ts: cut tokens that share one fake body
+  '''^[a-z]+-A1b2C3d4E5$''',
   # apps/api/test/connections.test.ts: sealed OpenAI key whose last four the read shows
   '''sk-test-0123456789abcdefghijQRST''',
   # apps/worker/test/run-settings-connection.test.ts: JWT-shaped sentinel the output guard must catch
