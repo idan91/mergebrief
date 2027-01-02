@@ -47,7 +47,7 @@ async function readLiveRow(
 ): Promise<PullRequestRow> {
   const scope = access.rowScope;
   const operator = isOwnerContext(scope) ? deps.operator : undefined;
-  const read = await readPullRequestRowLive(
+  return readPullRequestRowLive(
     {
       handle: deps.handle,
       github: access.github,
@@ -57,7 +57,6 @@ async function readLiveRow(
     },
     { scope, row: access.row, repoFullName: access.repoFullName },
   );
-  return read.row;
 }
 
 /** The queue is read only for a pending generation; any other poll costs no query. */
