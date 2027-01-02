@@ -198,20 +198,28 @@ async function seedPr(handle: AppDatabase): Promise<void> {
 
 const harness = registerSharedPglite();
 
+function buildTokenApp(
+  kp: KeyProvider,
+  overrides: Partial<Parameters<typeof createApp>[0]> = {},
+): ApiApp {
+  return createApp({
+    logger: testLogger(),
+    handle: harness.handle,
+    webhookSecret: SECRET,
+    auth: buildAuthDeps(kp),
+    ...UNUSED_INSTALLATION_DEPS,
+    ...LISTED_REVIEWER_DEPS,
+    ...overrides,
+  });
+}
+
 describe("Bearer presentation on /api/*", () => {
   let app: ApiApp;
   let kp: KeyProvider;
 
   beforeEach(() => {
     kp = createKeyProvider();
-    app = createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    app = buildTokenApp(kp);
   });
 
   afterEach(() => {
@@ -380,14 +388,7 @@ describe("Bearer presentation on /api/*", () => {
     });
     await seedPr(harness.handle);
     const capture = testLogging();
-    const captureApp = createApp({
-      logger: capture.logger,
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    const captureApp = buildTokenApp(kp, { logger: capture.logger });
     const bearer = await seedApiToken(harness.handle, kp);
 
     const res = await captureApp.request("/api/inbox", {
@@ -441,14 +442,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
 
   beforeEach(() => {
     kp = createKeyProvider();
-    app = createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
-      ...LISTED_REVIEWER_DEPS,
-    });
+    app = buildTokenApp(kp);
   });
 
   afterEach(() => {
@@ -472,6 +466,22 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
     });
   }
 
+  async function revoke(id: string, cookie: string): Promise<Response> {
+    return app.request(`/api/auth/tokens/${id}`, {
+      method: "DELETE",
+      headers: {
+        ...SAME_ORIGIN_HEADERS,
+        Cookie: `__Host-mergebrief_session=${cookie}`,
+      },
+    });
+  }
+
+  async function listTokens(cookie: string): Promise<Response> {
+    return app.request("/api/auth/tokens", {
+      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
+    });
+  }
+
   interface MintedBody {
     readonly token: string;
     readonly apiToken: {
@@ -481,12 +491,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
   }
 
   it("refuses a mint for an account the instance no longer lists", async () => {
-    const closed = createApp({
-      logger: testLogger(),
-      handle: harness.handle,
-      webhookSecret: SECRET,
-      auth: buildAuthDeps(kp),
-      ...UNUSED_INSTALLATION_DEPS,
+    const closed = buildTokenApp(kp, {
       allowedAccess: createFixedAllowedAccess({
         users: new Set(),
         accounts: new Set([9919n]),
@@ -564,9 +569,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
     });
     expect(read.status).toBe(200);
 
-    const list = await app.request("/api/auth/tokens", {
-      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-    });
+    const list = await listTokens(cookie);
     expect(list.status).toBe(200);
     const listed = (await list.json()) as {
       tokens: Array<Record<string, unknown>>;
@@ -666,9 +669,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
 
     // The list surface shows it too, the scope is how a reader tells the two
     // credentials apart.
-    const list = await app.request("/api/auth/tokens", {
-      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-    });
+    const list = await listTokens(cookie);
     const listed = (await list.json()) as {
       tokens: Array<Record<string, unknown>>;
     };
@@ -694,9 +695,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
 
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "forbidden", code: "forbidden" });
-    const list = await app.request("/api/auth/tokens", {
-      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-    });
+    const list = await listTokens(cookie);
     expect(((await list.json()) as { tokens: unknown[] }).tokens).toEqual([]);
   });
 
@@ -760,13 +759,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
     const { cookie } = await seedSignIn(harness.handle, kp);
 
     for (const id of ["9223372036854775808", "99999999999999999999", "abc"]) {
-      const res = await app.request(`/api/auth/tokens/${id}`, {
-        method: "DELETE",
-        headers: {
-          ...SAME_ORIGIN_HEADERS,
-          Cookie: `__Host-mergebrief_session=${cookie}`,
-        },
-      });
+      const res = await revoke(id, cookie);
       expect(res.status).toBe(404);
     }
   });
@@ -795,15 +788,9 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
       expiresAt: null,
     });
 
-    const revoke = await app.request(`/api/auth/tokens/${String(minted.id)}`, {
-      method: "DELETE",
-      headers: {
-        ...SAME_ORIGIN_HEADERS,
-        Cookie: `__Host-mergebrief_session=${cookie}`,
-      },
-    });
+    const revocation = await revoke(String(minted.id), cookie);
 
-    expect(revoke.status).toBe(200);
+    expect(revocation.status).toBe(200);
     const deleteUrls = fetchFn.mock.calls
       .map((call) => getRequestUrl(call[0]))
       .filter((url) => url.includes("/applications/"));
@@ -839,15 +826,9 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
       ).status,
     ).toBe(200);
 
-    const revoke = await app.request(`/api/auth/tokens/${minted.apiToken.id}`, {
-      method: "DELETE",
-      headers: {
-        ...SAME_ORIGIN_HEADERS,
-        Cookie: `__Host-mergebrief_session=${cookie}`,
-      },
-    });
-    expect(revoke.status).toBe(200);
-    const revoked = (await revoke.json()) as Record<string, unknown>;
+    const revocation = await revoke(minted.apiToken.id, cookie);
+    expect(revocation.status).toBe(200);
+    const revoked = (await revocation.json()) as Record<string, unknown>;
     expect(Object.keys(revoked)).toEqual(["apiToken"]);
     expect(revoked).toMatchObject({
       apiToken: { id: minted.apiToken.id, revokedAt: expect.any(String) },
@@ -862,9 +843,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
       ).status,
     ).toBe(401);
 
-    const list = await app.request("/api/auth/tokens", {
-      headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
-    });
+    const list = await listTokens(cookie);
     const listed = (await list.json()) as {
       tokens: Array<Record<string, unknown>>;
     };
@@ -873,27 +852,7 @@ describe("cookie-only /api/auth/tokens mint, list and revoke", () => {
     ]);
 
     // Idempotent repeat; foreign/unknown id is an indistinguishable 404.
-    expect(
-      (
-        await app.request(`/api/auth/tokens/${minted.apiToken.id}`, {
-          method: "DELETE",
-          headers: {
-            ...SAME_ORIGIN_HEADERS,
-            Cookie: `__Host-mergebrief_session=${cookie}`,
-          },
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await app.request("/api/auth/tokens/999999", {
-          method: "DELETE",
-          headers: {
-            ...SAME_ORIGIN_HEADERS,
-            Cookie: `__Host-mergebrief_session=${cookie}`,
-          },
-        })
-      ).status,
-    ).toBe(404);
+    expect((await revoke(minted.apiToken.id, cookie)).status).toBe(200);
+    expect((await revoke("999999", cookie)).status).toBe(404);
   });
 });
