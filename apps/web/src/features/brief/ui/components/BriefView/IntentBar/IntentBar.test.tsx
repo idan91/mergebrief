@@ -411,7 +411,6 @@ describe("IntentBar", () => {
       <IntentBar intentCheck={htmlish} jumpToGroup={() => {}} />,
     );
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    // The literal string appears verbatim; no <img>, no <strong>.
     expect(
       screen.getByText("<img src=x onerror=alert(1)> **bold**"),
     ).toBeTruthy();
@@ -585,7 +584,6 @@ describe("IntentBar clamp", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
     fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
-    // Expanding one bucket leaves the other clamped.
     expect(screen.getByText("unstated ask number 9")).toBeTruthy();
     expect(screen.queryByText(/^ask number 6$/)).toBeNull();
     expect(screen.getByRole("button", { name: "Show all 7" })).toBeTruthy();
@@ -729,7 +727,6 @@ describe("IntentBar alarm buckets", () => {
   it("carries one muted caution line per non-empty alarm bucket", () => {
     render(<IntentBar intentCheck={WITH_ALARMS} jumpToGroup={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /intent check/i }));
-    // Exactly two alarm buckets are non-empty here → exactly two cautions.
     expect(screen.getAllByText(/AI-inferred tension/i)).toHaveLength(2);
   });
 
@@ -760,7 +757,6 @@ describe("IntentBar alarm buckets", () => {
         name: "Deviations acknowledged in the description",
       }),
     ).toBeTruthy();
-    // Only the unacknowledged half is alarm-class.
     expect(screen.getAllByText(/AI-inferred tension/i)).toHaveLength(1);
   });
 

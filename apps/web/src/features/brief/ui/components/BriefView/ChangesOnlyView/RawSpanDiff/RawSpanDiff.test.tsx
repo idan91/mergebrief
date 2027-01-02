@@ -358,9 +358,7 @@ describe("RawSpanDiff toggle", () => {
     renderRaw(diffQuery("prev", "head"));
     fireEvent.click(toggleButton());
 
-    // Stable accessible name across presses; state lives in aria-pressed.
     expect(toggleButton().getAttribute("aria-pressed")).toBe("true");
-    // The summary is swapped out for the raw diff.
     expect(screen.queryByText("Changes Only summary")).toBeNull();
     await waitFor(() => {
       expect(screen.getByText("src/a.ts")).toBeTruthy();
@@ -519,8 +517,6 @@ describe("RawSpanDiff toggle", () => {
   });
 
   it("names a successful empty diff honestly, not as a failure", async () => {
-    // Identical base/head content: the fetch succeeds with an empty body,
-    // success-empty must not wear the error copy.
     renderRaw(diffQuery("prev", "head", ""));
     fireEvent.click(toggleButton());
     await waitFor(() =>
@@ -673,8 +669,6 @@ describe("RawSpanDiff toggle", () => {
       retry: false,
     });
     fireEvent.click(toggleButton());
-    // The toggle gates the descriptor's own `enabled`; it must not force a
-    // fetch the descriptor guarded against.
     await waitFor(() =>
       expect(
         screen.getByText("The raw diff is not viewable right now."),

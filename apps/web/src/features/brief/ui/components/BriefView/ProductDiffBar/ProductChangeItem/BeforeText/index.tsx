@@ -8,10 +8,6 @@ export interface BeforeTextProps {
   change: ProductChange;
 }
 
-/**
- * The before as stated, marked when it rests on the PR text. A change with
- * none gets a fixed line: the behaviour is new, or nothing showed it.
- */
 export function BeforeText({ change }: BeforeTextProps) {
   const { t } = useTranslation();
 

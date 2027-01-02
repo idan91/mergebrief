@@ -20,7 +20,6 @@ export interface RiskAttrsDisclosureProps {
   cycle: RiskAttrCycle;
   /** The panel rises as a sheet, for a trigger that already sits in one. */
   sheet?: boolean;
-  /** The trigger's skin; ghost on the reading toolbar's strip. */
   triggerVariant?: ToolbarButtonVariant;
 }
 

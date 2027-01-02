@@ -165,7 +165,6 @@ function mountCarryOver(
   );
 }
 
-/** The item's re-anchor control, re-read after every state change. */
 function getReanchorControl(): HTMLElement {
   return screen.getByTestId("attention-action-reanchor-draft-comment");
 }

@@ -190,7 +190,6 @@ function renderTable(
     );
   const { posture = {}, ...flowState } = state;
   flowStore.setState(flowState);
-  // Call-count observability for composer entry: wrap the real action.
   const openCommentComposer = vi.fn(flowStore.getState().actions.openComposer);
   flowStore.setState({
     actions: {
@@ -893,11 +892,9 @@ describe("DiffTable read-only comment affordances", () => {
     );
     const row = view.container.querySelector('tr[aria-disabled="true"]');
     expect(row).not.toBeNull();
-    // Still keyboard-reachable, so the reason is discoverable BEFORE activation.
     expect(row?.getAttribute("tabindex")).toBe("0");
     const reasonId = row?.getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(reasonId)?.textContent).toBe(REASON);
-    // The hover cue drops with the affordance.
     expect(view.container.querySelector("[data-commentable]")).toBeNull();
   });
 
@@ -986,7 +983,6 @@ describe("DiffTable selectable code text", () => {
     }
     fireEvent.mouseDown(findSignSpan(first));
     fireEvent.mouseEnter(second);
-    // Both rows show the drag highlight while anchoring.
     expect(container.querySelectorAll("tr[data-selected]").length).toBe(2);
     fireEvent.mouseUp(second);
     expect(openCommentComposer).toHaveBeenCalledTimes(1);
@@ -1023,8 +1019,6 @@ describe("DiffTable selectable code text", () => {
     if (!first || !(code instanceof Element)) {
       throw new Error("expected a code cell");
     }
-    // Selection made during the drag (no sign mousedown), released over
-    // the sign.
     selectTextIn(code);
     fireEvent.mouseUp(findSignSpan(first));
     expect(openCommentComposer).not.toHaveBeenCalled();
@@ -1040,10 +1034,8 @@ describe("DiffTable selectable code text", () => {
     if (!first || !second || !(code instanceof Element)) {
       throw new Error("expected a code cell");
     }
-    // Copying code first must not kill the range affordance.
     selectTextIn(code);
     fireEvent.mouseDown(findSignSpan(first));
-    // The sign mousedown drops the stale selection.
     expect(window.getSelection()?.isCollapsed ?? true).toBe(true);
     fireEvent.mouseEnter(second);
     fireEvent.mouseUp(second);

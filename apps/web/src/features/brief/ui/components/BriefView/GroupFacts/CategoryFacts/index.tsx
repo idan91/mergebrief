@@ -13,7 +13,6 @@ export interface CategoryFactsProps {
   isReclassified: boolean;
 }
 
-/** The why-line of the Reading order and the group's category chips. */
 export function CategoryFacts({
   group,
   dominant,

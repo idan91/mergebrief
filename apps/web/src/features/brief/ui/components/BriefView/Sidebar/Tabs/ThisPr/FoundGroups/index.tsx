@@ -6,7 +6,6 @@ export interface FoundGroupsProps extends Omit<GroupRowProps, "group"> {
   groups: readonly GroupView[];
 }
 
-/** The change groups a search found, drawn as This PR draws them. */
 export function FoundGroups({ groups, ...row }: FoundGroupsProps) {
   return (
     <ul className={styles["found"]}>

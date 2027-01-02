@@ -13,7 +13,6 @@ const LABEL_KEYS: Record<FileStatus, TranslationKey> = {
   [FileStatuses.DELETED]: "brief.chunk.fileDeleted",
 };
 
-/** The file is new to, or gone from, the tree: a chip in the header's own family. */
 export function FileStatusBadge({ status }: FileStatusBadgeProps) {
   const { t } = useTranslation();
   const color =

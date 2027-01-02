@@ -31,7 +31,6 @@ export interface ChunkWindowRegistry {
   isSmoothScrolling: () => boolean;
 }
 
-/** Wraps `run` so only its first call acts. */
 function runOnce(run: () => void): () => void {
   let ran = false;
   return () => {
@@ -131,8 +130,6 @@ export function ChunkWindowProvider({
   );
 }
 
-/** Null outside a provider (tests, the raw-span path); jumps then rely on
- * mounted DOM alone, which is exactly the pre-windowing behavior. */
 export function useChunkWindows(): ChunkWindowRegistry | null {
   return useContext(ChunkWindowContext);
 }

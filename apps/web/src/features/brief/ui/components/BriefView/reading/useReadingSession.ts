@@ -119,24 +119,20 @@ export interface UseReadingSessionInput {
 }
 
 export interface UseReadingSessionValue {
-  // store surface the screen still wires directly,
   actions: ReviewSessionActions;
   reviewComments: ReviewComment[];
   submittedReviewIds: number[];
   reviewOutcome: ReviewOutcome | undefined;
-  // progress / receipt derivation,
   totals: ProgressTotals;
   progress: number;
   unresolvedItems: UnresolvedItem[];
   snapshot: SessionSnapshot;
   receipt: Receipt;
-  // reading order,
   /** Chunks in the RENDERED (grouped) order, the sequence J/K walks, with their rows. */
   readingOrderedChunks: GroupView["chunks"];
   chunkIds: string[];
   /** Index into `chunkIds` where each group starts (Shift+J/Shift+K). */
   groupBoundaries: number[];
-  // view / focus state,
   focusMode: boolean;
   /** The focus pill's measurement target (publishes --focus-indicator-h). */
   focusIndicatorRef: RefObject<HTMLDivElement | null>;
@@ -151,7 +147,6 @@ export interface UseReadingSessionValue {
   chunkActionsFor: string | undefined;
   openChunkActions: (chunkId: string) => void;
   closeChunkActions: () => void;
-  // navigation,
   toggleChunk: (chunkId: string) => void;
   markReviewed: (chunkId: string) => void;
   /** `focus` moves focus onto the card once the scroll finds it mounted. */
@@ -367,7 +362,6 @@ export function useReadingSession(
     reviewComments,
     reviewedChunks,
   ]);
-  // Frozen snapshot + Receipt: the inputs the drawer renders.
   const snapshot = useMemo(
     () =>
       serializeSnapshot(briefId, {
@@ -616,7 +610,6 @@ export function useReadingSession(
   const groupHistory = compareViewFull
     ? ScrollHistories.NONE
     : ScrollHistories.PUSH;
-  // The TOC bar jumps by Change-group; scroll to the group's first chunk.
   const jumpToGroup = (
     groupId: string,
     history: ScrollHistory = groupHistory,

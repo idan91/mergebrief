@@ -119,7 +119,6 @@ export function resolveStrandedRows(
   return stranded;
 }
 
-/** Derives everything a commentable diff row needs to render. Pure, no DOM, no React. */
 export function getDiffRowView({
   line,
   index,

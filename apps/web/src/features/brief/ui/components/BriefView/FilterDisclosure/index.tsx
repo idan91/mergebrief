@@ -91,10 +91,6 @@ export function FilterDisclosure({
           />
         </Popover.Content>
       </Popover>
-      {/* Always mounted (and empty rather than absent when inactive), so the
-          first "N threads hidden" lands as an UPDATE to a live region instead
-          of the insertion screen readers skip. Visually the receipt is the
-          trigger's own `N hidden` count. */}
       <p className="sr-only" role="status">
         {active && hiddenInlineThreads > 0
           ? t("brief.toolbar.threadsHiddenInDiff", {

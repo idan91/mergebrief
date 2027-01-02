@@ -1,8 +1,3 @@
-// Inside the Changes Only pane, a switch that swaps the netted-out comparison
-// summary for the raw diff of the SAME span. The toggle is ephemeral: the
-// parent keys this component by the span descriptor, so switching the comparison
-// or revision resets it to off. The span diff is fetched when the toggle
-// first opens.
 import { useTranslation } from "react-i18next";
 import { formatDisplayPath } from "brief-core/hidden-chars";
 import { ToolbarButton } from "@web/components/ToolbarButton";
@@ -55,7 +50,6 @@ interface RawSpanDiffState {
   toggle: () => void;
   isLoading: boolean;
   isError: boolean;
-  /** The fetch SUCCEEDED, an empty `chunks` then means a no-change span. */
   isSuccess: boolean;
   /** GitHub did not render the span in time; the body offers a retry. */
   timeout: DiffFetchRetry | undefined;

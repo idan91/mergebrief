@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// The mark-ready facade hook owns pending/copy state for the own-draft terminal
-// action. Success stays QUIET about state: the affordances vanish only when
-// the refreshed PrView lands; the hook never clears anything optimistically.
-// Failures re-enable the CTA and announce toast copy.
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// Inline composers must retain the section composer's resolution affordance and refetch target.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -169,10 +168,6 @@ describe("useConversation, resolution", () => {
   });
 });
 
-// The filter reaches the DIFF, not just the digest. Nothing else in the suite
-// would notice if this memo stopped filtering (or dropped its filter dep),
-// the section's own tests would stay green while the diff quietly kept every
-// thread.
 describe("useConversation, inline filtering", () => {
   async function inlineRows(filter?: ConversationFilter) {
     const { result } = renderWiring(
@@ -251,9 +246,6 @@ describe("useConversation, own submits", () => {
   });
 });
 
-// The Filter disclosure renders in the toolbar ABOVE the section, outside
-// its disclosure body, so this hook, not the section, owns the facets it
-// draws.
 describe("useConversation, filter facets", () => {
   it("removes ghost reviewers from the filter exposed to the receipt", async () => {
     // `?reviewers=ghost` filters nothing (degrade-to-looser), so the
@@ -307,7 +299,6 @@ function mountThreadCard(rowTop: number): void {
     ({ top: rowTop, bottom: rowTop + THREAD_ROW_HEIGHT_PX }) as DOMRect;
 }
 
-// The stub pins the viewport at 1000; under a 190px stack the band runs 190 to 1000.
 describe("useConversation, thread scroll holds the row", () => {
   const scrollBy = vi.fn();
   const nativeScrollBy = window.scrollBy;

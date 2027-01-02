@@ -272,7 +272,6 @@ export function spansFullWidthRow(pairs: SplitRow[], span: number[]): boolean {
   return span.some((index) => full.has(index));
 }
 
-/** The unified indexes one side shows between two of its cells, in order. */
 export function compareAscending(left: number, right: number): number {
   return left - right;
 }

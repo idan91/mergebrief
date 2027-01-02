@@ -9,10 +9,6 @@ export interface LightboxItemProps {
   entry: StripEntry;
 }
 
-/**
- * The open item at full size: an image or diagram fitted to the stage, or
- * the player.
- */
 export function LightboxItem({ entry }: LightboxItemProps) {
   switch (entry.kind) {
     case MediaKinds.IMAGE:

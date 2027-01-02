@@ -37,7 +37,6 @@ describe("CoreLinesDisclosure", () => {
     expect(screen.getByText("+412")).toBeTruthy();
     expect(screen.getByText("−96")).toBeTruthy();
     expect(screen.getByText(/derived from the diff/)).toBeTruthy();
-    // The panel describes the trigger while open.
     const panelId = trigger.getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(panelId)?.textContent).toContain(
       "All lines",

@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// The narrow undo: a dismissed risk carries a Reopen affordance, and it
-// drives `reopen-risk` all the way to the wire. With "Clear local drafts"
-// gone this is the ONLY path from `dismissed` back to `open`.
 import { appI18n } from "@web/i18n/I18nProvider";
 import {
   act,
@@ -176,15 +173,13 @@ describe("GroupCard reopen a dismissed risk", () => {
       }),
     );
 
-    // Back to open locally AND on the wire: the store branch's first caller.
     expect(tap.dispositionKind(flagId)).toBe("open");
     expect(writes.reopenRisks).toHaveBeenCalledTimes(1);
     const [flags] = vi.mocked(writes.reopenRisks).mock.calls[0]!;
     expect(flags).toHaveLength(1);
     expect(flags[0]?.filePath).toBe(flag.file);
     expect(flags[0]?.attribute).toBe(flag?.attr);
-    // …and the reviewer is told, through the page's live region (which
-    // clears before it sets, so the copy lands a tick later).
+    // The live region clears before it sets, so the copy lands a tick later.
     await waitFor(() =>
       expect(flowStore.getState().toast).toBe(
         appI18n.t("brief.group.reopenAnnounce"),

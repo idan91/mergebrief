@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { deriveVisibleRegions } from "./regions";
 
-/**
- * The visibility table asserted column by column, plus the mode-precedence
- * boundary between the columns.
- */
 describe("deriveVisibleRegions", () => {
   it("Full renders the whole region", () => {
     const regions = deriveVisibleRegions({ scope: "full", focus: false });

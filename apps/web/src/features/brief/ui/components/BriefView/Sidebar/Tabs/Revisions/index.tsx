@@ -16,10 +16,6 @@ export interface RevisionsProps {
   currentRowRef?: Ref<HTMLButtonElement> | undefined;
 }
 
-/**
- * The Revisions tab's content: the PR's revisions newest first on one
- * spine, the current one marked, each row a way to that revision.
- */
 export function Revisions({
   plan,
   afterActivate,

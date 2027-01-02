@@ -1,6 +1,5 @@
 export interface ChunkStep {
   chunkId: string;
-  /** The target sits in another group, so the control names the group. */
   crossesGroup: boolean;
 }
 

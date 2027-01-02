@@ -17,9 +17,6 @@ export interface CarryOverProps {
 /**
  * The carry-over row: a one-line receipt once nothing needs a re-look, and
  * the verdict over the attention list while carried items still do.
- *
- * No dismiss control. Silent carry-over is invisible, and an unseen carry
- * gets re-checked by hand, which is the exact cost the carry-over removes.
  */
 export function CarryOver({ model, headSha, jumpToItem }: CarryOverProps) {
   const { t } = useTranslation();

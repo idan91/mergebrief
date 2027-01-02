@@ -1,5 +1,3 @@
-// Closure-free BriefView logic: derivations extracted from the view hooks
-// so they are unit-testable directly, without rendering.
 import type { AttributeDisplayMeta } from "../../../model/utils/repo-config";
 import {
   type ChangeGroupCategory,
@@ -506,7 +504,6 @@ export function isMarkReadyGateMounted(
   return mounted;
 }
 
-/** A copy of `current` with `member` toggled in or out. */
 export function toggleSetMember(
   current: ReadonlySet<string>,
   member: string,

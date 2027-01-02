@@ -97,7 +97,6 @@ export function hasConcernSplit(shares: readonly ConcernShare[]): boolean {
   return concerns.length >= MIN_SPLIT_CONCERNS;
 }
 
-/** Names each share for display; the remainder takes the Unattributed label. */
 export function labelConcernShares(
   t: TFunction,
   shares: readonly ConcernShare[],

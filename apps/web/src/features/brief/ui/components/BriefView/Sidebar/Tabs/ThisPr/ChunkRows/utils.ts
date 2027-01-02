@@ -1,7 +1,5 @@
-/** Marks the folders cut above a row's parent folder. */
 const CUT_FOLDERS_MARK = "…/";
 
-/** A Sidebar sheet row's path: the file's own folder, then its name. */
 export interface ChunkRowPath {
   /** Absent for a file at the repository root. */
   folder?: string;

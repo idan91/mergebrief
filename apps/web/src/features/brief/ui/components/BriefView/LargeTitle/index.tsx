@@ -25,7 +25,6 @@ export interface LargeTitleProps {
   repoId?: string | undefined;
   /** The viewer's own draft: the self-review label rides with the state. */
   ownDraft: boolean;
-  /** The chunk and flag counts the facts row shows. */
   totals: ProgressTotals;
   /** Hands the block to the header, which watches it scroll under the bar. */
   ref?: Ref<HTMLDivElement>;

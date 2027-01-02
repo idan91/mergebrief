@@ -532,10 +532,6 @@ describe("line selection link", () => {
   });
 });
 
-// Per-group changed-since marker: when a reviewer checkpoint exists, each
-// group header says whether anything in it changed since that checkpoint,
-// WITHOUT a comparison being active. The delta data was always computed;
-// this pins that it is finally visible where people read.
 describe("per-group changed-since marker", () => {
   afterEach(() => {
     cleanup();

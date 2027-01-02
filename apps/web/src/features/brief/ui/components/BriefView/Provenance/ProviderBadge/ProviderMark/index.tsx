@@ -20,8 +20,6 @@ export function ProviderMark({ config, providerSlug }: ProviderMarkProps) {
   const hover = useCalloutHover();
 
   if (config === undefined) {
-    // Named fallback: the terminal glyph plus the provider key as
-    // visible text, never a hand-drawn brand approximation.
     return (
       <span className={styles["markCell"]}>
         <Icon

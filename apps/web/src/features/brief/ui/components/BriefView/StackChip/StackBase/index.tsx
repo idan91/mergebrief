@@ -10,7 +10,6 @@ export interface StackBaseProps {
   children?: ReactNode;
 }
 
-/** The bar under the list: the stack's base branch, aligned with the rows above it. */
 export function StackBase({ baseRef, children }: StackBaseProps) {
   const { t } = useTranslation();
 

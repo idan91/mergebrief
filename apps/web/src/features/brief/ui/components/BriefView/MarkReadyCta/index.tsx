@@ -6,7 +6,6 @@ import type { OwnDraftHeaderProps } from "../types";
 
 export interface MarkReadyCtaProps {
   ownDraft: OwnDraftHeaderProps;
-  /** The caller's placement for the button. */
   className?: string | undefined;
   slotRef?: Ref<HTMLButtonElement> | undefined;
   onBlur?: (() => void) | undefined;
