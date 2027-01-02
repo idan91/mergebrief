@@ -14,7 +14,6 @@ import { buildFailedNote, buildFailureLine } from "../../../../failed-head";
 import { deriveGenerationWait } from "@web/utils/generation-wait";
 import { GenerationWaits } from "@web/utils/generation-wait/types";
 import { isNoLongerOpen } from "../../../../../../utils/pr-state";
-import { hasStoredHeadBrief } from "../../../../../../utils/briefRouteState";
 import { LatestPushStates, type LatestPushState } from "./types";
 
 /** The latest push's states whose chip offers a run the route may take. */
@@ -45,7 +44,7 @@ export function readLatestPushState(
 ): LatestPushState | undefined {
   const status = meta.generation?.status;
   const offersRun = status !== undefined && OFFER_STATUSES.has(status);
-  const covered = offersRun ? meta.briefAvailable : hasStoredHeadBrief(meta);
+  const covered = offersRun ? meta.briefAvailable : meta.headBriefStored;
   if (covered) {
     return undefined;
   }

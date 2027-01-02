@@ -75,10 +75,6 @@ $first-line: 0.75em;
         margin-inline-start: var(--space-6);
       }
 
-      ol {
-        position: relative;
-      }
-
       &:not([data-stacked]) ol {
         @include track.columns;
       }

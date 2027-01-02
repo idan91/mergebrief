@@ -33,9 +33,6 @@ export interface Span {
   readonly head: string;
 }
 
-/** URL-carried explicit span (deep link / pinned view), if any. */
-export type ExplicitSpan = Span | undefined;
-
 export type BriefRouteState =
   /** A brief for `span` should be fetched and rendered. */
   | { readonly kind: "render"; readonly span: Span }
@@ -81,16 +78,6 @@ export type BriefRouteState =
       readonly units?: GenerationUnitsParams | undefined;
     };
 
-/**
- * A brief is stored for the current head, on any base: what display, polling
- * and route state ask. Action offers read `briefAvailable`, the regenerate
- * route's test for a failed head. A server older than `headBriefStored`
- * meant this by `briefAvailable`.
- */
-export function hasStoredHeadBrief(meta: PrSummary): boolean {
-  return meta.headBriefStored ?? meta.briefAvailable;
-}
-
 const NO_UNMET_CONDITIONS: readonly HeldCondition[] = [];
 
 function isInFlight(status: GenerationSummary["status"] | undefined): boolean {
@@ -107,35 +94,9 @@ function metaSpan(meta: PrSummary): Span | undefined {
   return { base: meta.baseSha, head: meta.headSha };
 }
 
-/**
- * Head only: the link's base comes from a fresh PR read, so comparing it too
- * would miss after a base drift and answer 404.
- */
-function explicitNamesGeneratingHead(
-  meta: PrSummary,
-  explicitSpan: Span,
-): boolean {
-  return meta.headSha === explicitSpan.head;
-}
-
-/**
- * A link to a head whose first brief is still generating waits: rendering it
- * would answer 404. An older span still renders its own brief.
- */
-export function deriveBriefRouteState(
-  meta: PrSummary,
-  explicitSpan: ExplicitSpan,
-): BriefRouteState {
-  const explicitAwaitsHead =
-    explicitSpan !== undefined &&
-    explicitNamesGeneratingHead(meta, explicitSpan) &&
-    !hasStoredHeadBrief(meta);
-  const rendersExplicitSpan = explicitSpan !== undefined && !explicitAwaitsHead;
-  if (rendersExplicitSpan) {
-    return { kind: "render", span: explicitSpan };
-  }
+export function deriveBriefRouteState(meta: PrSummary): BriefRouteState {
   const span = metaSpan(meta);
-  const rendersHeadBrief = hasStoredHeadBrief(meta) && span !== undefined;
+  const rendersHeadBrief = meta.headBriefStored && span !== undefined;
   if (rendersHeadBrief) {
     return { kind: "render", span };
   }
@@ -187,53 +148,24 @@ export function deriveBriefRouteState(
   }
 }
 
-/** What the address asks for: a legacy span, or a revision index. */
-export interface BriefRouteRequest {
-  readonly explicitSpan: ExplicitSpan;
-  readonly rev?: number | undefined;
-}
-
-function requestNamesUnstoredRevision(
-  meta: PrSummary,
-  timeline: DbTimelineSelection,
-  request: BriefRouteRequest,
-): boolean {
-  const { explicitSpan } = request;
-  if (explicitSpan !== undefined) {
-    const storedExactly =
-      timeline.selected.headSha === explicitSpan.head &&
-      timeline.selected.baseSha === explicitSpan.base;
-    if (storedExactly) {
-      return false;
-    }
-    return explicitNamesGeneratingHead(meta, explicitSpan);
-  }
-
-  const lastStoredIndex = timeline.points.at(-1)?.headIndex ?? 0;
-  const revPastStored =
-    request.rev !== undefined && request.rev > lastStoredIndex;
-  return revPastStored;
-}
-
 /**
  * A resolved revision renders, so a stored brief stays up while a newer head
- * generates. A link naming that generating head, by span or by the next
- * `rev` the entry comment links, waits on it instead of degrading to the
- * latest stored brief.
+ * generates. A link naming that generating head, by the next `rev` the entry
+ * comment links, waits on it instead of degrading to the latest stored brief.
  */
 export function selectBriefRouteState(
   meta: PrSummary,
   timeline: DbTimelineSelection | undefined,
-  request: BriefRouteRequest,
+  rev: number | undefined,
 ): BriefRouteState {
   if (timeline === undefined) {
-    return deriveBriefRouteState(meta, request.explicitSpan);
+    return deriveBriefRouteState(meta);
   }
-  const awaitsLinkedRevision =
-    !hasStoredHeadBrief(meta) &&
-    requestNamesUnstoredRevision(meta, timeline, request);
+  const lastStoredIndex = timeline.points.at(-1)?.headIndex ?? 0;
+  const revPastStored = rev !== undefined && rev > lastStoredIndex;
+  const awaitsLinkedRevision = !meta.headBriefStored && revPastStored;
   if (awaitsLinkedRevision) {
-    return deriveBriefRouteState(meta, request.explicitSpan);
+    return deriveBriefRouteState(meta);
   }
   return {
     kind: "render",
@@ -258,7 +190,7 @@ export function shouldPollMeta(meta: PrSummary): boolean {
   }
   const awaitsReplacement =
     status === GenerationStatuses.SUPERSEDED &&
-    !hasStoredHeadBrief(meta) &&
+    !meta.headBriefStored &&
     !isSupersededForGood(meta);
   if (awaitsReplacement) {
     return true;
@@ -278,7 +210,7 @@ function isHeadBriefRunning(meta: PrSummary): boolean {
   const inFlight =
     deriveGenerationWait(generation) === GenerationWaits.IN_FLIGHT;
   const running = inFlight && generation?.status === GenerationStatuses.RUNNING;
-  return running && !hasStoredHeadBrief(meta);
+  return running && !meta.headBriefStored;
 }
 
 /**
@@ -309,7 +241,6 @@ export function resolveMetaPollMs(
  * comparison warmup after the artifact landed); show the warming chip.
  */
 export function comparisonsWarming(meta: PrSummary): boolean {
-  const warming =
-    hasStoredHeadBrief(meta) && isInFlight(meta.generation?.status);
+  const warming = meta.headBriefStored && isInFlight(meta.generation?.status);
   return warming;
 }

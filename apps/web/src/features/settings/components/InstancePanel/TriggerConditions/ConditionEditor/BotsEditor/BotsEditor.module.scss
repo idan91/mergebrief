@@ -1,3 +1,5 @@
+@use "../../../layout";
+
 @layer components {
   .bots {
     display: grid;
@@ -14,19 +16,7 @@
   }
 
   .bot {
-    display: grid;
-    gap: var(--space-2);
-    min-inline-size: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-
-    > legend {
-      padding: 0;
-      color: var(--color-text-2);
-      font-size: var(--font-size-2);
-      line-height: var(--line-height-compact);
-    }
+    @include layout.stacked-choice;
   }
 
   .hint {

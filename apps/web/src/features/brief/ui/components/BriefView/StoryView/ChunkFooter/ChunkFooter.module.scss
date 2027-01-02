@@ -23,7 +23,6 @@
   @media (width < layout.$compact-chunk-footer-width) {
     .steps {
       display: grid;
-      gap: var(--space-3);
       grid-template-columns: repeat(2, minmax(0, 1fr));
       inline-size: 100%;
     }

@@ -59,8 +59,8 @@ describe("FilesToolbar stylesheet", () => {
   it("shortens a count with no room left, never runs it under the controls", () => {
     const count = readDeclarations(rules, ".count");
 
-    expect(count.get("flex")).toBe("0 1 auto");
-    expect(count.get("min-inline-size")).toBe("0");
+    expect(count.get("flex")).toBeUndefined();
+    expect(count.get("overflow")).toBe("hidden");
     expect(count.get("text-overflow")).toBe("ellipsis");
   });
 });

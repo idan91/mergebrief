@@ -55,6 +55,7 @@ function meta(): PrSummary {
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,
@@ -125,10 +126,7 @@ async function renderRoute() {
     operator: false,
   };
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
-  await mountRoute(
-    queryClient,
-    `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}?base=${SPAN.base}&head=${SPAN.head}`,
-  );
+  await mountRoute(queryClient, `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`);
   return queryClient;
 }
 

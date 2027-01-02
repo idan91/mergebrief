@@ -51,6 +51,7 @@ const REV1: RevisionSummary = {
   baseSha: "base-1",
   headIndex: 1,
   createdAt: "2026-07-05T12:00:00.000Z",
+  generatedAt: "2026-07-05T12:00:00.000Z",
   comparisons: {},
 };
 const REV2: RevisionSummary = {
@@ -58,6 +59,7 @@ const REV2: RevisionSummary = {
   baseSha: "base-2b",
   headIndex: 2,
   createdAt: "2026-07-06T12:00:00.000Z",
+  generatedAt: "2026-07-06T12:00:00.000Z",
   comparisons: {},
 };
 
@@ -66,6 +68,7 @@ function timelineMeta(overrides: Partial<PrSummary> = {}): PrSummary {
     baseSha: REV2.baseSha,
     headSha: REV2.headSha,
     briefAvailable: true,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,
@@ -147,10 +150,8 @@ describe("DB brief route revision timeline", () => {
     expectCurrentAt(1);
   });
 
-  it("selects a historical revision from ?head=, submit gated by the ack", async () => {
-    await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV1.headSha}`,
-    );
+  it("selects a historical revision from ?rev=, submit gated by the ack", async () => {
+    await renderTimeline(`/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=1`);
     await openRevisionsTab();
     expectCurrentAt(0);
     // No hard block: the read-only reason and posture are gone…
@@ -175,7 +176,7 @@ describe("DB brief route revision timeline", () => {
     // The timeline's own latest point is behind the PR head, the case the
     // navigator alone cannot signal, since its last dot reads as selected.
     await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV2.headSha}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`,
       timelineMeta({ headSha: "head-3-just-pushed", baseSha: "base-3" }),
     );
     const chip = await screen.findByTestId("newer-commits-chip");
@@ -188,9 +189,7 @@ describe("DB brief route revision timeline", () => {
   });
 
   it("shows no notice on the current head", async () => {
-    await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV2.headSha}`,
-    );
+    await renderTimeline(`/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`);
     await waitFor(() =>
       expect(
         screen.getAllByRole("heading", {
@@ -209,7 +208,7 @@ describe("DB brief route revision timeline", () => {
     "returns to the latest revision after ?view=changes$target",
     async ({ target, view }) => {
       const router = await renderTimeline(
-        `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV1.headSha}&view=changes${target}`,
+        `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=1&view=changes${target}`,
       );
       fireEvent.click(
         await screen.findByRole("button", { name: /^go to new brief$/i }),
@@ -221,7 +220,6 @@ describe("DB brief route revision timeline", () => {
         // A direct thread opens Full before the trip. A plain revision
         // change keeps the selected scope.
         expect(search["rev"]).toBe(2);
-        expect(search["head"]).toBeUndefined();
         expect(search["view"]).toBe(view);
       });
     },
@@ -229,7 +227,7 @@ describe("DB brief route revision timeline", () => {
 
   it("hands focus back to the picked row once the next brief lands", async () => {
     const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV2.headSha}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`,
     );
     await openRevisionsTab();
     const row = listRevisionRows()[0]!;
@@ -250,10 +248,11 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-3",
       headIndex: 3,
       createdAt: "2026-07-07T12:00:00.000Z",
+      generatedAt: "2026-07-07T12:00:00.000Z",
       comparisons: {},
     };
     const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV3.headSha}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=3`,
       timelineMeta({
         revisions: [REV1, REV2, REV3],
         baseSha: REV3.baseSha,
@@ -274,7 +273,7 @@ describe("DB brief route revision timeline", () => {
 
   it("selects without resetting scroll, a revision is a lateral move", async () => {
     const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV2.headSha}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`,
     );
     await openRevisionsTab();
     // jsdom has no layout to observe scroll with, so pin the option.
@@ -293,7 +292,7 @@ describe("DB brief route revision timeline", () => {
 
   it("returns focus to the picked row even when the pick dropped it", async () => {
     const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV2.headSha}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`,
     );
     await openRevisionsTab();
     const row = listRevisionRows()[0]!;
@@ -358,7 +357,7 @@ describe("DB brief route revision timeline", () => {
       );
     };
     const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV2.headSha}&view=full&compare=off`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2&view=full&compare=off`,
       metaValue,
       queryClientSeed,
     );
@@ -374,7 +373,7 @@ describe("DB brief route revision timeline", () => {
 
   it("opens the conversation section when ?thread= arrives in-app", async () => {
     const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=${REV2.headSha}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`,
     );
     const heading = await waitFor(() => {
       const el = document.getElementById("conversation-heading");
@@ -409,6 +408,7 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-3",
       headIndex: 3,
       createdAt: "2026-07-07T12:00:00.000Z",
+      generatedAt: "2026-07-07T12:00:00.000Z",
       comparisons: {},
     };
     const withBaseline = timelineMeta({
@@ -447,7 +447,7 @@ describe("DB brief route revision timeline", () => {
     expect(screen.queryByText(/^read-only$/i)).toBeNull();
   });
 
-  it("addresses duplicate-head revisions by span, stale base read-only", async () => {
+  it("addresses duplicate-head revisions by rev, stale base read-only", async () => {
     // The brief natural key is (pr, base, head): after a retarget re-brief
     // the SAME head appears twice with different bases.
     const oldSpan: RevisionSummary = {
@@ -455,6 +455,7 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-old",
       headIndex: 2,
       createdAt: "2026-07-06T11:00:00.000Z",
+      generatedAt: "2026-07-06T11:00:00.000Z",
       comparisons: {},
     };
     const newSpan: RevisionSummary = {
@@ -462,6 +463,7 @@ describe("DB brief route revision timeline", () => {
       baseSha: "base-new",
       headIndex: 3,
       createdAt: "2026-07-06T12:00:00.000Z",
+      generatedAt: "2026-07-06T12:00:00.000Z",
       comparisons: {},
     };
     const metaValue = timelineMeta({
@@ -470,9 +472,9 @@ describe("DB brief route revision timeline", () => {
       revisions: [REV1, oldSpan, newSpan],
     });
 
-    // ?head=&base= addresses the OLDER duplicate exactly…
+    // The rev addresses the OLDER duplicate exactly…
     const router = await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=head-2&base=base-old`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`,
       metaValue,
     );
     await openRevisionsTab();
@@ -496,10 +498,9 @@ describe("DB brief route revision timeline", () => {
     window.localStorage.clear();
     clearCookies();
 
-    // A BARE head resolves to the newest duplicate (backend at(-1) choice),
-    // which is the current span → writable.
+    // The newest duplicate is the current span → writable.
     await renderTimeline(
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?head=head-2`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=3`,
       metaValue,
     );
     await openRevisionsTab();

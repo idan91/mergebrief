@@ -82,7 +82,6 @@ export function RetentionConfirm({
         <Button
           disabled={busy}
           size={ButtonSizes.SM}
-          type="button"
           variant={ButtonVariants.SECONDARY}
           onClick={onCancel}
         >

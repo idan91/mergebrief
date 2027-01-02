@@ -67,6 +67,7 @@ function meta(overrides: Partial<PrSummary> = {}): PrSummary {
     baseSha: "base-2",
     headSha: "head-2",
     briefAvailable: true,
+    headBriefStored: true,
     ...overrides,
   });
 }
@@ -81,9 +82,10 @@ function makeTimeline(
     baseSha,
     headIndex: 2,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons,
   };
-  return resolveDbTimeline([revision], {});
+  return resolveDbTimeline([revision], undefined);
 }
 
 const currentSpan: Span = { base: "base-2", head: "head-2" };
@@ -209,6 +211,7 @@ describe("usePrBriefPlans", () => {
               baseSha: "base-2",
               headIndex: 2,
               createdAt: "2026-07-06T12:00:00.000Z",
+              generatedAt: "2026-07-06T12:00:00.000Z",
               comparisons: selected,
             },
           ],
@@ -380,6 +383,7 @@ describe("usePrBriefPlans", () => {
           baseSha: "base-1",
           headIndex: 1,
           createdAt,
+          generatedAt: createdAt,
           comparisons: {},
         },
         {
@@ -387,13 +391,14 @@ describe("usePrBriefPlans", () => {
           baseSha: "base-2",
           headIndex: 2,
           createdAt,
+          generatedAt: createdAt,
           comparisons,
         },
       ];
       const { result } = renderPlans({
         span: historicalSpan,
         meta: meta({ comparisons, revisions }),
-        timeline: resolveDbTimeline(revisions, { rev: 1 }),
+        timeline: resolveDbTimeline(revisions, 1),
       });
       expect(result.current.availability).toEqual({
         previousBrief: false,
@@ -423,6 +428,7 @@ describe("usePrBriefPlans", () => {
                   baseSha: "base-2",
                   headIndex: 2,
                   createdAt: "2026-07-06T12:00:00.000Z",
+                  generatedAt: "2026-07-06T12:00:00.000Z",
                   comparisons: served,
                 },
               ],
@@ -433,7 +439,7 @@ describe("usePrBriefPlans", () => {
         const rendered = renderHook(
           () => {
             const polled = useSuspenseQuery(options).data;
-            const timeline = resolveDbTimeline(polled.revisions, {});
+            const timeline = resolveDbTimeline(polled.revisions, undefined);
             const plans = usePrBriefPlans({
               repoId: "424242",
               prNumber: 7,
@@ -707,6 +713,7 @@ it("binds both spans and rejects stale history", () => {
       baseSha: "base-1",
       headIndex: 1,
       createdAt,
+      generatedAt: createdAt,
       comparisons: {},
     },
     {
@@ -714,10 +721,11 @@ it("binds both spans and rejects stale history", () => {
       baseSha: "base-2",
       headIndex: 2,
       createdAt,
+      generatedAt: createdAt,
       comparisons,
     },
   ];
-  const timeline = resolveDbTimeline(revisions, {});
+  const timeline = resolveDbTimeline(revisions, undefined);
   const plan = renderPlans({ timeline }).result.current.comparisonPlan;
   expect(plan.previousBrief?.highlightSpan).toEqual({
     comparison: "previous",
@@ -735,7 +743,7 @@ it("binds both spans and rejects stale history", () => {
   for (const bounds of [
     { timeline, meta: meta({ headSha: "head-3" }) },
     { timeline, meta: meta({ baseSha: "base-3" }) },
-    { timeline: resolveDbTimeline(revisions, { rev: 3 }) },
+    { timeline: resolveDbTimeline(revisions, 3) },
     { timeline, span: { head: "head-2", base: "retarget" } },
   ]) {
     const unavailable = renderPlans(bounds).result.current.comparisonPlan;
@@ -769,6 +777,7 @@ it("uses the Checkpoint’s latest base on a returning live head", () => {
         baseSha: "earlier",
         headIndex: 1,
         createdAt,
+        generatedAt: createdAt,
         comparisons: {},
       },
       {
@@ -776,6 +785,7 @@ it("uses the Checkpoint’s latest base on a returning live head", () => {
         baseSha: "base-2",
         headIndex: 2,
         createdAt,
+        generatedAt: createdAt,
         comparisons,
       },
       {
@@ -783,10 +793,11 @@ it("uses the Checkpoint’s latest base on a returning live head", () => {
         baseSha: "latest",
         headIndex: 3,
         createdAt,
+        generatedAt: createdAt,
         comparisons: {},
       },
     ],
-    { rev: 2 },
+    2,
   );
   const plan = renderPlans({ timeline }).result.current.comparisonPlan;
   expect(plan.lastReview?.highlightSpan?.previousBase).toBe("latest");

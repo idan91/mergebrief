@@ -807,10 +807,8 @@ function BriefViewContent(props: BriefViewProps) {
                               ?.mentionSource
                           }
                         />
+                        <RiskFlagModals flagsById={model.flagsById} />
                       </>
-                    )}
-                    {ownDraftActive ? null : (
-                      <RiskFlagModals flagsById={model.flagsById} />
                     )}
                     {markReady.gateMounted ? (
                       <MarkReadyModal

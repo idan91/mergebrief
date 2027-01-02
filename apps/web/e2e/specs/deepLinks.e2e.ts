@@ -4,11 +4,7 @@
 // is user-editable and shareable. Both halves are asserted here.
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import {
-  FIXTURE_ROUTE_REV1,
-  FIXTURE_ROUTE_REV1_LEGACY_SPAN,
-  FIXTURE_ROUTE_REV2,
-} from "../fixtures/ids";
+import { FIXTURE_ROUTE_REV1, FIXTURE_ROUTE_REV2 } from "../fixtures/ids";
 import { gotoSettledBrief, waitForSettledDiffs } from "../support/page";
 
 test("unrecognized params fall back to the product default", async ({
@@ -49,21 +45,6 @@ test("a comparison the revision cannot offer normalizes down", async ({
   await expect(
     page.getByRole("radio", { name: "Your last review", exact: true }),
   ).toHaveAttribute("aria-disabled", "true");
-});
-
-test("an old span link opens its revision and is rewritten to rev", async ({
-  page,
-}) => {
-  await page.goto(FIXTURE_ROUTE_REV1_LEGACY_SPAN);
-
-  await expect(
-    page.getByRole("heading", {
-      name: "Add J/K/Z/? keyboard navigation and CSS-only focus mode to the brief screen",
-    }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/[?&]rev=1(?:&|$)/);
-  await expect(page).not.toHaveURL(/head=/);
-  await expect(page).not.toHaveURL(/base=/);
 });
 
 test("a chunk link scrolls to that chunk's card", async ({ page }) => {

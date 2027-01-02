@@ -625,7 +625,7 @@
     },
     "compare": {
       "navLabel": "Brief view and compare",
-      "viewLegend": "View",
+      "viewLegend": "Scope",
       "compareLegend": "Compare",
       "fullBrief": "Full brief",
       "changesOnly": "Changes only",
@@ -1312,14 +1312,6 @@
       "srDeEmphasized": ", de-emphasized by repo policy"
     },
     "timeline": {
-      "viewLegend": "Scope",
-      "compareLegend": "Compare",
-      "fullBrief": "Full brief",
-      "changesOnly": "Changes only",
-      "off": "Off",
-      "offOnlyFull": "Off is only available in Full brief",
-      "lastReview": "Your last review",
-      "previousBrief": "Previous brief",
       "viewingBrief": "Viewing brief {{index}} of {{total}}."
     },
     "chunk": {

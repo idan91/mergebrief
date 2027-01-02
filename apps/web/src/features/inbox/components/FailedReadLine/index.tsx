@@ -2,10 +2,10 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LinkButton } from "@web/components/LinkButton";
+import { focusMainContent } from "@web/utils/main-content";
 import type { ApiErrorCode } from "../../../../data/apiFetch";
 import { FailureSides } from "../../types";
 import { readFailureSide } from "../../utils";
-import { focusMainContent } from "../utils";
 import styles from "./FailedReadLine.module.scss";
 
 export interface FailedReadLineProps {

@@ -75,6 +75,7 @@ const ROW = {
   baseSha: "base-1",
   headSha: "head-1",
   briefAvailable: true,
+  headBriefStored: true,
   generation: {
     status: "succeeded",
     phase: null,
@@ -86,6 +87,11 @@ const ROW = {
   updatedAt: "2026-07-06T12:00:00.000Z",
   draft: false,
   viewerIsAuthor: false,
+  viewerCanResolve: false,
+  viewerCanPush: false,
+  appInstalled: false,
+  generateEveryPush: false,
+  behind: false,
 };
 
 const PENDING_GENERATION = {
@@ -96,18 +102,6 @@ const PENDING_GENERATION = {
   errorParams: null,
   updatedAt: "2026-07-06T12:00:00.000Z",
 };
-
-describe("prSummarySchema behind", () => {
-  it("reads behind when present and treats an older server as caught up", () => {
-    const behind = parseWithSchema(prSummarySchema, { ...ROW, behind: true });
-    const absent = parseWithSchema(prSummarySchema, ROW);
-    const wrong = parseWithSchema(prSummarySchema, { ...ROW, behind: "yes" });
-
-    expect(behind.ok && behind.value.behind).toBe(true);
-    expect(absent.ok && absent.value.behind).toBe(false);
-    expect(wrong.ok).toBe(false);
-  });
-});
 
 describe("prSummarySchema", () => {
   it("reads the wire's null PR and generation fields as absent", () => {
@@ -235,83 +229,29 @@ describe("prSummarySchema", () => {
     expect(parsed.generation).not.toHaveProperty("waitReason");
   });
 
-  it("parses draft + viewerIsAuthor and requires both", () => {
-    const parsed = prSummarySchema.parse({
-      ...ROW,
-      draft: true,
-      viewerIsAuthor: true,
-    });
-    expect(parsed.draft).toBe(true);
-    expect(parsed.viewerIsAuthor).toBe(true);
+  it.each([
+    "briefAvailable",
+    "headBriefStored",
+    "draft",
+    "viewerIsAuthor",
+    "viewerCanResolve",
+    "viewerCanPush",
+    "appInstalled",
+    "generateEveryPush",
+    "behind",
+  ] as const)("reads %s as sent and refuses anything but a boolean", (flag) => {
+    const { [flag]: _absent, ...without } = ROW;
 
-    const { draft: _noDraft, ...withoutDraft } = ROW;
-    expect(parseWithSchema(prSummarySchema, withoutDraft).ok).toBe(false);
-    const { viewerIsAuthor: _noViewer, ...withoutViewer } = ROW;
-    expect(parseWithSchema(prSummarySchema, withoutViewer).ok).toBe(false);
-    // A non-boolean must be rejected, not coerced, this gates affordances.
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerIsAuthor: "true" }).ok,
-    ).toBe(false);
-  });
-
-  it("parses appInstalled and reads false when a server omits it", () => {
-    const installed = parseWithSchema(prSummarySchema, {
-      ...ROW,
-      appInstalled: true,
-    });
-    if (!installed.ok) {
-      throw new Error(installed.error);
+    expect(prSummarySchema.parse({ ...ROW, [flag]: true })[flag]).toBe(true);
+    expect(prSummarySchema.parse({ ...ROW, [flag]: false })[flag]).toBe(false);
+    expect(parseWithSchema(prSummarySchema, without).ok).toBe(false);
+    for (const wrong of ["true", null]) {
+      const parsed = parseWithSchema(prSummarySchema, {
+        ...ROW,
+        [flag]: wrong,
+      });
+      expect(parsed.ok).toBe(false);
     }
-    expect(installed.value.appInstalled).toBe(true);
-
-    const legacy = parseWithSchema(prSummarySchema, ROW);
-    if (!legacy.ok) {
-      throw new Error(legacy.error);
-    }
-    expect(legacy.value.appInstalled).toBe(false);
-
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, appInstalled: "yes" }).ok,
-    ).toBe(false);
-  });
-
-  it("parses viewerCanResolve and FAILS CLOSED when it is absent", () => {
-    const capable = prSummarySchema.parse({
-      ...ROW,
-      viewerCanResolve: true,
-    });
-    expect(capable.viewerCanResolve).toBe(true);
-
-    const denied = prSummarySchema.parse({
-      ...ROW,
-      viewerCanResolve: false,
-    });
-    expect(denied.viewerCanResolve).toBe(false);
-
-    // Absent = a server predating the field: no capability, so no affordance.
-    // Unlike draft/viewerIsAuthor this is NOT a contract violation, the row
-    // parses, it just carries no permission.
-    const older = prSummarySchema.parse(ROW);
-    expect(older.viewerCanResolve).toBe(false);
-
-    // Present but not a boolean IS malformed, coercing a truthy string into a
-    // capability would hand out affordances the server never granted.
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerCanResolve: "true" }).ok,
-    ).toBe(false);
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerCanResolve: null }).ok,
-    ).toBe(false);
-  });
-
-  it("parses generateEveryPush and reads it off when it is absent", () => {
-    const on = prSummarySchema.parse({
-      ...ROW,
-      generateEveryPush: true,
-    });
-    const older = prSummarySchema.parse(ROW);
-    expect(on.generateEveryPush).toBe(true);
-    expect(older.generateEveryPush).toBe(false);
   });
 
   it("parses explainsEveryBrief and leaves it out when it is absent", () => {
@@ -322,21 +262,6 @@ describe("prSummarySchema", () => {
     const other = prSummarySchema.parse(ROW);
     expect(explained.explainsEveryBrief).toBe(true);
     expect(other).not.toHaveProperty("explainsEveryBrief");
-  });
-
-  it("parses viewerCanPush and fails closed when it is absent", () => {
-    const pusher = prSummarySchema.parse({
-      ...ROW,
-      viewerCanPush: true,
-    });
-    expect(pusher.viewerCanPush).toBe(true);
-
-    const older = prSummarySchema.parse(ROW);
-    expect(older.viewerCanPush).toBe(false);
-
-    expect(
-      parseWithSchema(prSummarySchema, { ...ROW, viewerCanPush: "true" }).ok,
-    ).toBe(false);
   });
 
   it("parses authorLogin and reads a null or absent one as absent", () => {
@@ -674,6 +599,7 @@ describe("prSummarySchema degrade paths", () => {
       baseSha: "b",
       headIndex: 1,
       createdAt: "2026-07-06T12:00:00.000Z",
+      generatedAt: "2026-07-06T12:00:00.000Z",
       comparisons: null,
     };
 
@@ -693,6 +619,7 @@ describe("prSummarySchema revisions on PR-meta", () => {
     baseSha: "base-1",
     headIndex: 1,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons: {},
   };
 
@@ -722,6 +649,7 @@ describe("prSummarySchema revisions on PR-meta", () => {
         baseSha: "base-0",
         headIndex: 1,
         createdAt: REVISION.createdAt,
+        generatedAt: REVISION.createdAt,
         comparisons: {},
       },
       {
@@ -729,6 +657,7 @@ describe("prSummarySchema revisions on PR-meta", () => {
         baseSha: "base-1b",
         headIndex: 2,
         createdAt: REVISION.createdAt,
+        generatedAt: REVISION.createdAt,
         comparisons: {},
       },
     ]);
@@ -759,27 +688,19 @@ describe("prSummarySchema revisions on PR-meta", () => {
     });
   });
 
-  it("carries generatedAt through, tolerates absence, rejects non-string", () => {
-    const withCutoff = prSummarySchema.parse({
-      ...ROW,
-      revisions: [{ ...REVISION, generatedAt: "2026-07-06T11:58:00.000Z" }],
-    });
-    expect(withCutoff.revisions?.[0]?.generatedAt).toBe(
-      "2026-07-06T11:58:00.000Z",
-    );
+  it("carries generatedAt through and refuses a revision without one", () => {
+    const { generatedAt: _absent, ...undated } = REVISION;
 
-    const absent = prSummarySchema.parse({
-      ...ROW,
-      revisions: [REVISION],
-    });
-    expect(absent.revisions?.[0]?.generatedAt).toBeUndefined();
+    const parsed = prSummarySchema.parse({ ...ROW, revisions: [REVISION] });
 
-    expect(
-      parseWithSchema(prSummarySchema, {
+    expect(parsed.revisions?.[0]?.generatedAt).toBe(REVISION.generatedAt);
+    for (const revision of [undated, { ...REVISION, generatedAt: 5 }]) {
+      const refused = parseWithSchema(prSummarySchema, {
         ...ROW,
-        revisions: [{ ...REVISION, generatedAt: 5 }],
-      }).ok,
-    ).toBe(false);
+        revisions: [revision],
+      });
+      expect(refused.ok).toBe(false);
+    }
   });
 
   it("rejects a non-array revisions and a malformed entry", () => {

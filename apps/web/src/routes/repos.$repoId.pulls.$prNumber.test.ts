@@ -27,8 +27,6 @@ const REPO_ID = "424242";
 const PR_NUMBER = 7;
 const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
-/** The base a generating link carried before the pull request's base moved. */
-const LINKED_BASE = "c".repeat(40);
 const DIFF_PATH = `/api/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}/diff?base=${BASE}&head=${HEAD}`;
 
 /** A running first brief before the pull request's span is known. */
@@ -48,8 +46,6 @@ const GENERATING_PR: PrSummary = { ...SPANLESS_PR, baseSha: BASE };
 interface LoaderRun {
   /** The cached pull request; absent when the loader has to ask for it. */
   meta?: PrSummary;
-  /** The span a link names; absent on a bare pull request address. */
-  linked?: { base: string; head: string };
   /** The router's hover preload, not a navigation. */
   preload: boolean;
   /** Whether the cached viewer is an Operator; no by default. */
@@ -58,7 +54,6 @@ interface LoaderRun {
 
 async function runLoader({
   meta,
-  linked,
   preload,
   operator = false,
 }: LoaderRun): Promise<QueryClient> {
@@ -90,22 +85,11 @@ async function runLoader({
   await loader({
     context: { queryClient },
     params: { repoId: REPO_ID, prNumber: String(PR_NUMBER) },
-    deps: linked ?? {},
+    deps: {},
     location: { href: `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}` },
     preload,
   } as never);
   return queryClient;
-}
-
-/** Every diff answers; any other read finds nothing, as a brief not yet stored does. */
-function answerDiffsOnly(): void {
-  vi.mocked(apiFetch).mockImplementation(async (path) => {
-    if (path.includes("/diff?")) {
-      return new Response("diff");
-    }
-    const refusal = JSON.stringify({ error: "refused", code: "not_found" });
-    return new Response(refusal, { status: 404 });
-  });
 }
 
 const CONNECTIONS_PATH = "/api/instance-settings/connections";
@@ -156,18 +140,6 @@ describe("pull request route loader on a waiting page", () => {
     expect(listDiffReads()).toHaveLength(1);
   });
 
-  it("reads the diff on the page's own span under a link to an older base", async () => {
-    answerDiffsOnly();
-
-    await runLoader({
-      meta: GENERATING_PR,
-      linked: { base: LINKED_BASE, head: HEAD },
-      preload: false,
-    });
-
-    expect(listDiffReads()).toHaveLength(1);
-  });
-
   it("starts no diff read on a hover over the link", async () => {
     vi.mocked(apiFetch).mockResolvedValue(new Response("diff"));
 
@@ -187,35 +159,37 @@ describe("pull request route loader on a waiting page", () => {
 
 describe("pull request route loader while GitHub is down", () => {
   const META_PATH = `/api/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`;
-  const linked = { base: BASE, head: HEAD };
 
-  it("fails with the pull request, not with the reads that still wait", async () => {
-    vi.mocked(apiFetch).mockImplementation((path) =>
-      path === META_PATH
-        ? Promise.resolve(
-            Response.json(
-              { error: "refused", code: "github-unavailable" },
-              { status: 502 },
-            ),
-          )
-        : new Promise(() => {}),
+  it("fails with the pull request's own error", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(
+      Response.json(
+        { error: "refused", code: "github-unavailable" },
+        { status: 502 },
+      ),
     );
 
-    await expect(runLoader({ linked, preload: false })).rejects.toMatchObject({
+    await expect(runLoader({ preload: false })).rejects.toMatchObject({
       code: "github-unavailable",
     });
   });
 
   it("asks for an early answer on the pull request alone", async () => {
-    answerDiffsOnly();
+    vi.mocked(apiFetch).mockImplementation(async (path) => {
+      if (path === META_PATH) {
+        return Response.json({ ...GENERATING_PR, headBriefStored: true });
+      }
+      const refusal = JSON.stringify({ error: "refused", code: "not_found" });
+      return new Response(refusal, { status: 404 });
+    });
 
-    await runLoader({ linked, preload: false }).catch(() => undefined);
+    await runLoader({ preload: false }).catch(() => undefined);
 
-    const quickPaths = vi
-      .mocked(apiFetch)
-      .mock.calls.filter(([, init]) => init?.headers?.[QUICK_ANSWER_HEADER])
+    const { calls } = vi.mocked(apiFetch).mock;
+    const quickPaths = calls
+      .filter(([, init]) => init?.headers?.[QUICK_ANSWER_HEADER])
       .map(([path]) => path);
     expect(quickPaths).toEqual([META_PATH]);
+    expect(calls.length).toBeGreaterThan(1);
   });
 });
 

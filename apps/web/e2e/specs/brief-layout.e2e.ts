@@ -192,7 +192,11 @@ const UNEXPLAINED_STATES = [
 const EXPLAINED_STATES = [
   {
     name: "outdated",
-    view: { ...OFFERED, state: ExplanationViewStates.HISTORICAL },
+    view: {
+      ...OFFERED,
+      state: ExplanationViewStates.HISTORICAL,
+      outdatedResult: { ...READY.result, current: false },
+    },
     text: "This explanation may be out of date.",
   },
   { name: "ready", view: READY, text: "Show snippets", folded: true },

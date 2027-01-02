@@ -1,6 +1,6 @@
 import type { IntentCheck } from "brief-core/types";
 import { useTranslation } from "react-i18next";
-import { useCallback, useLayoutEffect, useMemo } from "react";
+import { useCallback, useLayoutEffect } from "react";
 import { useStore } from "zustand";
 import { DraftCommentStatuses } from "types";
 
@@ -152,12 +152,8 @@ export function useMarkReadyFlow(
     t,
     viewStore,
   ]);
-  const unpostedDraftComments = useMemo(
-    () =>
-      reviewComments.filter(
-        (comment) => comment.status === DraftCommentStatuses.DRAFT,
-      ),
-    [reviewComments],
+  const unpostedDraftComments = reviewComments.filter(
+    (comment) => comment.status === DraftCommentStatuses.DRAFT,
   );
   const markReadyAvailable = action !== undefined;
   // Mid-gate head advance: the route withholds `markReady` WITHOUT a remount,
@@ -206,7 +202,7 @@ export function useMarkReadyFlow(
       closeMarkReadyGate();
     }
   }, [closeMarkReadyGate, gateEmptied]);
-  const requestMarkReady = useCallback(() => {
+  function requestMarkReady(): void {
     if (!markReadyAvailable) {
       announce(t("pulls.markReady.historicalRevision"));
       return;
@@ -228,18 +224,8 @@ export function useMarkReadyFlow(
       return;
     }
     markReady();
-  }, [
-    announce,
-    flagCount,
-    markReady,
-    markReadyAvailable,
-    markReadyPending,
-    openMarkReadyGate,
-    setPostDraftsOnReady,
-    t,
-    unpostedDraftComments.length,
-    viewStore,
-  ]);
+  }
+
   // The reviewer's own close, refused while the batch writes.
   const cancelGate = useCallback((): boolean => {
     const posting =
@@ -252,15 +238,14 @@ export function useMarkReadyFlow(
   const closeGate = useCallback(() => {
     cancelGate();
   }, [cancelGate]);
-  const jumpToFlagFromGate = useCallback(
-    (flag: RiskFlag) => {
-      if (cancelGate()) {
-        jumpToChunk(flag.chunkId);
-      }
-    },
-    [cancelGate, jumpToChunk],
-  );
-  const jumpToDraftsFromGate = useCallback(() => {
+
+  function jumpToFlagFromGate(flag: RiskFlag): void {
+    if (cancelGate()) {
+      jumpToChunk(flag.chunkId);
+    }
+  }
+
+  function jumpToDraftsFromGate(): void {
     if (!cancelGate()) {
       return;
     }
@@ -272,15 +257,18 @@ export function useMarkReadyFlow(
     if (chunkId !== "") {
       jumpToChunk(chunkId);
     }
-  }, [cancelGate, chunks, jumpToChunk, unpostedDraftComments]);
+  }
+
   // Intent lines never feed the gate's OPEN condition.
   const intentGapCount = countIntentGaps(intentCheck);
   const intentTensionCount = countIntentTensions(intentCheck);
-  const jumpToIntentGapsFromGate = useCallback(() => {
+
+  function jumpToIntentGapsFromGate(): void {
     if (cancelGate()) {
       showIntentBar();
     }
-  }, [cancelGate, showIntentBar]);
+  }
+
   const { runMarkReadyBatch } = useMarkReadyBatch({
     viewStore,
     announce,
@@ -290,7 +278,8 @@ export function useMarkReadyFlow(
     postDraft,
     phoneControlsRef,
   });
-  const markReadyAnyway = useCallback(() => {
+
+  function markReadyAnyway(): void {
     if (postDraftsOnReady && unpostedDraftComments.length > 0) {
       void runMarkReadyBatch(unpostedDraftComments);
       return;
@@ -298,13 +287,7 @@ export function useMarkReadyFlow(
     if (cancelGate()) {
       markReady();
     }
-  }, [
-    cancelGate,
-    markReady,
-    postDraftsOnReady,
-    runMarkReadyBatch,
-    unpostedDraftComments,
-  ]);
+  }
 
   return {
     available: markReadyAvailable,

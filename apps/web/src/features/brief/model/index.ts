@@ -2,8 +2,6 @@
 // ships in the client entry chunk: its graph stays free of the Brief screen.
 export {
   buildBriefSearchParams,
-  compareUnavailableTitle,
-  isCompareAvailable,
   lastReviewUnavailableReasonTitle,
   previousBriefUnavailableReasonTitle,
   parseBriefAddressSearch,
@@ -16,9 +14,8 @@ export {
   type BriefSearch,
   type BriefSearchParams,
   type CompareOptionFlags,
-  type ViewParam,
 } from "./comparison/compare-state";
-export { CompareParams, type CompareParam } from "./comparison/types";
+export { CompareParams } from "./comparison/types";
 export {
   MarkReadyResultKinds,
   PostCommentResultKinds,

@@ -18,7 +18,7 @@ export function SpendRefused({
 
   return (
     <div className={styles["root"]}>
-      <h2 ref={headingRef} className={styles["heading"]} tabIndex={-1}>
+      <h2 ref={headingRef} tabIndex={-1}>
         {t("spend.refusedHeading")}
       </h2>
       <p className={styles["detail"]}>{t("spend.operatorOnly")}</p>

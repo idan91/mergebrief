@@ -108,7 +108,6 @@ export function ConnectionForm({
             <Button
               ref={form.keepRef}
               size={ButtonSizes.SM}
-              type="button"
               onClick={form.keep}
             >
               {t("instance.connections.form.keep")}
@@ -117,7 +116,6 @@ export function ConnectionForm({
               disabled={busy}
               loading={sending}
               size={ButtonSizes.SM}
-              type="button"
               variant={ButtonVariants.DANGER}
               onClick={form.confirmRemove}
             >
@@ -129,11 +127,9 @@ export function ConnectionForm({
         <div className={styles["bar"]}>
           {view.removable ? (
             <Button
-              className={styles["remove"]}
               disabled={busy}
               ref={form.removeRef}
               size={ButtonSizes.SM}
-              type="button"
               variant={ButtonVariants.GHOST_DANGER}
               onClick={form.askRemove}
             >
@@ -144,7 +140,6 @@ export function ConnectionForm({
             <Button
               disabled={sending}
               size={ButtonSizes.SM}
-              type="button"
               variant={ButtonVariants.SECONDARY}
               onClick={form.cancel}
             >

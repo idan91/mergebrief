@@ -9,7 +9,6 @@
     }
 
     > li {
-      position: relative;
       min-inline-size: 0;
 
       @container (width >= #{track.$wide}) {

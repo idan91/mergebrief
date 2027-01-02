@@ -40,6 +40,7 @@ function meta(overrides: Partial<PrSummary>): PrSummary {
     baseSha: SPAN.base,
     headSha: SPAN.head,
     briefAvailable: true,
+    headBriefStored: true,
     generation: {
       status: "succeeded",
       attempts: 0,
@@ -56,6 +57,7 @@ function metaOfferingComparisons(comparisons: PrComparisons): PrSummary {
     baseSha: SPAN.base,
     headIndex: 2,
     createdAt: "2026-07-06T12:00:00.000Z",
+    generatedAt: "2026-07-06T12:00:00.000Z",
     comparisons,
   };
   return meta({ comparisons, revisions: [revision] });
@@ -134,10 +136,7 @@ async function waitForBriefTitle(): Promise<void> {
 
 describe("DB brief route", () => {
   it("renders the brief through BriefView with empty local artifacts", async () => {
-    await renderRoute(
-      meta({}),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
-    );
+    await renderRoute(meta({}), `/repos/${REPO_ID}/pulls/${PR_NUMBER}`);
     await waitForBriefTitle();
     expect(screen.getByText(briefFixture.changeGroups[0]!.title)).toBeTruthy();
     await waitFor(() =>
@@ -154,7 +153,7 @@ describe("DB brief route", () => {
   });
 
   describe("conversation filter params", () => {
-    const base = `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`;
+    const base = `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2`;
 
     it("survives a thread deep link", async () => {
       const router = await renderRoute(
@@ -198,6 +197,7 @@ describe("DB brief route", () => {
       omitFields(
         meta({
           briefAvailable: false,
+          headBriefStored: false,
           generation: {
             status: "failed",
             attempts: 1,
@@ -219,28 +219,8 @@ describe("DB brief route", () => {
     expect(screen.getByText(/2 attempts/)).toBeTruthy();
   });
 
-  it("normalizes a lone base or head instead of treating it as explicit", async () => {
-    const router = await renderRoute(
-      meta({}),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=stale-only`,
-    );
-    // Renders the CURRENT span (from the meta), exactly like a span-less link…
-    await waitForBriefTitle();
-    // …and the dangling key is ignored rather than resolved: no revision
-    // list means no rev to pin, so nothing is written back.
-    const search = router.state.location.search as {
-      head?: string;
-      rev?: number;
-    };
-    expect(search.head).toBeUndefined();
-    expect(search.rev).toBeUndefined();
-  });
-
   it("Compare explains each disabled baseline when the meta offers none", async () => {
-    await renderRoute(
-      meta({}),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
-    );
+    await renderRoute(meta({}), `/repos/${REPO_ID}/pulls/${PR_NUMBER}`);
     await waitForBriefTitle();
     // Disabled options stay focusable (`aria-disabled`) with the reason in a
     // keyboard-reachable tooltip referenced by aria-describedby.
@@ -275,7 +255,7 @@ describe("DB brief route", () => {
       });
       return renderRouteWithMarks(
         withComparison,
-        `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=previous-brief&view=full`,
+        `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2&compare=previous-brief&view=full`,
       );
     })();
     await waitForBriefTitle();
@@ -326,7 +306,7 @@ describe("DB brief route", () => {
     );
     await mountRoute(
       queryClient,
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=last-review&view=changes`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2&compare=last-review&view=changes`,
     );
     const button = await waitFor(() =>
       screen.getByRole("radio", { name: /^your last review$/i }),
@@ -388,7 +368,7 @@ describe("DB brief route", () => {
     );
     await mountRoute(
       queryClient,
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&compare=last-review&view=changes`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?rev=2&compare=last-review&view=changes`,
     );
     await waitFor(() =>
       expect(
@@ -406,7 +386,7 @@ describe("DB brief route", () => {
       metaOfferingComparisons({
         lastReview: { kind: "unavailable", reason: "pending" },
       }),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}`,
     );
     await waitForBriefTitle();
     const button = screen.getByRole("radio", { name: /^your last review$/i });
@@ -417,40 +397,10 @@ describe("DB brief route", () => {
     expect(tooltip?.textContent).toMatch(/delta still generating/i);
   });
 
-  it("offers head-advance navigation when pinned to an older span", async () => {
-    await renderRoute(
-      meta({ headSha: "head-9", baseSha: "base-9" }),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: /^go to new brief$/i }),
-      ).toBeTruthy(),
-    );
-    // Still pinned: the OLD span's brief renders behind the banner.
-    expect(
-      screen.getAllByRole("heading", { level: 1, name: briefFixture.pr.title }),
-    ).toBeTruthy();
-    // The legacy (no-revisions) path carries the stale-submit ack too, the
-    // gate is span-derived, not timeline-derived.
-    fireEvent.click(screen.getByRole("button", { name: /^submit$/i }));
-    // The advisory view fronts the modal when unresolved items exist;
-    // Continue reaches the verdict view, which carries the ack.
-    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-    expect(
-      screen.getByText(/comments will anchor to the revision you reviewed/i),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("checkbox", {
-        name: /submit against the reviewed revision anyway/i,
-      }),
-    ).toBeTruthy();
-  });
-
   it("shows the PR author from the meta on the header", async () => {
     await renderRoute(
       meta({ authorLogin: "mira-k" }),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}`,
     );
     await waitFor(() =>
       expect(
@@ -463,7 +413,7 @@ describe("DB brief route", () => {
   it("own-draft on the current head: mark-ready is live", async () => {
     await renderRoute(
       meta({ draft: true, viewerIsAuthor: true }),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}`,
     );
     expect(
       within(screen.getByRole("banner")).getByText("Self-review: your draft"),
@@ -497,9 +447,10 @@ async function renderRouteWithFetch(
 
 const PR_NOT_FOUND_HEADING = "This pull request isn't available";
 
-describe("DB brief route, explicit-span deep link while generating", () => {
+describe("DB brief route, link opened while generating", () => {
   const generatingMeta = meta({
     briefAvailable: false,
+    headBriefStored: false,
     generation: {
       status: "running",
       phase: "generating",
@@ -508,7 +459,7 @@ describe("DB brief route, explicit-span deep link while generating", () => {
     },
   });
 
-  it("renders the arriving artifact without crashing on the cached 404", async () => {
+  it("renders the brief once it arrives on the wait page", async () => {
     let briefReady = false;
     const { queryClient } = await renderRouteWithFetch(
       (client) => {
@@ -526,14 +477,14 @@ describe("DB brief route, explicit-span deep link while generating", () => {
         if (!url.includes("/brief")) {
           return new Response("{}", { status: 200 });
         }
-        // Still generating on the deep-link load; the artifact lands later.
+        // Still generating on the first load; the artifact lands later.
         return briefReady
           ? new Response(JSON.stringify(briefFixture), { status: 200 })
           : new Response("not found", { status: 404 });
       },
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}`,
     );
-    // The wait state renders (the swallowed 404), not the error boundary.
+    // The wait state renders, not the error boundary.
     await waitFor(() =>
       expect(
         screen.getByRole("heading", { name: /generating the brief/i }),
@@ -554,25 +505,6 @@ describe("DB brief route, explicit-span deep link while generating", () => {
 
     await waitForBriefTitle();
     expect(screen.queryByText(/brief failed to load/i)).toBeNull();
-  });
-
-  it("renders not-found when PR metadata returns 404", async () => {
-    await renderRouteWithFetch(
-      () => {
-        // Nothing seeded: BOTH meta and brief hit the network → 404. A meta
-        // 404 must still 404 the page even on the explicit-span path.
-      },
-      () => new Response("not found", { status: 404 }),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}`,
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { level: 1, name: PR_NOT_FOUND_HEADING }),
-      ).toBeTruthy(),
-    );
-    expect(
-      screen.queryByRole("heading", { name: /generating the brief/i }),
-    ).toBeNull();
   });
 });
 
@@ -757,6 +689,7 @@ describe("DB brief route, rev param", () => {
       baseSha: OLDER.base,
       headIndex: 1,
       createdAt: "2026-07-05T12:00:00.000Z",
+      generatedAt: "2026-07-05T12:00:00.000Z",
       comparisons: {},
     },
     {
@@ -764,14 +697,13 @@ describe("DB brief route, rev param", () => {
       baseSha: SPAN.base,
       headIndex: 2,
       createdAt: "2026-07-06T12:00:00.000Z",
+      generatedAt: "2026-07-06T12:00:00.000Z",
       comparisons: {},
     },
   ];
 
   function readSearch(router: Awaited<ReturnType<typeof renderRoute>>) {
     return router.state.location.search as {
-      base?: string;
-      head?: string;
       rev?: number;
       l?: string;
     };
@@ -804,17 +736,17 @@ describe("DB brief route, rev param", () => {
     expect(router.history.location.href).toContain("?rev=2&l=chunk-a.R10");
   });
 
-  it("rewrites a legacy span link to its rev and keeps the link", async () => {
+  it("opens the latest revision from an old span link, no note", async () => {
     const router = await renderRoute(
       meta({ revisions }),
-      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${SPAN.base}&head=${SPAN.head}&l=c1`,
+      `/repos/${REPO_ID}/pulls/${PR_NUMBER}?base=${OLDER.base}&head=${OLDER.head}`,
     );
-    await waitFor(() => expect(readSearch(router).rev).toBe(2));
-    expect(readSearch(router).base).toBeUndefined();
-    expect(readSearch(router).head).toBeUndefined();
-    expect(readSearch(router).l).toBe("c1");
-    expect(router.history.length).toBe(1);
     await waitForBriefTitle();
+    await waitFor(() => expect(readSearch(router)).toEqual({ rev: 2 }));
+    expect(router.history.length).toBe(1);
+    expect(
+      screen.queryByText(/that revision link is no longer available/i),
+    ).toBeNull();
   });
 
   it("leaves an unknown rev in place, shows latest and the note", async () => {
@@ -839,8 +771,6 @@ describe("DB brief route, rev param", () => {
     await openRevisionsTab();
     fireEvent.click(listRevisionRows()[0]!);
     await waitFor(() => expect(readSearch(router).rev).toBe(1));
-    expect(readSearch(router).head).toBeUndefined();
-    expect(readSearch(router).base).toBeUndefined();
     expect(readSearch(router).l).toBeUndefined();
   });
 

@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildPrSearch,
-  parsePrSearch,
-  readExplicitSpan,
-  readRevisionRequest,
-} from ".";
+import { buildPrSearch, parsePrSearch } from ".";
 import type { PrBriefSearch, PrSearchChange } from "./types";
 
 const EVERY_PARAM: PrBriefSearch = {
   rev: 3,
-  head: "head-sha",
-  base: "base-sha",
   view: "changes",
   compare: "previous-brief",
   diff: "split",
@@ -28,8 +21,6 @@ describe("parsePrSearch", () => {
     expect(
       parsePrSearch({
         rev: 3,
-        head: "head-sha",
-        base: "base-sha",
         view: "changes",
         compare: "previous-brief",
         diff: "split",
@@ -57,21 +48,6 @@ describe("parsePrSearch", () => {
     }
   });
 
-  it("keeps a legacy head alone and its base only beside it", () => {
-    expect(parsePrSearch({ head: "h" })).toEqual({ head: "h" });
-    expect(parsePrSearch({ base: "b" })).toEqual({});
-    expect(parsePrSearch({ head: "h", base: "b" })).toEqual({
-      head: "h",
-      base: "b",
-    });
-    expect(parsePrSearch({ head: "", base: "b" })).toEqual({});
-    expect(parsePrSearch({ head: "h", base: "" })).toEqual({ head: "h" });
-  });
-
-  it("drops a legacy head the router decoded as a number", () => {
-    expect(parsePrSearch({ head: 1234567, base: "b" })).toEqual({});
-  });
-
   it("omits invalid View, Compare, diff, focus and link values", () => {
     expect(
       parsePrSearch({
@@ -95,9 +71,9 @@ describe("parsePrSearch", () => {
   });
 
   it("drops params outside the vocabulary", () => {
-    expect(parsePrSearch({ utm_source: "mail", page: 2, rev: 1 })).toEqual({
-      rev: 1,
-    });
+    expect(
+      parsePrSearch({ utm_source: "mail", base: "b", head: "h", rev: 1 }),
+    ).toEqual({ rev: 1 });
   });
 });
 
@@ -105,8 +81,6 @@ describe("buildPrSearch", () => {
   it("writes each param so parse reads it back", () => {
     const writes: PrSearchChange[] = [
       { rev: 3 },
-      { head: "other-head" },
-      { base: "base-sha" },
       { view: "full" },
       { compare: "off" },
       { diff: "unified" },
@@ -119,7 +93,7 @@ describe("buildPrSearch", () => {
     ];
 
     for (const change of writes) {
-      const written = buildPrSearch({ head: "head-sha" }, change);
+      const written = buildPrSearch({ rev: 1 }, change);
 
       expect(written).toMatchObject(change);
       expect(parsePrSearch({ ...written })).toEqual(written);
@@ -130,8 +104,6 @@ describe("buildPrSearch", () => {
     expect(
       buildPrSearch(EVERY_PARAM, {
         rev: undefined,
-        head: undefined,
-        base: undefined,
         thread: undefined,
         l: undefined,
       }),
@@ -146,38 +118,9 @@ describe("buildPrSearch", () => {
     });
   });
 
-  it("drops a legacy base once its head is dropped", () => {
-    expect(
-      buildPrSearch({ head: "h", base: "b" }, { head: undefined, rev: 2 }),
-    ).toEqual({ rev: 2 });
-  });
-
   it("writes rev ahead of thread", () => {
     const written = buildPrSearch({ thread: 4, l: "c1" }, { rev: 2 });
 
     expect(Object.keys(written)).toEqual(["rev", "l", "thread"]);
-  });
-});
-
-describe("readRevisionRequest", () => {
-  it("carries rev and the legacy span keys only", () => {
-    expect(readRevisionRequest(EVERY_PARAM)).toEqual({
-      rev: 3,
-      head: "head-sha",
-      base: "base-sha",
-    });
-    const viewOnly: PrBriefSearch = { view: "full" };
-
-    expect(readRevisionRequest(viewOnly)).toEqual({});
-  });
-});
-
-describe("readExplicitSpan", () => {
-  it("addresses a span only when both legacy keys are present", () => {
-    expect(readExplicitSpan({ head: "h", base: "b" })).toEqual({
-      base: "b",
-      head: "h",
-    });
-    expect(readExplicitSpan({ head: "h" })).toBeUndefined();
   });
 });

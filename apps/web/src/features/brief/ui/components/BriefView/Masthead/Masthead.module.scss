@@ -113,7 +113,6 @@
         > span + span {
           grid-column: 2;
           grid-row: 2;
-          text-align: start;
           padding-inline-start: calc(var(--bar-icon) + var(--space-4));
         }
       }
