@@ -1,6 +1,3 @@
-// The CLI-mapping gate: every operation maps to a command the real program
-// registers, an unexpired fully-documented gap, or a reasoned web-only note;
-// every map key names an operation in the table.
 import { describe, expect, it } from "vitest";
 import {
   checkOperationsMap,

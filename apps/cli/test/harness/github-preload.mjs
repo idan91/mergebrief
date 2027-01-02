@@ -2,8 +2,7 @@
 // (loaded via NODE_OPTIONS --import). Every `api.github.com` call is sent to
 // the stub the TEST process is running, so a suite keeps writing its GitHub
 // responses in its own file and stays network-free across the process
-// boundary. Anything else reaches the real fetch, which is how the CLI's own
-// requests to the API still work.
+// boundary.
 import { subscribe } from "node:diagnostics_channel";
 
 const STUB_ORIGIN = process.env.MERGEBRIEF_GITHUB_STUB_ORIGIN;
@@ -16,7 +15,6 @@ subscribe("http.server.request.start", ({ response }) => {
   response.setHeader("x-harness-api-pid", String(process.pid));
 });
 
-/** The request URL, whatever shape `fetch` was handed. */
 function readRequestUrl(input) {
   if (typeof input === "string") {
     return input;

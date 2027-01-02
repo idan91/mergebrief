@@ -51,7 +51,6 @@ import {
 import { resolveCliVersion } from "./commands/target";
 import type { CliDeps, CommandContext, GlobalOptions } from "./types";
 
-/** Build the commander program over injected deps. */
 export function buildProgram(deps: CliDeps): Command {
   const program = new Command("mergebrief");
   program

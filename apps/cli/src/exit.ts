@@ -51,10 +51,8 @@ export function exitCodeForStatus(status: number): ExitCode {
   if (status === 429) {
     return ExitCodes.RATE_LIMITED;
   }
-  // Any other 4xx is a server-side payload/validation rejection.
   if (status >= 400 && status < 500) {
     return ExitCodes.SERVER_REJECTED;
   }
-  // 5xx and anything else unexpected.
   return ExitCodes.GENERIC;
 }

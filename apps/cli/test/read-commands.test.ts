@@ -1,7 +1,3 @@
-// Read-command tests: passthrough byte-fidelity against the REAL api app, the
-// TTY versus --json split, the `--group` hunk filter, and both arms of the
-// delta union over controlled PR-meta bodies. The arms and the not-generated
-// refusal are pure CLI logic; the passthrough tests cover the real wire.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -99,7 +95,6 @@ const RAW_DIFF =
   "+x\n" +
   " ctx\n";
 
-/** GitHub stub: allowed-set + compare-diff endpoints. */
 function stubGitHub(world: CliApiHarness): void {
   world.github.serve((url) => {
     if (url.includes("/user/installations/") && url.includes("/repositories")) {
@@ -227,7 +222,6 @@ describe("read commands over the real api app", () => {
     return plaintext;
   }
 
-  /** PR row + brief artifact + generation projection (briefAvailable=true). */
   async function seedBriefedPr(handle: AppDatabase): Promise<void> {
     const pr = await createTenantRepository(handle, CTX).pullRequests.upsert({
       repoId: brand(isRepoId, REPO_A),
@@ -516,7 +510,6 @@ describe("read commands over the real api app", () => {
         headSha: HEAD_SHA,
         artifact: JSON.parse(deltaBody),
       });
-      // The artifact bytes are spliced verbatim into the envelope.
       expect(ok.out).toContain(deltaBody);
 
       const missing = await run([

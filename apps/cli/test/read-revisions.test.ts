@@ -1,5 +1,3 @@
-// No-flag and `--revision` reads over a scripted api: which brief each serves,
-// what the local record remembers, and what a reader is told when it moves.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

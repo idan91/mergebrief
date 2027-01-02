@@ -1,8 +1,3 @@
-// Disposition command tests. Against the REAL api app: reclassify, thread
-// resolve and ready, with the GitHub GraphQL boundary stubbed at global
-// fetch. Over the offline runner: the risk ops' -F requirement and --reason
-// exclusion. Over a scripted api: the human-only relay with the merged
-// --reason, outcome and unresolve.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,7 +78,6 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-/** One review thread whose root comment is `ROOT_COMMENT_ID`, unresolved. */
 function threadWalkPage(): unknown {
   return {
     repository: {
@@ -183,7 +177,6 @@ describe("disposition commands over the real api app", () => {
     return plaintext;
   }
 
-  /** PR + brief + a materialized session for the reviewer (the PR-1 harness). */
   async function seedSessionedPr(handle: AppDatabase): Promise<void> {
     const repo = createTenantRepository(handle, CTX);
     const pr = await repo.pullRequests.upsert({

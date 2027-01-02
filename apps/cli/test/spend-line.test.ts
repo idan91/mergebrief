@@ -1,4 +1,3 @@
-// The `spend` command's TTY line, capped and uncapped.
 import { describe, expect, it } from "vitest";
 import { formatSpendLine } from "../src/commands/spend/run";
 

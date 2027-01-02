@@ -1,6 +1,3 @@
-// Session-read command tests: passthrough byte-fidelity for the four Review
-// Session reads over the REAL api app, and each span flag's usage error
-// firing before any request over the offline runner.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -4,7 +4,6 @@
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { createPgliteHarness, type PgliteHarness } from "persistence/testing";
 
-/** The API opens a pool and probes readiness; one connection is not enough. */
 const MAX_CONNECTIONS = 12;
 
 export interface ServedDatabase {

@@ -118,7 +118,6 @@ export async function runSession(
   return describeCarriedWork(bodyText);
 }
 
-/** `marks <n>`: comparison marks for (baseline, head). */
 export async function runMarks(
   client: ApiClient,
   repoId: string,
@@ -137,7 +136,6 @@ export async function runMarks(
   );
 }
 
-/** `narrative <n>`: the revision narrative for (prevHead, head). */
 export async function runNarrative(
   client: ApiClient,
   repoId: string,
@@ -156,7 +154,6 @@ export async function runNarrative(
   );
 }
 
-/** `context <n>`: the brief's repo-config snapshot for (base, head). */
 export async function runContext(
   client: ApiClient,
   repoId: string,

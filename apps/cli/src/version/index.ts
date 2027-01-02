@@ -1,5 +1,3 @@
-// What the CLI says about versions: the semver compare, the two major-gap
-// lines, the failure suffix, and the update command for the launch form.
 import {
   CLI_BEHIND_REASON,
   DEV_VERSIONS,

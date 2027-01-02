@@ -52,7 +52,6 @@ function throwawayPrivateKey(): string {
 
 type PortlessApiOptions = Omit<ApiProcessOptions, "port">;
 
-/** How many ports one api start may try. */
 const API_START_ATTEMPTS = 3;
 /** What node reports when the port was bound by someone else first. */
 const PORT_TAKEN_CODE = "EADDRINUSE";
