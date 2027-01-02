@@ -15,9 +15,6 @@ export const FIXTURE_ROUTE_REV1 = `${FIXTURE_PR_PATH}?rev=1`;
 /** Revision 2 carries previous-brief marks plus a revision narrative. */
 export const FIXTURE_ROUTE_REV2 = `${FIXTURE_PR_PATH}?rev=2`;
 
-/** Revision 1 the way an Entry comment posted before `rev` addressed it. */
-export const FIXTURE_ROUTE_REV1_LEGACY_SPAN = `${FIXTURE_PR_PATH}?base=${FIXTURE_BASE_SHA}&head=${FIXTURE_REV1_HEAD}`;
-
 export const FIXTURE_PR_TITLE =
   "feat: front-door accessibility and keyboard navigation";
 

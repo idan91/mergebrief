@@ -31,7 +31,6 @@ import {
   selectBriefRouteState,
   setWantedPull,
   type BriefRouteState,
-  type RevisionRequest,
   type Span,
 } from "@web/features/pulls/utils";
 import { AttachmentScopeProvider } from "@web/components/Markdown/context";
@@ -44,11 +43,7 @@ import {
   VideoAssetsProvider,
 } from "@web/features/pulls";
 import { useAskForPullAgain, usePrBriefPage } from "@web/features/pulls/hooks";
-import {
-  parsePrSearch,
-  readExplicitSpan,
-  readRevisionRequest,
-} from "@web/features/pulls/search";
+import { parsePrSearch } from "@web/features/pulls/search";
 import {
   buildDbBriefQueryOptions,
   buildPrMetaQueryOptions,
@@ -120,29 +115,6 @@ async function mapLoaderError(
   throw error;
 }
 
-/**
- * The cached error entry is dropped: the query is retry:false with staleTime
- * Infinity, so `useSuspenseQuery` would throw it instead of refetching.
- */
-async function dropMissingBriefPrefetch(
-  queryClient: QueryClient,
-  reason: unknown,
-  repoId: string,
-  prNumber: number,
-  span: Span,
-  returnTo: string,
-): Promise<void> {
-  if (!isNotFoundError(reason)) {
-    await mapLoaderError(reason, returnTo);
-  }
-
-  queryClient.removeQueries({
-    queryKey: buildDbBriefQueryOptions(repoId, prNumber, span.base, span.head)
-      .queryKey,
-    exact: true,
-  });
-}
-
 interface PrRouteLoaderData extends PrPageTitleInput {
   /** The span diff the first load's document asks the browser to fetch now. */
   diffPreloadPath?: string;
@@ -171,17 +143,13 @@ function buildLoaderData(
 /** The page's state as its own hook derives it, so the loader starts the reads that state makes. */
 function readRouteState(
   meta: PrSummary,
-  request: RevisionRequest,
-  explicitSpan: Span | undefined,
+  rev: number | undefined,
 ): BriefRouteState {
-  const timeline = resolveDbTimeline(meta.revisions, request);
-  return selectBriefRouteState(meta, timeline, {
-    explicitSpan,
-    rev: request.rev,
-  });
+  const timeline = resolveDbTimeline(meta.revisions, rev);
+  return selectBriefRouteState(meta, timeline, rev);
 }
 
-/** The span a wait page reads its diff on: the meta's, which a generating link's base can trail. */
+/** The span a wait page reads its diff on. */
 function readWaitSpan(state: BriefRouteState): Span | undefined {
   return state.kind === "waiting" ? state.span : undefined;
 }
@@ -206,7 +174,7 @@ function prefetchWaitDiff(
 
 export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
   validateSearch: parsePrSearch,
-  loaderDeps: ({ search }) => readRevisionRequest(search),
+  loaderDeps: ({ search }) => ({ rev: search.rev }),
   // A second hover runs the loader again, which restarts a diff that a hover
   // elsewhere ended; every other read it makes is still cached.
   preloadStaleTime: 0,
@@ -218,8 +186,6 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
   loader: async ({ context, params, deps, location, preload }) => {
     const repoId = assertRepoId(params.repoId);
     const prNumber = parsePrNumber(params.prNumber);
-    const explicit =
-      deps.rev === undefined ? readExplicitSpan(deps) : undefined;
     // The version notice sits above the content: prefetched so the band
     // renders with the page instead of shifting it after scroll restore.
     const versionPrefetch = context.queryClient.prefetchQuery({
@@ -234,65 +200,12 @@ export const Route = createFileRoute("/repos/$repoId/pulls/$prNumber")({
       prefetchConnectionNotice(context.queryClient, operator),
     );
     try {
-      if (explicit !== undefined) {
-        const briefRead = context.queryClient.ensureQueryData(
-          buildDbBriefQueryOptions(
-            repoId,
-            prNumber,
-            explicit.base,
-            explicit.head,
-          ),
-        );
-        prefetchSpanDiff(context.queryClient, {
-          repoId,
-          prNumber,
-          span: explicit,
-          preload,
-          brief: briefRead,
-        });
-        const metaRead = context.queryClient.ensureQueryData(
-          buildPrMetaQueryOptions(repoId, prNumber, QUICK_READ),
-        );
-        const otherReads = Promise.allSettled([
-          briefRead,
-          prefetchSupportingReads(context.queryClient, {
-            repoId,
-            prNumber,
-            span: explicit,
-          }),
-        ]);
-        // Without the pull request there is no page, so its failure is not
-        // held back by the reads beside it.
-        const meta = await metaRead;
-        const [briefResult] = await otherReads;
-        if (briefResult.status === "rejected") {
-          await dropMissingBriefPrefetch(
-            context.queryClient,
-            briefResult.reason,
-            repoId,
-            prNumber,
-            explicit,
-            location.href,
-          );
-        }
-        const linkedState = readRouteState(meta, deps, explicit);
-        if (linkedState.kind !== "waiting") {
-          return buildLoaderData(meta, repoId, explicit);
-        }
-        const linkedWaitSpan = readWaitSpan(linkedState);
-        prefetchWaitDiff(
-          context.queryClient,
-          { repoId, prNumber, preload },
-          linkedWaitSpan,
-        );
-        return buildLoaderData(meta, repoId, linkedWaitSpan);
-      }
       const meta = await context.queryClient.ensureQueryData(
         buildPrMetaQueryOptions(repoId, prNumber, QUICK_READ),
       );
       // Prefetch the SELECTED revision's brief with ITS OWN base so a
       // historical revision SSRs correctly.
-      const state = readRouteState(meta, deps, undefined);
+      const state = readRouteState(meta, deps.rev);
       if (state.kind === "render") {
         const briefRead = context.queryClient.ensureQueryData(
           buildDbBriefQueryOptions(

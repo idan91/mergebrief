@@ -7,7 +7,7 @@ export {
 } from "./briefRouteState";
 export { isBriefPath } from "./brief-path";
 export { prefetchSupportingReads } from "./brief-prefetch";
-export { resolveDbTimeline, type RevisionRequest } from "./dbTimeline";
+export { resolveDbTimeline } from "./dbTimeline";
 export {
   endHoverDiff,
   prefetchSpanDiff,
