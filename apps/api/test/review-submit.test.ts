@@ -81,8 +81,10 @@ import {
   openPerTestPglite,
   registerSharedPglite,
   type SharedPglite,
+  countRows,
 } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { readWireCode } from "./wire-code";
 
 // Headroom for the PGlite harness; fake clocks stay out, they poison octokit.
 vi.setConfig({ testTimeout: 30_000 });
@@ -368,15 +370,6 @@ const SUBMIT_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/review?base=${BASE
 
 function makeValidBody(): Record<string, unknown> {
   return { outcome: "request-changes", body: "overall verdict" };
-}
-
-/** The wire code an error response carries. */
-async function readWireCode(res: Response): Promise<string> {
-  const body: unknown = await res.json();
-  if (typeof body !== "object" || body === null || !("code" in body)) {
-    throw new Error("no wire code on the response");
-  }
-  return String(body.code);
 }
 
 async function readReviewId(res: Response): Promise<number> {
@@ -3009,11 +3002,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
   describe("the claim a submit holds", () => {
     const PREVIOUS_HEAD = "e".repeat(40);
 
-    async function countRows(table: string): Promise<number> {
-      const rows = await harness.raw(`select count(*)::int as n from ${table}`);
-      return Number(rows[0]?.["n"]);
-    }
-
     async function writeBrief(
       headSha: string,
       headIndex: number,
@@ -3104,7 +3092,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
 
       expect(res.status).toBe(400);
       expect(listCallsPastGate(fake)).toEqual([]);
-      expect(await countRows("review_session")).toBe(0);
+      expect(await countRows(harness, "review_session")).toBe(0);
     });
 
     it("creates no session for a submit refused on an orphaned draft", async () => {
@@ -3119,7 +3107,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
       expect(res.status).toBe(409);
       expect(await readWireCode(res)).toBe("draft-anchor-orphaned");
       expect(listCallsPastGate(fake)).toEqual([]);
-      expect(await countRows("review_session")).toBe(1);
+      expect(await countRows(harness, "review_session")).toBe(1);
     });
 
     it("creates no session for a submit over the fold budget", async () => {
@@ -3133,7 +3121,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
 
       expect(res.status).toBe(400);
       expect(listCallsPastGate(fake)).toEqual([]);
-      expect(await countRows("review_session")).toBe(1);
+      expect(await countRows(harness, "review_session")).toBe(1);
     });
 
     it("posts the carried drafts once the claim saves the session", async () => {
@@ -3147,7 +3135,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review", () => {
 
       expect(res.status).toBe(201);
       expect(listThreadBodies(fake)).toEqual(["carried across"]);
-      expect(await countRows("review_session")).toBe(2);
+      expect(await countRows(harness, "review_session")).toBe(2);
     });
 
     it("saves the claim before GitHub is called", async () => {

@@ -42,6 +42,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings/connections";
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
@@ -211,14 +212,6 @@ describe("saving and removing a Connection", () => {
     );
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function expectNothingStored(): Promise<void> {
     expect(await readRows()).toEqual([]);
     expect(await readCheckJobs()).toEqual([]);
@@ -354,7 +347,7 @@ describe("saving and removing a Connection", () => {
       const res = await save(later, { cookie });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       await expectNothingStored();
     });
 
@@ -364,7 +357,7 @@ describe("saving and removing a Connection", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       await expectNothingStored();
@@ -380,7 +373,9 @@ describe("saving and removing a Connection", () => {
       );
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG,
+      );
       expect(lock).toEqual([{ wrong_tries: 1 }]);
       await expectNothingStored();
     });
@@ -407,7 +402,7 @@ describe("saving and removing a Connection", () => {
         "select wrong_tries from settings_passphrase_lock",
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(lock.map((row) => row["wrong_tries"])).not.toContain(1);
     });
   });
@@ -444,7 +439,9 @@ describe("saving and removing a Connection", () => {
         "select wrong_tries from settings_passphrase_lock",
       );
 
-      expect(await readCode(res)).toBe(ApiErrorCodes.CONNECTION_SECRET_INVALID);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.CONNECTION_SECRET_INVALID,
+      );
       expect(lock.map((row) => row["wrong_tries"])).not.toContain(1);
     });
 
@@ -486,7 +483,9 @@ describe("saving and removing a Connection", () => {
       const res = await save(app, { cookie: await signInOperator() });
 
       expect(res.status).toBe(500);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_KEY_UNAVAILABLE,
+      );
       await expectNothingStored();
     });
 
@@ -610,7 +609,7 @@ describe("saving and removing a Connection", () => {
       const res = await remove(later, { cookie });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readStates()).toEqual([ConnectionStates.ACTIVE]);
     });
 
@@ -624,10 +623,10 @@ describe("saving and removing a Connection", () => {
       const kept = await readStates();
       const right = await remove(app, { cookie, passphrase: PASSPHRASE });
 
-      expect(await readCode(without)).toBe(
+      expect(await readWireCode(without)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
-      expect(await readCode(wrong)).toBe(
+      expect(await readWireCode(wrong)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG,
       );
       expect(kept).toEqual([ConnectionStates.ACTIVE]);
@@ -756,7 +755,7 @@ describe("saving and removing a Connection", () => {
         });
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(
+        expect(await readWireCode(res)).toBe(
           ApiErrorCodes.CONNECTION_EMAIL_INVALID,
         );
         await expectNothingStored();
@@ -792,7 +791,7 @@ describe("saving and removing a Connection", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
       await expectNothingStored();
     });
 

@@ -42,6 +42,7 @@ import {
   UNUSED_INSTALLATION_DEPS,
   arrangeFakeGate,
   buildFakeAuthDeps,
+  buildOverriddenAuthDeps,
 } from "./reviewer-github";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
 import { seedSignIn } from "./sign-in";
@@ -286,33 +287,6 @@ function readComparedPairs(fake: FakeGitHub): string[] {
     return `${input.base.slice(0, 1)}...${input.head.slice(0, 1)}`;
   });
   return pairs.toSorted();
-}
-
-/** Holds every merge-base read until `release`, so concurrent reads overlap. */
-function buildHeldAuthDeps(
-  kp: KeyProvider,
-  fake: FakeGitHub,
-  release: Promise<void>,
-): AuthDeps {
-  return {
-    ...buildFakeAuthDeps(kp, fake),
-    bindReviewerGitHub(credential, options) {
-      const github = fake.bindReviewerGitHub(credential, options);
-      return {
-        ...github,
-        forRepo(repo) {
-          const client = github.forRepo(repo);
-          async function fetchMergeBase(
-            span: Parameters<typeof client.fetchMergeBase>[0],
-          ) {
-            await release;
-            return client.fetchMergeBase(span);
-          }
-          return { ...client, fetchMergeBase };
-        },
-      };
-    },
-  };
 }
 
 /** Every marks-row read fails as a dropped connection does. */
@@ -684,7 +658,14 @@ describe("diff read of a marked span", () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    app = buildApp(buildHeldAuthDeps(kp, fake, held));
+    app = buildApp(
+      buildOverriddenAuthDeps(kp, fake, (client) => ({
+        async fetchMergeBase(span) {
+          await held;
+          return client.fetchMergeBase(span);
+        },
+      })),
+    );
     const pr = await seedRetarget(harness.handle);
     await seedMarks(harness.handle, pr, RETARGET_REFS);
     const world = makeRewriteWorld(RETARGET_REFS, "aaaaaaa..1111111");

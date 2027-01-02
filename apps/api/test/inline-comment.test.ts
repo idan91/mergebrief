@@ -65,6 +65,7 @@ import {
   type SharedPglite,
 } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
+import { readWireCode } from "./wire-code";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -202,15 +203,6 @@ async function writeDraft(
     throw new Error("draft seed failed");
   }
   return written.value.id;
-}
-
-/** The wire code an error response carries. */
-async function readWireCode(res: Response): Promise<string> {
-  const body: unknown = await res.json();
-  if (typeof body !== "object" || body === null || !("code" in body)) {
-    throw new Error("no wire code on the response");
-  }
-  return String(body.code);
 }
 
 /** The ids a 201 answered with. */

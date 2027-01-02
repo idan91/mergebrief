@@ -45,6 +45,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const PATH = "/api/instance-settings/trackers";
 const LIST_KEY = InstanceConfigKeys.TRACKERS;
@@ -130,14 +131,6 @@ describe("the instance's trackers", () => {
   async function readStoredKeys(): Promise<string[]> {
     const reading = await createInstanceSettingsStore(harness.handle).read();
     return (reading.entries.get(LIST_KEY) ?? []).map((entry) => entry.entryKey);
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
   }
 
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
@@ -302,11 +295,13 @@ describe("the instance's trackers", () => {
         const jira = await addTracker(buildApp(), JIRA);
 
         expect(notion.status).toBe(409);
-        expect(await readCode(notion)).toBe(
+        expect(await readWireCode(notion)).toBe(
           ApiErrorCodes.TRACKER_NOT_CONNECTED,
         );
         expect(jira.status).toBe(409);
-        expect(await readCode(jira)).toBe(ApiErrorCodes.TRACKER_NOT_CONNECTED);
+        expect(await readWireCode(jira)).toBe(
+          ApiErrorCodes.TRACKER_NOT_CONNECTED,
+        );
         expect(await readStoredKeys()).toEqual([]);
       },
     );
@@ -318,7 +313,7 @@ describe("the instance's trackers", () => {
       const saved = await addTracker(app, GITHUB, PASSPHRASE);
 
       expect(refused.status).toBe(403);
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(saved.status).toBe(201);
@@ -343,7 +338,7 @@ describe("the instance's trackers", () => {
         const res = await addTracker(buildGuardedApp(), next, "guess");
 
         expect(res.status).toBe(409);
-        expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
         expect(await readStoredKeys()).toEqual(before);
         expect(await readWrongTries()).not.toContain(1);
       },
@@ -381,7 +376,7 @@ describe("the instance's trackers", () => {
         const res = await addTracker(buildGuardedApp(), tracker, "guess");
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_INVALID);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_INVALID);
         expect(await readRevision()).toBe("0");
         expect(await readWrongTries()).not.toContain(1);
       },
@@ -398,7 +393,7 @@ describe("the instance's trackers", () => {
       const res = await sendAs(buildApp(), { method: "POST", body });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
   });
 
@@ -492,7 +487,7 @@ describe("the instance's trackers", () => {
       );
 
       expect(refused.status).toBe(403);
-      expect(await readCode(refused)).toBe(
+      expect(await readWireCode(refused)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(saved.status).toBe(200);
@@ -539,7 +534,7 @@ describe("the instance's trackers", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_CONFLICT);
     });
 
     it("refuses a change to a Notion entry once its Connection is gone", async () => {
@@ -555,7 +550,7 @@ describe("the instance's trackers", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.TRACKER_NOT_CONNECTED);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.TRACKER_NOT_CONNECTED);
       expect(await readStoredKeys()).toEqual(["notion:ACME"]);
     });
 
@@ -586,7 +581,7 @@ describe("the instance's trackers", () => {
       const res = await removeTracker(buildApp(), id, "0");
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
     });

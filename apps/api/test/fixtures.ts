@@ -94,6 +94,18 @@ export function hashSha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
+/** `value` as the branded id `guard` accepts. */
+export function brand<Id extends bigint>(
+  guard: (value: bigint) => value is Id,
+  value: number | bigint,
+): Id {
+  const id = BigInt(value);
+  if (!guard(id)) {
+    throw new Error(`test id failed its brand guard: ${id}`);
+  }
+  return id;
+}
+
 export function brandInstallationId(value: bigint): InstallationId {
   if (!isInstallationId(value)) {
     throw new Error("bad installation id");

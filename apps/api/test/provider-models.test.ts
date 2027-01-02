@@ -37,6 +37,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings/models";
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
@@ -149,14 +150,6 @@ describe("a provider's stored models", () => {
       method: "POST",
       headers: withCookie(cookie),
     });
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
   }
 
   function readCheckJobs(): Promise<Record<string, unknown>[]> {
@@ -380,7 +373,7 @@ describe("a provider's stored models", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("takes text exactly as long as the longest", async () => {
@@ -442,7 +435,9 @@ describe("a provider's stored models", () => {
 
       expect(second.status).toBe(429);
       expect(second.headers.get("retry-after")).toBe("60");
-      expect(await readCode(second)).toBe(ApiErrorCodes.MODEL_REFRESH_TOO_SOON);
+      expect(await readWireCode(second)).toBe(
+        ApiErrorCodes.MODEL_REFRESH_TOO_SOON,
+      );
       expect(await readCheckJobs()).toHaveLength(1);
     });
 
@@ -452,7 +447,9 @@ describe("a provider's stored models", () => {
       const res = await refresh(buildApp(), await signInOperator());
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.PROVIDER_NOT_CONNECTED);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.PROVIDER_NOT_CONNECTED,
+      );
       expect(await readCheckJobs()).toEqual([]);
     });
 
@@ -465,7 +462,9 @@ describe("a provider's stored models", () => {
       expect(res.status).toBe(429);
       expect(res.headers.get("retry-after")).toBe("40");
       expect(res.headers.get("cache-control")).toBe("no-store");
-      expect(await readCode(res)).toBe(ApiErrorCodes.MODEL_REFRESH_TOO_SOON);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.MODEL_REFRESH_TOO_SOON,
+      );
       expect(await readCheckJobs()).toEqual([]);
     });
 

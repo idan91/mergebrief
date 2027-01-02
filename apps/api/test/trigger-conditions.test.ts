@@ -24,6 +24,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const PATH = "/api/instance-settings/trigger-conditions";
 const KEY = InstanceConfigKeys.TRIGGER_CONDITIONS;
@@ -98,14 +99,6 @@ describe("the instance's trigger conditions", () => {
     return reading.settings.get(KEY);
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
     return harness.raw(
       `select operation, outcome, metadata->>'setting' as setting,
@@ -130,7 +123,7 @@ describe("the instance's trigger conditions", () => {
       });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readRevision()).toBe("0");
     });
   });
@@ -236,7 +229,7 @@ describe("the instance's trigger conditions", () => {
       });
 
       expect(paths.status).toBe(400);
-      expect(await readCode(paths)).toBe(
+      expect(await readWireCode(paths)).toBe(
         ApiErrorCodes.TRIGGER_CONDITIONS_INVALID,
       );
       expect(lonelyAny.status).toBe(400);
@@ -251,7 +244,7 @@ describe("the instance's trigger conditions", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("never asks for the host passphrase", async () => {
@@ -278,7 +271,7 @@ describe("the instance's trigger conditions", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored()).toBe("off");

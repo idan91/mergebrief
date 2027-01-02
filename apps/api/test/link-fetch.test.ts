@@ -32,6 +32,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const PATH = "/api/instance-settings/link-fetch";
 const MODE = InstanceConfigKeys.LINK_FETCH_MODE;
@@ -125,14 +126,6 @@ describe("link fetching", () => {
     }
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function readWrongTries(): Promise<unknown[]> {
     const rows = await harness.raw(
       "select wrong_tries from settings_passphrase_lock",
@@ -193,7 +186,7 @@ describe("link fetching", () => {
       const res = await saveValue(later, { mode: "off" });
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readRevision()).toBe("0");
     });
   });
@@ -284,7 +277,7 @@ describe("link fetching", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect((await readStoredForm()).mode).toBe("allowlist");
@@ -318,7 +311,7 @@ describe("link fetching", () => {
       const res = await saveForm(buildApp(), body);
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it.each([
@@ -340,7 +333,7 @@ describe("link fetching", () => {
         const res = await saveValue(buildGuardedApp(), value, "guess");
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
+        expect(await readWireCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
         expect(await readRevision()).toBe("0");
         expect(await readWrongTries()).not.toContain(1);
       },
@@ -357,7 +350,7 @@ describe("link fetching", () => {
       });
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.LINK_FETCH_INVALID);
     });
   });
 
@@ -379,7 +372,7 @@ describe("link fetching", () => {
         const res = await saveValue(buildGuardedApp(), value);
 
         expect(res.status).toBe(403);
-        expect(await readCode(res)).toBe(
+        expect(await readWireCode(res)).toBe(
           ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
         );
         expect(await readStoredForm()).toEqual(before);
@@ -404,7 +397,7 @@ describe("link fetching", () => {
 
       const res = await saveValue(buildGuardedApp(), { mode: "public" });
 
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
     });

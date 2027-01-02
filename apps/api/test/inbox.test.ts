@@ -38,6 +38,7 @@ import {
   buildOperatorToken,
   createKeyProvider,
   SAME_ORIGIN_HEADERS,
+  brand,
 } from "./fixtures";
 import { spyPullRequestLookups } from "./pull-request-lookups";
 import { seedSignIn } from "./sign-in";
@@ -65,17 +66,6 @@ const REPO = { owner: "o", repo: "r" };
 const URL_PR_NUMBER = 7;
 /** Rows one live read asks GitHub about; the rest wait for the next. */
 const MOST_ROWS_READ = LIVE_READ_PAGE_SIZE * LIVE_READ_MAX_CHUNKS;
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
 
 const REVIEWER: ReviewerId = brand(isReviewerId, 555);
 const TENANT: ScopeContext = {

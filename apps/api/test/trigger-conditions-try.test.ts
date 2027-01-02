@@ -29,6 +29,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings/trigger-conditions";
 const PULLS_PATH = `${ROOT}/pulls`;
@@ -120,14 +121,6 @@ describe("Try a pull request", () => {
     return app.request(path, {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
   }
 
   async function readGenerationStatuses(): Promise<unknown[]> {
@@ -231,7 +224,7 @@ describe("Try a pull request", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.TRIGGER_CONDITIONS_INVALID,
       );
       expect(fake.listCalls("fetchPullRequest")).toEqual([]);
@@ -250,7 +243,7 @@ describe("Try a pull request", () => {
       );
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it("answers 404 for a pull request the instance has not seen", async () => {
@@ -262,7 +255,7 @@ describe("Try a pull request", () => {
       );
 
       expect(res.status).toBe(404);
-      expect(await readCode(res)).toBe(ApiErrorCodes.NOT_FOUND);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.NOT_FOUND);
       expect(fake.listCalls("fetchPullRequest")).toEqual([]);
     });
 
@@ -273,7 +266,7 @@ describe("Try a pull request", () => {
       const res = await readAsOperator(buildApp(), buildTryPath(DRAFT_BLOCK));
 
       expect(res.status).toBe(502);
-      expect(await readCode(res)).toBe(ApiErrorCodes.GITHUB_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.GITHUB_UNAVAILABLE);
     });
   });
 });

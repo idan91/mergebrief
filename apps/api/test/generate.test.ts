@@ -22,6 +22,7 @@ import {
   buildOperatorToken,
   createKeyProvider,
   SAME_ORIGIN_HEADERS,
+  brand,
 } from "./fixtures";
 import {
   ROTATED_ACCESS_TOKEN,
@@ -42,17 +43,6 @@ const HEAD = "a".repeat(40);
 const LIVE_HEAD = "c".repeat(40);
 const BASE = "b".repeat(40);
 const REPO_ID = 424242;
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
 
 const REVIEWER: ReviewerId = brand(isReviewerId, 555);
 const OTHER_REVIEWER: ReviewerId = brand(isReviewerId, 556);

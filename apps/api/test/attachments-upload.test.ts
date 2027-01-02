@@ -36,6 +36,7 @@ import {
 import { CTX, REPO_ID } from "./session/fixtures";
 import { seedSignIn, seedApiToken } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -49,15 +50,6 @@ const FILE_NAME_PATTERN =
 
 const QUOTA = { maxFiles: 2, maxBytes: 1024, windowMs: 60_000 };
 const MEDIA_MAX_BYTES = 100 * 1024 * 1024;
-
-interface WireError {
-  readonly code: string;
-}
-
-async function readCode(response: Response): Promise<string> {
-  const body = (await response.json()) as WireError;
-  return body.code;
-}
 
 function makeOversizedPng(): Uint8Array {
   const oversized = new Uint8Array(OVER_CAP_BYTES);
@@ -185,7 +177,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     const refused = await upload(cookieHeaders);
 
     expect(refused.status).toBe(429);
-    expect(await readCode(refused)).toBe("attachment-limit-reached");
+    expect(await readWireCode(refused)).toBe("attachment-limit-reached");
     expect(refused.headers.get("cache-control")).toBe("no-store");
     const retryAfterSeconds = Number(refused.headers.get("retry-after"));
     expect(retryAfterSeconds).toBeGreaterThan(0);
@@ -212,7 +204,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     const refused = await upload(cookieHeaders);
 
     expect(refused.status).toBe(429);
-    expect(await readCode(refused)).toBe("attachment-limit-reached");
+    expect(await readWireCode(refused)).toBe("attachment-limit-reached");
     expect(listCommits()).toHaveLength(1);
   });
 
@@ -233,7 +225,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     const response = await upload(cookieHeaders, makeOversizedPng());
 
     expect(response.status).toBe(413);
-    expect(await readCode(response)).toBe("request-too-large");
+    expect(await readWireCode(response)).toBe("request-too-large");
     expect(listCallsPastGate(fake)).toEqual([]);
   });
 
@@ -244,7 +236,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     );
 
     expect(response.status).toBe(400);
-    expect(await readCode(response)).toBe("attachment-unsupported-type");
+    expect(await readWireCode(response)).toBe("attachment-unsupported-type");
     expect(listCallsPastGate(fake)).toEqual([]);
   });
 
@@ -254,7 +246,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     const response = await upload(cookieHeaders, jpegBytes);
 
     expect(response.status).toBe(400);
-    expect(await readCode(response)).toBe("attachment-unsupported-type");
+    expect(await readWireCode(response)).toBe("attachment-unsupported-type");
     expect(listCallsPastGate(fake)).toEqual([]);
   });
 
@@ -264,7 +256,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     const response = await upload(cookieHeaders);
 
     expect(response.status).toBe(403);
-    expect(await readCode(response)).toBe("github-permission");
+    expect(await readWireCode(response)).toBe("github-permission");
   });
 
   it("answers 403 attachments-disabled when a rule refuses the push", async () => {
@@ -273,7 +265,7 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/attachments", () => {
     const response = await upload(cookieHeaders);
 
     expect(response.status).toBe(403);
-    expect(await readCode(response)).toBe("attachments-disabled");
+    expect(await readWireCode(response)).toBe("attachments-disabled");
   });
 
   it("answers 404 when the app no longer holds the repository", async () => {

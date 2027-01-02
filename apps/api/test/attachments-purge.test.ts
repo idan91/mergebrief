@@ -35,6 +35,7 @@ import {
 import { seedSignIn, seedApiToken } from "./sign-in";
 import { AccessLevels } from "types/access-levels";
 import { registerSharedPglite, type SharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 vi.setConfig({ testTimeout: 10_000 });
 
@@ -47,11 +48,6 @@ function readAudits(harness: SharedPglite) {
   return harness.raw(
     "select installation_id::text, source, operation, outcome, actor_id::text, target_type, target_id::text from audit_log order by id",
   );
-}
-
-async function readCode(response: Response): Promise<string | undefined> {
-  const body = (await response.json()) as { code?: string };
-  return body.code;
 }
 
 /** What the fresh read answers: the repository as GitHub shows it now. */
@@ -220,7 +216,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("human-only");
+    expect(await readWireCode(res)).toBe("human-only");
     expect(listCallsPastGate(fake)).toEqual([]);
     expect(await readAudits(harness)).toContainEqual(
       expect.objectContaining({
@@ -240,7 +236,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     const res = await purge();
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("github-permission");
+    expect(await readWireCode(res)).toBe("github-permission");
   });
 
   it("a delete the repository refuses is attachments-disabled", async () => {
@@ -251,7 +247,7 @@ describe("DELETE /api/repos/:repoId/attachments", () => {
     const res = await purge();
 
     expect(res.status).toBe(403);
-    expect(await readCode(res)).toBe("attachments-disabled");
+    expect(await readWireCode(res)).toBe("attachments-disabled");
     expect(listDeletes()[0]?.input).toEqual({
       ...REPO,
       branch: ATTACHMENT_BRANCH,

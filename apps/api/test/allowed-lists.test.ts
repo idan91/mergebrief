@@ -37,6 +37,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const ROOT = "/api/instance-settings/allowed";
 const OPERATOR_IDS: ReadonlySet<bigint> = new Set([BigInt(REVIEWER_ID)]);
@@ -154,14 +155,6 @@ describe("the allowed lists", () => {
     return (await res.json()) as AllowedEntryAddedResponse;
   }
 
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
-  }
-
   async function readAuditRows(): Promise<Record<string, unknown>[]> {
     return harness.raw(
       `select operation, outcome, metadata->>'setting' as setting,
@@ -189,9 +182,9 @@ describe("the allowed lists", () => {
       );
 
       expect(add.status).toBe(403);
-      expect(await readCode(add)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(add)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(remove.status).toBe(403);
-      expect(await readCode(remove)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(remove)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(fake.listCalls("listAppInstallationAccounts")).toEqual([]);
       const lists = await readLists(later, cookie);
       expect(lists.users).toHaveLength(1);
@@ -289,7 +282,7 @@ describe("the allowed lists", () => {
       const res = await send(buildApp(), "/accounts/candidates", { cookie });
 
       expect(res.status).toBe(502);
-      expect(await readCode(res)).toBe(ApiErrorCodes.GITHUB_UNAVAILABLE);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.GITHUB_UNAVAILABLE);
     });
   });
 
@@ -328,7 +321,9 @@ describe("the allowed lists", () => {
       const again = await addCara(app, cookie, first.revision);
 
       expect(again.status).toBe(409);
-      expect(await readCode(again)).toBe(ApiErrorCodes.SETTING_ENTRY_EXISTS);
+      expect(await readWireCode(again)).toBe(
+        ApiErrorCodes.SETTING_ENTRY_EXISTS,
+      );
     });
 
     it("answers 409 when the list changed after the Operator read it", async () => {
@@ -344,7 +339,7 @@ describe("the allowed lists", () => {
       const res = await addCara(app, cookie, "0");
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect((await readLists(app, cookie)).users).toHaveLength(1);
@@ -377,7 +372,7 @@ describe("the allowed lists", () => {
       const res = await addCara(buildApp(), cookie, "1");
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SETTING_LIST_FULL);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SETTING_LIST_FULL);
       expect(fake.listCalls("fetchPersonByLogin")).toEqual([]);
     });
 
@@ -515,7 +510,7 @@ describe("the allowed lists", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
     });
@@ -562,7 +557,9 @@ describe("the allowed lists", () => {
       expect(before.status).toBe(403);
       expect(listed.status).toBe(202);
       expect(removed.status).toBe(403);
-      expect(await readCode(removed)).toBe(ApiErrorCodes.ACCOUNT_NOT_ALLOWED);
+      expect(await readWireCode(removed)).toBe(
+        ApiErrorCodes.ACCOUNT_NOT_ALLOWED,
+      );
     });
   });
 
@@ -613,7 +610,9 @@ describe("the allowed lists", () => {
       const res = await addCaraWith(app, cookie, "guess");
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG);
+      expect(await readWireCode(res)).toBe(
+        ApiErrorCodes.SETTINGS_PASSPHRASE_WRONG,
+      );
       expect(fake.listCalls("fetchPersonByLogin")).toEqual([]);
       expect(await readAuditRows()).toEqual([
         {
@@ -633,7 +632,7 @@ describe("the allowed lists", () => {
       const res = await addAcme(app, cookie);
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_REQUIRED,
       );
       expect(fake.listCalls("listAppInstallationAccounts")).toEqual([]);
@@ -658,7 +657,7 @@ describe("the allowed lists", () => {
       );
 
       expect(locked.status).toBe(429);
-      expect(await readCode(locked)).toBe(
+      expect(await readWireCode(locked)).toBe(
         ApiErrorCodes.SETTINGS_PASSPHRASE_LOCKED,
       );
       expect(removed.status).toBe(200);

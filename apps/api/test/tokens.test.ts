@@ -26,6 +26,7 @@ import {
   getRequestUrl,
   SAME_ORIGIN_HEADERS,
   makeExpiryYearFromNow,
+  brand,
 } from "./fixtures";
 import {
   LISTED_REVIEWER_DEPS,
@@ -41,17 +42,6 @@ const OTHER_INSTALLATION_ID = 111222;
 
 const ROTATED_ACCESS = "ghu_ROTATED_ACCESS_PLAINTEXT";
 const ROTATED_REFRESH = "ghr_ROTATED_REFRESH_PLAINTEXT";
-
-function brand<T extends bigint>(
-  guard: (v: bigint) => v is T,
-  value: number,
-): T {
-  const asBigInt = BigInt(value);
-  if (!guard(asBigInt)) {
-    throw new Error("bad branded id");
-  }
-  return asBigInt;
-}
 
 const CTX: TenantContext = {
   installationId: brand(isInstallationId, INSTALLATION_ID),

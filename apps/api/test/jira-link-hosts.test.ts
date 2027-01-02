@@ -27,6 +27,7 @@ import {
 } from "./reviewer-github";
 import { seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
+import { readWireCode } from "./wire-code";
 
 const PATH = "/api/instance-settings/connections/jira/link-hosts";
 const KEY = InstanceConfigKeys.JIRA_LINK_HOSTS;
@@ -76,14 +77,6 @@ describe("the Jira site's link hosts", () => {
   async function readStored(): Promise<unknown> {
     const reading = await createInstanceSettingsStore(harness.handle).read();
     return reading.settings.get(KEY);
-  }
-
-  async function readCode(res: Response): Promise<unknown> {
-    const body: unknown = await res.json();
-    if (typeof body !== "object" || body === null) {
-      return undefined;
-    }
-    return "code" in body ? body.code : undefined;
   }
 
   async function readWrongTries(): Promise<unknown[]> {
@@ -146,7 +139,7 @@ describe("the Jira site's link hosts", () => {
       const res = await saveHosts(later, ["jira.acme.com"]);
 
       expect(res.status).toBe(403);
-      expect(await readCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.SIGN_IN_TOO_OLD);
       expect(await readRevision()).toBe("0");
     });
   });
@@ -190,7 +183,7 @@ describe("the Jira site's link hosts", () => {
       });
 
       expect(res.status).toBe(409);
-      expect(await readCode(res)).toBe(
+      expect(await readWireCode(res)).toBe(
         ApiErrorCodes.SETTING_CHANGED_SINCE_READ,
       );
       expect(await readStored()).toEqual(["jira.acme.com"]);
@@ -235,7 +228,7 @@ describe("the Jira site's link hosts", () => {
       const res = await saveBody(buildApp(), body);
 
       expect(res.status).toBe(400);
-      expect(await readCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
+      expect(await readWireCode(res)).toBe(ApiErrorCodes.INVALID_REQUEST);
     });
 
     it.each([
@@ -248,7 +241,9 @@ describe("the Jira site's link hosts", () => {
         const res = await saveHosts(buildGuardedApp(), hosts, "guess");
 
         expect(res.status).toBe(400);
-        expect(await readCode(res)).toBe(ApiErrorCodes.JIRA_LINK_HOSTS_INVALID);
+        expect(await readWireCode(res)).toBe(
+          ApiErrorCodes.JIRA_LINK_HOSTS_INVALID,
+        );
         expect(await readRevision()).toBe("0");
         expect(await readWrongTries()).not.toContain(1);
       },
