@@ -36,7 +36,9 @@ import {
   type InboxItem,
   type LiveReadState,
 } from "../../types";
-import { ROW_LINK_ATTRIBUTE } from "./consts";
+import { FIRST_LOAD_SETTLE_MS } from "../../consts";
+import { makeInboxItem } from "../../test-utils";
+import { ROW_LINK_ATTRIBUTE, ROW_PRELOAD_DELAY_MS } from "./consts";
 import { InboxList } from ".";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -54,30 +56,6 @@ beforeEach(() => {
     vi.fn(() => ({ matches: true, addEventListener: vi.fn() })),
   );
 });
-
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    repoId: "424242",
-    repoSlug: "acme/payments",
-    prNumber: 7,
-    title: "Retry failed webhook deliveries",
-    state: "open",
-    draft: false,
-    source: "installation",
-    installationId: "10",
-    viewerIsAuthor: false,
-    viewerCanDelete: false,
-    viewerCanPush: false,
-    generateEveryPush: false,
-    reviewState: InboxReviewStates.NEW,
-    behind: false,
-    unreachable: false,
-    generation: { status: "succeeded", updatedAt: "2026-09-20T10:00:00Z" },
-    latestBriefAt: "2026-09-20T10:00:00Z",
-    githubUpdatedAt: "2026-09-20T09:00:00Z",
-    ...overrides,
-  };
-}
 
 function readRows() {
   return screen.getAllByTestId("inbox-row");
@@ -131,9 +109,9 @@ async function failRestoreUnderNewerUndo(): Promise<HTMLElement> {
   await renderInRouter(
     <InboxList
       items={[
-        makeItem({ prNumber: 1, title: "Alpha" }),
-        makeItem({ prNumber: 2, title: "Beta" }),
-        makeItem({ prNumber: 3, title: "Gamma" }),
+        makeInboxItem({ prNumber: 1, title: "Alpha" }),
+        makeInboxItem({ prNumber: 2, title: "Beta" }),
+        makeInboxItem({ prNumber: 3, title: "Gamma" }),
       ]}
       pageSize={3}
       params={{}}
@@ -200,8 +178,19 @@ async function failRestoreUnderNewerUndo(): Promise<HTMLElement> {
   return undoBeta;
 }
 
-/** The list at "/", beside a brief route whose loader waits on `gate`. */
-async function renderBesideSlowBrief(tree: ReactNode, gate: Promise<void>) {
+interface BriefRouteOptions {
+  /** What the brief route's loader runs. */
+  loader: () => Promise<void> | void;
+  initialEntry?: string;
+  /** The router's preload mode; off unless a test turns hover preloading on. */
+  preload?: false | "intent";
+}
+
+/** The list at "/", beside a brief route that runs `loader`. */
+async function renderBesideBrief(
+  tree: ReactNode,
+  { loader, initialEntry = "/", preload = false }: BriefRouteOptions,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -216,12 +205,13 @@ async function renderBesideSlowBrief(tree: ReactNode, gate: Promise<void>) {
   const brief = createRoute({
     getParentRoute: () => rootRoute,
     path: "/repos/$repoId/pulls/$prNumber",
-    loader: () => gate,
+    loader,
     component: () => null,
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([home, brief]),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+    defaultPreload: preload,
   });
   await router.load();
   render(<RouterProvider router={router} />);
@@ -260,7 +250,7 @@ function answerMatchingPages(pageTwoGate?: Promise<void>): void {
       return new Response(
         JSON.stringify({
           items: numbers.map((prNumber) => ({
-            ...makeItem({ prNumber, title: `PR ${String(prNumber)}` }),
+            ...makeInboxItem({ prNumber, title: `PR ${String(prNumber)}` }),
             generation: null,
           })),
           page: Number(page),
@@ -381,13 +371,19 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, reviewState: InboxReviewStates.REVIEWED }),
-          makeItem({ prNumber: 2, reviewState: InboxReviewStates.UPDATED }),
+          makeInboxItem({
+            prNumber: 1,
+            reviewState: InboxReviewStates.REVIEWED,
+          }),
+          makeInboxItem({
+            prNumber: 2,
+            reviewState: InboxReviewStates.UPDATED,
+          }),
           omitFields(
-            makeItem({ prNumber: 3, viewerIsAuthor: true }),
+            makeInboxItem({ prNumber: 3, viewerIsAuthor: true }),
             "reviewState",
           ),
-          makeItem({ prNumber: 4, reviewState: InboxReviewStates.NEW }),
+          makeInboxItem({ prNumber: 4, reviewState: InboxReviewStates.NEW }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -407,12 +403,12 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({
+          makeInboxItem({
             prNumber: 1,
             title: "First",
             reviewState: InboxReviewStates.NEW,
           }),
-          makeItem({
+          makeInboxItem({
             prNumber: 2,
             title: "Second",
             reviewState: InboxReviewStates.REVIEWED,
@@ -448,8 +444,11 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, reviewState: InboxReviewStates.NEW }),
-          makeItem({ prNumber: 2, reviewState: InboxReviewStates.REVIEWED }),
+          makeInboxItem({ prNumber: 1, reviewState: InboxReviewStates.NEW }),
+          makeInboxItem({
+            prNumber: 2,
+            reviewState: InboxReviewStates.REVIEWED,
+          }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -460,14 +459,135 @@ describe("InboxList", () => {
     expect(wrapper?.querySelectorAll("ol").length).toBe(2);
   });
 
+  it("arms the row entrance on a document load, then lets go", async () => {
+    vi.useFakeTimers();
+    await renderInRouter(
+      <InboxList
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+    );
+    const lists = document.querySelector<HTMLElement>("[data-first-load]");
+
+    expect(lists?.getAttribute("data-first-load")).toBe("true");
+    expect(lists?.style.getPropertyValue("--rows")).toBe("2");
+
+    act(() => {
+      vi.advanceTimersByTime(FIRST_LOAD_SETTLE_MS);
+    });
+
+    expect(lists?.getAttribute("data-first-load")).toBe("false");
+  });
+
+  it("shows the rows at once where they take a failed read's place", async () => {
+    await renderInRouter(
+      <InboxList
+        recovered
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+    );
+
+    expect(
+      document
+        .querySelector("[data-first-load]")
+        ?.getAttribute("data-first-load"),
+    ).toBe("false");
+  });
+
+  it("shows the rows at once on the way back from a brief", async () => {
+    const router = await renderBesideBrief(
+      <InboxList
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+      {
+        loader: () => Promise.resolve(),
+        initialEntry: "/repos/424242/pulls/1",
+      },
+    );
+    expect(document.querySelector("[data-first-load]")).toBeNull();
+
+    await act(() => router.navigate({ to: "/" }));
+
+    expect(
+      document
+        .querySelector("[data-first-load]")
+        ?.getAttribute("data-first-load"),
+    ).toBe("false");
+  });
+
+  it("starts a row's brief only once the pointer has rested on it", async () => {
+    vi.useFakeTimers();
+    const loadBrief = vi.fn<() => void>();
+    await renderBesideBrief(
+      <InboxList
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+      { loader: loadBrief, preload: "intent" },
+    );
+    const [crossed, rested] = screen.getAllByRole("link", { name: /Open\./ });
+
+    fireEvent.mouseEnter(crossed!);
+    await act(() => vi.advanceTimersByTimeAsync(ROW_PRELOAD_DELAY_MS - 1));
+    fireEvent.mouseLeave(crossed!);
+    fireEvent.mouseEnter(rested!);
+    await act(() => vi.advanceTimersByTimeAsync(ROW_PRELOAD_DELAY_MS - 1));
+
+    expect(loadBrief).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+
+    expect(loadBrief).toHaveBeenCalledTimes(1);
+  });
+
+  it("frames what stands where the rows would be", async () => {
+    await renderInRouter(
+      <InboxList
+        items={[]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.FOLDED}
+      >
+        <p>No pull request matches</p>
+      </InboxList>,
+    );
+
+    const frame = screen.getByTestId("inbox-missing");
+    expect(within(frame).getByText("No pull request matches")).toBeTruthy();
+    expect(screen.queryAllByTestId("inbox-row")).toEqual([]);
+  });
+
+  it("leaves that frame empty beside rows, so it takes no room", async () => {
+    await renderInRouter(
+      <InboxList
+        items={[makeInboxItem({ prNumber: 1 })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.FOLDED}
+      />,
+    );
+
+    expect(screen.getByTestId("inbox-missing").childNodes.length).toBe(0);
+  });
+
   it("the mixed layout is one list in the server order with no fold", async () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, reviewState: InboxReviewStates.REVIEWED }),
-          makeItem({ prNumber: 2, reviewState: InboxReviewStates.UPDATED }),
+          makeInboxItem({
+            prNumber: 1,
+            reviewState: InboxReviewStates.REVIEWED,
+          }),
+          makeInboxItem({
+            prNumber: 2,
+            reviewState: InboxReviewStates.UPDATED,
+          }),
           omitFields(
-            makeItem({ prNumber: 3, viewerIsAuthor: true }),
+            makeInboxItem({ prNumber: 3, viewerIsAuthor: true }),
             "reviewState",
           ),
         ]}
@@ -487,7 +607,7 @@ describe("InboxList", () => {
   it("shows no fold line when every row sits on one side", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -499,7 +619,7 @@ describe("InboxList", () => {
   it("each row is one link to the brief, named by its title", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ title: "Rename `balance_minor` everywhere" })]}
+        items={[makeInboxItem({ title: "Rename `balance_minor` everywhere" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -512,17 +632,17 @@ describe("InboxList", () => {
     expect(within(link).getByText("balance_minor").tagName).toBe("CODE");
   });
 
-  it("shows the author on rows the viewer did not open", async () => {
+  it("names the author on others' rows and says You on the viewer's own", async () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, authorLogin: "mira-k" }),
-          makeItem({
+          makeInboxItem({ prNumber: 1, authorLogin: "mira-k" }),
+          makeInboxItem({
             prNumber: 2,
             authorLogin: "octocat",
             viewerIsAuthor: true,
           }),
-          makeItem({ prNumber: 3 }),
+          makeInboxItem({ prNumber: 3 }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.MIXED}
@@ -534,13 +654,16 @@ describe("InboxList", () => {
       "mira-k",
     );
     expect(within(own!).queryByTestId("author-chip")).toBeNull();
+    expect(within(own!).getByTestId("inbox-row-you").textContent).toBe("You");
+    expect(within(others!).queryByTestId("inbox-row-you")).toBeNull();
     expect(within(unknown!).queryByTestId("author-chip")).toBeNull();
+    expect(within(unknown!).queryByTestId("inbox-row-you")).toBeNull();
   });
 
   it("names the author in the row link after its state", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1, authorLogin: "mira-k" })]}
+        items={[makeInboxItem({ prNumber: 1, authorLogin: "mira-k" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -556,10 +679,10 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1 }),
-          makeItem({ prNumber: 2, draft: true }),
-          makeItem({ prNumber: 3, state: "merged" }),
-          makeItem({ prNumber: 4, state: "closed" }),
+          makeInboxItem({ prNumber: 1 }),
+          makeInboxItem({ prNumber: 2, draft: true }),
+          makeInboxItem({ prNumber: 3, state: "merged" }),
+          makeInboxItem({ prNumber: 4, state: "closed" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -577,7 +700,7 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({
+          makeInboxItem({
             state: "unknown",
             source: "unknown",
             generation: {
@@ -605,7 +728,7 @@ describe("InboxList", () => {
       <InboxList
         items={[
           omitFields(
-            makeItem({
+            makeInboxItem({
               source: "url",
               reviewState: InboxReviewStates.IN_PROGRESS,
               stack: { index: 2, size: 4 },
@@ -625,6 +748,9 @@ describe("InboxList", () => {
     });
     const mark = within(row).getByRole("button", { name: "In progress" });
     expect(link.contains(mark)).toBe(false);
+    expect(
+      mark.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(mark);
     expect(screen.getByRole("tooltip").textContent).toBe("In progress");
     expect(readSelectionStatus()).toBe("Nothing selected");
@@ -640,7 +766,7 @@ describe("InboxList", () => {
       <InboxList
         items={[
           omitFields(
-            makeItem({
+            makeInboxItem({
               source: "url",
               draft: true,
               generation: {
@@ -664,11 +790,26 @@ describe("InboxList", () => {
     ).toBeTruthy();
   });
 
+  it("counts a row's age from the second the list renders in", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-20T12:01:55Z"));
+    await renderInRouter(
+      <InboxList
+        items={[makeInboxItem({ githubUpdatedAt: "2026-09-20T12:00:45Z" })]}
+        sort={InboxSorts.UPDATED}
+        layout={InboxLayouts.MIXED}
+      />,
+    );
+
+    const [row] = readRows();
+    expect(within(row!).getByText("1m ago")).toBeTruthy();
+  });
+
   it("the row link's text keeps the age, the reason and its count apart", async () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({
+          makeInboxItem({
             generation: {
               status: "held",
               updatedAt: "2026-09-20T10:00:00Z",
@@ -693,7 +834,7 @@ describe("InboxList", () => {
   it("a row behind GitHub carries the new-commits chip in its name", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ behind: true })]}
+        items={[makeInboxItem({ behind: true })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -711,7 +852,7 @@ describe("InboxList", () => {
   it("j moves the keyboard cursor and Enter opens the row under it", async () => {
     const { router } = await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -736,8 +877,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
+          makeInboxItem({ prNumber: 1, title: "First" }),
+          makeInboxItem({ prNumber: 2, title: "Second" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -761,7 +902,7 @@ describe("InboxList", () => {
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
         layout={InboxLayouts.FOLDED}
         sort={InboxSorts.UPDATED}
       />,
@@ -777,10 +918,10 @@ describe("InboxList", () => {
   });
 
   it("a re-read moves the cursor with its row and never scrolls", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
-    const third = makeItem({ prNumber: 3, title: "Third" });
-    const newcomer = makeItem({ prNumber: 9, title: "Newcomer" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
+    const third = makeInboxItem({ prNumber: 3, title: "Third" });
+    const newcomer = makeInboxItem({ prNumber: 9, title: "Newcomer" });
     const host: { setItems?: (items: InboxItem[]) => void } = {};
     function ReReadHarness() {
       const [items, setItems] = useState([first, second, third]);
@@ -814,15 +955,15 @@ describe("InboxList", () => {
   });
 
   it("a re-read across the fold keeps focus on the cursor row's link", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
 
     act(() =>
       host.setItems?.([
-        makeItem({
+        makeInboxItem({
           prNumber: 1,
           title: "First",
           reviewState: InboxReviewStates.REVIEWED,
@@ -839,8 +980,8 @@ describe("InboxList", () => {
   });
 
   it("a re-read taking the focused cursor row focuses the heading in place", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     const heading = screen.getByRole("heading", { name: "Briefs" });
@@ -857,8 +998,8 @@ describe("InboxList", () => {
   });
 
   it("a re-read taking the row whose menu holds focus focuses the heading", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     await openCursorRowMenu();
@@ -873,15 +1014,15 @@ describe("InboxList", () => {
   });
 
   it("a re-read across the fold moves focus from the row's menu to its link", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     await openCursorRowMenu();
 
     act(() =>
       host.setItems?.([
-        makeItem({
+        makeInboxItem({
           prNumber: 1,
           title: "First",
           reviewState: InboxReviewStates.REVIEWED,
@@ -896,8 +1037,8 @@ describe("InboxList", () => {
   });
 
   it("a re-read leaves focus that sat outside the cursor row alone", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     const outside = screen.getByRole("textbox", { name: "Outside" });
@@ -914,9 +1055,9 @@ describe("InboxList", () => {
   });
 
   it("a re-read that reorders one list keeps focus on the cursor row", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
-    const third = makeItem({ prNumber: 3, title: "Third" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
+    const third = makeInboxItem({ prNumber: 3, title: "Third" });
     const host = await renderReReadHarness([first, second, third]);
     fireEvent.keyDown(window, { key: "j" });
     expect(document.activeElement).toBe(
@@ -937,8 +1078,8 @@ describe("InboxList", () => {
   });
 
   it("a window blur keeps the cursor row's focus through a later re-read", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
@@ -947,7 +1088,7 @@ describe("InboxList", () => {
 
     act(() =>
       host.setItems?.([
-        makeItem({
+        makeInboxItem({
           prNumber: 1,
           title: "First",
           reviewState: InboxReviewStates.REVIEWED,
@@ -965,9 +1106,9 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
-          makeItem({ prNumber: 3, title: "Third" }),
+          makeInboxItem({ prNumber: 1, title: "First" }),
+          makeInboxItem({ prNumber: 2, title: "Second" }),
+          makeInboxItem({ prNumber: 3, title: "Third" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -988,9 +1129,9 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
-          makeItem({ prNumber: 3, title: "Third" }),
+          makeInboxItem({ prNumber: 1, title: "First" }),
+          makeInboxItem({ prNumber: 2, title: "Second" }),
+          makeInboxItem({ prNumber: 3, title: "Third" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -1008,8 +1149,8 @@ describe("InboxList", () => {
   });
 
   it("focus blurred off the cursor row stays put when that row leaves", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     blurInsidePage(screen.getByRole("link", { name: /First/ }));
@@ -1026,8 +1167,8 @@ describe("InboxList", () => {
   });
 
   it("focus blurred off the cursor row stays put when it crosses the fold", async () => {
-    const first = makeItem({ prNumber: 1, title: "First" });
-    const second = makeItem({ prNumber: 2, title: "Second" });
+    const first = makeInboxItem({ prNumber: 1, title: "First" });
+    const second = makeInboxItem({ prNumber: 2, title: "Second" });
     const host = await renderReReadHarness([first, second]);
     fireEvent.keyDown(window, { key: "j" });
     blurInsidePage(screen.getByRole("link", { name: /First/ }));
@@ -1038,7 +1179,7 @@ describe("InboxList", () => {
 
     act(() =>
       host.setItems?.([
-        makeItem({
+        makeInboxItem({
           prNumber: 1,
           title: "First",
           reviewState: InboxReviewStates.REVIEWED,
@@ -1055,7 +1196,7 @@ describe("InboxList", () => {
   it("the arrows belong to the page while focus is outside the list", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -1074,8 +1215,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "First" }),
-          makeItem({ prNumber: 2, title: "Second" }),
+          makeInboxItem({ prNumber: 1, title: "First" }),
+          makeInboxItem({ prNumber: 2, title: "Second" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -1095,7 +1236,7 @@ describe("InboxList", () => {
   it("Enter on a control inside a row leaves that control alone", async () => {
     const { router } = await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1 })]}
+        items={[makeInboxItem({ prNumber: 1 })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -1113,7 +1254,7 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({
+          makeInboxItem({
             source: "url",
             viewerIsAuthor: true,
             viewerCanDelete: true,
@@ -1156,7 +1297,7 @@ describe("InboxList", () => {
     );
     await renderInRouter(
       <InboxList
-        items={[makeItem({ viewerCanDelete: true })]}
+        items={[makeInboxItem({ viewerCanDelete: true })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -1203,7 +1344,7 @@ describe("InboxList", () => {
   it("cancelling the purge modal returns focus to the row's menu trigger", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ viewerCanDelete: true })]}
+        items={[makeInboxItem({ viewerCanDelete: true })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -1229,7 +1370,7 @@ describe("InboxList", () => {
   it("cancelling the delete modal returns focus to the row's menu trigger", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ viewerCanDelete: true })]}
+        items={[makeInboxItem({ viewerCanDelete: true })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -1252,7 +1393,7 @@ describe("InboxList", () => {
   it("every row carries a checkbox named after it, outside the row link", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
+        items={[makeInboxItem({ prNumber: 1, title: "Alpha" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -1280,8 +1421,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -1324,8 +1465,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -1352,9 +1493,9 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-          makeItem({ prNumber: 3, title: "Gamma" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 3, title: "Gamma" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -1374,11 +1515,11 @@ describe("InboxList", () => {
   });
 
   it("selecting every matching row acts on the pages beyond this one", async () => {
-    const page1 = makeItem({ prNumber: 1, title: "Alpha" });
+    const page1 = makeInboxItem({ prNumber: 1, title: "Alpha" });
     answerMatchingPages();
     await renderInRouter(
       <InboxList
-        items={[page1, makeItem({ prNumber: 2, title: "Beta" })]}
+        items={[page1, makeInboxItem({ prNumber: 2, title: "Beta" })]}
         pageSize={2}
         params={{}}
         sort={InboxSorts.UPDATED}
@@ -1413,8 +1554,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         pageSize={2}
         params={{}}
@@ -1455,8 +1596,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         pageSize={2}
         params={{}}
@@ -1490,7 +1631,7 @@ describe("InboxList", () => {
     answerMatchingPages();
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
+        items={[makeInboxItem({ prNumber: 1, title: "Alpha" })]}
         pageSize={1}
         params={{}}
         sort={InboxSorts.UPDATED}
@@ -1537,7 +1678,7 @@ describe("InboxList", () => {
     answerMatchingPages();
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
+        items={[makeInboxItem({ prNumber: 1, title: "Alpha" })]}
         pageSize={1}
         params={{}}
         sort={InboxSorts.UPDATED}
@@ -1574,8 +1715,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         pageSize={2}
         params={{}}
@@ -1621,9 +1762,9 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-          makeItem({ prNumber: 3, title: "Gamma" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 3, title: "Gamma" }),
         ]}
         pageSize={3}
         params={{}}
@@ -1799,16 +1940,16 @@ describe("InboxList", () => {
     const gate = new Promise<void>((resolve) => {
       openBrief = resolve;
     });
-    await renderBesideSlowBrief(
+    await renderBesideBrief(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
-      gate,
+      { loader: () => gate },
     );
     expect(readOpeningRows()).toEqual([null, null]);
 
@@ -1832,13 +1973,13 @@ describe("InboxList", () => {
     const gate = new Promise<void>((resolve) => {
       openBrief = resolve;
     });
-    const router = await renderBesideSlowBrief(
+    const router = await renderBesideBrief(
       <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
+        items={[makeInboxItem({ prNumber: 1, title: "Alpha" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
-      gate,
+      { loader: () => gate },
     );
 
     act(() => {
@@ -1862,7 +2003,7 @@ describe("InboxList", () => {
     answerMatchingPages();
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
+        items={[makeInboxItem({ prNumber: 1, title: "Alpha" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -1887,7 +2028,7 @@ describe("InboxList", () => {
     answerMatchingPages();
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1, title: "Alpha" })]}
+        items={[makeInboxItem({ prNumber: 1, title: "Alpha" })]}
         pageSize={1}
         params={{}}
         sort={InboxSorts.UPDATED}
@@ -1920,8 +2061,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         pageSize={2}
         params={{}}
@@ -1962,8 +2103,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
-          makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
+          makeInboxItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
+          makeInboxItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
         ]}
         pageSize={2}
         params={{}}
@@ -2017,8 +2158,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         pageSize={2}
         params={{}}
@@ -2059,8 +2200,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         pageSize={2}
         params={{}}
@@ -2109,8 +2250,8 @@ describe("InboxList", () => {
       }),
     );
     const items = [
-      makeItem({ prNumber: 1, title: "Alpha" }),
-      makeItem({ prNumber: 2, title: "Beta" }),
+      makeInboxItem({ prNumber: 1, title: "Alpha" }),
+      makeInboxItem({ prNumber: 2, title: "Beta" }),
     ];
     const { update } = await renderStageInRouter(
       <InboxList
@@ -2163,7 +2304,7 @@ describe("InboxList", () => {
   });
 
   it("a new page key clears the selection; a same-key re-read keeps it", async () => {
-    const items = [makeItem({ prNumber: 1, title: "Alpha" })];
+    const items = [makeInboxItem({ prNumber: 1, title: "Alpha" })];
     const { update } = await renderStageInRouter(
       <InboxList
         items={items}
@@ -2213,8 +2354,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
-          makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
+          makeInboxItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
+          makeInboxItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -2252,8 +2393,8 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -2289,9 +2430,9 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
-          makeItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
-          makeItem({ prNumber: 3, title: "Gamma" }),
+          makeInboxItem({ prNumber: 1, title: "Alpha", viewerCanDelete: true }),
+          makeInboxItem({ prNumber: 2, title: "Beta", viewerCanDelete: true }),
+          makeInboxItem({ prNumber: 3, title: "Gamma" }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -2320,7 +2461,7 @@ describe("InboxList", () => {
   it("keys inside an open menu never move the cursor", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ prNumber: 1 }), makeItem({ prNumber: 2 })]}
+        items={[makeInboxItem({ prNumber: 1 }), makeInboxItem({ prNumber: 2 })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -2344,25 +2485,25 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({
+          makeInboxItem({
             prNumber: 1,
             generation: {
               status: "pending",
               updatedAt: "2026-09-20T10:00:00Z",
             },
           }),
-          makeItem({
+          makeInboxItem({
             prNumber: 2,
             generation: { status: "failed", updatedAt: "2026-09-20T10:00:00Z" },
           }),
-          makeItem({
+          makeInboxItem({
             prNumber: 3,
             generation: {
               status: "running",
               updatedAt: "2026-09-20T10:00:00Z",
             },
           }),
-          makeItem({
+          makeInboxItem({
             prNumber: 4,
             generation: { status: "capped", updatedAt: "2026-09-20T10:00:00Z" },
           }),
@@ -2383,16 +2524,14 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ title: "Alpha" }),
-          makeItem({ title: "Beta", prNumber: 2 }),
+          makeInboxItem({ title: "Alpha" }),
+          makeInboxItem({ title: "Beta", prNumber: 2 }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
     );
-    const rows = readRows();
     const header = screen.getByTestId("selection-header");
-    expect(rows[1]?.getAttribute("data-selecting")).toBe("false");
     expect(header.getAttribute("data-selecting")).toBe("false");
     expect(screen.queryByRole("button", { name: "Archive 1" })).toBeNull();
 
@@ -2402,13 +2541,12 @@ describe("InboxList", () => {
 
     expect(header.getAttribute("data-selecting")).toBe("true");
     expect(screen.getByRole("button", { name: "Archive 1" })).toBeTruthy();
-    expect(readRows()[1]?.getAttribute("data-selecting")).toBe("true");
   });
 
   it("the Select button enters selecting and Clear leaves it", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ title: "Alpha" })]}
+        items={[makeInboxItem({ title: "Alpha" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
       />,
@@ -2422,7 +2560,9 @@ describe("InboxList", () => {
         "Nothing selected",
       ),
     ).toBeTruthy();
-    expect(readRows()[0]?.getAttribute("data-selecting")).toBe("true");
+    expect(
+      screen.getByTestId("selection-header").getAttribute("data-selecting"),
+    ).toBe("true");
     expect(document.activeElement).toBe(
       screen.getByRole("checkbox", { name: "Select all on this page" }),
     );
@@ -2433,7 +2573,6 @@ describe("InboxList", () => {
     expect(
       screen.getByTestId("selection-header").getAttribute("data-selecting"),
     ).toBe("false");
-    expect(readRows()[0]?.getAttribute("data-selecting")).toBe("false");
   });
 
   it.each([
@@ -2444,9 +2583,9 @@ describe("InboxList", () => {
     await renderInRouter(
       <InboxList
         items={[
-          makeItem({ prNumber: 1, title: "Alpha" }),
-          makeItem({ prNumber: 2, title: "Beta" }),
-          makeItem({ prNumber: 3, title: "Gamma", viewerCanDelete: true }),
+          makeInboxItem({ prNumber: 1, title: "Alpha" }),
+          makeInboxItem({ prNumber: 2, title: "Beta" }),
+          makeInboxItem({ prNumber: 3, title: "Gamma", viewerCanDelete: true }),
         ]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
@@ -2496,7 +2635,7 @@ describe("InboxList", () => {
   it("states how many briefs the page shows of the matching total", async () => {
     await renderInRouter(
       <InboxList
-        items={[makeItem({ title: "Alpha" })]}
+        items={[makeInboxItem({ title: "Alpha" })]}
         sort={InboxSorts.UPDATED}
         layout={InboxLayouts.FOLDED}
         total={37}
@@ -2524,9 +2663,9 @@ describe("InboxList rows shown ahead of a live read", () => {
 
   const STORED: ReadProps = {
     items: [
-      makeItem({ prNumber: 1, title: "One" }),
-      makeItem({ prNumber: 2, title: "Two" }),
-      makeItem({ prNumber: 3, title: "Three" }),
+      makeInboxItem({ prNumber: 1, title: "One" }),
+      makeInboxItem({ prNumber: 2, title: "Two" }),
+      makeInboxItem({ prNumber: 3, title: "Three" }),
     ],
     liveReadDue: true,
     liveRead: LiveReadStates.CHECKING,
@@ -2535,9 +2674,9 @@ describe("InboxList rows shown ahead of a live read", () => {
   // Pull request 2 merged, 3 moved to the top under a new title, 4 came up.
   const LIVE: ReadProps = {
     items: [
-      makeItem({ prNumber: 3, title: "Three, renamed" }),
-      makeItem({ prNumber: 1, title: "One" }),
-      makeItem({ prNumber: 4, title: "Four" }),
+      makeInboxItem({ prNumber: 3, title: "Three, renamed" }),
+      makeInboxItem({ prNumber: 1, title: "One" }),
+      makeInboxItem({ prNumber: 4, title: "Four" }),
     ],
     readAt: 2,
   };

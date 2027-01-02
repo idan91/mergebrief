@@ -1,4 +1,10 @@
-import { useEffect, useRef, type FocusEvent, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type FocusEvent,
+  type RefObject,
+} from "react";
 
 import { isFocusLost } from "@web/utils/main-content";
 import { focusRowLink, NO_ROW, readRowIndex } from "./utils";
@@ -73,9 +79,10 @@ export function useKeepCursorFocus({
     focusHeading(FOCUS_IN_PLACE);
   }, [cursorRowKey, cursorRowRef, focusHeading, rowsLayout]);
 
-  function handleRowFocus(rowKey: string): void {
+  // Stable: the list's memoized rows take it.
+  const handleRowFocus = useCallback((rowKey: string): void => {
     focusedRowKey.current = rowKey;
-  }
+  }, []);
 
   // React focus bubbles through a portal, so the row's report covers its
   // menu, which DOM containment misses. Only focus inside the row moves the

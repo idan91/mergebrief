@@ -1,4 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
+import clsx from "clsx";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type InboxArchivedFilter,
@@ -8,6 +10,8 @@ import {
 
 import { AccessibleLink } from "@web/components/AccessibleLink";
 import { IconButton } from "@web/components/IconButton";
+import { MarkLoader } from "@web/components/MarkLoader";
+import { MarkLoaderTones } from "@web/components/MarkLoader/types";
 import { Menu } from "@web/components/Menu";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { isRerunHopeless } from "@web/utils/failure-class";
@@ -36,6 +40,7 @@ export interface RowActionsProps {
   onPurgeAttachments: (item: InboxItem) => void;
   /** The row left the list; the list decides where focus goes. */
   onRemoved: () => void;
+  className?: string | undefined;
 }
 
 /**
@@ -43,9 +48,10 @@ export interface RowActionsProps {
  * Open on GitHub when the repository is known, and a menu with Copy link,
  * Open on GitHub, Archive (Unarchive in the archived view), Delete where the
  * viewer may, and the attachment-branch purge on an admin's installation row.
- * Generate brief leads the
- * menu on a held head the viewer may push to; Regenerate leads it when
- * GitHub has commits the brief lacks, unless a repeat paste fails.
+ * Generate brief leads the menu on a held head the viewer may push to;
+ * Regenerate leads it when GitHub has commits the brief lacks, unless a
+ * repeat paste fails. `data-leaving` and the loader in the menu's button show
+ * a row on its way out, in words that describe that button.
  */
 export function RowActions({
   item,
@@ -57,6 +63,7 @@ export function RowActions({
   onDelete,
   onPurgeAttachments,
   onRemoved,
+  className,
 }: RowActionsProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -73,7 +80,12 @@ export function RowActions({
     onArchived,
   );
   const inArchive = archived === InboxArchivedFilters.ONLY;
-  const archiveDisabled = facade.archiving || archiveHeld;
+  const archiveDisabled = facade.archivePending || archiveHeld;
+  const leavingWords = inArchive
+    ? t("home.inbox.actions.unarchiving")
+    : t("home.inbox.actions.archiving");
+  const leavingId = useId();
+  const menuDescribedBy = facade.archiving ? leavingId : undefined;
   const githubUrl = buildGithubPullUrl(item.repoSlug, item.prNumber);
   // Regenerate takes the paste path, so only a url row can use it.
   const canRegenerate =
@@ -90,7 +102,11 @@ export function RowActions({
     item.viewerCanDelete && item.source === PullRequestSources.INSTALLATION;
 
   return (
-    <div className={styles["actions"]}>
+    <div
+      className={clsx(className, styles["actions"])}
+      data-leaving={facade.archiving}
+      data-testid="inbox-row-actions"
+    >
       {githubUrl === undefined ? null : (
         <AccessibleLink
           className={styles["link"]}
@@ -103,14 +119,25 @@ export function RowActions({
           </ScreenReaderOnly>
         </AccessibleLink>
       )}
+      {facade.archiving ? (
+        <ScreenReaderOnly id={leavingId}>{leavingWords}</ScreenReaderOnly>
+      ) : null}
       <Menu placement="bottom-end">
         <Menu.Trigger>
           <IconButton
+            aria-describedby={menuDescribedBy}
             label={t("home.inbox.actions.more")}
             size="md"
             variant="ghost"
           >
-            <Icon name={IconNames.DOTS_THREE} size={IconSizes.MD} />
+            {facade.archiving ? (
+              <MarkLoader
+                testId="inbox-row-leaving"
+                tone={MarkLoaderTones.MUTED}
+              />
+            ) : (
+              <Icon name={IconNames.DOTS_THREE} size={IconSizes.MD} />
+            )}
           </IconButton>
         </Menu.Trigger>
         <Menu.Content>

@@ -34,6 +34,8 @@ export interface UseInboxArchiveInput {
 
 export interface UseInboxArchiveValue {
   readonly pending: boolean;
+  /** A write is out, or it moved rows the re-read has yet to take off the list. */
+  readonly leaving: boolean;
   /** Archive (or unarchive, in the archived view) every row; answers the rows that went. */
   readonly archive: (
     items: readonly InboxItem[],
@@ -97,7 +99,8 @@ async function archiveRows(
  * The one archive flow, for a row's menu (a one-row selection) and the
  * selection bar: four requests at a time, one announcement, one re-read.
  * A row's action stays held until the re-read lands; the selection bar is
- * free again as soon as every answer is in.
+ * free again as soon as every answer is in. A held row reads as leaving only
+ * until its write answers that it stays.
  */
 export function useInboxArchive({
   scope,
@@ -110,6 +113,8 @@ export function useInboxArchive({
   const queryClient = useQueryClient();
   // The run that holds the action; a run that already let go changes nothing.
   const [pendingRun, setPendingRun] = useState<symbol | undefined>(undefined);
+  // The run whose write answered and moved no row.
+  const [keptRun, setKeptRun] = useState<symbol | undefined>(undefined);
   const inFlight = useRef<symbol | undefined>(undefined);
 
   function release(run: symbol): void {
@@ -139,6 +144,9 @@ export function useInboxArchive({
       );
       if (scope === ArchiveScopes.SELECTION) {
         release(run);
+      }
+      if (gone.length === 0) {
+        setKeptRun(run);
       }
 
       const outcome = {
@@ -176,5 +184,8 @@ export function useInboxArchive({
     }
   }
 
-  return { pending: pendingRun !== undefined, archive };
+  const pending = pendingRun !== undefined;
+  const leaving = pending && pendingRun !== keptRun;
+
+  return { pending, leaving, archive };
 }

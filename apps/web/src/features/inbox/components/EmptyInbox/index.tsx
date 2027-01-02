@@ -45,6 +45,7 @@ export function EmptyInbox({
   if (reason === InboxEmptinesses.HELD_ONLY) {
     return (
       <EmptyBlock
+        panel
         action={
           <Button type="button" variant="secondary" onClick={onShowAll}>
             {t("home.empty.showAll")}
@@ -57,6 +58,7 @@ export function EmptyInbox({
   if (reason === InboxEmptinesses.ARCHIVED_ONLY) {
     return (
       <EmptyBlock
+        panel
         action={
           <Button type="button" variant="secondary" onClick={onShowInbox}>
             {t("home.empty.showInbox")}
@@ -69,6 +71,7 @@ export function EmptyInbox({
   if (reason === InboxEmptinesses.ALL_ARCHIVED) {
     return (
       <EmptyBlock
+        panel
         action={
           <Button type="button" variant="secondary" onClick={onShowArchived}>
             {t("home.empty.showArchived")}
@@ -102,6 +105,11 @@ export function EmptyInbox({
   );
 
   return (
-    <EmptyBlock action={action} detail={detail} heading={<h3>{heading}</h3>} />
+    <EmptyBlock
+      panel
+      action={action}
+      detail={detail}
+      heading={<h3>{heading}</h3>}
+    />
   );
 }

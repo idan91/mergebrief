@@ -1,11 +1,7 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import type { CSSProperties, Ref } from "react";
+import { memo, type CSSProperties, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  type InboxArchivedFilter,
-  type InboxSort,
-  PullRequestSources,
-} from "types";
+import { type InboxArchivedFilter, PullRequestSources } from "types";
 
 import { AuthorChip } from "@web/components/AuthorChip";
 import {
@@ -17,9 +13,10 @@ import {
 import { NAVIGATION_NOTICE_DELAY } from "@web/components/NavigationProgress/consts";
 import { ScreenReaderOnly } from "@web/components/ScreenReaderOnly";
 import { TitleSegmentKinds, type InboxItem } from "../../../types";
-import { needsReviewer, pickAgeAt, splitTitleCode } from "../../../utils";
+import { needsReviewer, splitTitleCode } from "../../../utils";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
+import { ROW_PRELOAD_DELAY_MS } from "../consts";
 import styles from "./InboxRow.module.scss";
 import { RowActions } from "./RowActions";
 import { RowEnd } from "./RowEnd";
@@ -27,12 +24,7 @@ import { RowLead } from "./RowLead";
 import { RowMark } from "./RowMark";
 import { RowReason } from "./RowReason";
 import { useRowGeneration } from "./useRowGeneration";
-import {
-  describeRow,
-  formatAgeLabel,
-  readOtherAuthor,
-  readRowTitle,
-} from "./utils";
+import { describeRow, readOtherAuthor, readRowTitle } from "./utils";
 
 type RowStyle = CSSProperties & {
   "--index": number;
@@ -43,13 +35,12 @@ export interface InboxRowProps {
   item: InboxItem;
   /** Position in the page, for the first-load stagger and the keyboard cursor. */
   index: number;
-  sort: InboxSort;
-  now: Date;
+  /** The age as the row prints it. The list formats it, so a passing second renders no row. */
+  age: string | undefined;
   /** The keyboard cursor rests on this row. */
   cursor: boolean;
   /** The row is ticked for a bulk action. */
   selected: boolean;
-  selecting?: boolean;
   /** `range` is a shift-click: the rows since the last tick take `checked`. */
   onSelectRow: (item: InboxItem, checked: boolean, range?: boolean) => void;
   /** The list holds the cursor row so it can scroll it into view. */
@@ -71,19 +62,21 @@ export interface InboxRowProps {
 }
 
 /**
- * Two lines: the title with its chips, then the source, repository,
- * number, age and a held head's first reason; on a phone the title and the
- * reason take up to two lines each and the states and actions a line below.
- * The checkbox, review mark and actions are separate targets outside the link.
+ * The checkbox and the review mark lead, each in its own column. Then two
+ * lines: the title with its chips, then the source, repository, number, age
+ * and a held head's first reason; on a phone the title takes up to two lines
+ * beside the actions, the states close the second line, and the chips and
+ * the reason each take a line below. The checkbox, review mark and actions are separate
+ * targets outside the link.
+ * Memoized for a measured cost: the list renders on every cursor key, tick
+ * and toast, and a page of rows took that render with it.
  */
-export function InboxRow({
+export const InboxRow = memo(function InboxRow({
   item,
   index,
-  sort,
-  now,
+  age,
   cursor,
   selected,
-  selecting = false,
   onSelectRow,
   rowRef,
   archived,
@@ -107,7 +100,6 @@ export function InboxRow({
   });
   const opening = pendingMatch !== false;
   const generation = useRowGeneration(item);
-  const ageAt = pickAgeAt(item, sort);
   const rowTitle =
     readRowTitle(item.title) ??
     t("home.inbox.number", { number: item.prNumber });
@@ -115,7 +107,8 @@ export function InboxRow({
   const repoLabel = item.repoSlug ?? item.repoId;
   const stackPosition =
     item.stack === undefined ? undefined : { ...item.stack };
-  const age = ageAt === undefined ? undefined : formatAgeLabel(t, ageAt, now);
+  const hasChips =
+    stackPosition !== undefined || item.unreachable || item.behind;
   const description = describeRow(t, item, generation);
   const rowStyle: RowStyle = {
     "--index": index,
@@ -142,7 +135,6 @@ export function InboxRow({
       data-opening={opening ? "" : undefined}
       data-needs-you={needsReviewer(item)}
       data-selected={selected}
-      data-selecting={selecting}
       data-testid="inbox-row"
       data-unreachable={item.unreachable}
       ref={rowRef}
@@ -155,10 +147,12 @@ export function InboxRow({
         title={rowTitle}
         onSelect={handleSelect}
       />
+      <RowMark className={styles["mark"]} reviewState={item.reviewState} />
       <Link
         className={styles["main"]}
         data-row-link=""
         params={rowParams}
+        preloadDelay={ROW_PRELOAD_DELAY_MS}
         to="/repos/$repoId/pulls/$prNumber"
       >
         <ScreenReaderOnly>{description}</ScreenReaderOnly>{" "}
@@ -172,53 +166,68 @@ export function InboxRow({
               ),
             )}
           </span>{" "}
-          {stackPosition === undefined ? null : (
-            <Chip
-              as={ChipElements.SPAN}
-              className={styles["chip"]}
-              variant={ChipVariants.FACT}
-            >
-              <Icon name={IconNames.STACK} size={IconSizes.SM} />
-              <ScreenReaderOnly>
-                {t("home.inbox.stackChipLabel", stackPosition)}
-              </ScreenReaderOnly>
-              <span aria-hidden="true">
-                {t("home.inbox.stackChip", stackPosition)}
-              </span>
-            </Chip>
-          )}
-          {item.unreachable ? (
-            <Chip
-              as={ChipElements.SPAN}
-              className={styles["chip"]}
-              tone={ChipTones.MUTED}
-              variant={ChipVariants.FACT}
-            >
-              <Icon name={IconNames.EYE_SLASH} size={IconSizes.SM} />
-              <ScreenReaderOnly>
-                {t("home.inbox.unreachableChipLabel")}
-              </ScreenReaderOnly>
-              <span aria-hidden="true">{t("home.inbox.unreachableChip")}</span>
-            </Chip>
-          ) : null}
-          {item.behind ? (
-            <Chip
-              as={ChipElements.SPAN}
-              className={styles["chip"]}
-              tone={ChipTones.CHANGED}
-              variant={ChipVariants.FACT}
-            >
-              <Icon name={IconNames.ARROW_UP} size={IconSizes.SM} />
-              <ScreenReaderOnly>
-                {t("home.inbox.behindChipLabel")}
-              </ScreenReaderOnly>
-              <span aria-hidden="true">{t("home.inbox.behindChip")}</span>
-            </Chip>
+          {hasChips ? (
+            <span className={styles["chips"]}>
+              {stackPosition === undefined ? null : (
+                <Chip
+                  as={ChipElements.SPAN}
+                  className={styles["chip"]}
+                  variant={ChipVariants.FACT}
+                >
+                  <Icon name={IconNames.STACK} size={IconSizes.SM} />
+                  <ScreenReaderOnly>
+                    {t("home.inbox.stackChipLabel", stackPosition)}
+                  </ScreenReaderOnly>
+                  <span aria-hidden="true">
+                    {t("home.inbox.stackChip", stackPosition)}
+                  </span>
+                </Chip>
+              )}
+              {item.unreachable ? (
+                <Chip
+                  as={ChipElements.SPAN}
+                  className={styles["chip"]}
+                  tone={ChipTones.MUTED}
+                  variant={ChipVariants.FACT}
+                >
+                  <Icon name={IconNames.EYE_SLASH} size={IconSizes.SM} />
+                  <ScreenReaderOnly>
+                    {t("home.inbox.unreachableChipLabel")}
+                  </ScreenReaderOnly>
+                  <span aria-hidden="true">
+                    {t("home.inbox.unreachableChip")}
+                  </span>
+                </Chip>
+              ) : null}
+              {item.behind ? (
+                <Chip
+                  as={ChipElements.SPAN}
+                  className={styles["chip"]}
+                  tone={ChipTones.CHANGED}
+                  variant={ChipVariants.FACT}
+                >
+                  <Icon name={IconNames.ARROW_UP} size={IconSizes.SM} />
+                  <ScreenReaderOnly>
+                    {t("home.inbox.behindChipLabel")}
+                  </ScreenReaderOnly>
+                  <span aria-hidden="true">{t("home.inbox.behindChip")}</span>
+                </Chip>
+              ) : null}
+            </span>
           ) : null}
         </span>
         <span className={styles["sub"]}>
           {" "}
           <span className={styles["meta"]}>
+            {item.viewerIsAuthor ? (
+              <span
+                aria-hidden="true"
+                className={styles["you"]}
+                data-testid="inbox-row-you"
+              >
+                {t("home.inbox.authorYou")}
+              </span>
+            ) : null}
             {otherAuthor === undefined ? null : (
               <span aria-hidden="true" className={styles["author"]}>
                 <AuthorChip linked={false} login={otherAuthor} />
@@ -243,11 +252,16 @@ export function InboxRow({
         </span>
       </Link>
       <span className={styles["end"]}>
-        <RowEnd draft={item.draft} generation={generation} state={item.state} />
-        <RowMark reviewState={item.reviewState} />
+        <RowEnd
+          className={styles["states"]}
+          draft={item.draft}
+          generation={generation}
+          state={item.state}
+        />
         <RowActions
           archived={archived}
           archiveHeld={archiveHeld}
+          className={styles["actions"]}
           deleteHeld={deleteHeld}
           item={item}
           onAnnounce={onAnnounce}
@@ -259,4 +273,4 @@ export function InboxRow({
       </span>
     </li>
   );
-}
+});

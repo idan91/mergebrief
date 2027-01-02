@@ -37,6 +37,7 @@ export function SearchMiss({
   if (reason.kind === SearchMissKinds.NOWHERE) {
     return (
       <EmptyBlock
+        panel
         action={
           <Button type="button" variant="secondary" onClick={onClearSearch}>
             {t("home.search.miss.clearSearch")}
@@ -53,6 +54,7 @@ export function SearchMiss({
   if (reason.kind === SearchMissKinds.HIDDEN_BY_FILTERS) {
     return (
       <EmptyBlock
+        panel
         action={
           <Button type="button" variant="secondary" onClick={onShowAllMatches}>
             {t("home.search.miss.showAllMatches")}
@@ -72,6 +74,7 @@ export function SearchMiss({
     : t("home.search.miss.showArchivedMatches");
   return (
     <EmptyBlock
+      panel
       action={
         <Button type="button" variant="secondary" onClick={onShowOtherView}>
           {actionLabel}

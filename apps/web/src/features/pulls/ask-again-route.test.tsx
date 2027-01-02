@@ -23,6 +23,7 @@ import { ASK_AGAIN_DELAYS_MS } from "@web/hooks/useAskAgain";
 import { routeTree } from "../../routeTree.gen";
 import { buildViewerQueryOptions } from "../account/queries";
 import { ViewerStates, type ViewerState } from "../account/types";
+import { FIRST_LOAD_SETTLE_MS } from "../inbox/consts";
 import { buildInboxQueryOptions } from "../inbox/queries";
 import { wireInboxPageFixture } from "../inbox/test-utils";
 import { InboxStates, type InboxState } from "../inbox/types";
@@ -372,5 +373,96 @@ describe("an Inbox list on screen when a short GitHub outage starts", () => {
     await expectListThroughOutage(field);
 
     expect(router.state.location.search).toMatchObject({ q: "retry" });
+  });
+});
+
+describe("the Inbox rows' entrance around a failed read", () => {
+  const FAILURE = "Briefs could not be loaded";
+  const ROWS = wireInboxPageFixture;
+  const NO_ROWS = { ...ROWS, items: [], total: 0, repositories: [] };
+  const INBOX_KEY = buildInboxQueryOptions({}).queryKey;
+  /** Under the entrance's length, so the step that brings the list leaves an armed entrance armed. */
+  const STEP_MS = FIRST_LOAD_SETTLE_MS / 2;
+
+  /** The list's first-load mark, "true" while its rows are entering; absent with no list. */
+  function readEntrance(): string | undefined {
+    const lists = document.querySelector("[data-first-load]");
+    return lists?.getAttribute("data-first-load") ?? undefined;
+  }
+
+  async function waitOutFailure(): Promise<void> {
+    for (let waited = 0; waited < LONG_AFTER_MS; waited += STEP_MS) {
+      if (screen.queryByText(FAILURE) === null) {
+        return;
+      }
+      await wait(STEP_MS);
+    }
+  }
+
+  /** Reads the list on screen once more; the first `failures` reads fail. */
+  async function readAgain(
+    queryClient: QueryClient,
+    answer: object,
+    failures = 0,
+  ): Promise<void> {
+    stubOutage({ path: INBOX_PATH, failures, answer });
+    void queryClient.invalidateQueries({ queryKey: INBOX_KEY });
+    await wait(STEP_MS);
+  }
+
+  it("arms the entrance on a first load that answers", async () => {
+    stubOutage({ path: INBOX_PATH, failures: 0, answer: ROWS });
+
+    await openPage("/");
+
+    expect(readEntrance()).toBe("true");
+  });
+
+  it("shows the rows at once when they take a failed load's place", async () => {
+    stubOutage({ path: INBOX_PATH, failures: 2, answer: ROWS });
+    await openPage("/");
+    expect(screen.getByText(FAILURE)).toBeDefined();
+
+    await waitOutFailure();
+
+    expect(readEntrance()).toBe("false");
+  });
+
+  it("arms the entrance when an empty Inbox gets its first rows", async () => {
+    stubOutage({ path: INBOX_PATH, failures: 0, answer: NO_ROWS });
+    const { queryClient } = await openPage("/");
+    expect(readEntrance()).toBeUndefined();
+
+    await readAgain(queryClient, ROWS);
+
+    expect(readEntrance()).toBe("true");
+  });
+
+  it("arms the entrance for first rows after a recovery to an empty Inbox", async () => {
+    stubOutage({ path: INBOX_PATH, failures: 2, answer: NO_ROWS });
+    const { queryClient } = await openPage("/");
+    await waitOutFailure();
+    expect(screen.queryByText(FAILURE)).toBeNull();
+    expect(readEntrance()).toBeUndefined();
+
+    await readAgain(queryClient, ROWS);
+
+    expect(readEntrance()).toBe("true");
+  });
+
+  it("keeps the list in place through a failed re-read and its recovery", async () => {
+    stubOutage({ path: INBOX_PATH, failures: 0, answer: ROWS });
+    const { queryClient } = await openPage("/");
+    await wait(FIRST_LOAD_SETTLE_MS);
+    const lists = document.querySelector("[data-first-load]");
+    expect(readEntrance()).toBe("false");
+
+    await readAgain(queryClient, ROWS, 1);
+    expect(screen.getByTestId("failed-read")).toBeDefined();
+    await readAgain(queryClient, ROWS);
+
+    expect(screen.queryByTestId("failed-read")).toBeNull();
+    expect(document.querySelector("[data-first-load]")).toBe(lists);
+    expect(readEntrance()).toBe("false");
   });
 });

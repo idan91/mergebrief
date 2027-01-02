@@ -30,12 +30,13 @@ describe("RowMark", () => {
     expect(mark.childElementCount).toBe(1);
   });
 
-  it("marks the viewer's own pull request as theirs", () => {
+  it("keeps the slot and draws no mark on the viewer's own pull request", () => {
     render(<RowMark reviewState={undefined} />);
+    const mark = screen.getByTestId("inbox-row-mark");
 
-    expect(
-      screen.getByTestId("inbox-row-mark").getAttribute("data-review"),
-    ).toBe("yours");
+    expect(mark.getAttribute("data-review")).toBe("yours");
+    expect(mark.childElementCount).toBe(0);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("draws no mark for an unknown review state", () => {
@@ -74,17 +75,6 @@ describe("RowMark interaction", () => {
 
     expect(screen.getByRole("tooltip").textContent).toBe(
       "Updated since your review",
-    );
-  });
-
-  it("names the viewer's own pull request in the callout", () => {
-    startColdCalloutTimers();
-    render(<RowMark reviewState={undefined} />);
-
-    restPointer(screen.getByRole("button"));
-
-    expect(screen.getByRole("tooltip").textContent).toBe(
-      "Yours: you opened this pull request",
     );
   });
 

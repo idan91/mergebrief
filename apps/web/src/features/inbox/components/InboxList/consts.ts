@@ -16,3 +16,9 @@ export const DOUBLE_CLICK_MS = 500;
 
 /** How far apart the two clicks may land, wide enough for a finger's double tap. */
 export const DOUBLE_CLICK_REACH_PX = 24;
+
+/**
+ * How long the pointer or focus rests on a row before its brief starts to
+ * load: past the time a pointer takes to cross a row on its way elsewhere.
+ */
+export const ROW_PRELOAD_DELAY_MS = 150;

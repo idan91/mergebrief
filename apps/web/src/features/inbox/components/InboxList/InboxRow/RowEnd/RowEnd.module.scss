@@ -1,3 +1,4 @@
+@use "functions";
 @use "mixins";
 
 @layer components {
@@ -30,6 +31,10 @@
 
   .generation[data-generation="failed"] {
     color: var(--color-negative);
+
+    [data-selected="true"] & {
+      color: var(--color-negative-hover);
+    }
   }
 
   .generation[data-generation="running"],
@@ -40,8 +45,18 @@
   @include mixins.for-breakpoint("small-mobile", "<") {
     .end {
       gap: var(--space-3);
-      flex-wrap: wrap;
-      margin-inline-end: auto;
+      line-height: functions.to-rem(18px);
+    }
+
+    .generation {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+    }
+
+    .label {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 }

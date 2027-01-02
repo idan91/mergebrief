@@ -57,14 +57,17 @@
   }
 
   .lists {
+    @include mixins.list-frame;
+
     display: grid;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-1);
 
     &[hidden] {
       display: none;
     }
+  }
+
+  .missing:empty {
+    display: none;
   }
 
   .list {
@@ -122,24 +125,20 @@
     }
   }
 
-  .lists[data-first-load="true"] .list > li {
-    animation: row-in var(--motion-slow) var(--ease-out) backwards;
-    /* stylelint-disable-next-line declaration-property-value-allowed-list -- the first-load stagger steps 30ms a row, below any motion token */
-    animation-delay: calc(min(var(--index), 12) * 30ms);
+  @media (prefers-reduced-motion: no-preference) {
+    .lists[data-first-load="true"] .list > li {
+      animation: row-in var(--motion-slow) var(--ease-out) backwards;
+      /* stylelint-disable-next-line declaration-property-value-allowed-list -- a row steps 30ms, below any motion token, and less once the page would outlast one slow beat */
+      animation-delay: calc(
+        var(--index) * min(30ms, var(--motion-slow) / max(var(--rows) - 1, 1))
+      );
+    }
   }
 
   @keyframes row-in {
     from {
       opacity: 0;
       transform: translateY(6px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    @keyframes row-in {
-      from {
-        opacity: 0;
-      }
     }
   }
 }

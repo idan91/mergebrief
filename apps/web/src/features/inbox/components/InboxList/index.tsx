@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type ReactNode,
 } from "react";
@@ -36,6 +37,7 @@ import { readRowKey, splitAtFold } from "../../utils";
 import { DeleteModal } from "./DeleteModal";
 import styles from "./InboxList.module.scss";
 import { InboxRow } from "./InboxRow";
+import { formatRowAge } from "./InboxRow/utils";
 import { LiveReadStatus } from "./LiveReadStatus";
 import { PurgeAttachmentsModal } from "./PurgeAttachmentsModal";
 import { SelectionHeader } from "./SelectionHeader";
@@ -51,6 +53,10 @@ import { useSteadyRows } from "./useSteadyRows";
 import { focusCursorRow, listMatchingRows, readSelectionText } from "./utils";
 
 const NO_PARAMS: InboxQueryParams = {};
+
+type InboxListsStyle = CSSProperties & {
+  "--rows": number;
+};
 
 export interface InboxListProps {
   items: readonly InboxItem[];
@@ -71,6 +77,8 @@ export interface InboxListProps {
   liveRead?: LiveReadState;
   /** Epoch ms the rows were read. */
   readAt?: number;
+  /** The rows took a failed read's place. Read as the list mounts: such rows show at once. */
+  recovered?: boolean;
   /** The filters and the sort, on the heading's line. */
   controls?: ReactNode;
   /** What stands where the rows would, when there are none to show. */
@@ -81,11 +89,11 @@ export interface InboxListProps {
  * The list under its heading. Folded, it splits at the fold: rows that
  * need the reviewer, a quiet line, then the rest, each side in the server
  * order; mixed, it is one list in that order.
- * On first load the rows fade up with a short stagger; the attribute that
- * arms it leaves once the last row has landed, so a later re-read replays
- * nothing. The keyboard cursor counts rows straight through both sides,
- * and the Toast on the heading's line says what a row action did, with
- * Undo after an archive.
+ * When the document loads on the Inbox, every row fades up in a short
+ * cascade; the arming attribute leaves once the last row has landed, and a
+ * move inside the app never arms it. The keyboard cursor counts rows
+ * straight through both sides, and the Toast on the heading's line says
+ * what a row action did, with Undo after an archive.
  */
 export function InboxList({
   items,
@@ -99,6 +107,7 @@ export function InboxList({
   liveReadDue = false,
   liveRead = LiveReadStates.DONE,
   readAt = 0,
+  recovered = false,
   controls,
   children,
 }: InboxListProps) {
@@ -106,7 +115,7 @@ export function InboxList({
   const navigate = useNavigate();
   const { history } = useRouter();
   const queryClient = useQueryClient();
-  const firstLoad = useFirstLoad();
+  const firstLoad = useFirstLoad(recovered);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const cursorRowRef = useRef<HTMLLIElement>(null);
   const listsRef = useRef<HTMLDivElement>(null);
@@ -188,6 +197,9 @@ export function InboxList({
     [setSelected],
   );
   const now = new Date();
+  const aboveAges = above.map((item) => formatRowAge(t, item, sort, now));
+  const belowAges = below.map((item) => formatRowAge(t, item, sort, now));
+  const listsStyle: InboxListsStyle = { "--rows": ordered.length };
   if (collapsed && !showFold) {
     setCollapsed(false);
   }
@@ -223,9 +235,10 @@ export function InboxList({
     steady.releaseFocus(event);
     handleListsBlur(event);
   }
-  function handleRowFocusIn(item: InboxItem): void {
-    handleRowFocus(readRowKey(item));
-  }
+  const handleRowFocusIn = useCallback(
+    (item: InboxItem): void => handleRowFocus(readRowKey(item)),
+    [handleRowFocus],
+  );
   // The ticks come off the rows that went before the re-read lands, so the
   // bar never offers those rows again while the list still shows them.
   const { remove: removeSelected } = selection;
@@ -458,7 +471,9 @@ export function InboxList({
         />
         {controls}
       </div>
-      {children}
+      <div className={styles["missing"]} data-testid="inbox-missing">
+        {children}
+      </div>
       <div
         className={styles["lists"]}
         data-first-load={firstLoad}
@@ -468,6 +483,7 @@ export function InboxList({
         onPointerEnter={steady.handlePointerEnter}
         onPointerLeave={steady.handlePointerLeave}
         ref={listsRef}
+        style={listsStyle}
       >
         <SelectionHeader
           allMatching={allMatching}
@@ -499,11 +515,9 @@ export function InboxList({
                 index={index}
                 item={item}
                 key={readRowKey(item)}
-                now={now}
+                age={aboveAges[index]}
                 rowRef={index === cursor.index ? cursorRowRef : undefined}
                 selected={selection.isSelected(item)}
-                selecting={selecting}
-                sort={sort}
                 archived={archived}
                 archiveHeld={archiveHeld}
                 deleteHeld={collecting}
@@ -548,15 +562,13 @@ export function InboxList({
                 index={above.length + index}
                 item={item}
                 key={readRowKey(item)}
-                now={now}
+                age={belowAges[index]}
                 rowRef={
                   above.length + index === cursor.index
                     ? cursorRowRef
                     : undefined
                 }
                 selected={selection.isSelected(item)}
-                selecting={selecting}
-                sort={sort}
                 archived={archived}
                 archiveHeld={archiveHeld}
                 deleteHeld={collecting}
@@ -603,15 +615,32 @@ export function InboxList({
 
 const NO_ROWS: readonly InboxItem[] = [];
 
-function useFirstLoad(): boolean {
-  const [firstLoad, setFirstLoad] = useState(true);
+/**
+ * Whether the row entrance is armed. A move inside the app has not resolved
+ * when its page first renders, so the router still names the page the
+ * reviewer came from; a document load renders on the page it resolved, and
+ * so does a list that first appears there later, when an empty Inbox gets
+ * its first rows. Rows that take a failed read's place never arm it.
+ */
+function useFirstLoad(recovered: boolean): boolean {
+  const router = useRouter();
+  const [firstLoad, setFirstLoad] = useState(() => {
+    const { location, resolvedLocation } = router.state;
+    const rendersWhereItResolved =
+      resolvedLocation === undefined || resolvedLocation.href === location.href;
+    const arms = rendersWhereItResolved && !recovered;
+    return arms;
+  });
   useEffect(() => {
+    if (!firstLoad) {
+      return undefined;
+    }
     const timer = window.setTimeout(
       () => setFirstLoad(false),
       FIRST_LOAD_SETTLE_MS,
     );
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [firstLoad]);
   return firstLoad;
 }

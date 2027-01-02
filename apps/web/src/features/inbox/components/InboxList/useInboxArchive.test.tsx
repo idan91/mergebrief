@@ -409,6 +409,28 @@ describe("useInboxArchive over one row", () => {
     });
 
     expect(result.current.pending).toBe(true);
+    expect(result.current.leaving).toBe(true);
+    await act(async () => {
+      release();
+      await run;
+    });
+    expect(result.current.pending).toBe(false);
+    expect(result.current.leaving).toBe(false);
+  });
+
+  it("reads as leaving only until a write answers that the row stays", async () => {
+    fetchMock.mockRejectedValue(new TypeError("network"));
+    const { result, invalidate } = renderArchive(ArchiveScopes.ROW);
+    const release = stubHeldReread(invalidate);
+
+    let run: Promise<readonly InboxItem[]> = Promise.resolve([]);
+    await act(async () => {
+      run = result.current.archive([ROW], InboxArchivedFilters.HIDE);
+      await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
+    });
+
+    expect(result.current.pending).toBe(true);
+    expect(result.current.leaving).toBe(false);
     await act(async () => {
       release();
       await run;

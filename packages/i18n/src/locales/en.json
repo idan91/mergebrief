@@ -3215,8 +3215,7 @@
       "reviewed": "Reviewed",
       "updated": "Updated since your review",
       "updatedShort": "Updated",
-      "yours": "Yours",
-      "yoursTip": "Yours: you opened this pull request"
+      "yours": "Yours"
     },
     "editorModeWrite": "Write",
     "editorModePreview": "Preview",
@@ -3325,6 +3324,7 @@
       },
       "fold": "Not waiting on you",
       "number": "#{{number}}",
+      "ageNow": "just now",
       "ageMinutes": "{{count}}m ago",
       "ageHours": "{{count}}h ago",
       "ageYesterday": "yesterday",
@@ -3360,6 +3360,7 @@
       "behindChipLabel": "GitHub has commits this brief does not cover.",
       "sourceUrl": "Added from a URL",
       "byAuthor": "By {{login}}",
+      "authorYou": "You",
       "actions": {
         "openOnGithub": "Open on GitHub",
         "more": "More actions",
@@ -3384,6 +3385,8 @@
         "generateQueued": "Generate queued",
         "archive": "Archive",
         "unarchive": "Unarchive",
+        "archiving": "Archiving",
+        "unarchiving": "Unarchiving",
         "archived": "Archived; it comes back when a new brief lands",
         "unarchived": "Back in your Inbox",
         "archiveFailed": "Archive failed; the row is still here",
@@ -3518,7 +3521,8 @@
     },
     "empty": {
       "heading": "Nothing to review yet",
-      "detail": "Pull requests from repositories where MergeBrief is installed show up here on their own.",
+      "listHeading": "Pull requests will show up here",
+      "detail": "They arrive on their own from repositories where MergeBrief is installed.",
       "filteredHeading": "No pull requests match these filters",
       "hiddenHeading": "No open pull requests",
       "filteredDefaultStatus": "Merged and closed pull requests are hidden by default.",

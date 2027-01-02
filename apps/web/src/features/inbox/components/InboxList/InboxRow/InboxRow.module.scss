@@ -1,9 +1,11 @@
 @use "functions";
 @use "mixins";
+@use "../row-grid";
 
 @layer components {
   .row {
     --row-bg: var(--color-surface-1);
+    --row-code-wash: color-mix(in srgb, var(--color-text-1) 8%, transparent);
     --row-cursor-ring: #{functions.inset-ring(var(--color-cursor-ring))};
     --row-opening-edge: #{functions.edge-bar(var(--color-text-2))};
 
@@ -12,7 +14,7 @@
 
     position: relative;
     display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-columns: row-grid.$lead-columns minmax(0, 1fr) auto;
     column-gap: var(--space-4);
     align-items: center;
     min-block-size: functions.to-rem(56px);
@@ -52,11 +54,7 @@
     }
 
     &[data-selected="true"] {
-      --row-bg: color-mix(
-        in srgb,
-        var(--color-accent) 6%,
-        var(--color-surface-1)
-      );
+      --row-bg: var(--color-accent-tint-medium);
 
       background: var(--row-bg);
     }
@@ -75,22 +73,38 @@
     }
 
     &[data-unreachable="true"] .titleText,
-    &[data-unreachable="true"] .sub {
+    &[data-unreachable="true"] .sub,
+    &:has(.actions[data-leaving="true"]) .titleText,
+    &:has(.actions[data-leaving="true"]) .sub {
       color: var(--color-text-3);
+    }
+
+    // Text 3 over the wash on the ticked tint falls under the 5:1 words line.
+    &[data-selected="true"][data-unreachable="true"],
+    &[data-selected="true"]:has(.actions[data-leaving="true"]) {
+      --row-code-wash: transparent;
     }
   }
 
+  // Over the review mark: on touch the tick box's tap area reaches across it.
   .lead {
+    position: relative;
+    z-index: functions.get-z-index("raised");
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .mark {
     position: relative;
     z-index: 1;
     grid-row: 1;
-    grid-column: 1;
+    grid-column: 2;
   }
 
   .main {
     display: grid;
     grid-row: 1;
-    grid-column: 2;
+    grid-column: 3;
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-2);
     column-gap: inherit;
@@ -145,13 +159,17 @@
       padding-block: 0;
       padding-inline: var(--space-2);
       border-radius: var(--radius-chip);
-      background: color-mix(in srgb, var(--color-text-1) 8%, transparent);
+      background: var(--row-code-wash);
       font-family: var(--font-mono);
       font-size: var(--font-size-2);
       font-weight: 400;
       text-overflow: ellipsis;
       vertical-align: bottom;
     }
+  }
+
+  .chips {
+    display: contents;
   }
 
   .chip {
@@ -164,7 +182,7 @@
     z-index: 1;
     display: flex;
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 4;
     pointer-events: none;
     gap: var(--space-3);
     align-items: center;
@@ -194,9 +212,18 @@
   }
 
   // AuthorChip's flex baseline is its avatar's bottom edge, 4px under its text.
+  // A grid: as a flex item the chip's own `flex: none` would hold its width.
   .author {
-    display: flex;
+    display: grid;
+    flex: 0 1 auto;
+    grid-template-columns: minmax(0, 1fr);
     align-self: center;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .you {
+    font-weight: 500;
   }
 
   .repo {
@@ -220,29 +247,48 @@
 
   @include mixins.for-breakpoint("small-mobile", "<") {
     .row {
+      grid-template-columns: row-grid.$lead-columns minmax(0, 1fr) auto auto;
       gap: var(--space-2) var(--space-3);
       padding-block: var(--space-3);
       padding-inline: var(--space-4);
     }
 
-    .main {
-      grid-column: 2 / -1;
+    // The tick box's 44px tap area is centred on the first line under 8px of
+    // padding: a line under 28px lets it reach over the row above. The actions
+    // hold the line at 32px only while they sit on it.
+    .lead {
+      min-block-size: functions.to-rem(32px);
     }
 
-    .lead {
-      align-self: start;
+    .main {
+      grid-row: 1 / span 2;
+      grid-column: 3 / -1;
+      grid-template: subgrid / subgrid;
+    }
+
+    .row:has(.chips) .main {
+      grid-row: 1 / span 3;
+    }
+
+    .row:has(.reason) .main {
+      grid-row: 1 / span 3;
+    }
+
+    .row:has(.chips):has(.reason) .main {
+      grid-row: 1 / span 4;
     }
 
     .title {
-      block-size: auto;
-      max-block-size: 2lh;
+      display: contents;
       font-size: var(--font-size-3);
       line-height: functions.to-rem(20px);
     }
 
     .titleText {
       display: -webkit-box;
-      flex: 0 1 auto;
+      grid-row: 1;
+      grid-column: 1 / span 2;
+      max-block-size: 2lh;
       min-inline-size: 0;
       white-space: normal;
       overflow-wrap: anywhere;
@@ -250,32 +296,87 @@
       -webkit-line-clamp: 2;
     }
 
-    .end {
-      grid-row: 2;
-      grid-column: 2 / -1;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-      justify-content: flex-end;
+    .end,
+    .sub {
+      display: contents;
     }
 
-    .sub:has(.reason) {
-      flex-wrap: wrap;
-      row-gap: var(--space-2);
-      block-size: auto;
+    .actions {
+      position: relative;
+      z-index: 1;
+      grid-row: 1;
+      grid-column: 5;
+    }
+
+    .states {
+      grid-row: 2;
+      grid-column: 4 / -1;
+      justify-self: end;
+      min-inline-size: 0;
+      max-inline-size: 100%;
     }
 
     .meta {
       display: flex;
-      flex: 1 1 100%;
-      gap: inherit;
+      grid-row: 2;
+      grid-column: 1 / -1;
+      gap: var(--space-3);
       align-items: baseline;
+      block-size: functions.to-rem(18px);
+      min-inline-size: 0;
+      overflow-x: clip;
+    }
+
+    .row:has(.states > *) .meta {
+      grid-column: 1;
+    }
+
+    .chips {
+      display: flex;
+      grid-row: 3;
+      grid-column: 1 / -1;
+      gap: var(--space-3);
       min-inline-size: 0;
       overflow-x: clip;
     }
 
     .sub > .reason {
-      flex-basis: 100%;
+      grid-row: 3;
+      grid-column: 1 / -1;
       color: var(--color-text-soft);
+    }
+
+    .row:has(.chips) .sub > .reason {
+      grid-row: 4;
+    }
+
+    // A narrow list has no room for the number beside two states: they take
+    // the line after the row's last, and the meta line keeps its whole width.
+    @container (width < 23rem) {
+      .states:has(> *) {
+        grid-row: auto;
+        grid-column: 3 / -1;
+        justify-self: start;
+      }
+
+      .row:has(.states > *) .meta {
+        grid-column: 1 / -1;
+      }
+    }
+
+    // The actions take 5rem of the title's line, which is 5rem shorter than the
+    // list: on a 10rem list (a 375px phone at twice the default text size) the
+    // title would get nothing.
+    @container (width < 17rem) {
+      .titleText {
+        grid-column: 1 / -1;
+      }
+
+      .actions {
+        grid-row: auto;
+        grid-column: 1 / -1;
+        justify-self: end;
+      }
     }
   }
 }

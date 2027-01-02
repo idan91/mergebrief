@@ -639,6 +639,23 @@ $ink-settle-start: 0.35;
   margin-inline: calc(-1 * var(#{$bleed}));
 }
 
+@mixin state-detail($scale: "page") {
+  color: var(--color-text-2);
+  line-height: var(--line-height-body);
+
+  @if $scale == "region" {
+    font-size: var(--font-size-2);
+  } @else {
+    font-size: var(--font-size-3);
+  }
+}
+
+@mixin list-frame {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-1);
+}
+
 // A screen whose whole content is one state: the room around its heading
 // and its one line.
 @mixin state-screen {

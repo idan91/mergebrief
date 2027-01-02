@@ -32,12 +32,13 @@
 
   .detail {
     margin-block-end: var(--space-2);
-    color: var(--color-text-2);
-    font-size: var(--font-size-4);
-    line-height: var(--line-height-body);
+
+    [data-scale="page"] > & {
+      @include mixins.state-detail;
+    }
 
     [data-scale="region"] > & {
-      font-size: var(--font-size-2);
+      @include mixins.state-detail("region");
     }
   }
 

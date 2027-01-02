@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { GhostMark } from "@web/components/GhostMark";
+import { EmptyBlock } from "@web/components/EmptyBlock";
 import { Header } from "@web/components/Header";
 import { SignInPage } from "@web/components/SignInPage";
 import {
@@ -39,6 +39,7 @@ import {
   readServerRunId,
   recordLoadedRun,
   useDueLiveRead,
+  useFailureRecovery,
   useInboxSearchState,
   useHomeShortcuts,
   useRecoveryAnnouncement,
@@ -198,6 +199,7 @@ function Home() {
     }
   }, [serverRunId]);
   const state = inbox.data;
+  const recovered = useFailureRecovery(state);
   const recoveryAnnouncement = useRecoveryAnnouncement(state.kind);
   const failed = state.kind === InboxStates.FAILED;
   const gaveUpEarly = failed && state.gaveUpEarly;
@@ -268,6 +270,7 @@ function Home() {
         liveRead={liveRead}
         page={page}
         readAt={inbox.dataUpdatedAt}
+        recovered={recovered}
         search={search}
         onRetry={retryRead}
       />
@@ -349,6 +352,8 @@ export interface SignedInHomeProps {
   page: InboxPage;
   /** Epoch ms the page was read. */
   readAt: number;
+  /** The page took a failed read's place. */
+  recovered: boolean;
   search: InboxSearch;
   /** False in the hosted demo, which cannot generate, and while Home shows its own paste box. */
   canGenerate: boolean;
@@ -365,9 +370,11 @@ function SignedInHome({
   liveRead,
   page,
   readAt,
+  recovered,
   search,
   onRetry,
 }: SignedInHomeProps) {
+  const { t } = useTranslation();
   const searchFieldRef = useRef<HTMLInputElement>(null);
   const state = useInboxSearchState(search, page.total, page.pageSize);
   const controls = useControlsFacade(page, search, state.choices, state.write);
@@ -432,7 +439,12 @@ function SignedInHome({
         <FailedReadLine code={failedRead} onRetry={onRetry} />
       </div>
       {empty ? (
-        <GhostMark className={styles["emptyInbox"]} />
+        <EmptyBlock
+          ghostMark
+          panel
+          detail={t("home.empty.detail")}
+          heading={<h2>{t("home.empty.listHeading")}</h2>}
+        />
       ) : (
         <div className={styles["inbox"]}>
           <InboxList
@@ -462,6 +474,7 @@ function SignedInHome({
             liveReadDue={page.liveReadDue ?? false}
             liveRead={liveRead}
             readAt={readAt}
+            recovered={recovered}
             params={readInboxParams(search)}
             total={page.total}
             pageSize={page.pageSize}

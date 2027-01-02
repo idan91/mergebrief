@@ -22,7 +22,7 @@ describe("PersonalLine", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Nothing to review yet" }),
     ).toBeTruthy();
-    expect(screen.getByText(/show up here on their own/)).toBeTruthy();
+    expect(screen.queryByText(/arrive on their own/)).toBeNull();
   });
 
   it("counts every waiting row and lists the states, changed first", () => {

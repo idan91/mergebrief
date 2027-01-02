@@ -1,6 +1,6 @@
 // The Inbox is one surface: the fold line sits between its rows with no gap.
-// On a phone a row stacks its states and actions under its facts; on a
-// desktop they stay beside the title.
+// On a phone a row keeps its actions beside its title, with its facts on the
+// line under both; on a desktop they stay beside the title and the facts.
 import { expect, test, type Page } from "@playwright/test";
 
 import {
@@ -19,6 +19,10 @@ const DESKTOP = { width: 1280, height: 900 };
 /** Two 20px title lines. */
 const TITLE_BUDGET_PX = 40;
 const MIN_TARGET_PX = 24;
+/** How far the tick box's 44px tap area reaches from the box's middle. */
+const TICK_REACH_PX = 22;
+/** A step to either side of where that area ends. */
+const EDGE_STEP_PX = 2;
 
 async function gotoInbox(page: Page): Promise<void> {
   await page.goto("/");
@@ -57,17 +61,19 @@ test("the fold line sits between the rows of one surface", async ({ page }) => {
   }
 });
 
-test("a phone row stacks its actions under its facts", async ({ page }) => {
+test("a phone row keeps its actions beside its title", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await gotoInbox(page);
 
   for (const row of await page.getByTestId("inbox-row").all()) {
     const titleBox = await readBox(row.getByTestId("inbox-row-title"));
-    const linkBox = await readBox(row.locator("[data-row-link]"));
     const actionBox = await readBox(row.getByRole("button").last());
+    const titleMiddle = getMiddle(titleBox);
 
     expect(titleBox.height).toBeLessThanOrEqual(TITLE_BUDGET_PX);
-    expect(actionBox.y).toBeGreaterThanOrEqual(getBottom(linkBox));
+    expect(titleMiddle).toBeGreaterThan(actionBox.y);
+    expect(titleMiddle).toBeLessThan(getBottom(actionBox));
+    expect(actionBox.x).toBeGreaterThanOrEqual(getRight(titleBox));
     expect(actionBox.width).toBeGreaterThanOrEqual(MIN_TARGET_PX);
     expect(actionBox.height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
   }
@@ -160,6 +166,30 @@ test.describe("touch", () => {
     await expect(page).toHaveURL(/\/$/);
     await page.getByRole("heading", { name: "Briefs", exact: true }).tap();
     await expect(tip).toBeHidden();
+  });
+
+  test("a tap at the edge of the tick box's area goes to one control", async ({
+    page,
+  }) => {
+    await gotoInbox(page);
+    const row = page.getByTestId("inbox-row").first();
+    const checkbox = row.getByRole("checkbox");
+    const label = row
+      .locator("label")
+      .filter({ has: page.getByRole("checkbox") });
+    await label.scrollIntoViewIfNeeded();
+    const tick = await readBox(label);
+    const edge = tick.x + tick.width / 2 + TICK_REACH_PX;
+    const middle = getMiddle(tick);
+    const tip = page.getByRole("tooltip");
+
+    await page.touchscreen.tap(edge - EDGE_STEP_PX, middle);
+    await expect(checkbox).toBeChecked();
+    await expect(tip).toBeHidden();
+
+    await page.touchscreen.tap(edge + EDGE_STEP_PX, middle);
+    await expect(tip).toHaveText("New");
+    await expect(checkbox).toBeChecked();
   });
 });
 

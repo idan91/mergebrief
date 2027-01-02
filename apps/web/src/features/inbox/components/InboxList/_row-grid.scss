@@ -1,0 +1,5 @@
+@use "functions";
+
+// In rem like the tap areas over them: px columns under rem areas let the
+// tick box's area reach the review mark's middle at a larger text size.
+$lead-columns: functions.to-rem(20px) functions.to-rem(20px);

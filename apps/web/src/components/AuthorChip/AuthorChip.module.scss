@@ -48,4 +48,10 @@
     inline-size: 16px;
     block-size: 16px;
   }
+
+  .login {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
