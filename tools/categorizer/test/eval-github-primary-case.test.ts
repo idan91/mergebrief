@@ -1,16 +1,12 @@
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { resolveTrackerReads, type PrimarySnippet } from "brief-core";
 import type { Brief, IntentCheck } from "brief-core/types";
-import { loadCases } from "../eval/loadCase";
-import { scoreRuns } from "../eval/properties";
 import {
   ISSUE_TITLE,
   ISSUE_URL,
 } from "../eval/cases/intent-github-primary/expected";
-import { makeBrief } from "./eval-fixtures";
+import { makeBrief, readCasePrimary, scoreCasePasses } from "./eval-fixtures";
 
-const CASES_DIR = fileURLToPath(new URL("../eval/cases", import.meta.url));
 const CASE_ID = "intent-github-primary";
 const ISSUE_NUMBER = 42;
 const ISSUE_LABELS = ["enhancement", "design-system"];
@@ -20,27 +16,6 @@ const PROPERTY_IDS = [
   "alignment-goal-verifies",
   "primary-title-from-header",
 ];
-
-async function loadCase() {
-  const loaded = await loadCases(CASES_DIR, CASE_ID);
-  if (!loaded.ok) {
-    throw new Error(loaded.error);
-  }
-  const found = loaded.value[0];
-  if (found === undefined) {
-    throw new Error(`${CASE_ID} did not load`);
-  }
-  return found;
-}
-
-async function readFixturePrimary(): Promise<PrimarySnippet> {
-  const { fixture } = await loadCase();
-  const outcome = fixture.pr.primaryTicket;
-  if (outcome?.status !== "read") {
-    throw new Error(`${CASE_ID} carries no read primary`);
-  }
-  return outcome.snippet;
-}
 
 /** The issue as GitHub would return it, read through the production GitHub read. */
 async function readIssueThroughGitHub(
@@ -104,15 +79,13 @@ function makeIntentCheck(overrides: Partial<IntentCheck> = {}): IntentCheck {
   };
 }
 
-async function scorePasses(brief: Brief): Promise<number[]> {
-  const { properties } = await loadCase();
-  const scored = scoreRuns(properties, [brief], [1]);
-  return PROPERTY_IDS.map((id) => scored.scores.get(id)?.passes ?? -1);
+function scorePasses(brief: Brief): Promise<number[]> {
+  return scoreCasePasses(CASE_ID, brief, PROPERTY_IDS);
 }
 
 describe("the github primary case fixture", () => {
   it("carries the primary the GitHub read produces for its issue", async () => {
-    const primary = await readFixturePrimary();
+    const primary = await readCasePrimary(CASE_ID);
     const read = await readIssueThroughGitHub(primary.title, primary.text);
 
     expect({
@@ -132,7 +105,7 @@ describe("the github primary case fixture", () => {
   });
 
   it("keeps the title out of the body and leads the header with it", async () => {
-    const primary = await readFixturePrimary();
+    const primary = await readCasePrimary(CASE_ID);
 
     expect(primary.title).toBe(ISSUE_TITLE);
     expect(primary.text).not.toContain(ISSUE_TITLE);
@@ -176,7 +149,7 @@ describe("the github primary case properties", () => {
   });
 
   it("fail the title property when the title is the whole header line", async () => {
-    const primary = await readFixturePrimary();
+    const primary = await readCasePrimary(CASE_ID);
     const brief = makeBrief({
       intentCheck: makeIntentCheck({ ticketTitles: [primary.header] }),
     });

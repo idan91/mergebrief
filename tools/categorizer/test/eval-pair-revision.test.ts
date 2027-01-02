@@ -25,6 +25,7 @@ import {
   PREV_HEAD,
   SequenceGenerator,
   makeBriefOutput,
+  makeManyHunkSpan,
   makePairJson,
   readBaseInputFingerprint,
   writePairCase,
@@ -104,22 +105,6 @@ const NARRATIVE_ONLY_TS = OPTED_IN_TS.slice(
 
 /** Past the single call's hunk limit (SINGLE_CALL_MAX_HUNKS, 120). */
 const OVER_CALL_LIMIT_HUNKS = 121;
-
-/** b.ts with one added line per hunk, `hunks` of them. */
-function makeManyHunkSpan(hunks: number): string {
-  const body = Array.from({ length: hunks }, (_, index) => [
-    `@@ -${String(index * 10 + 1)},1 +${String(index * 10 + 1)},2 @@`,
-    " line",
-    "+added",
-  ]).flat();
-  return [
-    "diff --git a/b.ts b/b.ts",
-    "--- a/b.ts",
-    "+++ b/b.ts",
-    ...body,
-    "",
-  ].join("\n");
-}
 
 /** A span pair whose filtered span is `filteredSpan` and whose PR changes `prLines` lines per file. */
 function makeSizedSpanPairJson(filteredSpan: string, prLines: number): unknown {

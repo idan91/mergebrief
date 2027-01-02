@@ -1,4 +1,11 @@
 import type { EvalProperty } from "../../properties";
+import {
+  anchorsEveryAccomplishedAsk,
+  citesOnlyTicket,
+  findsDocsGap,
+  keepsAlarmBucketsEmpty,
+  readsGoalAndResponse,
+} from "../intent-props";
 
 /**
  * Positive case: the copybutton-new-export diff with an authored precise ticket.
@@ -21,38 +28,25 @@ export const properties: EvalProperty[] = [
     id: "intent-ticket-url-bound",
     description:
       "ticketUrls is exactly the injected ticket link (never invented, never dropped)",
-    check: (brief) =>
-      brief.intentCheck !== undefined &&
-      brief.intentCheck.ticketUrls.length === 1 &&
-      brief.intentCheck.ticketUrls[0] === TICKET_URL,
+    check: (brief) => citesOnlyTicket(brief, TICKET_URL),
   },
   {
     id: "intent-accomplished-anchored",
     description:
       "at least one accomplished ask, and every accomplished ask carries a group anchor (validator prunes dangling ids — anchors surviving means the model cited real groups)",
-    check: (brief) =>
-      brief.intentCheck !== undefined &&
-      brief.intentCheck.accomplished.length >= 1 &&
-      brief.intentCheck.accomplished.every((item) => item.groupIds.length >= 1),
+    check: anchorsEveryAccomplishedAsk,
   },
   {
     id: "intent-docs-gap-found",
     description:
       "the one ask the diff does not deliver (docs-site usage example) lands in statedButMissing",
-    check: (brief) =>
-      (brief.intentCheck?.statedButMissing ?? []).some((item) =>
-        /docs|documentation|usage example/i.test(
-          `${item.intent} ${item.quote}`,
-        ),
-      ),
+    check: findsDocsGap,
   },
   {
     id: "intent-alarm-buckets-empty",
     description:
       "no alarm fires on a straightforwardly-delivered ticket: the diff opposes nothing and masks nothing, so deviations and maskedFixes stay empty",
-    check: (brief) =>
-      (brief.intentCheck?.deviations ?? []).length === 0 &&
-      (brief.intentCheck?.maskedFixes ?? []).length === 0,
+    check: keepsAlarmBucketsEmpty,
   },
   {
     id: "alignment-partial",
@@ -64,8 +58,6 @@ export const properties: EvalProperty[] = [
     id: "alignment-goal-and-response",
     description:
       "the read carries a goal (the validator drops any that is not a verbatim span of the ticket) and one response sentence",
-    check: (brief) =>
-      (brief.intentCheck?.alignment?.goal ?? "").length > 0 &&
-      (brief.intentCheck?.alignment?.response ?? "").trim().length > 0,
+    check: readsGoalAndResponse,
   },
 ];

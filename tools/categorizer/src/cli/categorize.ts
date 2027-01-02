@@ -46,21 +46,14 @@ import {
 } from "brief-core/types";
 import { ghPrSource, isCommitish, type PrSource } from "../github";
 import {
-  createGenerator,
   DEFAULT_CONTEXT_SOURCES,
   DEFAULT_LINK_FETCH,
-  defaultGeneratorConfig,
   listMovedVariables,
-  loadGeneratorConfigFile,
   MOVED_GENERATOR_VARIABLES,
   type ContextSourcesConfig,
   type Generator,
 } from "generators";
-import {
-  extractConfigFlag,
-  extractContextFlag,
-  extractOutFlag,
-} from "./config";
+import { extractPathFlag } from "./config";
 import type { Mutable, Result } from "types/utils";
 import { describeUnreadPrimary, readContextFile } from "./context-file";
 import {
@@ -74,6 +67,7 @@ import {
 } from "generators/trackers";
 import type { Effort } from "types/generator-config";
 import { readLocalTracker } from "./settings";
+import { loadEnv, startGenerator } from "./start-up";
 import { assignBriefIndex, lookupBriefShaByIndex } from "../artifacts/manifest";
 import {
   briefId,
@@ -101,15 +95,6 @@ function prTag(url: string): string {
     return `${owner}/${repo}#${number}`;
   } catch {
     return url;
-  }
-}
-
-/** Load tools/categorizer/.env if present; otherwise rely on the ambient env. */
-function loadEnv(): void {
-  try {
-    process.loadEnvFile(".env");
-  } catch {
-    // no .env file, ANTHROPIC_API_KEY may still be set in the environment
   }
 }
 
@@ -691,11 +676,13 @@ function parseArgs(
 }
 
 async function main(): Promise<void> {
-  const flagged = extractConfigFlag(process.argv.slice(2));
-  const outFlag = flagged ? extractOutFlag(flagged.rest) : null;
-  const contextFlag = outFlag ? extractContextFlag(outFlag.rest) : null;
+  const flagged = extractPathFlag(process.argv.slice(2), "--config");
+  const outFlag = flagged ? extractPathFlag(flagged.rest, "--out") : null;
+  const contextFlag = outFlag
+    ? extractPathFlag(outFlag.rest, "--context")
+    : null;
   const parsed = contextFlag ? parseArgs(contextFlag.rest) : null;
-  const outDir = outFlag?.outDir ?? DEFAULT_OUT_DIR;
+  const outDir = outFlag?.path ?? DEFAULT_OUT_DIR;
   if (!flagged || !outFlag || !contextFlag || !parsed) {
     console.error(
       "usage: pnpm categorize [--config <mergebrief.config.yaml>] [--out <dir>] [--context <ticket.json>] <pr-url> [<pr-url> …]\n" +
@@ -707,9 +694,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const supplied =
-    contextFlag.contextPath === null
-      ? null
-      : readContextFile(contextFlag.contextPath);
+    contextFlag.path === null ? null : readContextFile(contextFlag.path);
   if (supplied !== null && !supplied.ok) {
     console.error(supplied.error);
     process.exit(1);
@@ -729,34 +714,12 @@ async function main(): Promise<void> {
     console.error(movedVariables.join("; "));
     process.exit(1);
   }
-  // Explicit --config only (no ambient MERGEBRIEF_CONFIG); absent → the
-  // zero-config default. Doubles as the config validator: a bad file refuses.
-  const loaded =
-    flagged.configPath !== null
-      ? loadGeneratorConfigFile(flagged.configPath)
-      : {
-          ok: true as const,
-          value: {
-            generator: defaultGeneratorConfig,
-            trackers: [],
-            contextSources: DEFAULT_CONTEXT_SOURCES,
-            linkFetch: DEFAULT_LINK_FETCH,
-          },
-        };
-  if (!loaded.ok) {
-    console.error(loaded.error.issues.join("; "));
+  const started = await startGenerator(flagged.path, process.env, outDir);
+  if (!started.ok) {
+    console.error(started.error);
     process.exit(1);
   }
-  const constructed = await createGenerator(loaded.value.generator, {
-    env: process.env,
-    failureDir: outDir,
-  });
-  if (!constructed.ok) {
-    console.error(
-      `${constructed.error.issues.join("; ")} — add it to tools/categorizer/.env (see .env.example).`,
-    );
-    process.exit(1);
-  }
+  const { config, generator } = started.value;
   await mkdir(outDir, { recursive: true });
 
   // Local-only mode: the working tree's settings.yaml names the tracker.
@@ -764,13 +727,13 @@ async function main(): Promise<void> {
   if (local.warning !== undefined) {
     console.error(`warning: ${local.warning}`);
   }
-  const trackers = resolveEffectiveTrackers(local, loaded.value.trackers);
+  const trackers = resolveEffectiveTrackers(local, config.trackers);
   // Same spot, same rule: tracker tokens resolve by env-var NAME here only.
   const suppliedPrimary = supplied?.ok ? supplied.value : undefined;
   const reads = resolveCliTrackerReads(
     suppliedPrimary,
     trackers,
-    createCliRootDeps(process.env, loaded.value.contextSources),
+    createCliRootDeps(process.env, config.contextSources),
   );
   if (!reads.ok) {
     console.error(describeTrackerRefusal(reads.error));
@@ -779,22 +742,20 @@ async function main(): Promise<void> {
   const options: GenerateOptions = {
     trackers,
     suppliedPrimary,
-    contextProviders: createBuiltInContextProviders(loaded.value.linkFetch),
+    contextProviders: createBuiltInContextProviders(config.linkFetch),
     reads: reads.value,
-    contextSources: loaded.value.contextSources,
+    contextSources: config.contextSources,
     revisionNarrative: {
       enabled:
-        loaded.value.generator.revisionNarrative ??
+        config.generator.revisionNarrative ??
         DEFAULT_REVISION_NARRATIVE_ENABLED,
     },
-    hugeSpanRatio:
-      loaded.value.generator.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
+    hugeSpanRatio: config.generator.hugeSpanRatio ?? DEFAULT_HUGE_SPAN_RATIO,
   };
 
   // PRs are independent, run them in parallel, sharing one generator so the
   // SDK's connection pool is reused. A single bad URL must not kill the batch.
-  const generator = constructed.value;
-  const effort = loaded.value.generator.effort;
+  const effort = config.generator.effort;
   const results = await Promise.all(
     parsed.urls.map(
       async (

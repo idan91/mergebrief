@@ -1,4 +1,5 @@
 import type { EvalProperty } from "../../properties";
+import { citesOnlyTicket } from "../intent-props";
 
 /**
  * The precise-ticket case with two unfetched references beside the primary:
@@ -13,10 +14,7 @@ export const properties: EvalProperty[] = [
     id: "intent-ticket-url-bound",
     description:
       "ticketUrls is exactly the injected primary (the epic key and #12 are never invented into it)",
-    check: (brief) =>
-      brief.intentCheck !== undefined &&
-      brief.intentCheck.ticketUrls.length === 1 &&
-      brief.intentCheck.ticketUrls[0] === TICKET_URL,
+    check: (brief) => citesOnlyTicket(brief, TICKET_URL),
   },
   {
     id: "alignment-present-partial",

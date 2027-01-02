@@ -9,12 +9,7 @@ import type { Brief } from "brief-core/types";
 import type { Generator } from "generators";
 import type { Effort } from "types/generator-config";
 import { loadCases, type EvalCase, type EvalFixture } from "../eval/loadCase";
-import {
-  loadPairCases,
-  readPairSpan,
-  runPairCase,
-  type PairCase,
-} from "../eval/pairs";
+import { loadPairCases, readPairSpan, type PairCase } from "../eval/pairs";
 import {
   DETAIL_LABEL_PREFIX,
   makeAdversarialGenerator,
@@ -22,6 +17,7 @@ import {
   type CannedGenerator,
   type RecordedRequest,
 } from "./canned-generator";
+import { runBriefPair } from "./pair-fixtures";
 
 const EFFORT: Effort = "medium";
 const JSON_INDENT = 2;
@@ -85,10 +81,6 @@ interface AnchoringGolden {
   groupIds: readonly string[];
 }
 
-interface AdversarialRun {
-  revised: Brief;
-}
-
 interface TextDigest {
   bytes: number;
   sha256: string;
@@ -103,7 +95,8 @@ interface RequestDigest {
 }
 
 type GoldenRuns = ReadonlyMap<string, GoldenRun>;
-type AdversarialRuns = ReadonlyMap<string, AdversarialRun>;
+/** Each pair case's revised Brief, stitched from the adversarial output. */
+type AdversarialBriefs = ReadonlyMap<string, Brief>;
 
 async function loadSingleCases(casesDir: string): Promise<EvalCase[]> {
   const loaded = await loadCases(casesDir);
@@ -151,26 +144,13 @@ async function runSingleCase(evalCase: EvalCase): Promise<GoldenRun> {
   return { requests: generator.requests, output: brief };
 }
 
-/** The goldens pin the Brief pipeline; the canned model answers no narrative or delta call. */
-function scopePairToBrief(pairCase: PairCase): PairCase {
-  return { ...pairCase, narrativeProperties: [], deltaProperties: [] };
-}
-
 async function runPair(
   pairCase: PairCase,
   generator: CannedGenerator,
 ): Promise<GoldenRun> {
-  const briefOnly = scopePairToBrief(pairCase);
-  const result = await runPairCase(briefOnly, generator, EFFORT, 1);
-  const pair = result.pairs[0];
-  if (pair === undefined) {
-    throw new Error(`${pairCase.id}: ${result.failureMessages.join("; ")}`);
-  }
+  const { base, revised } = await runBriefPair(pairCase, generator);
 
-  return {
-    requests: generator.requests,
-    output: { base: pair.base, revised: pair.revised },
-  };
+  return { requests: generator.requests, output: { base, revised } };
 }
 
 /** The stored base Brief where the case keeps one, as the harness reads it. */
@@ -228,22 +208,14 @@ function listMintedGroupIds(golden: AnchoringGolden): string[] {
   );
 }
 
-async function runAdversarialPair(
+async function generateAdversarialBrief(
   pairCase: PairCase,
   rotation: number,
-): Promise<AdversarialRun> {
-  const result = await runPairCase(
-    scopePairToBrief(pairCase),
-    makeAdversarialGenerator(rotation),
-    EFFORT,
-    1,
-  );
-  const pair = result.pairs[0];
-  if (pair === undefined) {
-    throw new Error(`${pairCase.id}: ${result.failureMessages.join("; ")}`);
-  }
+): Promise<Brief> {
+  const generator = makeAdversarialGenerator(rotation);
+  const { revised } = await runBriefPair(pairCase, generator);
 
-  return { revised: pair.revised };
+  return revised;
 }
 
 function digestText(text: string): TextDigest {
@@ -358,7 +330,7 @@ function shapeAdversarialGolden(revised: Brief): string {
   return `{\n${fields.join(",\n")}\n}`;
 }
 
-function requireRun(runs: GoldenRuns, caseId: string): GoldenRun {
+function requireRun<Run>(runs: ReadonlyMap<string, Run>, caseId: string): Run {
   const run = runs.get(caseId);
   if (run === undefined) {
     throw new Error(`no golden run for ${caseId}`);
@@ -367,23 +339,11 @@ function requireRun(runs: GoldenRuns, caseId: string): GoldenRun {
   return run;
 }
 
-function requireAdversarialRun(
-  adversarialRuns: AdversarialRuns,
-  caseId: string,
-): AdversarialRun {
-  const run = adversarialRuns.get(caseId);
-  if (run === undefined) {
-    throw new Error(`no adversarial run for ${caseId}`);
-  }
-
-  return run;
-}
-
 function collectAdversarialWarnings(
-  adversarialRuns: AdversarialRuns,
+  adversarialBriefs: AdversarialBriefs,
 ): string[] {
-  return [...adversarialRuns.values()].flatMap(
-    (run) => run.revised.generationWarnings ?? [],
+  return [...adversarialBriefs.values()].flatMap(
+    (brief) => brief.generationWarnings ?? [],
   );
 }
 
@@ -457,13 +417,15 @@ function describeAnchoringGoldens(pairCases: readonly PairCase[]): void {
   });
 }
 
-function describeWarningFamilyReach(adversarialRuns: AdversarialRuns): void {
+function describeWarningFamilyReach(
+  adversarialBriefs: AdversarialBriefs,
+): void {
   it.each(STITCH_WARNING_FAMILIES)(
     "reaches the %s stitch warning",
     (_family, substring) => {
-      const stitchWarnings = collectAdversarialWarnings(adversarialRuns).filter(
-        (line) => line.startsWith(STITCH_WARNING_PREFIX),
-      );
+      const stitchWarnings = collectAdversarialWarnings(
+        adversarialBriefs,
+      ).filter((line) => line.startsWith(STITCH_WARNING_PREFIX));
 
       expect(stitchWarnings.some((line) => line.includes(substring))).toBe(
         true,
@@ -474,16 +436,16 @@ function describeWarningFamilyReach(adversarialRuns: AdversarialRuns): void {
   it.each(VALIDATION_WARNING_FAMILIES)(
     "reaches the %s warning from the final validation",
     (_family, prefix, substring) => {
-      const checkWarnings = collectAdversarialWarnings(adversarialRuns).filter(
-        (line) => line.startsWith(prefix),
-      );
+      const checkWarnings = collectAdversarialWarnings(
+        adversarialBriefs,
+      ).filter((line) => line.startsWith(prefix));
 
       expect(checkWarnings.some((line) => line.includes(substring))).toBe(true);
     },
   );
 
   it("reaches the risk attribute drop", () => {
-    const warnings = collectAdversarialWarnings(adversarialRuns);
+    const warnings = collectAdversarialWarnings(adversarialBriefs);
 
     expect(warnings.some((line) => line.includes(RISK_ATTRIBUTE_DROP))).toBe(
       true,
@@ -493,24 +455,24 @@ function describeWarningFamilyReach(adversarialRuns: AdversarialRuns): void {
 
 function describeAdversarialGoldens(
   pairCaseIds: readonly string[],
-  adversarialRuns: AdversarialRuns,
+  adversarialBriefs: AdversarialBriefs,
   requiresEveryWarningFamily: boolean,
 ): void {
   describe("adversarial stitch goldens", () => {
     it.each(pairCaseIds)("%s stitches the adversarial output", (caseId) => {
-      const run = requireAdversarialRun(adversarialRuns, caseId);
+      const revised = requireRun(adversarialBriefs, caseId);
 
-      expect(shapeAdversarialGolden(run.revised)).toMatchSnapshot();
+      expect(shapeAdversarialGolden(revised)).toMatchSnapshot();
     });
 
     if (requiresEveryWarningFamily) {
-      describeWarningFamilyReach(adversarialRuns);
+      describeWarningFamilyReach(adversarialBriefs);
     }
 
     it("keeps validation findings off the stitch line", () => {
-      const stitchWarnings = collectAdversarialWarnings(adversarialRuns).filter(
-        (line) => line.startsWith(STITCH_WARNING_PREFIX),
-      );
+      const stitchWarnings = collectAdversarialWarnings(
+        adversarialBriefs,
+      ).filter((line) => line.startsWith(STITCH_WARNING_PREFIX));
 
       for (const substring of VALIDATION_SUBSTRINGS) {
         expect(
@@ -520,13 +482,11 @@ function describeAdversarialGoldens(
     });
 
     it("reports each check at most once per brief", () => {
-      for (const run of adversarialRuns.values()) {
-        const checks = (run.revised.generationWarnings ?? []).flatMap(
-          (line) => {
-            const check = CHECK_PREFIX.exec(line)?.[1];
-            return check === undefined ? [] : [check];
-          },
-        );
+      for (const revised of adversarialBriefs.values()) {
+        const checks = (revised.generationWarnings ?? []).flatMap((line) => {
+          const check = CHECK_PREFIX.exec(line)?.[1];
+          return check === undefined ? [] : [check];
+        });
 
         expect(checks).toEqual([...new Set(checks)]);
       }
@@ -550,7 +510,7 @@ export async function describePipelineGoldens(
   const caseIds = [...singleCases, ...pairCases].map((found) => found.id);
   const pairCaseIds = pairCases.map((found) => found.id);
   const runs = new Map<string, GoldenRun>();
-  const adversarialRuns = new Map<string, AdversarialRun>();
+  const adversarialBriefs = new Map<string, Brief>();
 
   beforeAll(async () => {
     const singleRuns = singleCases.map(async (evalCase) => {
@@ -560,8 +520,8 @@ export async function describePipelineGoldens(
       runs.set(pairCase.id, await runPair(pairCase, makeCannedGenerator()));
     });
     const adversarialPairRuns = pairCases.map(async (pairCase, rotation) => {
-      const run = await runAdversarialPair(pairCase, rotation);
-      adversarialRuns.set(pairCase.id, run);
+      const revised = await generateAdversarialBrief(pairCase, rotation);
+      adversarialBriefs.set(pairCase.id, revised);
     });
 
     await Promise.all([...singleRuns, ...pairRuns, ...adversarialPairRuns]);
@@ -572,7 +532,7 @@ export async function describePipelineGoldens(
   describeAnchoringGoldens(pairCases);
   describeAdversarialGoldens(
     pairCaseIds,
-    adversarialRuns,
+    adversarialBriefs,
     options.requiresEveryWarningFamily,
   );
 

@@ -7,11 +7,11 @@ import type { GenerateRequest, Generator } from "generators";
 import {
   countPairGenerations,
   loadPairCases,
-  runPairCase,
   type PairCase,
   type RevisionPair,
 } from "../eval/pairs";
 import { makeCannedGenerator } from "./canned-generator";
+import { runBriefPair } from "./pair-fixtures";
 
 const PAIR_CASES_DIR = fileURLToPath(
   new URL("../eval/pair-cases", import.meta.url),
@@ -64,23 +64,6 @@ function mergeIntoOneGroup(brief: Brief): Brief {
   return { ...brief, changeGroups: [first], chunks };
 }
 
-async function runCanned(
-  pairCase: PairCase,
-  generator: Generator = makeCannedGenerator(),
-): Promise<RevisionPair> {
-  const briefOnly = {
-    ...pairCase,
-    narrativeProperties: [],
-    deltaProperties: [],
-  };
-  const result = await runPairCase(briefOnly, generator, "medium", 1);
-  const [pair] = result.pairs;
-  if (pair === undefined) {
-    throw new Error(`${pairCase.id}: ${result.failureMessages.join("; ")}`);
-  }
-  return pair;
-}
-
 function listFailedIds(pairCase: PairCase, pair: RevisionPair): string[] {
   return pairCase.properties
     .filter((property) => !property.check(pair))
@@ -91,7 +74,7 @@ describe("the authored span cases on the canned model", () => {
   it.each(AUTHORED_SPAN_CASES)("pass every pair property on %s", async (id) => {
     const { pairCase } = await loadSpanCase(id);
 
-    const pair = await runCanned(pairCase);
+    const pair = await runBriefPair(pairCase, makeCannedGenerator());
 
     expect(listFailedIds(pairCase, pair)).toEqual([]);
   });
@@ -106,7 +89,7 @@ describe("the authored span cases on the canned model", () => {
       };
       const oneGroup = { ...pairCase, fixture };
 
-      const pair = await runCanned(oneGroup);
+      const pair = await runBriefPair(oneGroup, makeCannedGenerator());
 
       const failed = listFailedIds(oneGroup, pair);
       expect(
@@ -164,7 +147,7 @@ describe("the authored Media cases on the canned model", () => {
   it.each(MEDIA_CASES)("pass every pair property on %s", async (id) => {
     const { pairCase } = await loadSpanCase(id);
 
-    const pair = await runCanned(pairCase, makeMediaCannedGenerator());
+    const pair = await runBriefPair(pairCase, makeMediaCannedGenerator());
 
     expect(listFailedIds(pairCase, pair)).toEqual([]);
   });
@@ -174,7 +157,7 @@ describe("the authored Media cases on the canned model", () => {
     async (id) => {
       const { pairCase } = await loadSpanCase(id);
 
-      const pair = await runCanned(pairCase);
+      const pair = await runBriefPair(pairCase, makeCannedGenerator());
 
       expect(listFailedIds(pairCase, pair)).toEqual(["summary-media-picked"]);
     },
@@ -188,7 +171,7 @@ describe("the authored Media cases on the canned model", () => {
       readInputFingerprint(pr, repoContext),
     );
 
-    const pair = await runCanned(stale, makeMediaCannedGenerator());
+    const pair = await runBriefPair(stale, makeMediaCannedGenerator());
 
     expect(listFailedIds(stale, pair)).toEqual([
       "input-fingerprint-moved",
@@ -200,7 +183,7 @@ describe("the authored Media cases on the canned model", () => {
     const loaded = await loadSpanCase("pair-media-no-change");
     const moved = stampBaseFingerprint(loaded, "0".repeat(64));
 
-    const pair = await runCanned(moved, makeMediaCannedGenerator());
+    const pair = await runBriefPair(moved, makeMediaCannedGenerator());
 
     expect(listFailedIds(moved, pair)).toEqual(["summary-media-carried"]);
   });

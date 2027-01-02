@@ -11,9 +11,13 @@ import {
   type FetchedPr,
   type PrimaryTicketOutcome,
 } from "brief-core";
-import type { CommitRange } from "brief-core/types";
+import type { Brief, CommitRange } from "brief-core/types";
 import type { CustomRiskAttributeInput, RepoContext } from "brief-core";
-import { findDuplicateId, type EvalProperty } from "./properties";
+import {
+  findDuplicateId,
+  isScoredProperty,
+  type EvalProperty,
+} from "./properties";
 
 /**
  * Each `cases/<id>/` dir carries a fully cached `fixture.json`, or a large
@@ -105,16 +109,6 @@ export interface EvalCase {
   properties: EvalProperty[];
 }
 
-function isEvalProperty(value: unknown): value is EvalProperty {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "id") === "string" &&
-    typeof Reflect.get(value, "description") === "string" &&
-    typeof Reflect.get(value, "check") === "function"
-  );
-}
-
 /** `onlyCase` filters to one id; naming a case that doesn't exist errors. */
 export async function loadCases(
   casesDir: string,
@@ -123,6 +117,16 @@ export async function loadCases(
   if (!existsSync(casesDir)) {
     return { ok: false, error: `cases directory not found: ${casesDir}` };
   }
+  return loadCaseDirs(casesDir, onlyCase, "case", loadOne);
+}
+
+/** Every case directory in name order; `caseNoun` names the kind of case in the error. */
+export async function loadCaseDirs<LoadedCase>(
+  casesDir: string,
+  onlyCase: string | undefined,
+  caseNoun: string,
+  loadCaseDir: (id: string, dir: string) => Promise<Result<LoadedCase, string>>,
+): Promise<Result<LoadedCase[], string>> {
   const ids = readdirSync(casesDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
@@ -132,14 +136,13 @@ export async function loadCases(
   if (onlyCase !== undefined && selected.length === 0) {
     return {
       ok: false,
-      error: `unknown case "${onlyCase}" — available: ${ids.join(", ") || "(none)"}`,
+      error: `unknown ${caseNoun} "${onlyCase}"; available: ${ids.join(", ") || "(none)"}`,
     };
   }
-  const cases: EvalCase[] = [];
+  const cases: LoadedCase[] = [];
   for (const id of selected) {
-    const dir = join(casesDir, id);
     // oxlint-disable-next-line no-await-in-loop -- sequential: first bad case aborts the load
-    const loaded = await loadOne(id, dir);
+    const loaded = await loadCaseDir(id, join(casesDir, id));
     if (!loaded.ok) {
       return loaded;
     }
@@ -168,11 +171,11 @@ async function loadOne(
     return { ok: false, error: `case "${id}": missing expected.ts` };
   }
   const module: unknown = await import(pathToFileURL(expectedPath).href);
-  const properties =
-    typeof module === "object" && module !== null
-      ? Reflect.get(module, "properties")
-      : undefined;
-  if (!Array.isArray(properties) || !properties.every(isEvalProperty)) {
+  const properties = readExport(module, "properties");
+  if (
+    !Array.isArray(properties) ||
+    !properties.every(isScoredProperty<Brief>)
+  ) {
     return {
       ok: false,
       error: `case "${id}": expected.ts must export \`properties: EvalProperty[]\``,
@@ -193,20 +196,35 @@ async function loadOne(
       error: `case "${id}": duplicate property id "${duplicate}"`,
     };
   }
-  const repoContext = toRepoContext(parsed.data.repoContext);
+  const fixture = toEvalFixture(parsed.data);
+
+  return { ok: true, value: { id, dir, fixture, properties } };
+}
+
+export function readExport(module: unknown, name: string): unknown {
+  return typeof module === "object" && module !== null
+    ? Reflect.get(module, name)
+    : undefined;
+}
+
+/** Zod optionals infer `| undefined`; EvalFixture is exact-optional. */
+export function toEvalFixture(
+  value: z.infer<typeof FixtureSchema>,
+): EvalFixture {
+  const repoContext = toRepoContext(value.repoContext);
   const fixture: EvalFixture = {
-    pr: toFetchedPr(parsed.data.pr),
-    commitRange: parsed.data.commitRange,
+    pr: toFetchedPr(value.pr),
+    commitRange: value.commitRange,
   };
 
   if (repoContext !== undefined) {
     fixture.repoContext = repoContext;
   }
-  if (parsed.data.gitAttributes !== undefined) {
-    fixture.gitAttributes = parsed.data.gitAttributes;
+  if (value.gitAttributes !== undefined) {
+    fixture.gitAttributes = value.gitAttributes;
   }
 
-  return { ok: true, value: { id, dir, fixture, properties } };
+  return fixture;
 }
 
 /**
@@ -249,9 +267,7 @@ export function readCaseJson(
 }
 
 /** The fixture's `pr` as the engine takes it: links numbered, the primary stamped as read. */
-export function toFetchedPr(
-  pr: z.infer<typeof FixtureSchema>["pr"],
-): FetchedPr {
+function toFetchedPr(pr: z.infer<typeof FixtureSchema>["pr"]): FetchedPr {
   const { primaryTicket, ...rest } = pr;
   const fetched: FetchedPr = { ...rest, links: toSnippets(pr.links) };
   if (primaryTicket !== undefined) {
@@ -274,7 +290,7 @@ export function toFetchedPr(
 }
 
 /** Fixture links stay `{ url, content }`; the harness numbers them the way the fan-out would. */
-export function toSnippets(
+function toSnippets(
   links: z.infer<typeof FixtureSchema>["pr"]["links"],
 ): ContextSnippet[] {
   return links.map((link, index) => ({
@@ -292,7 +308,7 @@ type FixtureCustomAttribute = FixtureRepoContext["customAttributes"][number];
 
 /** Zod optionals infer `| undefined`; RepoContext's fields are exact-optional,
  * so each optional field is assigned only when the fixture carries it. */
-export function toRepoContext(
+function toRepoContext(
   raw: z.infer<typeof FixtureSchema>["repoContext"],
 ): RepoContext | undefined {
   if (raw === undefined) {

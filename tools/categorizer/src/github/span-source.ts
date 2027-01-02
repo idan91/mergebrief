@@ -12,7 +12,7 @@ import {
 } from "brief-core/pr-span";
 import { HttpStatuses } from "types/http";
 import type { Result } from "types/utils";
-import { isCommitish, repoSlug } from "./fetch";
+import { assertCommitShas, fetchCompareDiff, repoSlug } from "./fetch";
 
 const HTTP_STATUS_PATTERN = /\(HTTP (\d{3})\)/;
 const FULL_SHA_PATTERN = /^[0-9a-f]{40}$/;
@@ -48,20 +48,12 @@ export function buildGhPrSpanSource(loc: PrLocator): PrSpanSource {
   };
 }
 
-function assertCommitShas(span: PrDiffRef): void {
-  if (!isCommitish(span.base) || !isCommitish(span.head)) {
-    throw new Error(
-      `base/head must be hex commit SHAs; got "${span.base}" / "${span.head}"`,
-    );
-  }
-}
-
 async function fetchGhMergeBase(
   loc: PrLocator,
   span: PrDiffRef,
   signal: AbortSignal,
 ): Promise<Result<string, PrSpanFailure>> {
-  assertCommitShas(span);
+  assertCommitShas(span.base, span.head);
   let stdout: string;
   try {
     const read = await execFileAsync(
@@ -92,19 +84,10 @@ async function fetchGhPrDiff(
   span: PrDiffRef,
   signal: AbortSignal,
 ): Promise<Result<string, PrSpanFailure>> {
-  assertCommitShas(span);
+  assertCommitShas(span.base, span.head);
   try {
-    const { stdout } = await execFileAsync(
-      "gh",
-      [
-        "api",
-        `repos/${repoSlug(loc)}/compare/${span.base}...${span.head}`,
-        "-H",
-        "Accept: application/vnd.github.diff",
-      ],
-      { maxBuffer: MAX_BUFFER, signal },
-    );
-    return { ok: true, value: stdout };
+    const diff = await fetchCompareDiff(loc, span.base, span.head, signal);
+    return { ok: true, value: diff };
   } catch (error) {
     signal.throwIfAborted();
     return { ok: false, error: { kind: readFailureKind(readGhStatus(error)) } };

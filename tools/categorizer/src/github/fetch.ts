@@ -244,6 +244,15 @@ export function isCommitish(ref: string): boolean {
   return COMMITISH.test(ref);
 }
 
+/** Folder-internal (also used by `span-source.ts`); not on the barrel. */
+export function assertCommitShas(baseSha: string, headSha: string): void {
+  if (!isCommitish(baseSha) || !isCommitish(headSha)) {
+    throw new Error(
+      `base/head must be hex commit SHAs (7–40 chars); got "${baseSha}" / "${headSha}"`,
+    );
+  }
+}
+
 /**
  * Artifacts require full SHAs because the browser joins comparison and delta heads by exact
  * equality. Abbreviated CLI input must resolve before storage; full SHAs avoid a network call.
@@ -274,12 +283,9 @@ export async function fetchCompareDiff(
   loc: PrLocator,
   baseSha: string,
   headSha: string,
+  signal?: AbortSignal,
 ): Promise<string> {
-  if (!isCommitish(baseSha) || !isCommitish(headSha)) {
-    throw new Error(
-      `base/head must be hex commit SHAs (7–40 chars); got "${baseSha}" / "${headSha}"`,
-    );
-  }
+  assertCommitShas(baseSha, headSha);
   const { stdout } = await execFileAsync(
     "gh",
     [
@@ -288,7 +294,7 @@ export async function fetchCompareDiff(
       "-H",
       "Accept: application/vnd.github.diff",
     ],
-    { maxBuffer: MAX_BUFFER },
+    { maxBuffer: MAX_BUFFER, signal },
   );
   return stdout;
 }
@@ -329,11 +335,7 @@ export async function fetchCompareCommitCount(
   baseSha: string,
   headSha: string,
 ): Promise<number> {
-  if (!isCommitish(baseSha) || !isCommitish(headSha)) {
-    throw new Error(
-      `base/head must be hex commit SHAs (7–40 chars); got "${baseSha}" / "${headSha}"`,
-    );
-  }
+  assertCommitShas(baseSha, headSha);
   const { stdout } = await execFileAsync(
     "gh",
     [

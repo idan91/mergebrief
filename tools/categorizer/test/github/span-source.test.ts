@@ -39,11 +39,24 @@ describe("buildGhPrSpanSource fetchPrDiff", () => {
     execFileAsync.mockResolvedValue({ stdout: "diff text" });
     const source = buildGhPrSpanSource(LOC);
 
-    const read = await source.fetchPrDiff(SPAN, new AbortController().signal);
+    const { signal } = new AbortController();
+
+    const read = await source.fetchPrDiff(SPAN, signal);
 
     expect(read).toEqual({ ok: true, value: "diff text" });
-    const [, args] = execFileAsync.mock.calls[0] ?? [];
+    const [, args, options] = execFileAsync.mock.calls[0] ?? [];
     expect(args).toContain(`repos/o/r/compare/${SPAN.base}...${SPAN.head}`);
+    expect(options).toMatchObject({ signal });
+  });
+
+  it("throws on a ref that is no commit sha instead of a failed read", async () => {
+    const source = buildGhPrSpanSource(LOC);
+    const span = { base: "main", head: SPAN.head };
+    const { signal } = new AbortController();
+
+    await expect(source.fetchPrDiff(span, signal)).rejects.toThrow(
+      /hex commit SHAs/,
+    );
   });
 
   it.each([

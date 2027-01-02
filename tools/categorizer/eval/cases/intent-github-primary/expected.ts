@@ -1,4 +1,5 @@
 import type { EvalProperty } from "../../properties";
+import { citesOnlyTicket, titlesTicket } from "../intent-props";
 
 /**
  * The intent-precise-ticket diff and asks, read the way a GitHub issue
@@ -21,10 +22,7 @@ export const properties: EvalProperty[] = [
     id: "intent-ticket-url-bound",
     description:
       "ticketUrls is exactly the injected issue URL (never invented, never dropped)",
-    check: (brief) =>
-      brief.intentCheck !== undefined &&
-      brief.intentCheck.ticketUrls.length === 1 &&
-      brief.intentCheck.ticketUrls[0] === ISSUE_URL,
+    check: (brief) => citesOnlyTicket(brief, ISSUE_URL),
   },
   {
     id: "alignment-goal-verifies",
@@ -37,11 +35,6 @@ export const properties: EvalProperty[] = [
     id: "primary-title-from-header",
     description:
       "the title at the issue's ticketUrls position is the issue title alone, not the whole header line",
-    check: (brief) => {
-      const urls = brief.intentCheck?.ticketUrls ?? [];
-      const position = urls.indexOf(ISSUE_URL);
-      const title = brief.intentCheck?.ticketTitles[position] ?? "";
-      return position >= 0 && title.trim() === ISSUE_TITLE;
-    },
+    check: (brief) => titlesTicket(brief, ISSUE_URL, ISSUE_TITLE),
   },
 ];

@@ -155,11 +155,7 @@ describe("the fast-forward pair cases' carry split", () => {
   it.each(Object.entries(FAST_FORWARD_SPLITS))(
     "holds on %s",
     async (id, split) => {
-      const loaded = await loadPairCases(PAIR_CASES_DIR, id);
-      const pairCase = loaded.ok ? loaded.value[0] : undefined;
-      if (pairCase === undefined) {
-        throw new Error(`pair case ${id} did not load`);
-      }
+      const pairCase = await loadPublicPairCase(id);
 
       const plan = planPairAnchoring(
         pairCase.fixture,
@@ -193,11 +189,7 @@ describe("the fast-forward pair cases' split with a shared first file", () => {
   it.each(Object.entries(FAST_FORWARD_SPLITS))(
     "freezes both sharers beside g1 on %s",
     async (id, split) => {
-      const loaded = await loadPairCases(PAIR_CASES_DIR, id);
-      const pairCase = loaded.ok ? loaded.value[0] : undefined;
-      if (pairCase === undefined) {
-        throw new Error(`pair case ${id} did not load`);
-      }
+      const pairCase = await loadPublicPairCase(id);
 
       const plan = planPairAnchoring(
         pairCase.fixture,

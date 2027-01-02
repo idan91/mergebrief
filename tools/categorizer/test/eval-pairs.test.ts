@@ -8,9 +8,7 @@ import {
   evaluatePairCase,
   loadPairCases,
   runPairCase,
-  scorePairRuns,
   selectCases,
-  type PairEvalProperty,
   type RevisionPair,
 } from "../eval/pairs";
 import { BaselineModes } from "../eval/baseline";
@@ -397,47 +395,6 @@ describe("parseEvalArgs --pair-fresh", () => {
   });
 });
 
-describe("scorePairRuns", () => {
-  const passingPair = {
-    base: { changeGroups: [{ id: "g1" }] },
-    revised: { changeGroups: [{ id: "g1" }] },
-  } as unknown as RevisionPair;
-  const failingPair = {
-    base: { changeGroups: [{ id: "g1" }] },
-    revised: { changeGroups: [{ id: "gX" }] },
-  } as unknown as RevisionPair;
-  const property: PairEvalProperty = {
-    id: "id-carried",
-    description: "the base group id survives",
-    check: (pair) =>
-      pair.revised.changeGroups.some(
-        (g) => g.id === pair.base.changeGroups[0]?.id,
-      ),
-  };
-
-  it("scores pass counts per property over the pairs", () => {
-    const scored = scorePairRuns(
-      [property],
-      [passingPair, failingPair],
-      [1, 2],
-    );
-    expect(scored.scores.get("id-carried")).toEqual({ passes: 1, runs: 2 });
-  });
-
-  it("a throwing predicate is a fail with a note, never a crash", () => {
-    const bomb: PairEvalProperty = {
-      id: "bomb",
-      description: "throws",
-      check: () => {
-        throw new Error("boom");
-      },
-    };
-    const scored = scorePairRuns([bomb], [passingPair], [1]);
-    expect(scored.scores.get("bomb")).toEqual({ passes: 0, runs: 1 });
-    expect(scored.notes[0]).toContain("boom");
-  });
-});
-
 import {
   anchoredStamp,
   keepsCarriedGroups,
@@ -506,44 +463,19 @@ function buildRevisionPair(base: Brief, revised: Brief): RevisionPair {
   };
 }
 
-/** A pair whose plan carried every group in `groupIds` from the base. */
+/** A pair whose plan carried `groupIds` from the base: every base group unless named. */
 function carryGroups(
   base: Brief,
   revised: Brief,
-  groupIds: readonly string[],
+  groupIds = base.changeGroups.map((group) => group.id),
 ): RevisionPair {
   const pair = buildRevisionPair(base, revised);
-  const frozen = groupIds.flatMap(
-    (groupId) => buildCarriedPair(base, revised, groupId).plan.frozen,
-  );
-  return { ...pair, plan: { ...pair.plan, frozen } };
-}
-
-/** A pair whose plan carried `groupId` from the base, ranges as they were. */
-function buildCarriedPair(
-  base: Brief,
-  revised: Brief,
-  groupId: string,
-): RevisionPair {
-  const pair = buildRevisionPair(base, revised);
-  const group = base.changeGroups.find((entry) => entry.id === groupId);
-  if (group === undefined) {
-    return pair;
-  }
-  const chunks = base.chunks.filter((chunk) => chunk.changeGroupId === groupId);
-  return {
-    ...pair,
-    plan: { ...pair.plan, frozen: [{ group, chunks }] },
-  };
-}
-
-/** A pair whose plan carried every base group, as a span that changed no file would. */
-function buildCarryAllPair(base: Brief, revised: Brief): RevisionPair {
-  const pair = buildRevisionPair(base, revised);
-  const frozen = base.changeGroups.map((group) => ({
-    group,
-    chunks: base.chunks.filter((chunk) => chunk.changeGroupId === group.id),
-  }));
+  const frozen = base.changeGroups
+    .filter((group) => groupIds.includes(group.id))
+    .map((group) => ({
+      group,
+      chunks: base.chunks.filter((chunk) => chunk.changeGroupId === group.id),
+    }));
   return { ...pair, plan: { ...pair.plan, frozen } };
 }
 
@@ -560,8 +492,8 @@ describe("shared pair properties fail against broken pairs", () => {
       { id: "g2", file: "b.ts" },
     ]);
 
-    expect(survives.check(buildCarriedPair(base, base, "g1"))).toBe(true);
-    expect(survives.check(buildCarriedPair(base, rewritten, "g1"))).toBe(false);
+    expect(survives.check(carryGroups(base, base, ["g1"]))).toBe(true);
+    expect(survives.check(carryGroups(base, rewritten, ["g1"]))).toBe(false);
     expect(survives.check(buildRevisionPair(base, base))).toBe(false);
   });
 
@@ -680,7 +612,7 @@ describe("shared pair properties fail against broken pairs", () => {
   });
 
   it("carriesEveryGroup: fails once any group re-looks", () => {
-    const pair = buildCarryAllPair(base, base);
+    const pair = carryGroups(base, base);
     const reLooked = {
       ...pair,
       plan: {
@@ -695,7 +627,7 @@ describe("shared pair properties fail against broken pairs", () => {
   });
 
   it("reLooksOwnersOf: fails when a changed file's owner carries", () => {
-    const pair = buildCarryAllPair(base, base);
+    const pair = carryGroups(base, base);
     const reLooked = {
       ...pair,
       plan: { ...pair.plan, reLook: [{ id: "g2", files: ["b.ts"] }] },
@@ -711,19 +643,19 @@ describe("shared pair properties fail against broken pairs", () => {
       { id: "g1", file: "a.ts", attrs: ["touches-auth"], summary: "REWRITTEN" },
       { id: "g2", file: "b.ts" },
     ]);
-    const pair = buildCarryAllPair(base, base);
+    const pair = carryGroups(base, base);
     const carriesNothing = { ...pair, plan: { ...pair.plan, frozen: [] } };
 
     expect(keepsCarriedGroups().check(pair)).toBe(true);
-    expect(keepsCarriedGroups().check(buildCarryAllPair(base, rewritten))).toBe(
+    expect(keepsCarriedGroups().check(carryGroups(base, rewritten))).toBe(
       false,
     );
     expect(keepsCarriedGroups().check(carriesNothing)).toBe(false);
   });
 
   it("shiftsCarriedRanges: fails on a carry left on its old lines", () => {
-    expect(
-      shiftsCarriedRanges("a.ts", 2).check(buildCarryAllPair(base, base)),
-    ).toBe(false);
+    expect(shiftsCarriedRanges("a.ts", 2).check(carryGroups(base, base))).toBe(
+      false,
+    );
   });
 });
