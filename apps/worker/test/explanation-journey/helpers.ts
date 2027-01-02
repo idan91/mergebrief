@@ -53,7 +53,7 @@ import {
 } from "persistence/testing";
 import { PrStates, type Result } from "types";
 import { ConnectionStates, ConnectionTypes } from "types/connections";
-import { QueueTasks, type QueueTask } from "types/jobs";
+import { QueueTasks } from "types/jobs";
 import { expect, onTestFinished, vi, type Mock } from "vitest";
 import { createConnectionSource } from "../../src/connections";
 import {
@@ -270,16 +270,9 @@ async function seedAccess(
   };
 }
 
-const EXPLANATION_TASKS = [
-  QueueTasks.EXPLANATION,
-  QueueTasks.EXPLANATION_LARGE,
-];
-
-/** What a worker that knows only `tasks` runs of the queue. */
 async function drainQueue(
   connectionString: string,
   consume: ConsumeExplanation,
-  tasks: readonly QueueTask[] = EXPLANATION_TASKS,
 ) {
   const delivered: bigint[] = [];
   const task = createExplanationTask(async (id) => {
@@ -290,7 +283,7 @@ async function drainQueue(
   await runOnce({
     connectionString,
     logger,
-    taskList: Object.fromEntries(tasks.map((name) => [name, claim])),
+    taskList: { [QueueTasks.EXPLANATION]: claim },
   });
   // Graphile records task failures without rejecting runOnce.
   expect(claim).toHaveBeenCalledTimes(delivered.length);
@@ -371,7 +364,7 @@ export interface Journey {
   >;
   readonly inputs: ExplanationInputs;
   readonly requestFresh: () => Promise<Result<Receipt, string>>;
-  readonly drain: (tasks?: readonly QueueTask[]) => Promise<bigint[]>;
+  readonly drain: () => Promise<bigint[]>;
   readonly fetch: Mock<typeof globalThis.fetch>;
   readonly replay: (id: bigint, signal?: AbortSignal) => Promise<void>;
   readonly countCharges: () => Promise<number>;
@@ -555,7 +548,7 @@ export async function seedJourney(
         inputs: fresh.value.inputs,
       });
     },
-    drain: (tasks) => drainQueue(connectionString, makeConsumer(), tasks),
+    drain: () => drainQueue(connectionString, makeConsumer()),
     fetch,
     replay: (id: bigint, signal?: AbortSignal) => makeConsumer()(id, signal),
     countCharges: () => projection.countStartedRuns(utcDayBounds(new Date())),

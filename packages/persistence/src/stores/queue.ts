@@ -292,26 +292,18 @@ export async function removeUnlockedJob(
 
 const EXPLANATION_MAX_ATTEMPTS = 1;
 
-interface QueuedExplanation {
-  readonly id: bigint;
-  readonly requiresCurrentWorker: boolean;
-}
-
-/** Shared by both names, so an attempt never has two jobs. */
 function getExplanationJobKey(attemptId: bigint): string {
   return `${QueueTasks.EXPLANATION}:${attemptId}`;
 }
 
-function buildExplanationJob({ id, requiresCurrentWorker }: QueuedExplanation) {
+function buildExplanationJob(attemptId: bigint) {
   return {
-    identifier: requiresCurrentWorker
-      ? QueueTasks.EXPLANATION_LARGE
-      : QueueTasks.EXPLANATION,
+    identifier: QueueTasks.EXPLANATION,
     payload: {
       version: JobVersions.EXPLANATION,
-      attempt_id: String(id),
+      attempt_id: String(attemptId),
     },
-    key: getExplanationJobKey(id),
+    key: getExplanationJobKey(attemptId),
     delaySeconds: 0,
     maxAttempts: EXPLANATION_MAX_ATTEMPTS,
   };
@@ -319,12 +311,12 @@ function buildExplanationJob({ id, requiresCurrentWorker }: QueuedExplanation) {
 
 export async function addExplanationJob(
   executor: QueueExecutor,
-  attempt: QueuedExplanation,
+  attemptId: bigint,
   origin: ExplanationOrigin,
   delaySeconds = 0,
 ): Promise<void> {
   await addQueueJob(executor, {
-    ...buildExplanationJob(attempt),
+    ...buildExplanationJob(attemptId),
     delaySeconds,
     keyMode: JobKeyModes.REPLACE,
     priority:
@@ -360,41 +352,19 @@ export async function hasLostExplanationJob(
   return !job?.hasAttemptsLeft;
 }
 
-// Graphile can claim a job between the read and the move. Only a deleted
-// job can be transferred safely. A worker that won the race keeps its payload.
-async function releaseOrdinaryJob(executor: QueueReader, key: string) {
-  const [removed] = await executor
-    .select({
-      available: sql<boolean>`job.id is not null and job.locked_at is null`,
-    })
-    .from(sql`graphile_worker.remove_job(${key}) as job`);
-  return removed?.available === true;
-}
-
-/** False means the old worker may still hold the attempt and the caller must fence it. */
+/** Moves a job no worker holds to reviewer priority; a held or spent one stays as it is. */
 export async function promoteExplanationJob(
   executor: QueueExecutor & QueueReader,
-  attempt: QueuedExplanation,
-): Promise<boolean> {
-  const key = getExplanationJobKey(attempt.id);
-  const queued = await readQueueJob(executor, key);
-  const current = queued?.identifier === QueueTasks.EXPLANATION_LARGE;
-  const transfer = attempt.requiresCurrentWorker && !current;
+  attemptId: bigint,
+): Promise<void> {
+  const queued = await readQueueJob(executor, getExplanationJobKey(attemptId));
   if (!queued || queued.locked || !queued.hasAttemptsLeft) {
-    return !transfer;
+    return;
   }
-
-  const claimed = transfer && !(await releaseOrdinaryJob(executor, key));
-  if (claimed) {
-    return false;
-  }
-  const requiresCurrentWorker = attempt.requiresCurrentWorker || current;
-  const job = buildExplanationJob({ id: attempt.id, requiresCurrentWorker });
   await addQueueJob(executor, {
-    ...job,
+    ...buildExplanationJob(attemptId),
     keyMode: JobKeyModes.PRESERVE_RUN_AT,
   });
-  return true;
 }
 
 /**

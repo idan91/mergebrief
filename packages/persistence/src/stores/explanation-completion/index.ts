@@ -218,11 +218,7 @@ export async function finishExplanation(
         .update(explanationAttempt)
         .set({ runId: null })
         .where(attempt.owned);
-      await addExplanationJob(
-        tx,
-        { id: request.id, requiresCurrentWorker: true },
-        request.caller.origin,
-      );
+      await addExplanationJob(tx, request.id, request.caller.origin);
       return undefined;
     }
 
