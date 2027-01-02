@@ -173,5 +173,3 @@ export const policyV1Schema = z
       path: ["deEmphasize"],
     },
   );
-
-export type RepoPolicyV1 = z.infer<typeof policyV1Schema>;

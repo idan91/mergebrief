@@ -21,7 +21,6 @@ export {
   MAX_CUSTOM_ATTRIBUTES,
   PARKED_ATTRIBUTE_CANDIDATES,
   POLICY_MAX_BYTES,
-  REPO_CONFIG_DIR,
   RepoConfigOutcomes,
   RepoConfigPaths,
   RESERVED_ATTRIBUTE_WORDS,
@@ -37,7 +36,6 @@ export {
   settingsV1Schema,
   type CustomAttribute,
   type DeEmphasisRule,
-  type RepoPolicyV1,
   type RepoSettingsV1,
 } from "./schemas";
 
@@ -61,6 +59,4 @@ export {
   repoConfigOriginSchema,
   type FiredCustomAttribute,
   type RepoConfigArtifact,
-  type RepoConfigArtifactFile,
-  type RepoConfigOrigin,
 } from "./origin";

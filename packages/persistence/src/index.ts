@@ -365,8 +365,6 @@ export {
 export {
   ComparisonMarksBodySchema,
   HunkSpansSchema,
-  type ComparisonMarksBody,
-  type HunkSpans,
 } from "./stores/artifact-store/schemas";
 // The GenerationPartStore: a multi-call run's stored detail calls, same
 // containment as the ArtifactStore.
