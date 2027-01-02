@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState, type PointerEvent } from "react";
 
-import { CLOSES_ON_PAGE_SCROLL } from "./consts";
+import { ANCHORED_PREVIEW_REST } from "./consts";
 import type { CalloutAnchor } from "./types";
 import { useCalloutRest } from "./useCalloutRest";
 import { isInsideCallout } from "./utils";
@@ -15,7 +15,7 @@ import { isInsideCallout } from "./utils";
  */
 export function useCalloutAnchor(): CalloutAnchor {
   const [anchor, setAnchor] = useState<Element | undefined>(undefined);
-  const rest = useCalloutRest(CLOSES_ON_PAGE_SCROLL);
+  const rest = useCalloutRest(ANCHORED_PREVIEW_REST);
 
   function place(next: Element | undefined): void {
     rest.disarm();

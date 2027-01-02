@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useCallback, useId, useRef, useState, type PointerEvent } from "react";
 
+import { PREVIEW_REST } from "@web/components/Callout/consts";
 import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import type { PrStack } from "../../../../model/types";
 import { StackChipOpeners, type StackChipOpener } from "./types";
@@ -18,7 +19,7 @@ export function useStackChipFacade({ stack }: StackChipFacadeParams) {
   const openerRef = useRef<StackChipOpener | null>(null);
   const landedRef = useRef(false);
   const panelRef = useRef<HTMLSpanElement | null>(null);
-  const rest = useCalloutRest();
+  const rest = useCalloutRest(PREVIEW_REST);
 
   const linear = isLinearPrStack(stack);
   const visibleLabel = linear

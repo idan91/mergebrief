@@ -2,6 +2,8 @@ import type { PointerEvent } from "react";
 
 /** What the callout a rest opens does once it is open; the wait for it follows the same rule. */
 export interface CalloutRestPolicy {
+  /** How long a pointer stays on the anchor before the callout opens. */
+  readonly delayMs: number;
   /** The open callout closes when the page scrolls, so a scroll ends the wait too. */
   readonly closesOnPageScroll: boolean;
 }

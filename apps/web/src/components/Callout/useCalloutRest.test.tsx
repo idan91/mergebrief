@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { startColdCalloutTimers } from "@web/test/callouts";
 
-import { CALLOUT_HOVER_DELAY_MS, CLOSES_ON_PAGE_SCROLL } from "./consts";
+import {
+  ANCHORED_PREVIEW_REST,
+  CALLOUT_HOVER_DELAY_MS,
+  PREVIEW_HOVER_DELAY_MS,
+  PREVIEW_REST,
+  TOOLTIP_REST,
+} from "./consts";
 import { useCalloutRest } from "./useCalloutRest";
 import { holdCalloutsWarm } from "./utils";
 
@@ -21,7 +27,7 @@ describe("useCalloutRest", () => {
   it("runs the rest once a mouse has stayed for the delay, not before", () => {
     startColdCalloutTimers();
     const onRest = vi.fn();
-    const { result } = renderHook(() => useCalloutRest());
+    const { result } = renderHook(() => useCalloutRest(TOOLTIP_REST));
 
     result.current.arm(makePointer("mouse"), onRest);
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS - 1);
@@ -31,10 +37,27 @@ describe("useCalloutRest", () => {
     expect(onRest).toHaveBeenCalledTimes(1);
   });
 
+  it("opens a preview sooner than a tooltip", () => {
+    startColdCalloutTimers();
+    const onTooltipRest = vi.fn();
+    const onPreviewRest = vi.fn();
+    const tooltip = renderHook(() => useCalloutRest(TOOLTIP_REST));
+    const preview = renderHook(() => useCalloutRest(PREVIEW_REST));
+
+    tooltip.result.current.arm(makePointer("mouse"), onTooltipRest);
+    preview.result.current.arm(makePointer("mouse"), onPreviewRest);
+    vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS - 1);
+    expect(onPreviewRest).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(onPreviewRest).toHaveBeenCalledTimes(1);
+    expect(onTooltipRest).not.toHaveBeenCalled();
+  });
+
   it("a leave before the delay, a touch, or an unmount runs nothing", () => {
     startColdCalloutTimers();
     const onRest = vi.fn();
-    const { result, unmount } = renderHook(() => useCalloutRest());
+    const { result, unmount } = renderHook(() => useCalloutRest(TOOLTIP_REST));
 
     result.current.arm(makePointer("mouse"), onRest);
     result.current.disarm();
@@ -50,7 +73,7 @@ describe("useCalloutRest", () => {
   it("runs nothing once Escape is pressed under a resting mouse", () => {
     startColdCalloutTimers();
     const onRest = vi.fn();
-    const { result } = renderHook(() => useCalloutRest());
+    const { result } = renderHook(() => useCalloutRest(TOOLTIP_REST));
 
     result.current.arm(makePointer("mouse"), onRest);
     fireEvent.keyDown(document.body, { key: "Escape" });
@@ -63,8 +86,8 @@ describe("useCalloutRest", () => {
     startColdCalloutTimers();
     const onTooltipRest = vi.fn();
     const onPanelRest = vi.fn();
-    const tooltip = renderHook(() => useCalloutRest());
-    const panel = renderHook(() => useCalloutRest(CLOSES_ON_PAGE_SCROLL));
+    const tooltip = renderHook(() => useCalloutRest(TOOLTIP_REST));
+    const panel = renderHook(() => useCalloutRest(ANCHORED_PREVIEW_REST));
 
     tooltip.result.current.arm(makePointer("mouse"), onTooltipRest);
     panel.result.current.arm(makePointer("mouse"), onPanelRest);
@@ -78,7 +101,7 @@ describe("useCalloutRest", () => {
   it("counts a new rest from the start when the mouse enters again", () => {
     startColdCalloutTimers();
     const onRest = vi.fn();
-    const { result } = renderHook(() => useCalloutRest());
+    const { result } = renderHook(() => useCalloutRest(TOOLTIP_REST));
 
     result.current.arm(makePointer("mouse"), onRest);
     vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS - 1);
@@ -94,7 +117,7 @@ describe("useCalloutRest", () => {
     startColdCalloutTimers();
     const release = holdCalloutsWarm();
     const onRest = vi.fn();
-    const { result } = renderHook(() => useCalloutRest());
+    const { result } = renderHook(() => useCalloutRest(TOOLTIP_REST));
 
     result.current.arm(makePointer("mouse"), onRest);
     release();

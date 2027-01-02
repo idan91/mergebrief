@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useState } from "react";
 
 import { Callout } from "@web/components/Callout";
+import { PREVIEW_REST } from "@web/components/Callout/consts";
 import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import { Icon } from "@web/components/Icon";
 import { IconNames, IconSizes } from "@web/components/Icon/types";
@@ -33,7 +34,7 @@ export function GroupLines({
 }: GroupLinesProps) {
   const { t } = useTranslation();
   const [callout, setCallout] = useState<CalloutState | undefined>(undefined);
-  const rest = useCalloutRest();
+  const rest = useCalloutRest(PREVIEW_REST);
 
   // Focus, blur, a click and a dismissal outrank a hover still counting:
   // its rest must not replace what they decided.

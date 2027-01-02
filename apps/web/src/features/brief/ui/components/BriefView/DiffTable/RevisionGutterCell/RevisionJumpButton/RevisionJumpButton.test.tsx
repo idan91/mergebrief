@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { DiffLineKinds } from "types/diff-lines";
 
-import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import { PREVIEW_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import {
   HOVER_INTERRUPTIONS,
   startColdCalloutTimers,
@@ -70,7 +70,7 @@ function enterWithMouse(button: HTMLElement) {
 
 function passHoverDelay() {
   act(() => {
-    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
   });
 }
 

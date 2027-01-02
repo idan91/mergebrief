@@ -1,6 +1,5 @@
 import type { KeyboardEvent } from "react";
 import {
-  CALLOUT_HOVER_DELAY_MS,
   CALLOUT_ROOT_SELECTOR,
   CALLOUT_CONTENT_SELECTOR,
   FALLBACK_LINE_HEIGHT_PX,
@@ -36,19 +35,19 @@ export function isInsideCallout(target: EventTarget | null): boolean {
 }
 
 /**
- * Runs `onRest` once the hover delay has passed. What would close the open
+ * Runs `onRest` once the policy's delay has passed. What would close the open
  * callout ends the wait for it too: an Escape, and a page scroll where the
  * policy says so. The returned function ends it as well.
  */
 export function startCalloutRest(
   onRest: () => void,
-  { closesOnPageScroll }: CalloutRestPolicy,
+  { delayMs, closesOnPageScroll }: CalloutRestPolicy,
 ): () => void {
   const waiting = new AbortController();
   const timer = window.setTimeout(() => {
     waiting.abort();
     onRest();
-  }, CALLOUT_HOVER_DELAY_MS);
+  }, delayMs);
   const cancel = () => {
     window.clearTimeout(timer);
     waiting.abort();

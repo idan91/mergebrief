@@ -15,7 +15,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import { PREVIEW_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import { restMouseOn, startColdCalloutTimers } from "@web/test/callouts";
 import type { ForkPrStack, LinearPrStack } from "../../../../model/types";
 import { StackChip } from ".";
@@ -406,7 +406,7 @@ describe("StackChip", () => {
     fireEvent.pointerEnter(chip, { pointerType: "mouse" });
     fireEvent.keyDown(chip, { key: "Escape" });
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(chip.getAttribute("aria-expanded")).toBe("false");

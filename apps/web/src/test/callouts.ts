@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import {
   CALLOUT_HOVER_DELAY_MS,
   CALLOUT_WARM_MS,
+  PREVIEW_HOVER_DELAY_MS,
 } from "@web/components/Callout/consts";
 
 const COLD_CLOCK_STEP_MS = 10 * (CALLOUT_WARM_MS + CALLOUT_HOVER_DELAY_MS);
@@ -16,11 +17,11 @@ export function startColdCalloutTimers(): void {
   vi.useFakeTimers({ now: coldClock });
 }
 
-/** A mouse resting on `element` past the callout's hover delay; call under `startColdCalloutTimers`. */
+/** A mouse resting on `element` for a preview card's hover delay, too short for a tooltip; call under `startColdCalloutTimers`. */
 export function restMouseOn(element: Element): void {
   fireEvent.pointerEnter(element, { pointerType: "mouse" });
   act(() => {
-    vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+    vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
   });
 }
 

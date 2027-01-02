@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CALLOUT_HOVER_DELAY_MS } from "@web/components/Callout/consts";
+import { PREVIEW_HOVER_DELAY_MS } from "@web/components/Callout/consts";
 import {
   CALLOUT_DISMISSALS,
   focusByKeyboard,
@@ -129,7 +129,7 @@ describe("GroupLines", () => {
     fireEvent.pointerUp(line, { pointerType: "touch" });
     fireEvent.click(line);
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(jumpToGroup).toHaveBeenCalledOnce();
@@ -168,7 +168,7 @@ describe("GroupLines", () => {
     fireEvent.pointerEnter(line, { pointerType: "mouse" });
     focusByKeyboard(nextLine);
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(screen.getByRole("tooltip").textContent).toContain("Group 2 · ");
@@ -192,7 +192,7 @@ describe("GroupLines", () => {
       expect(screen.getByRole("tooltip").textContent).toContain(firstName);
       dismiss(line);
       act(() => {
-        vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+        vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
       });
 
       expect(screen.queryByRole("tooltip")).toBeNull();
@@ -213,7 +213,7 @@ describe("GroupLines", () => {
     fireEvent.pointerEnter(line, { pointerType: "mouse" });
     fireEvent.keyDown(line, { key: "Escape" });
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -234,7 +234,7 @@ describe("GroupLines", () => {
     fireEvent.pointerEnter(line, { pointerType: "mouse" });
     fireEvent.click(line);
     act(() => {
-      vi.advanceTimersByTime(CALLOUT_HOVER_DELAY_MS);
+      vi.advanceTimersByTime(PREVIEW_HOVER_DELAY_MS);
     });
 
     expect(jumpToGroup).toHaveBeenCalledOnce();

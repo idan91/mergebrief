@@ -1,5 +1,6 @@
 import { useState, type PointerEvent } from "react";
 
+import { TOOLTIP_REST } from "./consts";
 import type { CalloutHover } from "./types";
 import { useCalloutRest } from "./useCalloutRest";
 
@@ -10,7 +11,7 @@ import { useCalloutRest } from "./useCalloutRest";
  */
 export function useCalloutHover(): CalloutHover {
   const [open, setOpen] = useState(false);
-  const rest = useCalloutRest();
+  const rest = useCalloutRest(TOOLTIP_REST);
 
   function arm(event: PointerEvent): void {
     rest.arm(event, () => setOpen(true));

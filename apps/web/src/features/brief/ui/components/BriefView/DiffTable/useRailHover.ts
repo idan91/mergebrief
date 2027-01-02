@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 
 import type { OpenChangeReason } from "@floating-ui/react";
-import { CLOSES_ON_PAGE_SCROLL } from "@web/components/Callout/consts";
+import { ANCHORED_PREVIEW_REST } from "@web/components/Callout/consts";
 import { useCalloutRest } from "@web/components/Callout/useCalloutRest";
 import { isInsideCallout } from "@web/components/Callout/utils";
 import type { RailTarget } from "./types";
@@ -41,7 +41,7 @@ export function useRailHover(): RailHoverState {
   const [railHover, setRailHover] = useState<RailHover | null>(null);
   const descriptionId = useId();
   const railHoverSeq = useRef(0);
-  const rest = useCalloutRest(CLOSES_ON_PAGE_SCROLL);
+  const rest = useCalloutRest(ANCHORED_PREVIEW_REST);
 
   useEffect(() => {
     if (!railHover) {
