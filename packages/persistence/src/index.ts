@@ -465,7 +465,6 @@ export { createExplanationHistory } from "./stores/explanation-history";
 export {
   ObservationKinds,
   type HistoryTarget,
-  type ObservationIdentity,
 } from "./stores/explanation-history/types";
 
 export {

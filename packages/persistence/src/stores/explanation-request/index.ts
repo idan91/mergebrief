@@ -391,7 +391,7 @@ export function createExplanationRequests(
     read(id) {
       return readAttempt(db, scope, id);
     },
-    async status(target, selection, check) {
+    async status(target, selection) {
       const row = await readAttempt(
         db,
         scope,
@@ -420,10 +420,6 @@ export function createExplanationRequests(
         return undefined;
       }
 
-      const access = await Promise.all(row.inputs.sources.map(check));
-      if (!access.every(Boolean)) {
-        return undefined;
-      }
       if (
         !isDeepStrictEqual(await readSourceIds(db, scope, row), row.sourceIds)
       ) {

@@ -41,9 +41,6 @@ import {
 } from "./helpers";
 
 const shared = registerSharedPglite();
-async function allow() {
-  return true;
-}
 const baseSha = "a".repeat(40);
 const headSha = GATE_HEAD_SHA;
 const future = new Date("2099-01-01");
@@ -221,7 +218,7 @@ it("records inclusive usage on validation failure", async () => {
     usage: { inputTokens: 73, outputTokens: 42, reasoningTokens: 15 },
   });
   expect(result).toMatchObject({ state: "failed" });
-  expect(await history.results(target, allow)).toEqual([]);
+  expect(await history.results(target)).toEqual([]);
   const costs = await shared.harness.raw(
     "select failure,input_tokens,output_tokens,completed_at is not null as finished from explanation_attempt",
   );
@@ -325,7 +322,7 @@ it.each([
   expect(
     await finishExplanation(shared.handle, request, success),
   ).toMatchObject({ state });
-  const saved = await history.results(target, allow);
+  const saved = await history.results(target);
   expect(saved.map((result) => result.answer)).toEqual(
     state === "completed" ? [split] : [],
   );
@@ -357,7 +354,7 @@ it("keeps a late answer with its original revision and sources", async () => {
   expect(
     await finishExplanation(shared.handle, request, duplicate),
   ).toBeUndefined();
-  const results = await history.results(target, allow);
+  const results = await history.results(target);
   const sources = request.inputs.sources.map((source) => ({
     ...source,
     observedAt: expect.any(String),
@@ -384,10 +381,7 @@ it("keeps a late answer with its original revision and sources", async () => {
   expect(serialized).not.toContain("Private source text");
   expect(serialized).not.toContain(request.inputs.connectionId);
   expect(serialized).not.toContain("grantId");
-  expect(
-    await history.results({ ...target, briefId: newer.id }, allow),
-  ).toEqual([]);
-  expect(await history.results(target, async () => false)).toEqual([]);
+  expect(await history.results({ ...target, briefId: newer.id })).toEqual([]);
 });
 
 it.each([
@@ -442,7 +436,7 @@ it.each([
     state: "failed",
   });
   expect(await requests.read(request.id)).toMatchObject({ state: "failed" });
-  expect(await history.results(target, allow)).toEqual([]);
+  expect(await history.results(target)).toEqual([]);
   expect(await readExplanationJob(shared.handle, request.id)).toBeUndefined();
 });
 
@@ -467,7 +461,7 @@ it("stores an automatic answer with no session or grant behind it", async () => 
   expect(await finishExplanation(shared.handle, automatic, success)).toEqual({
     state: "completed",
   });
-  expect(await history.results(target, allow)).toHaveLength(1);
+  expect(await history.results(target)).toHaveLength(1);
 });
 
 it("rejects a different owner, attempt, request key, grant or inputs", async () => {
@@ -503,7 +497,7 @@ it("rejects a different owner, attempt, request key, grant or inputs", async () 
       await finishExplanation(shared.handle, other, success),
     ).toBeUndefined();
   }
-  expect(await history.results(target, allow)).toEqual([]);
+  expect(await history.results(target)).toEqual([]);
   expect(await markExplanationValidating(shared.handle, request, runId)).toBe(
     true,
   );
@@ -572,7 +566,7 @@ it.each([
     state: "failed",
     failure,
   });
-  expect(await history.results(target, allow)).toEqual([]);
+  expect(await history.results(target)).toEqual([]);
   expect(await requests.read(request.id)).toMatchObject({
     state: "failed",
     reason: "validation",

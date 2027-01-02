@@ -535,12 +535,12 @@ export async function seedJourney(
       }),
     readLatest: () => {
       const { briefDigest } = inputs;
-      return requests.status(target, { briefDigest }, async () => true);
+      return requests.status(target, { briefDigest });
     },
     readLogs: warnings.readLines,
     moveKey: (host: string) => moveStoredKeys(connectionString, host),
     readFailure: (id: bigint) => readStoredFailure(connectionString, id),
-    status: (id: bigint) => requests.status(target, id, async () => true),
+    status: (id: bigint) => requests.status(target, id),
     membership,
     authorize,
     inputs,
@@ -559,7 +559,7 @@ export async function seedJourney(
     fetch,
     replay: (id: bigint, signal?: AbortSignal) => makeConsumer()(id, signal),
     countCharges: () => projection.countStartedRuns(utcDayBounds(new Date())),
-    readAnswers: () => history.results(target, async () => true),
+    readAnswers: () => history.results(target),
   };
 }
 

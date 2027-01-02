@@ -174,7 +174,7 @@ async function openExplained() {
 
 function readResults(target: Pushed) {
   const history = createExplanationHistory(shared.handle, GATE_CTX);
-  return history.results(target, async () => true);
+  return history.results(target);
 }
 
 const REUSED = {
