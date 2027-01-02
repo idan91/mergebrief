@@ -69,10 +69,6 @@ export function getRepoConfigOutcomeLabel(
   return t("brief.details.notApplied");
 }
 
-// ---------------------------------------------------------------------------
-// Wire vocabulary the snapshot schema (`../schemas`) checks against.
-// ---------------------------------------------------------------------------
-
 /** Canonical slot paths, in the ONLY accepted order (mirrors the artifact schema). */
 export const SLOT_PATHS = [
   ".mergebrief/instructions.md",
@@ -86,10 +82,6 @@ function ruleAppliesTo(rule: DeEmphasisRule, file: string): boolean {
   }
   return rule.paths.some((pattern) => matchesGlob(pattern, file));
 }
-
-// ---------------------------------------------------------------------------
-// Display-weight resolution.
-// ---------------------------------------------------------------------------
 
 export type AttributeSource = "built-in" | "repo-policy";
 

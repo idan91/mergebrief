@@ -10,17 +10,6 @@ import {
   getRemainderChunkId,
 } from "./remainder";
 
-/**
- * Hydration invariants (spec):
- * - absent field → no group
- * - empty array → no group
- * - files whose ranges sum to 0 → no group, unless the package source flag rides one
- * - one leftover file → one chunk, persisted order
- * - two leftover files → two chunks, persisted order
- * - collision with an existing id → append an index
- * - same path → same id across loads
- */
-
 const ORPHAN_ID = "u-7e7f21ef";
 const OTHER_ID = "u-956a5ffb";
 

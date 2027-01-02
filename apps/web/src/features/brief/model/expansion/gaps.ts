@@ -36,7 +36,6 @@ export function unionExpanded(
   };
 }
 
-/** What every edge key of one chunk starts with. */
 export function formatChunkEdgePrefix(chunkId: string): `${string}:` {
   return `${chunkId}:`;
 }
