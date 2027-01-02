@@ -15,7 +15,6 @@ export interface MenuItemProps {
   checked?: boolean;
   /** With `checked`, the row turns one setting on or off instead: a checkbox row. */
   toggles?: boolean;
-  /** A mark before the label. */
   glyph?: ReactNode;
   disabled?: boolean;
   /** Set while the action waits: the row refuses and shows this under its label as its description. */
@@ -40,7 +39,6 @@ function readItemRole(
   return "menuitemradio";
 }
 
-/** One action row: `menuitem`, or `menuitemradio` when it carries `checked`, `menuitemcheckbox` when it also `toggles`. */
 export function MenuItem({
   children,
   onSelect,

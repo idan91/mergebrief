@@ -1,6 +1,3 @@
-// The digest-row visual language, shared by the ConversationSection subtree,
-// the promoted ThreadRowView subtree, and InlineThreads consumers; no
-// component owns these atoms alone.
 @use "functions";
 @use "mixins";
 
@@ -47,8 +44,6 @@
       color: inherit;
     }
 
-    /* The count sits in the run, not pushed to the far edge, its separator
-       would otherwise strand itself before the auto margin's gap. */
     .count {
       margin-inline-start: 0;
       color: inherit;
@@ -66,8 +61,6 @@
     color: var(--color-decorative);
   }
 
-  /* Text-carrying chips (WCAG 1.4.1); factual tones, resolved is NOT a
-     success green. */
   .chip {
     flex-shrink: 0;
     padding-block: var(--space-1);
@@ -100,8 +93,6 @@
     }
   }
 
-  /* Open/outdated rows only, the slim resolved run stays text-only by
-     design (a settled row stops competing for attention). */
   .rowAvatar {
     flex-shrink: 0;
     align-self: center;

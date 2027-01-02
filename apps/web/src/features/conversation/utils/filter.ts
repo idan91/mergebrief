@@ -46,9 +46,6 @@ export interface ConversationFilter {
   readonly latestOnly: boolean;
 }
 
-/** Search-param projection of the filter; `undefined` = key omitted from the URL. */
-// Keys are OPTIONAL under `exactOptionalPropertyTypes`, an absent key, never
-// an explicit undefined.
 export interface ConversationFilterSearch {
   readonly verdicts?: string;
   readonly reviewers?: string;
@@ -184,7 +181,6 @@ function matchesVerdict(
   if (filter.verdicts.size === 0) {
     return true;
   }
-  // DISMISSED can never be in the set, so it falls out here by construction.
   return VERDICT_ORDER.some(
     (state) => state === review.state && filter.verdicts.has(state),
   );
@@ -357,7 +353,6 @@ export function countHiddenInlineThreads(
   return hidden;
 }
 
-/** Threads the reviewer filter removes from one inline row. */
 function countHiddenInRow(row: DigestRow, filter: ConversationFilter): number {
   if (row.kind === "bot-group") {
     return filter.reviewers.has(row.author) ? 0 : row.threads.length;
@@ -367,7 +362,6 @@ function countHiddenInRow(row: DigestRow, filter: ConversationFilter): number {
   return shown ? 0 : 1;
 }
 
-/** Whether anything is being filtered out right now. */
 export function isFilterActive(filter: ConversationFilter): boolean {
   return filter.verdicts.size > 0 || filter.reviewers.size > 0;
 }

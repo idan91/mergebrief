@@ -13,7 +13,6 @@ import {
   ThreadStates,
 } from "../types";
 
-/** Review verdict chip text, the digest's own verdict vocabulary. */
 export const VERDICT_LABEL_KEYS: Readonly<
   Record<ReviewVerdictState, TranslationKey>
 > = {

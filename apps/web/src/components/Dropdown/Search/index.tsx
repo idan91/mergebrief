@@ -31,7 +31,6 @@ export interface DropdownSearchProps<Row> {
   Label: ComponentType<DropdownSearchRowProps<Row>>;
   /** The group a row sits under, read only while the field is empty. */
   getGroup?: ((row: Row) => string | undefined) | undefined;
-  /** How long the typed text may be. */
   maxLength?: number | undefined;
 }
 

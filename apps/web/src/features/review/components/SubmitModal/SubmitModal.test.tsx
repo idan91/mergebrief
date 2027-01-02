@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// The one-modal submit flow: verdict-first default view, receipt as pure
-// preview, live blocked-reason against the store draft, and the stale-head
-// submit ack (modal-local, resets on reopen).
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -783,7 +780,6 @@ describe("SubmitModal advisory view", () => {
       screen.getByText(/you can continue; the summary shows unresolved items/i),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /open risk/i })).toBeTruthy();
-    // No submit control on the advisory stop.
     expect(
       screen.queryByRole("button", { name: /^submit review$/i }),
     ).toBeNull();
@@ -851,7 +847,6 @@ describe("SubmitModal advisory view", () => {
   it("captures the items at open: a mid-flow prop change never reshuffles", () => {
     const { rerender } = renderModal({ unresolvedItems: items });
     rerender({ unresolvedItems: [] });
-    // Still on the advisory view, still listing the captured items.
     expect(screen.getByRole("button", { name: /open risk/i })).toBeTruthy();
   });
 

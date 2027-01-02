@@ -51,7 +51,6 @@ export interface SegmentedControlProps<T extends string> {
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
   className?: string | undefined;
-  /** Horizontal weight; the two surfaces had different padding before. */
   density?: SegmentedDensity | undefined;
 }
 

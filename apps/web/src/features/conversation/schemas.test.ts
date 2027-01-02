@@ -1,6 +1,3 @@
-// Boundary guard for the conversation GET's wire body, parsed against a
-// REALISTIC wire body; route tests that seed the query cache bypass the
-// parser, so this is the contract test.
 import type {
   ConversationAuthorView,
   ConversationCommentView,

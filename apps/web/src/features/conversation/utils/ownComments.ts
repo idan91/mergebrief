@@ -1,9 +1,3 @@
-// Own-comment reconciliation: server-backed wins, exact join on review id.
-// Fetched threads whose ROOT comment carries a recorded submit id are the
-// reviewer's own. Per-comment linkage joins on (path, line, side) with a body
-// tiebreak, collision worst case is display-level only. A local DRAFT
-// matching an own server thread is reported for flipping, so a missed
-// sessionStorage flip can never re-ship posted comments.
 import {
   DiffSides,
   DraftCommentStatuses,
@@ -60,7 +54,6 @@ function anchorMatchesThread(
   );
 }
 
-/** Reconcile local session comments against the fetched conversation. */
 export function reconcileOwnComments(
   localComments: readonly ReviewComment[],
   threads: readonly ConversationThread[],

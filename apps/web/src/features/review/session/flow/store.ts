@@ -120,7 +120,6 @@ export interface ReviewFlowActions {
   updateComment: (commentId: string, body: string) => Promise<boolean>;
   deleteComment: (commentId: string) => void;
   toggleComment: (commentId: string) => void;
-  /** @description Flip one inline thread's disclosure under its chunk key. */
   toggleConversationThread: (chunkKey: string, threadId: number) => void;
   /** @description Replaces the selection whole; a pick never spans chunks. */
   selectLines: (selection: LineSelection) => void;
@@ -128,12 +127,7 @@ export interface ReviewFlowActions {
   setDismissTarget: (target: DismissTarget | null) => void;
   setEvidenceTarget: (target: EvidenceTarget | null) => void;
   setSavedListOpen: (open: boolean) => void;
-  /**
-   * @description Group toggle: every open member selected → deselect all;
-   * otherwise select all. An empty group is a no-op.
-   */
   toggleRiskGroup: (flagIds: readonly string[]) => void;
-  /** @description Drop the given flags from the selection (post-disposition sweep). */
   clearRiskSelection: (flagIds: readonly string[]) => void;
   setReviewComment: (body: string) => void;
   /**
@@ -142,10 +136,6 @@ export interface ReviewFlowActions {
    * made while the request was in flight is never silently dropped.
    */
   consumeReviewComment: (sent: string) => void;
-  /**
-   * @description Page live-region announce, clear-then-set: an identical
-   * repeat message still produces a DOM change and restarts the hide timer.
-   */
   announce: (message: string) => void;
   /**
    * @description The same clear-then-set into the hidden live region, for a
@@ -194,13 +184,6 @@ function initialReviewFlowState(briefId: string | undefined): ReviewFlowState {
   };
 }
 
-/**
- * Ephemeral review-flow store (zustand-in-context, the ReviewSessionProvider
- * pattern): created once per screen mount, never a module singleton. The
- * comment CRUD actions delegate the durable half to the injected session
- * actions and keep the UI half (composer close, toast copy) here: one call
- * site per gesture, state next to the action that mutates it.
- */
 export function createReviewFlowStore(
   session: ReviewFlowSessionActions,
   /**
@@ -214,7 +197,6 @@ export function createReviewFlowStore(
   return createStore<ReviewFlowStoreValue>((set, get) => {
     let announceTimer: number | undefined;
     const announce = (message: string) => {
-      // Clear tick now, message on the next: repeat messages re-announce.
       window.clearTimeout(announceTimer);
       set({ toast: "" });
       announceTimer = window.setTimeout(

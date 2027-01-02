@@ -33,8 +33,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
       white-space: pre;
     }
 
-    // Long lines wrap inside the code cell like the split halves do; the row
-    // grows and the height model's estimate corrects after first paint.
     > .code {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
@@ -215,8 +213,6 @@ $split-hang: min(var(--code-indent, 0) * 1ch, 8ch);
     color: var(--row-hue);
     opacity: 0.6;
     text-indent: 0;
-
-    // Comment anchor like the gutter.
     cursor: cell;
 
     // Copied code must be the code: the sign is a literal text node with

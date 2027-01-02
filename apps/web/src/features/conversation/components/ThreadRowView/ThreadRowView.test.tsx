@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// Resolved rows retain a single disclosure and a distinct who/what accessible name.
 import { appI18n } from "../../../../i18n/I18nProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -221,11 +220,9 @@ describe("ThreadRowView, slim resolved rows", () => {
     expect(row.getAttribute("data-density")).toBe("slim");
     // The faint literal label, NOT the chip component (chips carry data-state).
     expect(view.container.querySelector("[data-state]")).toBeNull();
-    // No own-tag and no revision label crowd the settled line.
     const ownTag = appI18n.t("conversation.yours");
     expect(screen.queryByText(ownTag)).toBeNull();
     expect(screen.queryByText(/^at /)).toBeNull();
-    // The excerpt is the row's digest line.
     expect(row.textContent).toContain(DIGEST_LINE);
   });
 
@@ -256,7 +253,6 @@ describe("ThreadRowView, slim resolved rows", () => {
     const row = screen.getByTestId("thread-row");
     expect(row.getAttribute("data-density")).toBe("full");
     expect(row.getAttribute("aria-expanded")).toBe("true");
-    // The full ThreadDetail renders as it does for any expanded thread.
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(screen.getByLabelText(/Reply \(posts to GitHub/)).toBeDefined();
     expect(

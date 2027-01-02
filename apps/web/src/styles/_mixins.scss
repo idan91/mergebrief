@@ -704,8 +704,6 @@ $ink-settle-start: 0.35;
   }
 }
 
-// A page band's one row: its mark, its words and its actions, wrapping on a
-// narrow screen.
 @mixin page-band-row {
   display: flex;
   flex-wrap: wrap;
@@ -715,7 +713,6 @@ $ink-settle-start: 0.35;
   padding-block: var(--space-3);
 }
 
-// A page band's words, which take the row's free width.
 @mixin page-band-text {
   flex: 1 1 functions.to-rem(280px);
   min-inline-size: 0;
@@ -723,7 +720,6 @@ $ink-settle-start: 0.35;
   line-height: var(--line-height-compact);
 }
 
-// A page band's link, underlined in the band's quiet ink.
 @mixin page-band-link {
   display: inline-flex;
   gap: var(--space-2);

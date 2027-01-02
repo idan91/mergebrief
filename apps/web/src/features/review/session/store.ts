@@ -23,13 +23,9 @@ import { DispositionKinds } from "./types";
 import type { SessionWriteGateway } from "./writeGateway";
 import type { SessionWriteFailure, SessionWriteResult } from "./writes";
 
-/**
- * @description Session/domain state of the Review Session, the shared, persisted half.
- */
 export interface ReviewSessionState {
   /**
    * @description Keyed by brief-local `flag.id`.
-   * TODO: move to region@SHA.
    */
   dispositions: Record<string, Disposition>;
   dominants: Record<string, ChangeGroupCategory>;
@@ -55,23 +51,9 @@ export interface ReviewSessionState {
 }
 
 export interface ReviewSessionActions {
-  /**
-   * @description Toggle chunk membership in the reviewed set.
-   * Collapse-on-review is wired in the component; see briefs route handler.
-   */
   reviewChunk: (chunkId: string) => void;
-  /**
-   * @description Open/dismissed dispositions share one payload across the batch.
-   */
   disposeFlag: (flagIds: string[], disposition: BulkDisposition) => void;
-  /**
-   * @description Addressed dispositions are resolved before mutation, keyed by
-   * brief-local flag id.
-   */
   addressFlags: (evidenceByFlagId: ReadonlyMap<string, RiskEvidence>) => void;
-  /**
-   * @description Sets the dominant category and marks the group reclassified.
-   */
   reclassifyGroup: (groupId: string, category: ChangeGroupCategory) => void;
   /**
    * Stages a draft comment. Awaits the write and answers whether it LANDED,
@@ -92,9 +74,6 @@ export interface ReviewSessionActions {
    */
   deleteMissingDraft: (id: string) => void;
   deleteComment: (id: string) => void;
-  /**
-   * @description Toggles a draft comment's collapsed flag as part of its persisted lifecycle.
-   */
   toggleComment: (id: string) => void;
   /**
    * @description After a successful submit: exactly the POSTED comments flip
@@ -191,7 +170,6 @@ function buildLineCommentIdBase(anchor: LineCommentAnchor): string {
   return `${anchor.chunkId}-${crossing}${anchor.side}-${anchor.startLine}-${anchor.endLine}`;
 }
 
-/** Initial session state derived from the brief view model (snapshot overrides). */
 export function deriveInitialState(model: BriefViewModel): ReviewSessionState {
   const dispositions: Record<string, Disposition> = {};
   for (const flag of model.flags) {
@@ -218,10 +196,6 @@ export function deriveInitialState(model: BriefViewModel): ReviewSessionState {
   };
 }
 
-/**
- * Restores one set's membership to a captured value, the revert half of an
- * optimistic toggle.
- */
 function withMembership<T>(
   set: ReadonlySet<T>,
   value: T,

@@ -295,7 +295,6 @@ describe("MarkdownTextarea", () => {
       if (alice === undefined || albert === undefined) {
         throw new Error("expected two options");
       }
-      // Rich candidate: avatar image + login + muted display name.
       const avatar = alice.querySelector("img");
       expect(avatar?.getAttribute("src")).toBe(
         "https://avatars.example/alice.png",
@@ -303,7 +302,6 @@ describe("MarkdownTextarea", () => {
       // Decorative; the option text already carries the identity.
       expect(avatar?.getAttribute("alt")).toBe("");
       expect(alice.textContent?.trim()).toBe("@alice Alice Example");
-      // Login-only candidate: no img, no name, still a valid option.
       expect(albert.querySelector("img")).toBeNull();
       expect(albert.textContent?.trim()).toBe("@albert");
     });
@@ -345,7 +343,6 @@ describe("MarkdownTextarea", () => {
       fireEvent.keyDown(input, { key: "Escape" });
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(onEscape).not.toHaveBeenCalled();
-      // A second Escape (popup closed) reaches the consumer hook.
       fireEvent.keyDown(input, { key: "Escape" });
       expect(onEscape).toHaveBeenCalledTimes(1);
     });

@@ -13,7 +13,6 @@ export function subscribeSignedOut(listener: SignedOutListener): () => void {
   };
 }
 
-/** Tells every subscriber the session is gone. */
 export function reportSignedOut(): void {
   for (const listener of listeners) {
     listener();

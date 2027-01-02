@@ -1,6 +1,3 @@
-// Chips need text as well as color; digest rows use button disclosures.
-// Keep expansion keyed by thread id across refetches. Refresh on focus/navigation
-// and manual request, without background polling.
 import { SharedReviewHistory } from "./SharedReviewHistory";
 import { ReviewSummaries } from "./ReviewSummaries";
 import { useDeferredValue, useState } from "react";
@@ -54,11 +51,6 @@ export interface ConversationSectionProps {
   beginSmoothScroll?: () => () => void;
 }
 
-/**
- * Error states stay specific and the empty state teaches. Own threads carry a
- * "yours" tag from the review-id reconciliation, and drafts the reconciliation
- * proved posted flip to submitted (server-backed wins).
- */
 export function ConversationSection(props: ConversationSectionProps) {
   const { plan, jumpToChunk, open, onToggle } = props;
   const { t } = useTranslation();

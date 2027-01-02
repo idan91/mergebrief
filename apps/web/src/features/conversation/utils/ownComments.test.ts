@@ -1,5 +1,3 @@
-// Server-backed threads win on exact review-id joins while local records retain links.
-// Matching drafts must become submitted so a missed local flip cannot resurrect a post.
 import type { ConversationCommentView } from "contract";
 import {
   CommentAnchorKinds,
@@ -137,9 +135,6 @@ describe("reconcileOwnComments", () => {
   });
 
   it("marks matching local drafts submitted after a missed flip", () => {
-    // The submit landed on GitHub but the sessionStorage flip was lost
-    // (navigate-away mid-request). After the first refetch the server-backed
-    // record wins: the draft must NOT re-ship on the next submit.
     const result = reconcileOwnComments(
       [
         localComment({
@@ -154,10 +149,6 @@ describe("reconcileOwnComments", () => {
   });
 
   it("prioritizes exact body matches over earlier fallback candidates", () => {
-    // Two locals share one anchor; only ONE server thread exists and its
-    // body exactly matches the LATER draft. The earlier local must not
-    // steal it via fallback, the exact match wins, so the posted draft
-    // flips (missed-flip closure) and the unposted one stays a draft.
     const result = reconcileOwnComments(
       [
         localComment({

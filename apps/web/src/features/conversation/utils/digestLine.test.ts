@@ -1,5 +1,3 @@
-// One-liner derivation spec: strip markdown to plain text → first non-empty
-// line → cap ~80ch → fallback for code-only bodies.
 import { describe, expect, it } from "vitest";
 import { deriveDigestLine } from "./digestLine";
 

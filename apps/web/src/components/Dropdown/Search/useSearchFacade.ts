@@ -44,12 +44,6 @@ function requireSearchRoot({
   return { search, selection };
 }
 
-/**
- * The search part's whole flow: the typed text and its pause, the pages it
- * asks for, the row the arrows are on, the window of mounted rows, and the
- * keys. It reports the part to its root, which hands it the keyboard, and
- * puts focus in the field as the panel opens.
- */
 export function useSearchFacade<Row>(source: SearchSource<Row>) {
   const { t } = useTranslation();
   const dropdown = useDropdownContext();
@@ -92,7 +86,6 @@ export function useSearchFacade<Row>(source: SearchSource<Row>) {
   // The last loaded row is the list's last only once every page is in.
   const listIsComplete = status === SearchStatuses.COMPLETE;
 
-  /** Puts the keys' active row at `index` and in view. */
   function moveActiveTo(index: number | undefined): void {
     endWatch.noteReaderMove();
     active.moveTo(index);
@@ -209,7 +202,6 @@ export function useSearchFacade<Row>(source: SearchSource<Row>) {
     selection,
     status,
     busy: status === SearchStatuses.LOADING || pages.stale,
-    /** How many options the list holds, once its last page is loaded. */
     optionTotal:
       status === SearchStatuses.COMPLETE ? pages.optionCount : undefined,
     message: describeSearchResults(t, {

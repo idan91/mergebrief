@@ -1,6 +1,3 @@
-// The session write transport: ONE request per action, each naming its Brief,
-// and every wire code the session routes can return mapped to copy that tells
-// the reviewer the truth.
 import { describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../../../data/apiFetch";

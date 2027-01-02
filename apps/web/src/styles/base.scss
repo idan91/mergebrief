@@ -126,8 +126,6 @@
     font-size: var(--font-size-2);
     font-weight: 600;
     text-decoration: none;
-
-    // Off-screen until focused; reduced-motion media query zeroes the transition.
     transform: translateY(-150%);
     transition: transform var(--motion-fast) var(--ease-out);
 

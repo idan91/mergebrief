@@ -1,6 +1,3 @@
-// GitHub to chunk anchor mapping, the inverse of submit.ts's old to LEFT /
-// new to RIGHT outbound map, over the same DiffLine rows createCommentAnchor
-// reads.
 import { describe, expect, it } from "vitest";
 import type { BriefChunk } from "../../brief/model";
 import { ReviewCommentSides, ThreadSubjectTypes } from "types/conversation";

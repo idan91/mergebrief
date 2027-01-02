@@ -68,8 +68,6 @@
       inset-inline: 0;
     }
 
-    /* A borderless row carries no standing click affordance; hover supplies
-       it. */
     @include mixins.hover {
       &:where(:not([aria-disabled="true"])):hover {
         background: var(--color-surface-2);

@@ -76,13 +76,6 @@ let currentBriefKey: string | undefined;
 let nextRequestId = 0;
 
 /**
- * One worker per page. `undefined` where the runtime has no Worker at all,
- * which is every SSR render and every jsdom suite, so callers render plain
- * rather than branching on the environment themselves. A worker that has
- * failed once is never rebuilt: colour is an enhancement, and a restart loop
- * would leave every later chunk waiting on a reply it never gets.
- */
-/**
  * Synchronous so a first render can already read plain where no worker will
  * ever answer: SSR, jsdom, or a worker that has failed for the session.
  */
@@ -99,6 +92,8 @@ export function getDiffTokenWorker(): DiffTokenWorkerHandle {
   if (typeof Worker === "undefined") {
     return undefined;
   }
+  // A failed worker is never rebuilt: a restart loop would leave every later
+  // chunk waiting on a reply it never gets.
   if (workerFailed) {
     return undefined;
   }

@@ -1,8 +1,3 @@
-// A checkbox drawn in the app's own grammar rather than the platform's. The
-// native input is still the control, visually replaced, never swapped for a
-// div, so keyboard behaviour, form semantics, the screen-reader checked state
-// and `:focus-visible` all come free; the drawn box is a sibling reacting to
-// `:checked`.
 import clsx from "clsx";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 

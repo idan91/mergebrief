@@ -1,7 +1,3 @@
-// queryFn behavior for the conversation GET: expected failure statuses are
-// RESULT KINDS the section renders inline, a 200 parses through the boundary
-// guard (route tests that seed the cache bypass it), and only a malformed 200
-// throws typed.
 import type { Equals } from "types/utils";
 import type { z } from "zod/v4";
 import type { sharedReviewsSchema, SharedReviews } from "../review/publication";

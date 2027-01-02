@@ -7,7 +7,6 @@ import type {
   ThreadRevisionJump,
 } from "../../wiring";
 
-/** The route-injected data plan (absent on the local demo path). */
 export interface SharedReviewsPlan {
   readonly queryOptions: UseQueryOptions<SharedReviews>;
   readonly url?: string | undefined;

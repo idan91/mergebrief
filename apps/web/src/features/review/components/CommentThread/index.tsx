@@ -104,13 +104,8 @@ export function CommentThread({
   const collapsedLabel =
     statusLabels === undefined ? "" : `${t(statusLabels.collapsed)} `;
   const headLabel = statusLabels === undefined ? "" : t(statusLabels.head);
-  // Why Post is blocked right now, or `undefined` when it may proceed:
-  // - Submit review in flight (screen-owned, wins the display) → the review
-  //   already captured this draft; posting would double-post it;
-  // - editor open → Post ships the last SAVED body, and the success flip
-  //   would silently discard the unsaved amendment. Save or cancel first;
-  // - over-cap body/path → deterministic route 400; the UI would resubmit
-  //   the same draft, so it must block here with recoverable copy.
+  // Post ships the last saved body, so posting with the editor open would
+  // lose the unsaved edit.
   const postBlocked = postable
     ? (postBlockedExternally ??
       (thread.editing
@@ -217,8 +212,6 @@ export function CommentThread({
           <MarkdownPreview anchor={comment.anchor} body={comment.body} />
         </div>
       )}
-      {/* The recoverable why-not for a blocked Post, adjacent to the disabled
-          control. */}
       {postBlocked !== undefined ? (
         <p
           className={styles["postBlocked"]}
@@ -283,9 +276,6 @@ export function CommentThread({
             </div>
           </div>
         ) : null}
-        {/* Post-now: own-draft state only. A submitted comment is already on
-            GitHub, so it never shows Post. While in flight the button stays
-            visible (pending label) but inert. */}
         {postable ? (
           <div className={styles["postCta"]}>
             <Button

@@ -2,7 +2,7 @@ import type { FloatingFocusManagerProps } from "@floating-ui/react";
 
 import { PopoverFocusTargets, type PopoverFocusTarget } from "./types";
 
-/** The entrance: opacity and scale from 0.97; on-screen movement never animates. */
+/** The entrance only: a popover that moves on screen never animates. */
 export const POPOVER_ENTER_MS = 180;
 export const POPOVER_OFFSET_PX = 6;
 export const POPOVER_VIEWPORT_PADDING_PX = 8;

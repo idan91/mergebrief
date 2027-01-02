@@ -1,4 +1,3 @@
-// Digest sorting follows brief reading order, never bot self-assigned severity.
 import { ReviewCommentSides, ThreadSubjectTypes, type Mutable } from "types";
 import { describe, expect, it } from "vitest";
 import type { BriefChunk } from "../../brief/model";
@@ -162,12 +161,10 @@ describe("buildConversationDigest", () => {
     expect(botRow.author).toBe("checkbot");
     expect(botRow.threads).toHaveLength(2);
     expect(botRow.openCount).toBe(1);
-    // The human thread stays its own row.
     expect(rows.filter((row) => row.kind === "thread")).toHaveLength(1);
   });
 
   it("orders mixed LEFT/RIGHT rows by diff position", () => {
-    // Chunk rows: ctx(9/9)=0, add(10)=1, add(11)=2, add(12)=3, plus a del.
     const mixedChunk = {
       ...chunk("c1", "src/a.ts"),
       diff: [

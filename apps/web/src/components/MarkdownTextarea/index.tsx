@@ -338,8 +338,6 @@ export function MarkdownTextarea({
 
   return (
     <div
-      // Group role names the editor region for SR users; the keydown is a
-      // composite-widget shortcut scope, not a keyboard-only interaction.
       aria-label={t("shell.ariaLabelMarkdownEditor")}
       className={styles["markdownTextarea"]}
       data-roomy={roomy || undefined}

@@ -271,12 +271,10 @@ const dispatch = createIsomorphicFn()
     return fetchFromApi(path, init);
   });
 
-/** Fetch a read-API path (or POST a mutation) on whichever side we render. */
 export function apiFetch(path: string, init?: ApiFetchInit): Promise<Response> {
   return dispatch(path, init);
 }
 
-/** Map a response to its parsed JSON body or a typed `ApiError`. */
 export async function apiJsonFromResponse(
   response: Response,
   path: string,
@@ -285,8 +283,6 @@ export async function apiJsonFromResponse(
     throw await errorFromResponse(response, path);
   }
   try {
-    // Annotated, not asserted: `Response.json()` resolves to `any`, and the
-    // annotation contains it at the boundary without a bare cast.
     const body: unknown = await response.json();
     return body;
   } catch {

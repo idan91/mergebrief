@@ -53,7 +53,6 @@ export function dismissComposer(current: ComposerState): ComposerState {
   return CLOSED_COMPOSER;
 }
 
-/** The reviewer's own cancel, refused while the write is in flight. */
 export function cancelComposerState(current: ComposerState): ComposerState {
   if (current.kind !== ComposerStateKinds.OPEN) {
     return current;
@@ -94,7 +93,6 @@ export function getReanchorDraftId(state: ComposerState): string | undefined {
   return state.draftId;
 }
 
-/** The line composer this table shows, if it is the host. */
 export function getHostedLineAnchor(
   state: ComposerState,
   host: string,

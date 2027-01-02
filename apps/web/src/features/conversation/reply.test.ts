@@ -1,5 +1,3 @@
-// Reply transport: every failure is a result kind the composer renders; a
-// malformed 2xx or a network throw is indeterminate, the reply may have posted.
 import { describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../../data/apiFetch";

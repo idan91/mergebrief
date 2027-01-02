@@ -1,5 +1,3 @@
-// `getSsrWarnSink` is a `createIsomorphicFn`, required because import
-// protection denies the server-only edge in the client graph statically.
 // vitest shares the app's vite config, so the plugin picks the branch per test
 // ENVIRONMENT: this file is the default node env and gets the server branch;
 // `ssrWarnSink.client.test.ts` carries the jsdom pragma and gets the client one.

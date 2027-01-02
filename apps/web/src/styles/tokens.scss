@@ -494,9 +494,6 @@
 
   @include mixins.for-phone {
     :root {
-      // Matches what renders here. Does NOT make the fallback correct at
-      // these widths — the derivation models two lines and the header wraps
-      // into more (108.59px derived against 219.27px actual at 375).
       --header-title-font: var(--font-size-2);
 
       // The phone header is one 44px row; the derivation above models the

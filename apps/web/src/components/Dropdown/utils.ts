@@ -1,6 +1,5 @@
 import type { DropdownSelection } from "./types";
 
-/** Whether the item holding `value` is ticked under this selection. */
 export function isValueSelected(
   selection: DropdownSelection,
   value: string,
@@ -23,7 +22,6 @@ export function chooseValue(selection: DropdownSelection, value: string): void {
   selection.onValueChange(next);
 }
 
-/** The values a selection holds, as a list either way. */
 export function readChosenValues(
   selection: DropdownSelection,
 ): readonly string[] {

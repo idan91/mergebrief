@@ -323,11 +323,6 @@ describe("recordSubmittedReview", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Per-action writes: one operation per action, and a failure that returns the
-// UI to the state where that same action is still available.
-// ---------------------------------------------------------------------------
-
 function anchorFor(chunkId: string): ReviewComment["anchor"] {
   return {
     kind: CommentAnchorKinds.LINE,

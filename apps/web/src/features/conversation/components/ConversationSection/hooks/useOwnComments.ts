@@ -57,7 +57,6 @@ export function useOwnComments(
     for (const id of ids) {
       flippedRef.current.add(id);
     }
-    // These drafts ARE on GitHub.
     flipToSubmitted(ids);
   }, [reconciliation]);
 

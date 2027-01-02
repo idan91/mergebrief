@@ -13,9 +13,7 @@ import type { AnsweredSearchPage } from "./types";
  * A source's pages for one text. Each text is its own query, so an answer to
  * text the reader typed past lands in a cache entry nothing shows, and its
  * request is aborted once nothing reads it. The rows of the text before stay
- * as placeholder until the first page of the new one answers. Loaded pages
- * are read again only when the caller invalidates the source's key: not on a
- * reopen, a window focus, or a return to a text already searched.
+ * as placeholder until the first page of the new one answers.
  */
 export function buildSearchPagesQueryOptions<Row>(
   sourceKey: QueryKey,

@@ -26,10 +26,8 @@ export interface HeldAnyGroup {
   readonly conditions: readonly HeldPlainCondition[];
 }
 
-/** One unmet condition of a held head, as this bundle reads it. */
 export type HeldCondition = HeldPlainCondition | HeldAnyGroup;
 
-/** A held head's unmet conditions, grouped by what clears them. */
 export interface HeldConditionSplit {
   /** Clears by itself: a bot or CI still working. */
   readonly waits: readonly HeldCondition[];

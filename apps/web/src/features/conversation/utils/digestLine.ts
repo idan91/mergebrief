@@ -121,7 +121,6 @@ export function deriveDigestLine(body: string): string | undefined {
         fence = null;
         continue;
       }
-      // Fence-marker-looking content inside an open fence stays content.
       continue;
     }
     if (fence !== null) {
@@ -145,7 +144,6 @@ export function deriveDigestLine(body: string): string | undefined {
     const { text, runsOn } = dropHtmlComments(line);
     line = text;
     inHtmlComment = runsOn;
-    // Headings and table rows are structure, not content.
     if (/^#{1,6}\s/.test(line)) {
       continue;
     }
@@ -176,7 +174,6 @@ export function deriveDigestLine(body: string): string | undefined {
     if (/^(-{3,}|\*{3,}|_{3,}|=+)$/.test(line)) {
       continue;
     }
-    // Quote and list markers unwrap to their content.
     const unwrapped = stripInline(
       line.replace(/^([-*+]|\d+[.)])(?:\s+|$)/, ""),
     );
