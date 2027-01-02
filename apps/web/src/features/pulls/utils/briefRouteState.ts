@@ -33,9 +33,6 @@ export interface Span {
   readonly head: string;
 }
 
-/** URL-carried explicit span (deep link / pinned view), if any. */
-export type ExplicitSpan = Span | undefined;
-
 export type BriefRouteState =
   /** A brief for `span` should be fetched and rendered. */
   | { readonly kind: "render"; readonly span: Span }
@@ -97,33 +94,7 @@ function metaSpan(meta: PrSummary): Span | undefined {
   return { base: meta.baseSha, head: meta.headSha };
 }
 
-/**
- * Head only: the link's base comes from a fresh PR read, so comparing it too
- * would miss after a base drift and answer 404.
- */
-function explicitNamesGeneratingHead(
-  meta: PrSummary,
-  explicitSpan: Span,
-): boolean {
-  return meta.headSha === explicitSpan.head;
-}
-
-/**
- * A link to a head whose first brief is still generating waits: rendering it
- * would answer 404. An older span still renders its own brief.
- */
-export function deriveBriefRouteState(
-  meta: PrSummary,
-  explicitSpan: ExplicitSpan,
-): BriefRouteState {
-  const explicitAwaitsHead =
-    explicitSpan !== undefined &&
-    explicitNamesGeneratingHead(meta, explicitSpan) &&
-    !meta.headBriefStored;
-  const rendersExplicitSpan = explicitSpan !== undefined && !explicitAwaitsHead;
-  if (rendersExplicitSpan) {
-    return { kind: "render", span: explicitSpan };
-  }
+export function deriveBriefRouteState(meta: PrSummary): BriefRouteState {
   const span = metaSpan(meta);
   const rendersHeadBrief = meta.headBriefStored && span !== undefined;
   if (rendersHeadBrief) {
@@ -177,53 +148,24 @@ export function deriveBriefRouteState(
   }
 }
 
-/** What the address asks for: a legacy span, or a revision index. */
-export interface BriefRouteRequest {
-  readonly explicitSpan: ExplicitSpan;
-  readonly rev?: number | undefined;
-}
-
-function requestNamesUnstoredRevision(
-  meta: PrSummary,
-  timeline: DbTimelineSelection,
-  request: BriefRouteRequest,
-): boolean {
-  const { explicitSpan } = request;
-  if (explicitSpan !== undefined) {
-    const storedExactly =
-      timeline.selected.headSha === explicitSpan.head &&
-      timeline.selected.baseSha === explicitSpan.base;
-    if (storedExactly) {
-      return false;
-    }
-    return explicitNamesGeneratingHead(meta, explicitSpan);
-  }
-
-  const lastStoredIndex = timeline.points.at(-1)?.headIndex ?? 0;
-  const revPastStored =
-    request.rev !== undefined && request.rev > lastStoredIndex;
-  return revPastStored;
-}
-
 /**
  * A resolved revision renders, so a stored brief stays up while a newer head
- * generates. A link naming that generating head, by span or by the next
- * `rev` the entry comment links, waits on it instead of degrading to the
- * latest stored brief.
+ * generates. A link naming that generating head, by the next `rev` the entry
+ * comment links, waits on it instead of degrading to the latest stored brief.
  */
 export function selectBriefRouteState(
   meta: PrSummary,
   timeline: DbTimelineSelection | undefined,
-  request: BriefRouteRequest,
+  rev: number | undefined,
 ): BriefRouteState {
   if (timeline === undefined) {
-    return deriveBriefRouteState(meta, request.explicitSpan);
+    return deriveBriefRouteState(meta);
   }
-  const awaitsLinkedRevision =
-    !meta.headBriefStored &&
-    requestNamesUnstoredRevision(meta, timeline, request);
+  const lastStoredIndex = timeline.points.at(-1)?.headIndex ?? 0;
+  const revPastStored = rev !== undefined && rev > lastStoredIndex;
+  const awaitsLinkedRevision = !meta.headBriefStored && revPastStored;
   if (awaitsLinkedRevision) {
-    return deriveBriefRouteState(meta, request.explicitSpan);
+    return deriveBriefRouteState(meta);
   }
   return {
     kind: "render",

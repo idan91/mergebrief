@@ -125,10 +125,7 @@ async function renderRoute() {
     operator: false,
   };
   queryClient.setQueryData(buildViewerQueryOptions().queryKey, viewer);
-  await mountRoute(
-    queryClient,
-    `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}?base=${SPAN.base}&head=${SPAN.head}`,
-  );
+  await mountRoute(queryClient, `/repos/${REPO_ID}/pulls/${String(PR_NUMBER)}`);
   return queryClient;
 }
 

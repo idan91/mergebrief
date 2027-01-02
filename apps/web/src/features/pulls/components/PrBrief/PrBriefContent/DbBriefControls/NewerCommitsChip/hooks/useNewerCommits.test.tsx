@@ -290,7 +290,7 @@ describe("useNewerCommits on a base-only retarget", () => {
         view.rerender({ meta });
         await settlePoll();
         expect(view.result.current.status).toBeUndefined();
-        expect(deriveBriefRouteState(meta, undefined).kind).toBe("render");
+        expect(deriveBriefRouteState(meta).kind).toBe("render");
       }
       expect(countAnnouncements(view.announcements, arrivedAnnouncement)).toBe(
         0,
