@@ -424,14 +424,13 @@ again. If the response is lost, check the original attempt before retrying
 that same confirmation. A confirmed review returns the following receipt.
 
 ```json
-{"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":2}
+{"reviewId":990012,"commentsFolded":0,"commentsTotal":2}
 ```
 
 `commentsFolded` counts the comments GitHub refused to anchor out of
 `commentsTotal`; those were folded into the review body, the rest landed
 as threads. The review **did** post (a stderr warning fires in both
-output modes when the count is above zero; do not re-submit).
-`commentsDegraded` mirrors `commentsFolded > 0` for one release. GitHub
+output modes when the count is above zero; do not re-submit). GitHub
 rejects `approve`/`request-changes` on your own PR (`comment` passes);
 that relays as a server error; don't retry-loop it.
 

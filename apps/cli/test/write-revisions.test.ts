@@ -48,7 +48,7 @@ function makeSubmitRoute(headIndex: number): ScriptedRoute {
   return {
     method: "POST",
     path: `${PULL_PATH}/review/preview?${makeSpanQuery(headIndex)}`,
-    body: '{"reviewId":"1","commentsDegraded":false}',
+    body: '{"reviewId":"1"}',
   };
 }
 

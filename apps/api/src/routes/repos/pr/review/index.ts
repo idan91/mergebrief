@@ -171,7 +171,6 @@ export function reviewSubmitRoute(
         reviewId: Number(reviewId),
         commentsFolded,
         commentsTotal,
-        commentsDegraded: commentsFolded > 0,
       };
       if (finishedOnGitHub) {
         body.finishedOnGitHub = true;

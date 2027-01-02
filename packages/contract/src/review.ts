@@ -10,8 +10,6 @@ export interface SubmitReviewBody {
 /** What `confirm-review` answers, with 201. */
 export interface SubmitReviewResponse {
   readonly reviewId: number;
-  /** `commentsFolded > 0`, kept for one release. */
-  readonly commentsDegraded: boolean;
   /** Comments GitHub would not anchor, folded into the review body. */
   readonly commentsFolded: number;
   readonly commentsTotal: number;

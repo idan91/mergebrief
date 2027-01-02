@@ -189,7 +189,7 @@ The whole walkthrough, posting the review to GitHub included, needs an `external
    A successful confirmation prints a receipt.
 
    ```text
-   review submitted (receipt: {"reviewId":990012,"commentsDegraded":false,"commentsFolded":0,"commentsTotal":1})
+   review submitted (receipt: {"reviewId":990012,"commentsFolded":0,"commentsTotal":1})
    ```
 
    **Check:** the review appears on the pull request on GitHub. `commentsFolded` above 0 means GitHub refused to anchor that many comments and they went into the review body instead; the review did post, so do not submit again.

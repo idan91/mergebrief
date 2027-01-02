@@ -14,7 +14,6 @@ const SUBMIT_ROUTE = {
   status: 201,
   body: JSON.stringify({
     reviewId: 1,
-    commentsDegraded: false,
     commentsFolded: 0,
     commentsTotal: 0,
   }),

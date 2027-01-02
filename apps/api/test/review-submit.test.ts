@@ -1396,7 +1396,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review/confirm", () => {
     const reviewId = await readReviewId(res.clone());
     expect(await res.json()).toEqual({
       reviewId,
-      commentsDegraded: false,
       commentsFolded: 0,
       commentsTotal: 2,
     });
@@ -1469,7 +1468,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review/confirm", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       reviewId: expect.any(Number),
-      commentsDegraded: true,
       commentsFolded: 1,
       commentsTotal: 3,
     });
@@ -2313,7 +2311,6 @@ describe("POST /api/repos/:repoId/pulls/:prNumber/review/confirm", () => {
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       reviewId: expect.any(Number),
-      commentsDegraded: false,
       commentsFolded: 0,
       commentsTotal: 2,
     });
