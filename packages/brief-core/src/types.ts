@@ -20,8 +20,6 @@ import type { MediaKey } from "./media/types";
  * arrays (empty when N/A) instead of optionality, to keep the strict schema simple.
  */
 
-// --- Closed vocabularies (one source of truth per axis) -------------------
-
 /** Concern - artifact. Attaches to a chunk. Mostly derivable from file path. */
 export const Concerns = {
   IMPLEMENTATION: "implementation", // the functional change itself (default core)
@@ -167,8 +165,6 @@ const modelRiskEnum = riskTokenEnum([]);
 /** What a stored chunk may carry: every built-in attribute. */
 const storedRiskEnum: z.ZodType<string> = z.enum(RiskSurfaceAttributes);
 const codeSetRiskEnum: z.ZodType<string> = z.enum(CodeSetRiskAttributes);
-
-// --- Brief shape ----------------------------------------------------------
 
 /** GitHub PR lifecycle states - a merged PR's `state` is `closed`. */
 export const PrLifecycleStates = {
@@ -526,8 +522,6 @@ export const ReviewCommentSchema = z.object({
       "GitHub-native outdated status (GitHub nulls the comment's `line` when its anchor leaves the current diff); read, not recomputed",
     ),
 });
-
-// --- Intent check ---------------------------------------------------------
 
 /**
  * ONE item shape shared by ALL FIVE intent buckets, on the STORED/read side.

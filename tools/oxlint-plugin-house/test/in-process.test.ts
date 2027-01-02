@@ -133,6 +133,13 @@ const CASES: readonly FixtureCase[] = [
     messageIds: ["dense"],
   },
   {
+    rule: "no-banner-comment",
+    bad: "bad.ts",
+    good: "good.ts",
+    lines: [1, 4, 7, 10, 16],
+    messageIds: ["banner", "banner", "banner", "banner", "banner"],
+  },
+  {
     rule: "no-em-dash",
     bad: "bad.ts",
     good: "good.ts",

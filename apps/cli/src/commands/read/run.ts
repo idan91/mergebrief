@@ -292,9 +292,7 @@ export async function runCollaborators(
   await passthroughGet(client, path, io);
 }
 
-// ---------------------------------------------------------------------------
 // Minimal TTY renderings, explicitly NON-contractual.
-// ---------------------------------------------------------------------------
 
 /** A server field as a TTY line shows it: text escaped so it cannot drive the terminal. */
 function asDisplay(value: unknown): string {

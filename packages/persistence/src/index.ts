@@ -7,7 +7,7 @@
 // unwrap. The only queryable surface a consumer gets is the ctx-bound
 // repository.
 
-// --- root: shared types -----------------------------------------------------
+// root: shared types
 export {
   isInstallationId,
   isRepoId,
@@ -61,11 +61,11 @@ export type {
   EntryCommentSwapErrorCode,
 } from "./types";
 
-// --- version/: the version an instance reports as its own -------------------
+// version/: the version an instance reports as its own
 export { parseServerVersion } from "./version";
 export { isHttpUrl } from "./url";
 
-// --- db/: the opaque handle + its lifecycle ---------------------------------
+// db/: the opaque handle + its lifecycle
 
 export { createDb, closeDb, pingDb } from "./db/handle";
 export type { AppDatabase, CreateDbOptions } from "./db/handle";
@@ -92,7 +92,7 @@ export { loadConfig } from "./db/config";
 export type { PersistenceConfig } from "./db/config";
 export type { ResolveDsnOptions } from "./db/dsn";
 
-// --- stores/: ctx-bound + projection data access ----------------------------
+// stores/: ctx-bound + projection data access
 
 // The tenant-scoped repository + the context boundary (web + worker validate
 // into `TenantContext` with the exported parse functions).
@@ -372,7 +372,7 @@ export {
   sweepClosedPullRequests,
 } from "./stores/purge";
 
-// --- auth/: the PRE-tenant resolvers (they PRODUCE the tenant) --------------
+// auth/: the PRE-tenant resolvers (they PRODUCE the tenant)
 
 // The grant boundary: ONE `github_grant` row per GitHub authorization holds
 // the encrypted pair; BOTH presentation channels rotate through

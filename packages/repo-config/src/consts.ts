@@ -6,7 +6,7 @@ export const RepoConfigPaths = {
   POLICY: ".mergebrief/policy.yaml",
 } as const;
 
-// --- Budget caps; schema constants, versioned with the schema. Byte caps
+// Budget caps; schema constants, versioned with the schema. Byte caps
 // are UTF-8 byte length; char caps are string length. Boundaries are
 // inclusive: == cap applies, cap+1 is over-budget.
 

@@ -27,8 +27,6 @@ import {
   type RepoSettingsV1,
 } from "./schemas";
 
-// --- Public contract --------------------------------------------------------
-
 /**
  * One repo-local file as handed to validation. `undefined` at the input = absent
  * (404).
@@ -76,8 +74,6 @@ export interface ValidatedRepoConfig {
   readonly outcomes: readonly RepoConfigFileOutcome[];
 }
 
-// --- Vocabulary sets (built-in list imported, never duplicated) -------------
-
 const FLOOR_SET: ReadonlySet<string> = new Set(FLOOR_ATTRIBUTES);
 
 /** Custom names that collide (built-in wins + chip): real built-ins ∪ parked ∪ reserved. */
@@ -91,8 +87,6 @@ const COLLISION_VOCABULARY: ReadonlySet<string> = new Set<string>([
 const BUILT_IN_NON_FLOOR: ReadonlySet<string> = new Set(
   Object.values(RiskSurfaceAttributes).filter((name) => !FLOOR_SET.has(name)),
 );
-
-// --- Byte + Zod helpers -----------------------------------------------------
 
 function utf8Bytes(content: string): number {
   return Buffer.byteLength(content, "utf8");
@@ -209,8 +203,6 @@ function tryParseYaml(
     return { ok: false, error: YAML_PARSE_ERROR };
   }
 }
-
-// --- Per-file validators ----------------------------------------------------
 
 interface InstructionsResult {
   readonly outcome: RepoConfigFileOutcome;
@@ -398,8 +390,6 @@ function validatePolicy(file: RepoConfigFileInput | undefined): PolicyResult {
     ),
   };
 }
-
-// --- Orchestrator -----------------------------------------------------------
 
 /**
  * Validate a fetched `.mergebrief/` config set. Reject-whole per file: a file

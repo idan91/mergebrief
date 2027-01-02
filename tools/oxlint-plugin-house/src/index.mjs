@@ -9,6 +9,7 @@ import { noInlinePropsType } from "./rules/no-inline-props-type.mjs";
 import { noQueryOptionsReturnType } from "./rules/no-query-options-return-type.mjs";
 import { noToggledModuleClass } from "./rules/no-toggled-module-class.mjs";
 import { noZodOptional } from "./rules/no-zod-optional.mjs";
+import { noBannerComment } from "./rules/no-banner-comment.mjs";
 import { noBlankTarget } from "./rules/no-blank-target.mjs";
 import { noConditionalSpread } from "./rules/no-conditional-spread.mjs";
 import { noEmDash } from "./rules/no-em-dash.mjs";
@@ -46,6 +47,7 @@ const plugin = {
     "test-title": testTitle,
     "comment-run": commentRun,
     "comment-density": commentDensity,
+    "no-banner-comment": noBannerComment,
     "no-em-dash": noEmDash,
     "no-render-function": noRenderFunction,
     "no-process-env": noProcessEnv,

@@ -25,8 +25,6 @@ import {
 } from "../../src/generation/size/consts";
 import { FakeGenerator } from "../helpers";
 
-// --- Fixtures ---------------------------------------------------------------
-
 const URL = "https://github.com/o/r/pull/1";
 const HEAD_1 = "aaaa111100000000";
 const HEAD_2 = "bbbb222200000000";
