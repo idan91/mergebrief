@@ -94,10 +94,6 @@ describe("api_token schema", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// createTokenAuth, the PRE-TENANT, hash-keyed resolver (mirrors createSessionAuth).
-// ---------------------------------------------------------------------------
-
 const USER: ReviewerId = brandWith(isReviewerId, 777n);
 const OTHER_USER: ReviewerId = brandWith(isReviewerId, 888n);
 const HASH = "a".repeat(64); // shape of a sha256 hex digest
@@ -194,7 +190,6 @@ describe("createTokenAuth mint / resolve / touch", () => {
     expect(await auth.touchLastUsed(HASH, NOW)).toBe(1);
     const resolved = await auth.resolveByHash(HASH, NOW);
     expect(resolved?.token.lastUsedAt).toEqual(NOW);
-    // Unknown hash is a clean 0, not an error.
     expect(await auth.touchLastUsed(OTHER_HASH, NOW)).toBe(0);
   });
 });
@@ -338,7 +333,6 @@ describe("createTokenAuth list / revoke", () => {
     const minted = await auth.mintToken(mintInput(grant));
     const result = await auth.revokeToken(OTHER_USER, minted.id, NOW);
     expect(result).toBeUndefined();
-    // The row is untouched.
     expect(await auth.resolveByHash(HASH, NOW)).toBeDefined();
   });
 });

@@ -52,10 +52,6 @@ import { ACCESS_TOKEN, seedSignIn } from "./sign-in";
 import { registerSharedPglite } from "./shared-pglite";
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 
-// ---------------------------------------------------------------------------
-// Fixtures + deps.
-// ---------------------------------------------------------------------------
-
 const REPO_ID = 424242;
 
 const ROTATED_REFRESH = "ghr_ROTATED_REFRESH_PLAINTEXT";
@@ -69,7 +65,6 @@ const CTX = { installationId: brandInstallationId(BigInt(INSTALLATION_ID)) };
 const REPO = { owner: "octo", repo: "hello" };
 
 // The OAuth token endpoint over a global fetch stub, counting refreshes.
-// ---------------------------------------------------------------------------
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -133,11 +128,6 @@ function stubGate(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Seeding helpers.
-// ---------------------------------------------------------------------------
-
-/** Seed the tenant PR row; returns its branded row id. */
 async function seedPullRequest(handle: AppDatabase): Promise<void> {
   await createTenantRepository(handle, CTX).pullRequests.upsert({
     repoId: brandRepoId(BigInt(REPO_ID)),
@@ -184,10 +174,6 @@ function briefPath(base: string, head: string): string {
 function diffPath(base: string, head: string): string {
   return `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/diff?base=${base}&head=${head}`;
 }
-
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
 
 // Use a forward-only Date.now offset for TTL tests. Octokit shares Bottleneck groups
 // across the file; freezing or rewinding time can poison later calls with a 61s wait.
@@ -240,7 +226,6 @@ describe("reviewer read API + authz gate", () => {
     const auditRows = await harness.raw("select operation from audit_log");
     expect(auditRows).toHaveLength(0);
 
-    // Negative is not cached: a second request calls GitHub again.
     const second = await app.request(briefPath("b", "h"), {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
@@ -376,12 +361,8 @@ describe("reviewer read API + authz gate", () => {
   });
 
   it("keeps Bearer access working after browser-triggered grant rotation", async () => {
-    // The bug this pins: mint copied the session's pair, the browser's
-    // refresh consumed the single-use refresh token, and the CLI token died on
-    // its own next refresh. Now both channels share ONE grant row, so the
-    // browser's rotation is the CLI's rotation.
-    // First access check 401s (expired access token); every later check,
-    // including the Bearer channel's own, made with the ROTATED token, 200s.
+    // Both channels share ONE grant row, so the browser's rotation is the CLI's.
+    // The first access check 401s; every later one, on the rotated token, 200s.
     const counts = stubGate(fake, answerRotatedTokens, { viewerStatus: 401 });
     const { cookie, cookieHash } = await seedSignIn(harness.handle, kp);
     await seedPullRequest(harness.handle);
@@ -405,18 +386,14 @@ describe("reviewer read API + authz gate", () => {
       expiresAt: null,
     });
 
-    // 1. Browser request: 401 → refresh (consumes the single-use refresh
-    //    token) → retry succeeds. Exactly one exchange.
+    // Browser request: 401, refresh, retry. Exactly one exchange.
     const viaCookie = await app.request(briefPath("base1", "head1"), {
       headers: { Cookie: `__Host-mergebrief_session=${cookie}` },
     });
     expect(viaCookie.status).toBe(200);
     expect(counts.refreshes()).toBe(1);
 
-    // 2. CLI request afterwards: its authz gate runs a FRESH GitHub check
-    //    (different session-hash cache key) with the grant's ROTATED access
-    //    token, it succeeds with NO second exchange. This is
-    //    the request that silently died.
+    // The CLI's gate runs a FRESH GitHub check on the grant's rotated token.
     const viaBearer = await app.request(briefPath("base1", "head1"), {
       headers: { Authorization: `Bearer ${bearer}` },
     });
@@ -455,7 +432,6 @@ describe("reviewer read API + authz gate", () => {
     expect(res.status).toBe(401);
     // Rejected before the access check, no GitHub call at all.
     expect(counts.repositories()).toBe(0);
-    // The dead session is burned.
     const rows = await harness.raw(
       "select count(*)::int as n from auth_session",
     );

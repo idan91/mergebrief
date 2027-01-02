@@ -115,8 +115,6 @@ export async function upsertPullRequestRow(
     rowVersion: buildNextRowVersion(),
     updatedAt: new Date(),
   };
-  // Omitted (review events) preserves the stored value, since an absent key is a
-  // column drizzle does not touch.
   if (input.baseSha !== undefined) {
     set.baseSha = input.baseSha;
   }

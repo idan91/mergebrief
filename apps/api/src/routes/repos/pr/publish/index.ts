@@ -215,7 +215,6 @@ export function publishReview(
   });
 }
 
-/** Attach the threads, check them, and fold the rejected ones into the body. */
 async function attachThreads(
   deps: PublishDeps,
   input: ReviewPublishInput,

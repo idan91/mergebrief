@@ -1,8 +1,3 @@
-// Token-crypto tests. Cover the security gates: round-trip, tamper/wrong-key
-// auth failure (Result, no throw, no key material leaked), key env validation,
-// IV randomness, version rejection, and the row/column/key-ref binding. Result
-// narrowing uses the repo's `if (!x.ok) throw` pattern so no `expect` is
-// conditional.
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
@@ -27,12 +22,10 @@ const ACCESS_BINDING: GrantSealBinding = {
   column: GrantSealedColumns.ACCESS_TOKEN,
 };
 
-/** A base64 32-byte key. */
 function freshKeyB64(): string {
   return randomBytes(32).toString("base64");
 }
 
-/** Unwrap a successful encrypt or fail the test loudly. */
 async function seal(
   provider: KeyProvider,
   keyRef: string,
@@ -46,7 +39,6 @@ async function seal(
   return enc.value;
 }
 
-/** The error of a decrypt expected to fail. */
 function decryptError(result: Result<string, CryptoError>): CryptoError {
   if (result.ok) {
     throw new Error("expected decrypt to fail");
@@ -176,7 +168,6 @@ describe("crypto: decrypt fails as a Result, with no throw and no leak", () => {
       KEY_REF,
       TOKEN,
     );
-    // Same keyRef, different key material behind it.
     const decProvider = createEnvKeyProvider({ [KEY_REF]: freshKeyB64() });
     const error = decryptError(
       await decryptToken(decProvider, KEY_REF, sealed, ACCESS_BINDING),

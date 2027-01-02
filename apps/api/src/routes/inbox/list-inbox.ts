@@ -37,7 +37,6 @@ function collectRepoIdsWith(
   return granted;
 }
 
-/** The viewer's readable repositories, grouped by the installation holding each. */
 function groupReposByInstallation(
   allowed: ReadonlyMap<RepoId, AllowedRepo>,
 ): ReadonlyMap<InstallationId, RepoId[]> {

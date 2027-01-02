@@ -1,5 +1,3 @@
-// A pusher's click on a failed or awaiting-trigger head: a fresh claim budget
-// and the PR's job queued again, or a refusal that writes nothing.
 import { describe, expect, it } from "vitest";
 import {
   ClaimOutcomes,

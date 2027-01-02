@@ -165,8 +165,6 @@ export interface SpanTooLargeFailure {
 export interface DiffDeadlineFailure {
   readonly kind: "deadline";
 }
-
-/** Result-side failures of the live diff proxy; the adapter owns posture. */
 export type DiffFailure =
   | RepoNameFailure
   | GitHubReadFailure
@@ -180,11 +178,7 @@ export interface ModedDiffRead {
   readonly mode: DiffMode;
   readonly read: DiffRead;
 }
-
-/** Result-side failures of the live stack read: the diff proxy's GitHub two. */
 export type StackFailure = RepoNameFailure | GitHubReadFailure;
-
-/** Result-side failures of the file-range read; the adapter owns posture. */
 export type FileRangeFailure =
   | RepoNameFailure
   | GitHubReadFailure

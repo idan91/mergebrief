@@ -54,7 +54,6 @@ export interface PublishComment {
   readonly body: string;
 }
 
-/** What the anchor mapper reads off a stored draft. */
 export type PublishableDraft = Pick<ReviewDraftCommentRow, "anchor" | "body">;
 
 /** The session bookkeeping a publish attempt answers to once GitHub has. */
@@ -75,13 +74,11 @@ export interface PostedCommentQuery<Draft extends PublishableDraft> {
   readonly viewerReviews: readonly AuthoredReview[];
 }
 
-/** The draft GitHub holds a comment for, and that comment. */
 export interface PostedCommentMatch<Draft extends PublishableDraft> {
   readonly draft: Draft;
   readonly posted: InlineReviewCommentResult;
 }
 
-/** Listed review comments, split by whether a viewer's pending review holds them. */
 export interface PartitionedReviewComments {
   readonly published: ListedReviewComment[];
   readonly pending: ListedReviewComment[];
@@ -181,7 +178,6 @@ export interface SentReview extends PendingReview {
   readonly comments: readonly PendingReviewComment[];
 }
 
-/** A pending review with its threads attached, ready for the submit. */
 export interface PreparedSubmit {
   /** The review body with every rejected comment folded in. */
   readonly body: string;
@@ -260,7 +256,6 @@ export interface PendingReviewCheck {
   readonly landed: readonly LandedThread[];
 }
 
-/** A pending review ready for the submit, and what the submit sends. */
 export interface SubmittableReview {
   readonly pending: PendingReview;
   readonly prepared: PreparedSubmit;

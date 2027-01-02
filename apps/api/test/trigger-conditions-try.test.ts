@@ -1,6 +1,3 @@
-// Try a pull request over PGlite and the GitHub fake: the open pull requests
-// a push asked a brief of, and an unsaved block judged on one of their heads
-// as GitHub reports it at each call, storing nothing.
 import {
   ApiErrorCodes,
   TriggerConditionsTryOutcomes,

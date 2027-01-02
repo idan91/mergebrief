@@ -50,9 +50,7 @@ function listRosterReads(fake: FakeGitHub) {
   return fake.listCalls("listRepoCollaborators");
 }
 
-// ---------------------------------------------------------------------------
 // The gate's access check over global fetch; `push` drives the roster guard.
-// ---------------------------------------------------------------------------
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

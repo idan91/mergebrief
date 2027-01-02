@@ -1,7 +1,3 @@
-// The instance's trackers over PGlite: one stored entry per board, read,
-// added, changed and removed by an Operator. Each entry is judged by the
-// file's own schema and the list by the file's rules across entries, before
-// any rule that could cost a passphrase try.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

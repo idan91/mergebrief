@@ -1,5 +1,3 @@
-// Pure line slicing for the file-range read. The SPLIT blob stays in the
-// per-session cache; only the window built here reaches the wire.
 import type { FileRangeView } from "contract";
 import {
   GitHubApiErrorCodes,

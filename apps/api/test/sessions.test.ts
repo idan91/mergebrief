@@ -1,7 +1,3 @@
-// DELETE /api/auth/sessions: the "sign out everywhere" a leaked cookie needs.
-// Owner-bound (another reviewer's rows stay), grant-safe (a token minted off
-// a revoked session keeps working), cookie-only, and same-origin like every
-// cookie mutation.
 import { randomBytes } from "node:crypto";
 import {
   createSessionAuth,

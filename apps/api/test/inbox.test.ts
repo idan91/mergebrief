@@ -400,7 +400,6 @@ describe("GET /api/inbox", () => {
       body.items.map((item) => [item["prNumber"], item["stack"]]),
     );
     expect(byNumber.get(8)).toEqual({ index: 2, size: 3 });
-    // An open row the list does not hold has no stack.
     expect(byNumber.get(3)).toBeNull();
   });
 

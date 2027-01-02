@@ -392,7 +392,6 @@ describe("createPurgeRoutines.purgePullRequest, cascade + no-FK audit survival",
       await pair.raw.select({ id: pullRequest.id }).from(pullRequest),
     ).toHaveLength(0);
 
-    // Survivors: the non-PR session and the whole audit ledger.
     expect(
       await pair.raw.select({ id: authSession.id }).from(authSession),
     ).toHaveLength(1);
@@ -436,13 +435,11 @@ describe("createPurgeRoutines.purgePullRequest, cascade + no-FK audit survival",
   });
 
   it("refuses a cross-tenant PR and deletes nothing", async () => {
-    // Tenant B calls purge on tenant A's PR.
     const result = await createPurgeRoutines(pair.handle, {
       installationId: TENANT_B,
     }).purgePullRequest(prId);
     expect(result).toBe(false);
 
-    // Nothing deleted, and no spurious audit entry under either tenant.
     expect(await countChildTables(pair.raw, prId)).toBe(8);
     expect(
       await pair.raw.select({ id: pullRequest.id }).from(pullRequest),
@@ -482,7 +479,6 @@ describe("createPurgeRoutines.purgeRepos, set-based multi-repo purge", () => {
     ]);
     expect(count).toBe(2);
 
-    // Only REPO_OTHER's PR survives; REPO's children cascaded.
     const remaining = await raw
       .select({ id: pullRequest.id })
       .from(pullRequest);
@@ -533,7 +529,6 @@ describe("createPurgeRoutines.purgeInstallation, tenant-isolated offboarding", (
       await raw.select({ id: githubGrant.id }).from(githubGrant),
     ).toHaveLength(3);
 
-    // Tenant B's child graph is intact; A's Review Session graph is gone.
     expect(await countChildTables(raw, bPr)).toBe(8);
     expect(await countSessionTables(raw, TENANT_A)).toBe(0);
     expect(await countSessionTables(raw, TENANT_B)).toBe(6);

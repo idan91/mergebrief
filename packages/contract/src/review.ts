@@ -1,4 +1,3 @@
-// The review submit's wire shapes: what it sends and the receipt it answers.
 import type { DiffSide, ReviewOutcome } from "types";
 
 /** `submit-review`. The comments are the drafts the session holds, never sent. */

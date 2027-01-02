@@ -30,7 +30,6 @@ export const revisionNarrative = pgTable(
       .$type<BriefRowId>()
       .notNull()
       .references(() => brief.id, { onDelete: "cascade" }),
-    /** Prior briefed head, the third SHA role. */
     prevHeadSha: text("prev_head_sha").notNull(),
     headSha: text("head_sha").notNull(),
     /** The body is the span's no-change record, stamped at write from its `artifactKind`. */

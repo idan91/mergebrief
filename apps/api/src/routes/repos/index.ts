@@ -1,11 +1,5 @@
-// The `/repos` subtree, owner/name to repoId resolution for the CLI. The
-// repositories come from the SHARED installation resolver, every reachable
-// installation's intersection with the viewer's access, one cache with
-// /pulls. `repoId` is stringified because bigint is not JSON-native, the
-// array is deliberately unpaginated, the response is `no-store`, and a
-// GitHub failure is a 401 or 502 rather than a DB-only fallback. Beneath it
-// sit the per-repo attachments purge and collaborators leaves and the per-PR
-// subtree, all behind the ONE repo gate mounted over `/:repoId/*`.
+// The list is deliberately unpaginated. It shares the installation resolver's
+// cache with the Inbox.
 import {
   ApiErrorCodes,
   ProductQueryIds,
@@ -39,7 +33,6 @@ import type {
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
-/** The slice of app deps the repos subtree needs. `AppDeps` satisfies it. */
 export interface ReposRouteDeps
   extends InstallationBindingDeps, ReadsRouteDeps, ExplanationRouteDeps {
   readonly readAttachmentLimits: ReadAttachmentLimits;
@@ -66,9 +59,6 @@ function createListReposHandler(
   };
 }
 
-/** Mount the repos subtree: the list over the session gate (no `:repoId`,
- * the whole point is discovering them, sharing the injected allowed-set
- * resolver) plus the per-repo leaves. */
 export function reposRoutes(
   deps: ReposRouteDeps,
   installations: InstallationResolver,

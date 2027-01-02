@@ -1,5 +1,3 @@
-// The host passphrase on the wire: base64url of its UTF-8, in one header,
-// decoded back exactly or not at all.
 import { describe, expect, it } from "vitest";
 import {
   SETTINGS_PASSPHRASE_HEADER,

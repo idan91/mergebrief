@@ -37,7 +37,6 @@ export const tokensController = {
               (input.expiresInDays ?? DEFAULT_EXPIRY_DAYS) * MS_PER_DAY,
           );
 
-    // The opaque secret: prefix + 32 random bytes; stored only as SHA-256.
     const token = `${API_TOKEN_PREFIX}${randomBytes(TOKEN_BYTES).toString("base64url")}`;
 
     // LINK the session's grant, both channels share one physical pair,

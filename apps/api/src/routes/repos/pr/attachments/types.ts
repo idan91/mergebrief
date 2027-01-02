@@ -32,7 +32,6 @@ export interface AttachmentsRouteDeps
 
 /** The limits a request is held to, in the units the routes count. */
 export interface AttachmentLimitsInEffect {
-  /** What one reviewer may upload per window. */
   readonly quota: UploadQuotaLimits;
   /** `attachments.mediaMaxMb` in bytes: the largest file a media read streams. */
   readonly mediaMaxBytes: number;
@@ -147,7 +146,6 @@ export interface RenderedSourcesRequest {
   readonly prNumber: number;
 }
 
-/** One asset looked up in a pull request's rendered sources. */
 export interface RenderedSourceRequest extends RenderedSourcesRequest {
   readonly assetId: AttachmentAssetId;
 }
@@ -299,7 +297,6 @@ export interface ReadCommittedFileInput {
   readonly bytes: BytesReadOptions;
 }
 
-/** A file in the gated repository at a resolved ref. */
 export interface CommittedFileRequest extends CommittedFileLocation {
   readonly owner: string;
   readonly repo: string;
@@ -504,7 +501,6 @@ export interface ResizeTurns {
   countWaiting(): number;
 }
 
-/** The per-process media limits both reads share. */
 /** One per process: both reads count their open streams and running resizes against the same limits. */
 export interface SharedMediaStreams {
   readonly permits: StreamPermits;
@@ -512,7 +508,6 @@ export interface SharedMediaStreams {
   readonly resizedImages: ResizedImages;
 }
 
-/** The shared streams with the request's own file limit. */
 export interface MediaStreamBudget extends SharedMediaStreams {
   /** `attachments.mediaMaxMb` in bytes, judged on the upstream file's total. */
   readonly maxFileBytes: number;

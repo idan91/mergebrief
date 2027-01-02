@@ -28,9 +28,6 @@ import { registerSharedPglite } from "./shared-pglite";
 
 const harness = registerSharedPglite();
 
-// `MergeBrief-Version`: stamped on every /api response whose session layer
-// resolved a principal, absent on a 401, a login redirect and a webhook, so a
-// stranger learns nothing the gated /api/version did not already say.
 describe("MergeBrief-Version response header", () => {
   const HEADER = "MergeBrief-Version";
   let app: ApiApp;
@@ -93,8 +90,6 @@ describe("MergeBrief-Version response header", () => {
   });
 });
 
-// `GET /api/capabilities`: the composed registry served as data, gated like
-// every /api/* surface, the catalog fields in registry order.
 describe("GET /api/capabilities", () => {
   const bodySchema = z.object({
     operations: z.array(
@@ -158,9 +153,6 @@ describe("GET /api/capabilities", () => {
   });
 });
 
-// The session layer's 401s by wire code: a cookie that names no live
-// session is `signed-out`, a refused Bearer token the hint-free
-// `unauthorized`.
 describe("sessionLayer refusals", () => {
   const SESSION_ONLY_PATH = "/api/capabilities";
   const PAST_EXPIRY_MS = 1000;
@@ -223,8 +215,6 @@ describe("sessionLayer refusals", () => {
   });
 });
 
-// The headers on every answer the app gives, whichever layer answers: a route,
-// a gate's refusal, a redirect in the sign-in flow, an unmatched path.
 describe("security response headers", () => {
   const EXPECTED_HEADERS = {
     "content-security-policy": "frame-ancestors 'none'",

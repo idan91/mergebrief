@@ -82,7 +82,6 @@ interface BodyInput extends Origin {
   readonly bodyVersion: number;
 }
 
-/** The origin trio, the body, and the version stamp. */
 function shapeBodyColumns(input: BodyInput) {
   return {
     provider: input.provider,
@@ -122,11 +121,6 @@ function shapeBriefColumns(input: BriefWriteInput) {
   };
 }
 
-/**
- * Build a tenant-scoped `ArtifactStore` over the opaque `AppDatabase`.
- * Constructed alongside `createTenantRepository`; same containment rules: `ctx` is the one
- * place an `installation_id` enters.
- */
 export function createArtifactStore(
   handle: AppDatabase,
   ctx: ScopeContext,
@@ -269,8 +263,6 @@ export function createArtifactStore(
       if (pullRequestIds.length === 0) {
         return new Map();
       }
-      // DISTINCT ON (pull_request_id) + head_index DESC → one newest-brief row
-      // per PR in a single query (never the body).
       const scopedBriefs = and(
         scope.matchesChild(brief.installationId, brief.pullRequestId),
         inArray(brief.pullRequestId, [...pullRequestIds]),

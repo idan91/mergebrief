@@ -66,7 +66,6 @@ describe("the first brief's window", () => {
     await shared.harness.raw("delete from graphile_worker.jobs");
   }
 
-  /** Opens a pull request and reads how far out its run was queued. */
   async function openAndReadWait(): Promise<number> {
     await trigger({ number: NEW_NUMBER, pushedAfter: [] }, 0, OPENING_SECONDS);
     const [job] = await shared.harness.raw(
@@ -127,7 +126,6 @@ describe("the first brief's window", () => {
     const OPENED = { number: NEW_NUMBER, pushedAfter: [] };
     const HEAD_SHA = makeSha(NEW_NUMBER, 0);
 
-    /** Opens the pull request and starts its job `seconds` later. */
     async function openAndStartAfter(seconds: number) {
       await trigger(OPENED, 0, OPENING_SECONDS);
       await passSeconds(seconds);

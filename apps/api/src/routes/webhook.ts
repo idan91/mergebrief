@@ -1113,7 +1113,6 @@ function readEventAttributes(event: ParsedWebhookEvent): SpanAttributes {
   return attributes;
 }
 
-/** Mountable webhook route; deps injected so tests pass a PGlite handle. */
 export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
   const deps: WebhookDispatchDeps = {
     ...routeDeps,
@@ -1135,8 +1134,6 @@ export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
         ? c.get("logger")
         : c.get("logger").child({ deliveryId });
 
-    // Verify the HMAC over the RAW body BEFORE any parsing, the exact bytes
-    // GitHub signed, never a JSON re-encode.
     const rawBody = await readRawBodyWithinLimit(
       c.req.raw,
       MAX_WEBHOOK_BODY_BYTES,
@@ -1167,7 +1164,6 @@ export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
       throw new Unauthorized(ApiErrorCodes.INVALID_SIGNATURE);
     }
 
-    // Signed, so now worth parsing. Bad JSON from a signer is still a 400.
     let payload: unknown;
     try {
       payload = JSON.parse(raw);
@@ -1175,14 +1171,11 @@ export function webhookRoute(routeDeps: WebhookRouteDeps): Hono<RequestLogEnv> {
       throw new BadRequest();
     }
 
-    // Zod boundary: malformed-but-signed handled payload → 400.
     const parsed = parseWebhookEvent({ eventName, payload });
     if (!parsed.ok) {
       throw new BadRequest();
     }
 
-    // Map the event to tenant-scoped writes. Unexpected throw → 500 with a
-    // sanitized body, internals never reach the caller.
     const event = parsed.value;
     let dispatched: Result<void, ConfirmationFailure>;
     try {

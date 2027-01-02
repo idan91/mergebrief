@@ -227,11 +227,6 @@ export interface DeltaStore {
     baselineSha: string,
     headSha: string,
   ): Promise<DeltaRow | undefined>;
-  /**
-   * All delta spans on a PR: the SHA pair and the `skipped` column, never
-   * the body. One query backs the per-revision lastReview join; existence is
-   * derived in memory, never one probe per revision.
-   */
   listForPullRequest(pullRequestId: PullRequestRowId): Promise<DeltaSpanRow[]>;
 }
 
@@ -242,10 +237,6 @@ export interface RevisionNarrativeStore {
     prevHeadSha: string,
     headSha: string,
   ): Promise<RevisionNarrativeRow | undefined>;
-  /**
-   * All narrative spans on a PR: the prevHead/head pair only, never the
-   * body. One query backs the per-revision previousBrief narrative join.
-   */
   listForPullRequest(
     pullRequestId: PullRequestRowId,
   ): Promise<NarrativeSpanRow[]>;

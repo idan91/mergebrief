@@ -135,7 +135,6 @@ export function loadServerVersion(
   return parsed;
 }
 
-/** Parse the process env into the API's own knobs. Never throws. */
 export function loadConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): Result<ApiConfig, ConfigError> {

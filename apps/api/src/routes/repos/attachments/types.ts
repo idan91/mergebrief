@@ -11,7 +11,6 @@ export interface AttachmentsAdminOnlyFailure {
   readonly kind: "not-repo-admin";
 }
 
-/** The fresh read's refusal or the App's delete's, wrapped whole, or no admin. */
 export type PurgeAttachmentsFailure =
   | GitHubDeniedFailure<GitHubCallFailure>
   | AttachmentsAdminOnlyFailure;

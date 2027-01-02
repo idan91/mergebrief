@@ -46,14 +46,7 @@ export interface GeneratorKnobSavedResponse<
   readonly value: Value | null;
 }
 
-/**
- * What a save of the generator form does to the Instance's guard. A changed
- * provider or model is loosening: it moves the instance's spend onto another
- * provider or model. A change of effort alone, or nothing changed, is
- * neither. The server judges it against the value in effect; the page judges
- * it against the value it read, to know whether to ask for the host
- * passphrase first.
- */
+/** A changed provider or model is loosening: it moves the instance's spend. */
 export function decideGeneratorEffect(
   current: GeneratorChoice,
   next: GeneratorChoice,

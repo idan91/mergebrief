@@ -1,5 +1,3 @@
-// The instance's trigger conditions over PGlite: who may read and save them,
-// the check a save runs, and what the audit row keeps of the change.
 import { ApiErrorCodes, type TriggerConditionsView } from "contract";
 import { makeFakeGitHub } from "github/testing";
 import {

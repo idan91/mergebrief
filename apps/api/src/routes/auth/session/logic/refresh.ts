@@ -89,11 +89,6 @@ function classifyGitHubRefusal(
   }
 }
 
-/**
- * The GitHub rotation shared by both channels: decrypt the stored refresh
- * token, exchange it, seal the rotated pair. Returns the grant patch plus the
- * rotated plaintext access token for immediate use.
- */
 async function rotateGitHubTokens(
   deps: AuthRouteDeps,
   oauthApp: GitHubOAuthApp,

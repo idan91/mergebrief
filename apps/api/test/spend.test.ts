@@ -1,5 +1,3 @@
-// GET /api/spend over PGlite: the Instance's started runs today against the
-// daily cap, for its Operators only.
 import {
   createGenerationProjection,
   createIngestRoutines,

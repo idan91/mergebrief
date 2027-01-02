@@ -282,15 +282,10 @@ function readAuditPrincipal(value: unknown): AuditPrincipal | undefined {
 }
 
 interface AuditTokens {
-  /** Why a denial was refused. */
   readonly reason: string | undefined;
-  /** Which Instance setting a save acted on. */
   readonly setting: string | undefined;
-  /** What the list entry that save added or removed names. */
   readonly entryKey: string | undefined;
-  /** A single-value save's value before and after. */
   readonly valueChange: AuditValueChange | undefined;
-  /** What a write did to a Connection. */
   readonly change: string | undefined;
 }
 

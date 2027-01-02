@@ -1,8 +1,3 @@
-// DELETE /api/repos/:repoId/pulls/:prNumber, the gated delete of one pull
-// request's briefs. Full wire over PGlite; the gate and the route's fresh
-// repository read reach the `github/testing` fake. The owner world
-// is a 404 before any call past the gate; the installation world re-reads
-// the repository fresh and needs admin from THAT answer, never the walk's.
 import { FakeFailures, makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createArtifactStore,

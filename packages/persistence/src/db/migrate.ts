@@ -54,7 +54,6 @@ export async function migrateApp(
   );
 }
 
-// ---------------------------------------------------------------------------
 // Check-only mode: `MERGEBRIEF_AUTO_MIGRATE=false`.
 //
 // A RUNTIME role without DDL cannot apply migrations at boot, so this path
@@ -62,7 +61,6 @@ export async function migrateApp(
 // and refuses boot when behind. An entry is pending when its journal `when` is
 // newer than the latest ledger `created_at`, the drizzle migrator's own rule;
 // a database AHEAD of the journal passes. App schema only.
-// ---------------------------------------------------------------------------
 
 /** The journal shape the check consumes; `when` (ms) is the ordering key
  * drizzle's own migrator applies by. */
@@ -164,7 +162,6 @@ export async function checkAppSchemaWith(
   };
 }
 
-/** `checkAppSchemaWith` over a short-lived single-connection pool. */
 export async function checkAppSchema(
   databaseUrl: string,
   migrateCommand: MigrateCommand = CHECKOUT_MIGRATE_COMMAND,

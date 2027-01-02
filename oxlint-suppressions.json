@@ -1,15 +1,5 @@
 {
-  "apps/api/src/routes/auth/tokens/consts.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
   "apps/api/src/routes/repos/collaborators/consts.ts": {
-    "house/no-em-dash": {
-      "count": 2
-    }
-  },
-  "apps/api/src/routes/repos/pr/conversation/consts.ts": {
     "house/no-em-dash": {
       "count": 2
     }
@@ -80,11 +70,6 @@
     }
   },
   "packages/persistence/src/schema/review-read-mark.ts": {
-    "house/no-em-dash": {
-      "count": 1
-    }
-  },
-  "packages/persistence/src/schema/review-submitted-review.ts": {
     "house/no-em-dash": {
       "count": 1
     }

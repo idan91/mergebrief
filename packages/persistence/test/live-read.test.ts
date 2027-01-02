@@ -1,5 +1,3 @@
-// The live read's storage side: which rows are due, what a read writes
-// back, and how an unreachable row is marked.
 import { describe, expect, it } from "vitest";
 import {
   createIngestRoutines,

@@ -1,6 +1,3 @@
-// What the api does with the Instance settings before it serves: the one
-// copy of each moved key out of the config file, the line that names a key
-// the file still sets, and the reader every later use goes through.
 import {
   listGeneratorSeeds,
   listUnreadableGeneratorKeys,

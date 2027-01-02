@@ -60,7 +60,6 @@ export async function recordResolvedStack(
   return { stack: merged };
 }
 
-/** The record as the wire carries it, dated when the row holds it. */
 export function shapeRecordedStack(record: RecordedStack): PullStackView {
   const view: PullStackView = { stack: shapeStackView(record.stack) };
   if (record.readAt !== undefined) {

@@ -36,10 +36,6 @@ import {
 import type { PrStates } from "types/pull-requests";
 import type { Result } from "types/utils";
 
-// ---------------------------------------------------------------------------
-// Row + input shapes.
-// ---------------------------------------------------------------------------
-
 export type PullRequestRow = typeof pullRequest.$inferSelect;
 export type CheckpointRow = typeof checkpoint.$inferSelect;
 
@@ -133,10 +129,6 @@ export interface CheckpointSubmitInput {
   readonly submittedAt: Date;
 }
 
-// ---------------------------------------------------------------------------
-// The repository surface.
-// ---------------------------------------------------------------------------
-
 export interface PullRequestRepository {
   /**
    * Idempotent natural-key upsert: an input carrying `githubUpdatedAt` older
@@ -154,12 +146,10 @@ export interface PullRequestRepository {
     pullRequestId: PullRequestRowId,
     githubUpdatedAt: Date,
   ): Promise<PullRequestRow | undefined>;
-  /** Tenant-scoped read by (repo, number). Absence is a normal `undefined`. */
   getByNumber(
     repoId: RepoId,
     prNumber: number,
   ): Promise<PullRequestRow | undefined>;
-  /** Tenant-scoped read by row id (the worker's job-payload entry point). */
   getById(pullRequestId: PullRequestRowId): Promise<PullRequestRow | undefined>;
   /**
    * Compare-and-set the Entry comment id: `next` is written only while the
@@ -235,7 +225,6 @@ export interface CheckpointRepository {
    * throws `ScopeViolationError` without writing when it does not.
    */
   upsertOnSubmit(input: CheckpointSubmitInput): Promise<CheckpointRow>;
-  /** Tenant-scoped read; absence is a normal `undefined`. */
   get(
     pullRequestId: PullRequestRowId,
     reviewerId: ReviewerId,

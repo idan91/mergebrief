@@ -27,7 +27,6 @@ function answerBody(stored: StoredBody | undefined): ReadArtifactResult {
   return { ok: true, value: stored.body };
 }
 
-/** The whole-PR span artifact body for (base, head). */
 export async function readBrief(
   handle: AppDatabase,
   access: PullRequestAccess,
@@ -113,7 +112,6 @@ export async function readDelta(
   return answerBody(stored);
 }
 
-/** The revision narrative for (prevHead, head). */
 export async function readNarrative(
   handle: AppDatabase,
   access: PullRequestAccess,

@@ -53,9 +53,6 @@ import {
 import { STORED_BODY_VERSION } from "brief-core/artifact";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
-// Dummy auth deps: the webhook tests never exercise the OAuth/session routes,
-// but `createApp` now requires the bundle. A throwaway 32-byte key keeps the
-// crypto boundary constructible; nothing here triggers a token seal.
 const DUMMY_AUTH: AuthDeps = buildAuthDeps(
   createEnvKeyProvider({ [KEY_REF]: Buffer.alloc(32).toString("base64") }),
 );
@@ -73,10 +70,6 @@ const BASE_SHA = "f95f852bd8fca8fcc58a9a2d6c842781e32a215e";
 /** A `run_at` no delivery computes, so one that moved it cannot match. */
 const PINNED_RUN_AT = new Date("2026-01-01T00:00:00Z");
 const HOUR_MS = 60 * 60 * 1000;
-
-// ---------------------------------------------------------------------------
-// Helpers.
-// ---------------------------------------------------------------------------
 
 /** Coerce a raw timestamptz cell (Date on PGlite) to epoch milliseconds. */
 function epochMs(cell: unknown): number {
@@ -299,10 +292,6 @@ async function countRows(
   }
   return n;
 }
-
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
 
 const harness = registerSharedPglite();
 
@@ -682,7 +671,6 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("a pull_request_review does NOT overwrite stored draft/author_login", async () => {
-    // Ingest as a draft authored by author-octocat.
     expect(
       (
         await deliver(
@@ -696,8 +684,6 @@ describe("POST /api/webhooks/github", () => {
         )
       ).status,
     ).toBe(200);
-    // A review carries neither draft nor author, must preserve both, exactly
-    // as it preserves base_sha.
     expect(
       (await deliver(app, "pull_request_review", pullRequestReviewPayload()))
         .status,
@@ -709,7 +695,6 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("preserves stored author_login when the event author is deleted", async () => {
-    // Ingest with a known author.
     expect(
       (
         await deliver(
@@ -723,10 +708,7 @@ describe("POST /api/webhooks/github", () => {
         )
       ).status,
     ).toBe(200);
-    // Redeliver the same PR's synchronize with `pull_request.user: null`,
-    // GitHub's deleted-author shape. The omitted parse field must preserve the
-    // stored login (pinning webhook.ts's `=== undefined` spread against a
-    // future `?? null` refactor), while draft still updates normally.
+    // GitHub sends `user: null` for a deleted author.
     expect(
       (
         await deliver(
@@ -780,8 +762,6 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("updates draft state without touching generation or enqueueing", async () => {
-    // Ready-to-draft transitions update state only. Preserve the generation projection
-    // and the earlier job without phantom pending status or an attempts increment.
     expect(
       (
         await deliver(
@@ -821,8 +801,6 @@ describe("POST /api/webhooks/github", () => {
     expect(prs).toHaveLength(1);
     expect(prs[0]?.["draft"]).toBe(true);
     expect(prs[0]?.["author_login"]).toBe("author-octocat");
-    // Generation projection untouched (status AND attempts), job list identical
-    // (same single job, run_at NOT pushed, no debounce replace happened).
     expect(
       await harness.raw("select status, attempts from generation"),
     ).toEqual(genBefore);
@@ -1673,7 +1651,6 @@ describe("POST /api/webhooks/github", () => {
         submittedAt: "2026-07-07T12:05:00Z",
       }),
     );
-    // The older submission arrives late (redelivery / out-of-order).
     const res = await deliver(
       app,
       "pull_request_review",
@@ -1804,8 +1781,7 @@ describe("POST /api/webhooks/github", () => {
   });
 
   it("a stale synchronize redelivered after close does NOT reopen the PR", async () => {
-    // opened → closed → a late/redelivered synchronize (a generation trigger
-    // that writes state:open). The terminal lifecycle must survive.
+    // A synchronize writes state:open, so a late one could reopen the PR.
     expect(
       (
         await deliver(

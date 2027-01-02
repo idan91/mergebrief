@@ -10,10 +10,7 @@ import { MAX_EXPIRY_DAYS } from "./consts";
  */
 export const mintBodySchema = z.object({
   name: z.string().trim().min(1).max(RequestBounds.TOKEN_NAME_LENGTH),
-  // REQUIRED, no default. A fallback mints reach the caller never chose:
-  // widen and every browser token is external-write; narrow and the token
-  // silently lacks what its owner expects, surfacing as an unexplained 403.
-  // The mint form asks, and the list shows what was asked for.
+  // REQUIRED, no default. A fallback mints reach the caller never chose.
   scope: z.enum(AccessLevels),
   expiresInDays: z
     .number()

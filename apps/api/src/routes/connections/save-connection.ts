@@ -13,7 +13,6 @@ export interface SaveConnectionDeps {
   readonly store: Pick<ConnectionStore, "savePending">;
   /** Seals only: this process never opens a Connection's secret. */
   readonly keyProvider: KeyProvider;
-  /** Names the key the secret is sealed under. */
   readonly keyRef: string;
 }
 

@@ -1,5 +1,3 @@
-// The update check: fetches the release manifest, computes the gap flags for
-// the running version, serves a cached snapshot, and says so once in the log.
 import { readFileSync } from "node:fs";
 import {
   afterEach,

@@ -133,7 +133,6 @@ describe("createGenerationProjection status transitions", () => {
     const first = await gen.upsertPending(target);
     const second = await gen.upsertPending(target);
 
-    // Without NULLS NOT DISTINCT these would be two rows; here it is one.
     expect(second.id).toBe(first.id);
     expect(second.attempts).toBe(1);
     expect(await gen.get(target)).toBeDefined();
@@ -316,7 +315,6 @@ describe("createGenerationProjection status transitions", () => {
     expect(staleRow?.status).toBe(GenerationStatuses.SUPERSEDED);
     expect(staleRow?.phase).toBeNull();
     expect(staleRow?.errorCode).toBeNull();
-    // The current head's row is untouched.
     expect((await gen.get(current))?.status).toBe(GenerationStatuses.SUCCEEDED);
   });
 
@@ -402,7 +400,6 @@ describe("createGenerationProjection status transitions", () => {
     const rowA = rows.find((row) => row.headSha === "head-a");
     expect(rowA?.createdAt.getTime()).toBe(first.createdAt.getTime());
 
-    // Another tenant sees nothing.
     expect(
       await createGenerationProjection(handle, CTX_B).listBriefsForPullRequest(
         pr.id,

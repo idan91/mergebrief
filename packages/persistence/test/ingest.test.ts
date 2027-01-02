@@ -45,7 +45,6 @@ const HEAD_SHA = "ec26c3e57ca3a959ca5aad62de7213c562f8c821";
 /** A `run_at` no trigger computes, so one that moved it cannot match. */
 const PINNED_RUN_AT = new Date("2026-01-01T00:00:00Z");
 
-/** Narrow the now-optional generation (absent only on a terminal-preserved trigger). */
 function expectGeneration(
   outcome: IngestOutcome,
 ): NonNullable<IngestOutcome["generation"]> {
@@ -55,7 +54,6 @@ function expectGeneration(
   return outcome.generation;
 }
 
-/** Coerce a raw timestamptz cell (Date on PGlite) to epoch milliseconds. */
 function briefTarget(pullRequestId: PullRequestRowId) {
   return {
     pullRequestId,
@@ -147,7 +145,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
     const before = Date.now();
     const outcome = await trigger();
 
-    // The returned pull_request row.
     expect(outcome.pullRequest.installationId).toBe(CTX.installationId);
     expect(outcome.pullRequest.repoId).toBe(REPO_ID);
     expect(outcome.pullRequest.prNumber).toBe(7);
@@ -155,7 +152,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
     expect(outcome.pullRequest.state).toBe(PrStates.OPEN);
     expect(outcome.queued).toBe(true);
 
-    // The returned generation row: kind brief, pending, baseline null.
     const generation = expectGeneration(outcome);
     expect(generation.pullRequestId).toBe(outcome.pullRequest.id);
     expect(generation.kind).toBe(GenerationKinds.BRIEF);
@@ -164,7 +160,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
     expect(generation.baselineSha).toBeNull();
     expect(generation.attempts).toBe(0);
 
-    // All three rows landed.
     const prs = await harness.raw("select * from pull_request");
     const generations = await harness.raw("select * from generation");
     const jobs = await harness.raw("select * from graphile_worker.jobs");
@@ -196,7 +191,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
 
     const second = await trigger();
 
-    // Same aggregate root, projection reset to pending with attempts bumped.
     expect(second.pullRequest.id).toBe(first.pullRequest.id);
     expect(expectGeneration(second).id).toBe(expectGeneration(first).id);
     expect(expectGeneration(second).attempts).toBe(1);
@@ -913,9 +907,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
     expect(await harness.raw("select id from pull_request")).toHaveLength(0);
   });
 
-  // recordState: the enqueue-free sibling, state-only events
-  // (converted_to_draft) persist PR fields WITHOUT touching the generation
-  // projection or scheduling work.
   describe("queueEntrySync", () => {
     const SYNC_DELAY_SECONDS = 30;
 
@@ -1030,7 +1021,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
         "select status, attempts from generation",
       );
       expect(after).toEqual(before);
-      // Still exactly the one job from the trigger, no new enqueue.
       expect(
         await harness.raw("select id from graphile_worker.jobs"),
       ).toHaveLength(1);
@@ -1103,7 +1093,6 @@ describe("createIngestRoutines.triggerGeneration", () => {
       });
       expect(row.state).toBe(PrStates.CLOSED);
       expect(row.closedAt).not.toBeNull();
-      // The non-lifecycle fields still refreshed.
       expect(row.draft).toBe(true);
     });
   });

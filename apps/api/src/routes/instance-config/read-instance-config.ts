@@ -23,7 +23,6 @@ export interface ReadInstanceConfigDeps {
   readonly instanceConfig: LoadedInstanceConfig;
   /** The two `allowed` lists as the Instance settings hold them. */
   readonly allowedAccess: AllowedAccessSource;
-  /** The daily cap, the draft wait, the generator's values and the trigger conditions as the Instance settings hold them. */
   readonly settingValues: SettingValuesSource;
   /** Whether `SETTINGS_PASSPHRASE` is set; the value never reaches the read. */
   readonly hasSettingsPassphrase: boolean;

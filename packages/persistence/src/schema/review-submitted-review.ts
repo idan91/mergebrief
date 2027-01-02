@@ -1,4 +1,4 @@
-// `review_submitted_review` — the id of a GitHub review already submitted
+// `review_submitted_review`, the id of a GitHub review already submitted
 // from this session. The own-comment join key for conversation
 // reconciliation, and the record that stops a double post.
 import { bigint, pgTable, unique } from "drizzle-orm/pg-core";
@@ -14,7 +14,6 @@ export const reviewSubmittedReview = pgTable(
       .$type<ReviewSessionId>()
       .notNull()
       .references(() => reviewSession.id, { onDelete: "cascade" }),
-    /** GitHub review id. */
     githubReviewId: bigint("github_review_id", { mode: "bigint" }).notNull(),
     ...stampColumns(),
   },

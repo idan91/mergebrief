@@ -46,7 +46,6 @@ export interface RankedModels<Model> {
   readonly isGrouped: boolean;
 }
 
-/** The words of a text, lower-cased, with every separator dropped. */
 function splitWords(text: string): string[] {
   const pieces = text.toLowerCase().split(SEPARATORS);
   return pieces.filter((piece) => piece !== "");
@@ -198,7 +197,6 @@ function compareRank(left: RankableModel, right: RankableModel): number {
   return left.rank - right.rank;
 }
 
-/** The list as it opens: the lead group, then the rest, each in the provider's order. */
 function arrangeOpening<Model extends RankableModel>(
   models: readonly Model[],
 ): Model[] {

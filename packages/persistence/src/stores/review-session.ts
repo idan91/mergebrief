@@ -1,6 +1,6 @@
 // Tenant context filters every read and stamps every write. Reads never create sessions;
 // first writes materialize them. Resolve parent ownership inside the same transaction
-// and return Result errors for cross-tenant parents before any write.
+// before any write.
 import {
   and,
   asc,
@@ -85,11 +85,6 @@ import type {
   DispositionEvidence,
 } from "types/dispositions";
 import type { Result, ValueOf } from "types/utils";
-
-// ---------------------------------------------------------------------------
-// Errors, expected failures. Programmer errors still `throw`. Owned here
-// rather than borrowed from `tenant.ts`, which composes this module.
-// ---------------------------------------------------------------------------
 
 export const ReviewSessionErrorCodes = {
   /**
@@ -213,7 +208,6 @@ export type ReviewSubmittedReviewRow =
   typeof reviewSubmittedReview.$inferSelect;
 export type DispositionRow = typeof disposition.$inferSelect;
 
-/** The session key, a Brief and the reviewer working against it. */
 export interface ReviewSessionKey {
   readonly briefId: BriefRowId;
   readonly reviewerId: ReviewerId;
@@ -589,7 +583,6 @@ function only<TRow>(rows: TRow[], subject: string): TRow {
   return row;
 }
 
-/** One disposition anchor as a single comparable key. */
 function deriveAnchorKey(anchor: DispositionAnchor): string {
   return [
     anchor.filePath,
@@ -1090,7 +1083,6 @@ export function createReviewSessionRepository(
     );
   }
 
-  /** The rows of a session-owned table that belong to `sessionId`. */
   function ownedReadMarks(sessionId: ReviewSessionId) {
     return and(
       scope.matchesWorld(reviewReadMark.installationId),

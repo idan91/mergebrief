@@ -1,8 +1,3 @@
-// The reviewer read API, behind the pr subtree's shared gate: PR meta, the
-// stored artifacts (brief / brief-context / brief-layout / marks / delta /
-// narrative), and
-// the LIVE reads (span diff, file range, stack) on the viewer's binding,
-// cached per session and NEVER persisted.
 import {
   DIFF_MODE_HEADER,
   ProductQueryIds,
@@ -262,9 +257,7 @@ function createDiffReads(handle: AppDatabase, log: Logger): ReadDiffDeps {
   return {
     spanKeys: createSpanKeyReader(handle),
     spanRunner: createSpanThread({ log }).runner,
-    // key `${sessionHash}:${repoId}:${prNumber}:${base}:${head}` → cached diff.
     diffCache: createSpanDiffCache(SPAN_DIFF_CACHE_LIMITS),
-    // Same keys, for diffs past the small cache's entry cap.
     largeDiffCache: createLargeDiffCache(LARGE_DIFF_CACHE_LIMITS),
     diffFetches: new Map(),
   };
@@ -279,8 +272,6 @@ function declareLiveReads(
   deps: AuthRouteDeps,
   diffReads: ReadDiffDeps,
 ): void {
-  // key `${sessionHash}:${repoId}:${ref}:${path}` → the SPLIT blob, so the
-  // second edge of one file costs neither a GitHub call nor a re-split.
   const fileCache = createTtlCache<readonly string[]>(
     FILE_BLOB_CACHE_MAX_ENTRIES,
     {
@@ -288,7 +279,6 @@ function declareLiveReads(
       measureBytes: measureHeldLineBytes,
     },
   );
-  // key `${sessionHash}:${repoId}` → the repo's open PRs, one list per stack walk.
   const openPullsCache = createTtlCache<readonly OpenPullRequest[]>(
     OPEN_PULLS_CACHE_MAX_ENTRIES,
   );

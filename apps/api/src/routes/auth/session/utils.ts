@@ -5,10 +5,6 @@
 // response beyond the opaque cookie.
 import { createHash } from "node:crypto";
 
-/**
- * SHA-256 hex of a cookie token, the globally-unique DB key for a session.
- * Exported so the authz middleware hashes the incoming cookie identically.
- */
 export function sha256Hex(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }

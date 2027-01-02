@@ -1,7 +1,3 @@
-// The attachment limits, the two retention windows and the update check
-// switch over PGlite: what each save checks, when it needs the host
-// passphrase, what the audit row keeps, and that a retention save deletes
-// nothing itself.
 import {
   ApiErrorCodes,
   SETTINGS_PASSPHRASE_HEADER,

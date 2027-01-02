@@ -225,8 +225,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     );
   }
 
-  // --------------------------------------------------------------- PR meta
-
   async function signIn(): Promise<string> {
     const { cookie } = await seedSignIn(harness.handle, kp);
     return cookie;
@@ -906,7 +904,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
   it("meta: denies viewer authorship for other or absent authors", async () => {
     stubGate();
     const cookie = await signIn();
-    // Authored by someone else.
     await seedPr(harness.handle, {
       repoId: REPO_A,
       prNumber: 7,
@@ -1036,7 +1033,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
       unavailable: "baseline-unavailable",
     });
 
-    // Marks for the previous-brief span → available, narrative not yet.
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
       refs: { prevBase: "base", newBase: "base" },
@@ -1067,7 +1063,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
 
     const pending = markedBody.comparisons?.previousBrief?.selection;
-    // Narrative lands → narrativeAvailable flips.
     await store.revisionNarratives.write({
       pullRequestId: pr.id,
       briefId: currentBrief.id,
@@ -1165,8 +1160,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(lostMarks).toBe("baseline-unavailable");
     expect(refused).toBe("span-too-large");
   });
-
-  // ------------------------------------------------------ meta: lastReview
 
   interface MetaComparisons {
     comparisons?: { lastReview?: Record<string, unknown> };
@@ -1433,8 +1426,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(await metaLastReview(cookie)).toBeUndefined();
   });
 
-  // ----------------------------------------------------- meta: revisions[]
-
   async function metaBody(cookie: string): Promise<MetaRevisionsBody> {
     const res = await get(`/api/repos/${REPO_A}/pulls/7`, cookie);
     expect(res.status).toBe(200);
@@ -1502,7 +1493,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     const cookie = await signIn();
     const pr = await seedPr(harness.handle, { repoId: REPO_A, prNumber: 7 });
 
-    // No brief yet → no revisions key at all.
     const gen = createGenerationProjection(harness.handle, CTX);
     await gen.upsertPending({
       pullRequestId: pr.id,
@@ -1514,7 +1504,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     expect(early.briefAvailable).toBe(false);
     expect(early.revisions).toBeUndefined();
 
-    // Three briefed heads, each with its OWN drifting base.
     await writeBrief(pr.id, "base-a", "head-1", 1);
     await writeBrief(pr.id, "base-b", "head-2", 2);
     await writeBrief(pr.id, "base-c", "head-3", 3);
@@ -1617,7 +1606,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     await writeBrief(pr.id, "base", "head-2", 2);
     await writeBrief(pr.id, "base", "head-3", 3);
 
-    // Marks for the (head-2 → head-3) span only.
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
       refs: { prevBase: "base", newBase: "base" },
@@ -1636,15 +1624,12 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
 
     const body = await metaBody(cookie);
     const byHead = new Map((body.revisions ?? []).map((r) => [r.headSha, r]));
-    // head-1: no previous head → no previousBrief.
     expect(byHead.get("head-1")?.comparisons.previousBrief).toBeUndefined();
-    // head-2: previous = head-1, but no marks → unavailable, never offered.
     expect(byHead.get("head-2")?.comparisons.previousBrief).toEqual({
       baselineSha: "head-1",
       baselineIndex: 1,
       unavailable: "baseline-unavailable",
     });
-    // head-3: previous = head-2, marks exist → offered, narrative not yet.
     expect(byHead.get("head-3")?.comparisons.previousBrief).toEqual({
       baselineSha: "head-2",
       baselineIndex: 2,
@@ -1716,7 +1701,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     await writeBrief(pr.id, "base", "head-1", 1);
     await writeBrief(pr.id, "base", "head-2", 2);
     await writeBrief(pr.id, "base", "head-3", 3);
-    // The reviewer last submitted at head-2.
     await seedCheckpoint(pr.id, REVIEWER_ID, "head-2");
 
     // Forward marks (head-2 → head-3) exist; the backward span never will.
@@ -1764,7 +1748,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     await writeBrief(pr.id, "base", "head-2", 2);
     await seedCheckpoint(pr.id, REVIEWER_ID, "head-1");
 
-    // Previous-brief marks + last-review marks both land on the latest span.
     await store.comparisonMarks.write({
       pullRequestId: pr.id,
       refs: { prevBase: "base", newBase: "base" },
@@ -1834,7 +1817,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
 
     const body = await metaBody(cookie);
-    // Both duplicate-head entries are listed, each with its OWN base.
     expect(
       body.revisions?.map((r) => [r.headIndex, r.headSha, r.baseSha]),
     ).toEqual([
@@ -1924,7 +1906,6 @@ describe("GET /api/repos/:repoId/pulls/:prNumber", () => {
     });
 
     const warming = await metaBody(cookie);
-    // Both head-2 entries (idx 1 and idx 3): identical pending state.
     expect(warming.revisions?.[0]?.comparisons.lastReview).toEqual({
       unavailable: "pending",
     });

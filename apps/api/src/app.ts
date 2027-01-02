@@ -15,7 +15,6 @@ import { createErrorHandler } from "./shared-errors/on-error";
 
 export type ApiApp = Hono<RequestLogEnv>;
 
-/** Build the API app over injected deps. */
 export function createApp(deps: AppDeps): ApiApp {
   const root = productRouter<RequestLogEnv>();
 

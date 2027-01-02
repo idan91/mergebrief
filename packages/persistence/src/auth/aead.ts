@@ -7,11 +7,9 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { Result, ValueOf } from "types/utils";
 
 const ALGORITHM = "aes-256-gcm";
-/** AES-256 key size, in bytes. */
 export const AEAD_KEY_BYTES = 32;
 /** GCM standard nonce size, in bytes: one random IV per seal. */
 const IV_BYTES = 12;
-/** GCM authentication tag size, in bytes. */
 const TAG_BYTES = 16;
 /** Field delimiter. Safe: base64 never contains ".". */
 const SEPARATOR = ".";

@@ -23,7 +23,6 @@ export const comparisonMarks = pgTable(
       .$type<PullRequestRowId>()
       .notNull()
       .references(() => pullRequest.id, { onDelete: "cascade" }),
-    /** Span lower bound: a prevHead OR a checkpoint SHA. */
     baselineSha: text("baseline_sha").notNull(),
     headSha: text("head_sha").notNull(),
     /**

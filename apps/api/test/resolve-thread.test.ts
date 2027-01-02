@@ -1,7 +1,3 @@
-// The thread resolve and unresolve routes over the PGlite harness. The
-// route's own GitHub calls reach the `github/testing` fake through the
-// reviewer binding; the repo gate and the OAuth refresh still answer over
-// `fetch`.
 import type { PrConversation } from "github";
 import {
   CredentialKinds,
@@ -65,7 +61,6 @@ const BAD_COMMENT_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/comments/nope
 const UNRESOLVE_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/comments/${ROOT_COMMENT_ID}/unresolve`;
 const CONVERSATION_PATH = `/api/repos/${REPO_ID}/pulls/${PR_NUMBER}/conversation`;
 
-/** One thread whose root is `rootCommentId`, in `isResolved` state. */
 function makeThreadConversation(
   isResolved: boolean,
   rootCommentId = ROOT_COMMENT_ID,

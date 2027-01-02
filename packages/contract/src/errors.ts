@@ -123,7 +123,6 @@ export function parseApiErrorBody(body: unknown): ApiErrorBody | undefined {
   return { error, code };
 }
 
-// 1:1, so a code needing two statuses is two codes.
 export const ApiErrorStatusByCode = {
   [ApiErrorCodes.UNAUTHORIZED]: HttpStatuses.UNAUTHORIZED,
   [ApiErrorCodes.SIGNED_OUT]: HttpStatuses.UNAUTHORIZED,

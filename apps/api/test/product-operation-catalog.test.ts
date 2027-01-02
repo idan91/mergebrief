@@ -370,9 +370,6 @@ describe("product operation catalog", () => {
       .filter((route) => route.method !== "ALL")
       .map((route) => `${route.method} ${route.path}`)
       .filter((endpoint) => !EXEMPT_ENDPOINTS.has(endpoint));
-    // The mounted surface (minus the ADR-listed exempt set) must equal the
-    // registry's stamped endpoints EXACTLY: an unregistered route or a
-    // stamped path that drifts from the real mount both fail here.
     expect(new Set(mounted).size).toBe(mounted.length);
     expect(mounted.toSorted()).toEqual(
       productOperationRegistry

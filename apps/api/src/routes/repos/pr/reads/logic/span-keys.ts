@@ -12,7 +12,6 @@ import {
 } from "../types";
 import { classifySpanKey, isWholePullRequestPair } from "./span-mode";
 
-/** The pair's marks refs and whether the worker stored the span as too large to read. */
 async function readSpanKeyFacts(
   handle: AppDatabase,
   access: PullRequestAccess,

@@ -57,10 +57,6 @@ import {
 } from "./shared-pglite";
 import { createFixedAllowedAccess } from "../src/instance-settings/allowed-access";
 
-// ---------------------------------------------------------------------------
-// Fixtures + deps.
-// ---------------------------------------------------------------------------
-
 // GitHub token plaintexts the stub hands back, asserted ABSENT from responses.
 const ROTATED_ACCESS = "ghu_ROTATED_ACCESS_PLAINTEXT";
 const ROTATED_REFRESH = "ghr_ROTATED_REFRESH_PLAINTEXT";
@@ -76,10 +72,6 @@ function jsonResponse(body: unknown, status = 200): Response {
     },
   });
 }
-
-// ---------------------------------------------------------------------------
-// Suite.
-// ---------------------------------------------------------------------------
 
 describe("reviewer auth routes", () => {
   const harness = registerSharedPglite();
@@ -264,7 +256,6 @@ describe("reviewer auth routes", () => {
     expect(String(grantRows[0]?.["gh_refresh_token_ciphertext"])).toMatch(
       /^v2\./,
     );
-    // Ciphertext at rest never equals the plaintext token.
     expect(String(grantRows[0]?.["gh_token_ciphertext"])).not.toContain(
       ACCESS_TOKEN,
     );
@@ -998,7 +989,6 @@ describe("reviewer auth routes", () => {
     );
     const afterAccessCipher = String(after[0]?.["gh_token_ciphertext"]);
     expect(afterAccessCipher).not.toBe(beforeCipher);
-    // The rotated access ciphertext decrypts back to the rotated plaintext.
     const grantId = resolved.grant.id;
     const decrypted = await decryptToken(kp, KEY_REF, afterAccessCipher, {
       grantId,
@@ -1009,7 +999,6 @@ describe("reviewer auth routes", () => {
       throw new Error("unreachable");
     }
     expect(decrypted.value).toBe(ROTATED_ACCESS);
-    // Rotated refresh ciphertext decrypts to the rotated refresh plaintext.
     const decryptedR = await decryptToken(
       kp,
       KEY_REF,
@@ -1395,10 +1384,6 @@ describe("reviewer auth routes", () => {
     expect(line?.["level"]).toBe("error");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Helpers.
-// ---------------------------------------------------------------------------
 
 const PAST = new Date("2000-01-01T00:00:00Z");
 const SHORT_TIMEOUT_MS = 20;

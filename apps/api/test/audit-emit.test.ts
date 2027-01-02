@@ -344,7 +344,6 @@ describe("the emit's two pure rules", () => {
   });
 
   it("keeps valid correlation ids and drops ledger-invalid ones", () => {
-    // Drops what the ledger schema rejects (65+ chars, `=`), keeps a valid id.
     const kept = "01HXABC-req_9";
     expect(deriveRequestId(kept)).toBe(kept);
     expect(deriveRequestId("a".repeat(65))).toBeUndefined();

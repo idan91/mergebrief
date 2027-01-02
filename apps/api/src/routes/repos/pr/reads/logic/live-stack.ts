@@ -1,5 +1,3 @@
-// The live resolve as the wire carries it: each member's draft flag and
-// branches come from the open list, the PR's own from its fetch.
 import type { OpenPullRequest, PrStack } from "brief-core/pr-stack";
 import {
   PrStackMemberStates,

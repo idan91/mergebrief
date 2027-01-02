@@ -638,7 +638,6 @@ async function readUsualWindowSecondsLeft(
   return Math.max(0, secondsLeft);
 }
 
-/** Enqueue on the SAME tx via graphile's public SQL function. */
 async function enqueueGenerateJob(
   tx: IngestTransaction,
   scope: RowScope,
@@ -957,7 +956,6 @@ async function applyTrigger(
     return value;
   }
 
-  // 3. Enqueue on the same tx.
   await enqueueGenerateJob(
     tx,
     scope,
@@ -969,10 +967,6 @@ async function applyTrigger(
   return value;
 }
 
-// ---------------------------------------------------------------------------
-// Surface.
-// ---------------------------------------------------------------------------
-
 export interface TriggerGenerationInput {
   /** When a review event's review was submitted; absent on any other trigger. */
   readonly reviewSubmittedAt?: Date;
@@ -980,10 +974,10 @@ export interface TriggerGenerationInput {
   readonly pullRequest: PullRequestUpsertInput;
   /** The head SHA the pending brief generation targets. */
   readonly headSha: string;
-  /** Trailing-debounce window; defaults to 60s. */
+  /** Debounce window; defaults to 60s. */
   readonly debounceSeconds?: number;
   /**
-   * Trailing-debounce window applied INSTEAD of `debounceSeconds` when a prior
+   * Debounce window applied INSTEAD of `debounceSeconds` when a prior
    * brief generation for this PR has SUCCEEDED (push-storm damping). The
    * condition is deliberately "a brief exists to look at":
    * pending/failed/superseded priors don't damp. Policy is the caller's; this
@@ -1283,11 +1277,6 @@ export interface RecordStateOptions {
   readonly reopen?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Factory.
-// ---------------------------------------------------------------------------
-
-/** Build the scope-bound ingest boundary over the opaque handle. */
 export function createIngestRoutines(
   handle: AppDatabase,
   ctx: ScopeContext,
@@ -1666,8 +1655,7 @@ export function createIngestRoutines(
     },
 
     async recordState(input, options) {
-      // One statement, atomic on its own, no tx needed. Terminal-preserving
-      // unless the caller explicitly marks a reopen (see the interface doc).
+      // One statement, atomic on its own, so no transaction.
       const upserted = await upsertPullRequestRow(
         db,
         scope,

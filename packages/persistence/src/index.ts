@@ -67,8 +67,6 @@ export { isHttpUrl } from "./url";
 
 // --- db/: the opaque handle + its lifecycle ---------------------------------
 
-// `AppDatabase` exposes no queryable shape; `AppDrizzle` and `internal()` are
-// intentionally absent from this surface.
 export { createDb, closeDb, pingDb } from "./db/handle";
 export type { AppDatabase, CreateDbOptions } from "./db/handle";
 

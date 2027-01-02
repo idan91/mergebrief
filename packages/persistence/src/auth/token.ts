@@ -74,10 +74,6 @@ function isTokenLive(row: ApiTokenRow, now: Date): boolean {
   return row.expiresAt.getTime() > now.getTime();
 }
 
-// ---------------------------------------------------------------------------
-// The surface.
-// ---------------------------------------------------------------------------
-
 /** Everything a mint persists. `tokenHash` only, plaintext never enters. */
 export interface TokenMintInput {
   readonly userId: ReviewerId;
@@ -184,11 +180,6 @@ async function insertMintedToken(
   return row;
 }
 
-/**
- * Build the pre-tenant, hash-keyed token resolver over the opaque
- * `AppDatabase`. Uses the in-package `internal()` unwrap; never exposes a raw
- * query surface, and is intentionally NOT ctx-bound (see the file header).
- */
 export function createTokenAuth(handle: AppDatabase): TokenAuth {
   const db = internal(handle);
 

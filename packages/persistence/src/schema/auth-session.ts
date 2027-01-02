@@ -21,12 +21,10 @@ export const authSession = pgTable(
       .notNull(),
     /** Purgeable display label. */
     reviewerLogin: text("reviewer_login"),
-    /** The GitHub credential pair lives on the grant row. */
     grantId: bigint("grant_id", { mode: "bigint" })
       .$type<GrantRowId>()
       .notNull()
       .references(() => githubGrant.id),
-    /** Short-lived; deleted on expiry/logout. */
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     ...stampColumns(),
   },

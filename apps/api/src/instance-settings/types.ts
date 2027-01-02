@@ -54,7 +54,6 @@ export interface OperatorSettingsSave {
   readonly replacedEntry?: ReplacedEntry;
 }
 
-/** A list entry a form save replaces: its id and what it stands for. */
 export interface ReplacedEntry {
   readonly entryId: bigint;
   readonly entryKey: string;

@@ -1,6 +1,3 @@
-// GET /api/repos/:repoId/pulls/:prNumber/generation over PGlite: the current
-// head's claims against the claim limit, its last stored failure, and the
-// takeover job's state.
 import { makeFakeGitHub, type FakeGitHub } from "github/testing";
 import {
   createGenerationProjection,

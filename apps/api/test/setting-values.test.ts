@@ -1,6 +1,3 @@
-// The daily cap and the draft wait over PGlite: who may save them, what
-// each save checks, when a save needs the host passphrase, and what the
-// audit row keeps of the change.
 import {
   ApiErrorCodes,
   SETTINGS_PASSPHRASE_HEADER,

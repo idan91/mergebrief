@@ -316,10 +316,6 @@ export function repoAuthzLayer(
   };
 }
 
-/**
- * The repo gate: `sessionLayer` ∘ `repoAuthzLayer`, built once per app
- * instance so the positive cache is app-scoped.
- */
 export function createAuthzMiddleware(
   deps: AuthRouteDeps,
   installations: InstallationResolver,

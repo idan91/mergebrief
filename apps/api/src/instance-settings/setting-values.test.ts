@@ -1,6 +1,3 @@
-// The daily cap, the draft wait and the generator's values read from the
-// Instance settings before each use, so a save reaches the next read with no
-// restart.
 import { GENERATOR_SETTING_KEY } from "generators/generator-settings";
 import {
   createInstanceSettingsReader,

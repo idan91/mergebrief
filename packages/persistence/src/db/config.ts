@@ -1,19 +1,14 @@
 // Persistence env config, Zod-parsed from an INJECTED env map; this module
 // NEVER reads `process.env`. `DATABASE_URL_FILE` wins over `DATABASE_URL`
 // with a warning (see `dsn.ts`). The retention windows and the audit switch
-// come from the instance config, never from here; the floors below are the
-// sweeps' own guard.
+// come from the instance config, never from here.
 // MERGEBRIEF_AUTO_MIGRATE=false is check-only, for a runtime role without DDL
-// (see db/migrate.ts). The minimization defaults encode the SELF-HOST posture.
+// (see db/migrate.ts).
 import { parse } from "pg-connection-string";
 import { z } from "zod/v4";
 import type { Result } from "types/utils";
 import { resolveDatabaseUrl, type ResolveDsnOptions } from "./dsn";
 import { checkDsnTls, isLoopbackHost } from "./tls";
-
-// ---------------------------------------------------------------------------
-// Public config shape.
-// ---------------------------------------------------------------------------
 
 export interface PersistenceConfig {
   /** Postgres connection URL (`pg` driver, one pool for data + queue). */
@@ -25,10 +20,6 @@ export interface PersistenceConfig {
   readonly poolMax: number;
 }
 
-// ---------------------------------------------------------------------------
-// Errors: expected failure (bad/missing env). Never throws.
-// ---------------------------------------------------------------------------
-
 export interface ConfigError {
   /**
    * Per-field problems as `field: reason`. Deliberately excludes the offending
@@ -36,10 +27,6 @@ export interface ConfigError {
    */
   readonly issues: readonly string[];
 }
-
-// ---------------------------------------------------------------------------
-// Env-value parsers.
-// ---------------------------------------------------------------------------
 
 const TRUE_TOKENS = new Set(["true", "1", "yes", "on"]);
 const FALSE_TOKENS = new Set(["false", "0", "no", "off", ""]);
@@ -136,10 +123,6 @@ const ConfigSchema = z.object({
   MERGEBRIEF_AUTO_MIGRATE: envBool(true),
   DATABASE_POOL_MAX: poolMaxSchema,
 });
-
-// ---------------------------------------------------------------------------
-// Loader.
-// ---------------------------------------------------------------------------
 
 /**
  * Parse persistence config from an injected env map into a `PersistenceConfig`,

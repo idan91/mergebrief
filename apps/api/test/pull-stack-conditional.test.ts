@@ -51,8 +51,6 @@ function makeListedPull(number: number, head: string, base: string): unknown {
   };
 }
 
-// A forward-only clock offset: octokit's limiter groups are module-global,
-// and rewinding the clock under them poisons later calls in the file.
 const realNow = Date.now.bind(Date);
 let clockOffsetMs = 0;
 

@@ -6,7 +6,6 @@ import {
 } from "../../../shared-errors/api-error";
 import { GeneratorRefusals, type GeneratorRefusal } from "../types";
 
-/** The wire answer to a refused generator choice. */
 export function resolveGeneratorRefusalError(
   refusal: GeneratorRefusal,
 ): ApiError {

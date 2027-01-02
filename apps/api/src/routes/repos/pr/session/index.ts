@@ -460,10 +460,7 @@ export function sessionRoutes(
     checkNamedReviewer,
     createReclassifyGroupHandler(deps),
   );
-  // The three risk operations. Three, not one carrying a mode: a reason, a
-  // per-flag evidence claim and a bare undo are different payloads recording
-  // different judgments. Each takes an ARRAY, bulk is one call, which is
-  // the operation's shape and not batching.
+  // Three operations, not one with a mode: each payload records a different judgment.
   app.action(
     {
       id: ProductActionIds.DISMISS_RISK,

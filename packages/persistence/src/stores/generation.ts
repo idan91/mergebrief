@@ -1,11 +1,5 @@
-// The `generation` status-projection write helpers: a mutable CQRS mirror of a
-// worker job, never a queue or a domain entity. graphile-worker deletes
-// succeeded jobs, so the web tier polls this; retries live in graphile. A run
-// claims the row (`run_id` under a lease the database clock judges); each
-// claimed or paid run leaves a `generation_attempt` row the daily cap sums.
-// The natural key `(installation_id, pull_request_id, kind, head_sha,
-// baseline_sha)` is NULLS NOT DISTINCT, because `baseline_sha` is null for
-// briefs and every brief upsert would otherwise insert a second row.
+// A run claims its row under a lease the database clock judges. Each claimed or
+// paid run leaves a `generation_attempt` row the daily cap sums.
 import { randomUUID } from "node:crypto";
 import {
   and,
@@ -317,10 +311,6 @@ export interface ProjectedGeneration {
   readonly inFlight: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Errors: expected failures. Programmer errors still `throw`.
-// ---------------------------------------------------------------------------
-
 export const GenerationErrorCodes = {
   /** The row is claimed by another run, by none when a holder was named, or is gone. */
   CLAIM_LOST: "claim-lost",
@@ -343,9 +333,7 @@ function fail(
   return { ok: false, error: { code, message } };
 }
 
-// ---------------------------------------------------------------------------
 // The projection natural key (minus the ctx-supplied installation_id).
-// ---------------------------------------------------------------------------
 
 interface BaseGenerationTarget {
   readonly pullRequestId: PullRequestRowId;
@@ -374,10 +362,6 @@ interface SpanGenerationTarget extends BaseGenerationTarget {
 }
 
 export type GenerationTarget = BriefGenerationTarget | SpanGenerationTarget;
-
-// ---------------------------------------------------------------------------
-// Surface.
-// ---------------------------------------------------------------------------
 
 export interface GenerationProjection {
   /**
@@ -645,10 +629,6 @@ export interface GenerationProjection {
     headSha: string,
   ): Promise<TakeoverJob | undefined>;
 }
-
-// ---------------------------------------------------------------------------
-// Factory.
-// ---------------------------------------------------------------------------
 
 const INSTANCE_CAP_LOCK_KEY = "generation-cap";
 
@@ -1752,7 +1732,6 @@ export function createGenerationProjection(
     const crossedMidnight = attempt.startedAt < input.from;
     const carriedUnits = crossedMidnight ? attempt.units : 0;
     const cap = await selectDailyCap(executor);
-    // An unlimited instance never pays for the count.
     if (cap !== DailyCaps.UNLIMITED) {
       const started = await countStartedRuns(executor, input);
       const left = Math.max(0, cap - started - carriedUnits);
@@ -1808,7 +1787,6 @@ export function createGenerationProjection(
     },
 
     async markSuperseded(target) {
-      // Not a failure, so `attempts` is deliberately left untouched.
       return applyUnclaimedMark(target, {
         ...TERMINAL_CLEARED,
         status: GenerationStatuses.SUPERSEDED,

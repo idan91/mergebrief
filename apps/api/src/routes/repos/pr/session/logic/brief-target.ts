@@ -8,11 +8,6 @@ import {
 import type { PullRequestAccess } from "../../../../../access/types";
 import type { BriefSpan } from "../schemas";
 
-/**
- * The Brief a request names, never "the newest Brief": a stale tab must keep
- * writing to the Brief it is looking at, not be redirected into an unseen
- * session.
- */
 export interface SessionTarget {
   readonly briefId: BriefRowId;
   readonly headIndex: number;

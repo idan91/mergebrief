@@ -1,7 +1,3 @@
-// The Review Session suites' shared world: one tenant, one repo, one PR, and
-// the seeds that put Briefs and a previous session's work behind it. Shared
-// because the read suite and the write suite must agree on the fixture, a
-// carry-over the read reports and a write writes is the same work.
 import {
   createArtifactStore,
   createTenantRepository,
