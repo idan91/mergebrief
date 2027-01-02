@@ -1,5 +1,3 @@
-// The Regenerate write's hook: pending, the re-entry guard, the outcome
-// announcement and the meta refresh. Nothing else calls the write.
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";

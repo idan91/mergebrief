@@ -38,7 +38,6 @@ export function getChangeItemKey(change: ProductChange): string {
   return `${change.when}::${change.after}`;
 }
 
-/** The bar's quiet line: the count, "none found" or "not available". */
 export function describeProductDiff(
   t: TFunction,
   productDiff: ProductDiff,

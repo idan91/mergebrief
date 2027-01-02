@@ -24,10 +24,6 @@ const NO_LEFTOVERS: Leftovers = { lines: [], variables: [] };
  * mounted, so the read asks only while its tab shows. The failure shows
  * until a read answers: a refetch with no data clears the error but keeps
  * `errorUpdatedAt`. An operator-only refusal settles, as the count's does.
- * The panel also holds the one save every editor on it sends through, told
- * by the read whether the host passphrase is on, the read's revision that a
- * single-value save names, the lines and variables a moved key left, and
- * the failing keys the Connections sub-tab counts from every sub-tab.
  */
 export function useInstancePanelFacade(active: boolean) {
   const config = useQuery({

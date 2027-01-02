@@ -25,12 +25,10 @@ function formatWhen(
   });
 }
 
-/** The expiry a select value names; undefined for one the form never offers. */
 export function parseExpiryChoice(value: string): ExpiryChoice | undefined {
   return Object.values(ExpiryChoices).find((choice) => choice === value);
 }
 
-/** The scope a select value names, or the unchosen placeholder; undefined for one the form never offers. */
 export function parseScopeChoice(value: string): ScopeChoice | undefined {
   if (value === SCOPE_UNCHOSEN) {
     return SCOPE_UNCHOSEN;
@@ -38,7 +36,6 @@ export function parseScopeChoice(value: string): ScopeChoice | undefined {
   return SCOPE_ORDER.find((scope) => scope === value);
 }
 
-/** A token row's second line: its scope label, then its dates. */
 export function describeToken(
   t: TFunction,
   locale: string,

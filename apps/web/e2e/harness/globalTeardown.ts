@@ -1,9 +1,4 @@
-// Remove the container THIS invocation created, and nothing else. Playwright
-// runs the teardown even when the setup threw, so removing by name, or by an
-// id read from a shared file, would take the container belonging to the run
-// that actually holds it. The id file is keyed by this process's pid and
-// written only after a successful `docker run`; absent means this invocation
-// created nothing to clean up.
+// Removes only the container this run created, by the id in its own file.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { API_PID_PATH, CONTAINER_ID_PATH } from "./env";

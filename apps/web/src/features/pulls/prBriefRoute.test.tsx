@@ -485,7 +485,6 @@ describe("DB brief route", () => {
         <RouterProvider router={router} />
       </QueryClientProvider>,
     );
-    // The changes pane renders the DELTA core, not the degradation state.
     await waitFor(() =>
       expect(
         screen.getByText("Your last review", { selector: "dt" }),
@@ -677,8 +676,6 @@ describe("DB brief route, explicit-span deep link while generating", () => {
       meta({}),
     );
 
-    // The Brief renders from a FRESH fetch, the evicted 404 does not resurface
-    // as the error boundary.
     await waitFor(() =>
       expect(
         screen.getAllByRole("heading", {

@@ -34,7 +34,6 @@ export function addName(names: readonly string[], typed: string): NameAddition {
   return { ok: true, names: [...names, name] };
 }
 
-/** The list without one name. */
 export function removeName(
   names: readonly string[],
   name: string,

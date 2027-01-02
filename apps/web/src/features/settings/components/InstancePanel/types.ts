@@ -30,7 +30,6 @@ export interface SpendReading {
 export const InstanceEditors = {
   ALLOWED_ACCOUNTS: "allowed-accounts",
   ALLOWED_PEOPLE: "allowed-people",
-  /** The four attachment limits as one form. */
   ATTACHMENTS: "attachments",
   CONNECTIONS: "connections",
   /** The provider, model and effort as one form over the group's other rows. */
@@ -51,7 +50,6 @@ export interface InstanceGroup {
   readonly keys: readonly InstanceConfigKey[];
   /** Keys an Operator edits on the page, each a row with its control. */
   readonly editedKeys?: readonly InstanceConfigKey[];
-  /** Rows behind an Advanced disclosure. */
   readonly advancedKeys?: readonly InstanceConfigKey[];
   /** The editor that stands in for the group's rows; the Connections list draws them under itself. */
   readonly editor?: InstanceEditor;

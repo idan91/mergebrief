@@ -1,10 +1,5 @@
-// The mark-ready facade hook: owns pending state and the result-kind toast
-// copy. The action is injected by the DB route; absent action = not an
-// own-draft view, so `markReady` no-ops.
-//
-// On success the hook announces and stops; it never clears the own-draft UI
-// locally. The injected action awaits the pr-view invalidation, so the
-// affordances vanish exactly when the refreshed PrView lands in the cache.
+// Success never clears the own-draft UI locally: the injected action awaits the
+// pr-view invalidation, so the affordances leave when the refreshed PrView lands.
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 

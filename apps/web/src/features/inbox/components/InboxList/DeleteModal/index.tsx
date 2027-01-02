@@ -15,11 +15,6 @@ export interface DeleteModalProps {
   confirm: () => void;
 }
 
-/**
- * The confirm before a delete. Focus lands on Cancel, the safe default for
- * a destructive dialog; the body names the cascade so the reviewer knows
- * what goes with the briefs.
- */
 export function DeleteModal({
   items,
   open,

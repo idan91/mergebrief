@@ -1,5 +1,3 @@
-// Signed-out Home, in contexts that carry no session: one heading, Sign in
-// with GitHub, and no URL box.
 import { expect, test } from "@playwright/test";
 
 import { FIXTURE_PR_PATH } from "../fixtures/ids";

@@ -23,7 +23,6 @@ function hasFileTrouble(file: RepoConfigFileOutcome): boolean {
   return trouble;
 }
 
-/** The blob the applied config came from, when one was applied. */
 export function findAppliedSha(
   repoConfig: RepoConfigContext,
 ): string | undefined {

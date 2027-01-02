@@ -394,10 +394,6 @@ describe("shouldPollMeta", () => {
   });
 
   it("polls the viewer's OWN draft: external ready flips must propagate", () => {
-    // A fully settled generation on the author's own draft still polls, as
-    // this is exactly the state an author sits in while self-reviewing, and
-    // a ready-elsewhere flip (marked ready on GitHub) must reach a focused
-    // tab without a window-focus refetch.
     expect(
       shouldPollMeta(
         meta({

@@ -30,7 +30,6 @@ import { STATUS_NAMED_UP_TO } from "./consts";
 import { HeldViewOptions, type FilterView, type HeldViewChoice } from "./types";
 import { buildAllRow } from "./utils";
 
-/** The filters and the sort as the controls draw them, from the URL's choices and the page. */
 export function useControlsFacade(
   page: InboxPage,
   search: InboxSearch,

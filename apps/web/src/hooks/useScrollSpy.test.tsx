@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// The resetKey contract: positional ids (c1..cN) are char-identical across
-// brief revisions, so the spy's effect key cannot rely on the id list alone:
-// a brief switch replaces the DOM nodes while the ids stay the same, and
-// without a resetKey the new document is not read until the reader scrolls.
 import { renderHook } from "@testing-library/react";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +86,6 @@ describe("useScrollSpy", () => {
     );
     expect(onActive.mock.calls).toEqual([["c1"]]);
 
-    // The brief switch: same id, new node, and a store that names nothing yet.
     el.remove();
     mountCrossing("c1");
     active = undefined;

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Pins the dismiss-input choreography: reopening always starts blank, and a
-// short reason warns once then commits (warn-then-accept).
 import { appI18n } from "../../../../../../i18n/I18nProvider";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -65,12 +63,10 @@ describe("useRiskFlagModalsFacade dismiss input", () => {
     });
     act(() => hook.result.current.setDismissReason("too short"));
     act(() => hook.result.current.confirmDismiss());
-    // First confirm: warned, nothing committed, modal stays open.
     expect(hook.result.current.dismissWarned).toBe(true);
     expect(flowStore.getState().dismissTarget).not.toBeNull();
     expect(hook.result.current.dispositions[flagId]).toEqual({ kind: "open" });
     act(() => hook.result.current.confirmDismiss());
-    // Second confirm goes through: target cleared, reason recorded verbatim.
     expect(flowStore.getState().dismissTarget).toBeNull();
     expect(hook.result.current.dispositions[flagId]).toEqual({
       kind: "dismissed",

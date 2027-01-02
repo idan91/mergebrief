@@ -36,14 +36,6 @@ export interface ConnectionListProps {
   children?: ReactNode;
 }
 
-/**
- * Every service the instance reads through, one row each, in three groups:
- * the model providers, the ticket trackers and GitHub's token for pull
- * requests added by URL. An Operator connects, replaces and removes a
- * service's key or token from its row, whose form opens under it, one at a
- * time. A ticket tracker's row also carries its boards, and Jira's the
- * site's link hosts, so each service is named once.
- */
 export function ConnectionList({
   entries,
   saver,

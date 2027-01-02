@@ -25,7 +25,6 @@ export interface StatsCardProps {
   framed?: boolean;
 }
 
-/** The masthead's card: concern Split, review progress and generation details. */
 export function StatsCard({
   totals,
   ownDraft,

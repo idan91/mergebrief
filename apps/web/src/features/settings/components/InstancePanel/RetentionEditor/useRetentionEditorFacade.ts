@@ -30,14 +30,6 @@ export interface RetentionEditorOptions {
   readonly confirmRef: RefObject<HTMLButtonElement | null>;
 }
 
-/**
- * One retention window as its row edits it: a window chosen from a menu,
- * or keep forever. A shorter window, or a window after forever, lets the
- * next nightly purge erase rows it kept, so the row first asks the Operator
- * to type the window back, then the save asks for the host passphrase
- * where one is set. A longer window or forever saves with Save. Nothing is
- * erased by the save itself; the dialog's lines say so.
- */
 export function useRetentionEditorFacade({
   spec,
   saved,
@@ -116,7 +108,6 @@ export function useRetentionEditorFacade({
   return {
     mobile,
     draft: row.draft,
-    /** The windows the menu offers, shortest first, before keep forever. */
     days: listRetentionDays(spec, [row.stored, chosenDays]),
     chosenDays,
     dirty: row.dirty,

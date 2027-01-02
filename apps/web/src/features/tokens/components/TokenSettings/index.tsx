@@ -1,5 +1,3 @@
-// API-token settings section. All flow state lives in `useTokenSettings` -
-// this component only wires it to the DOM.
 import { Trans, useTranslation } from "react-i18next";
 import { RequestBounds } from "contract";
 import { useTokenSettings, SCOPE_UNCHOSEN } from "../../hooks/useTokenSettings";

@@ -1,6 +1,3 @@
-// Search text on the Inbox: the slash key reaches the field, typing narrows
-// the list and writes the address, a miss the filters cause offers every
-// match, and a miss nothing explains offers the way out.
 import { expect, test } from "@playwright/test";
 
 import { collectPageFaults } from "../support/console";
@@ -18,7 +15,6 @@ test("search text narrows the Inbox and explains a miss", async ({ page }) => {
   });
   const titles = page.getByTestId("inbox-row-title");
 
-  // The slash key focuses the field; typing narrows without losing focus.
   await page.keyboard.press("/");
   await expect(field).toBeFocused();
   await page.keyboard.type("PAYOUT");
@@ -26,13 +22,11 @@ test("search text narrows the Inbox and explains a miss", async ({ page }) => {
   await expect(page).toHaveURL(/[?&]q=PAYOUT$/);
   await expect(field).toBeFocused();
 
-  // Escape empties the field and brings the list back.
   await page.keyboard.press("Escape");
   await expect(field).toHaveValue("");
   await expect(titles).not.toHaveCount(1);
   await expect(page).not.toHaveURL(/q=/);
 
-  // A filter hides the only match: the miss counts it and offers it.
   await page.goto("/?q=payout&review=new");
   await expect(
     page.getByRole("heading", { name: "No pull requests match in this view" }),
@@ -49,7 +43,6 @@ test("search text narrows the Inbox and explains a miss", async ({ page }) => {
   // The button left with the miss; focus moved to the field, not the page.
   await expect(field).toBeFocused();
 
-  // Nothing matches anywhere: the miss names the text and clears it.
   await field.fill("kubernetes");
   await expect(
     page.getByRole("heading", {

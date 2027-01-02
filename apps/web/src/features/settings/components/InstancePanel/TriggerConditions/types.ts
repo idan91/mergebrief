@@ -36,7 +36,6 @@ export type InstanceConditionKind = Exclude<
   typeof TriggerConditionKinds.NEVER | typeof TriggerConditionKinds.PATHS
 >;
 
-/** The kinds whose value is a list of names. */
 export type NameListKind =
   | typeof TriggerConditionKinds.LABELS
   | typeof TriggerConditionKinds.TITLE_KEYWORDS

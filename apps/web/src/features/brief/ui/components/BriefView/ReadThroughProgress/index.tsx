@@ -16,12 +16,6 @@ export interface ReadThroughSegment {
   isCurrent: boolean;
 }
 
-/**
- * Pure derivation of the segmented Read-through progress bar from the
- * (already Reading-order-sorted, or source-order-fallback) groups and the
- * active chunk. Position-in-sequence only, never completion, never rank.
- * Extracted so segment math is unit-testable without rendering.
- */
 export function buildReadThroughSegments(
   groups: GroupView[],
   activeChunkId: string | null,

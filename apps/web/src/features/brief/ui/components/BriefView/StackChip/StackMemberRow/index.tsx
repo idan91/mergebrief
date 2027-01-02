@@ -19,12 +19,6 @@ export interface StackMemberRowProps {
   repoId: string | undefined;
 }
 
-/**
- * One PR of the stack: its place, title, number and branch, with its state
- * glyph when the live read knows it, as a link to its brief (the app route
- * when the repo is known, GitHub otherwise) or, for the PR on screen, the
- * row that stays put.
- */
 export function StackMemberRow({ row, repoSlug, repoId }: StackMemberRowProps) {
   const { t } = useTranslation();
   const { member } = row;

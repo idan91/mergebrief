@@ -19,7 +19,6 @@ export interface ChoiceGroupProps<Choice extends string> {
   onChange: (value: Choice) => void;
 }
 
-/** One choice of the form: its name, its options and a line on the one chosen. */
 export function ChoiceGroup<Choice extends string>({
   name,
   legend,

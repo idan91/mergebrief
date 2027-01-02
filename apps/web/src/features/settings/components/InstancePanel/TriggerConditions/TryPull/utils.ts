@@ -98,7 +98,6 @@ export function encodeTrialDraft(draft: TriggerConditionsDraft): string {
   return JSON.stringify(writeStoredBlock(draft));
 }
 
-/** Why the draft cannot be tried as it stands, or nothing when it can. */
 export function findTrialBlock(
   draft: TriggerConditionsDraft,
   encoded: string,

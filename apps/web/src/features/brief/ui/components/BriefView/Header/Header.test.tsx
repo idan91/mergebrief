@@ -65,7 +65,6 @@ const brief: Brief = {
   concernView: [],
 };
 
-/** A full prop set keyed on the own-draft state, for the stage-based tests. */
 function headerProps(ownDraft: HeaderProps["ownDraft"]): HeaderProps {
   return {
     brief,
@@ -211,7 +210,6 @@ describe("Header identity row", () => {
       const observed = intersectionObservers[0];
       expect(observed?.rootMargin).toBe("-120px 0px 0px 0px");
 
-      // Content risen past the line: collapse.
       act(() => {
         observed?.callback([crossingEntry(-1, 0, sentinel)], observed as never);
       });
@@ -503,11 +501,9 @@ describe("state badge", () => {
     });
     const badge = document.querySelector("[data-state-badge]");
     expect(badge?.getAttribute("data-variant")).toBe("draft");
-    // The chip must be the badge's immediate DOM sibling.
     expect(
       badge?.nextElementSibling?.matches('[data-testid="self-review-chip"]'),
     ).toBe(true);
-    // Both ride the title's own line, not the meta line under it.
     const titleLine = screen.getByRole("heading", { level: 1 }).parentElement;
     expect(titleLine?.contains(badge!)).toBe(true);
   });

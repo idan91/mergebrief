@@ -19,20 +19,13 @@ export interface AccountMenuProps {
   onOpenShortcuts?: (() => void) | undefined;
 }
 
-/**
- * The person-anchored menu at the end of a Header: who is signed in,
- * Settings, Language, Keyboard shortcuts, and Sign out, which confirms in a
- * modal. Signed out, the slot holds a Sign in button instead; while the
- * viewer loads it holds the trigger's shape, hidden, so the header's other
- * actions stay put when the avatar arrives. A failed read keeps the menu
- * behind a generic trigger.
- */
 export function AccountMenu({ onOpenShortcuts }: AccountMenuProps) {
   const { t } = useTranslation();
   const facade = useAccountMenuFacade();
   const { viewer } = facade;
   const presence = useVersionPresence();
 
+  // The loading slot keeps the trigger's shape, so the header does not shift.
   if (viewer.kind === ViewerStates.UNKNOWN && facade.viewerPending) {
     return (
       <span aria-hidden="true" className={styles["pendingSlot"]}>

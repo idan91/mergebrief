@@ -5,7 +5,6 @@
  */
 export const ROW_LINK_ATTRIBUTE = "data-row-link";
 
-/** Matches a row's link to its brief. */
 export const ROW_LINK_SELECTOR = `[${ROW_LINK_ATTRIBUTE}]`;
 
 /** The rows of both lists, in the order the cursor counts them. */

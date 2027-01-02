@@ -487,7 +487,6 @@ describe("ChunkCard selectable file path", () => {
     // click(2): selection changed during the gesture, so it is suppressed.
     fireEvent.click(toggle, { detail: 2 });
     expect(toggleChunk).toHaveBeenCalledTimes(1);
-    // The pair netted one toggle. dblclick undoes it.
     fireEvent.dblClick(toggle);
     expect(toggleChunk).toHaveBeenCalledTimes(2);
   });
@@ -503,7 +502,6 @@ describe("ChunkCard selectable file path", () => {
     fireEvent.mouseDown(toggle, { detail: 2 });
     fireEvent.click(toggle, { detail: 2 });
     expect(toggleChunk).toHaveBeenCalledTimes(2);
-    // Already net zero. No compensation.
     fireEvent.dblClick(toggle);
     expect(toggleChunk).toHaveBeenCalledTimes(2);
   });
@@ -529,7 +527,6 @@ describe("ChunkCard selectable file path", () => {
     selection?.removeAllRanges();
     selection?.addRange(range);
     fireEvent.click(toggle, { detail: 2 });
-    // The pair netted zero. The compensator stays quiet.
     fireEvent.dblClick(toggle);
     expect(toggleChunk).not.toHaveBeenCalled();
   });

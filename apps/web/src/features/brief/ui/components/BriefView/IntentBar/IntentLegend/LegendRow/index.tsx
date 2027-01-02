@@ -8,7 +8,6 @@ export interface LegendRowProps {
   row: IntentLegendRow;
 }
 
-/** One bucket's name, its alarm mark where it carries one, and its meaning. */
 export function LegendRow({ row }: LegendRowProps) {
   const { t } = useTranslation();
   const mark = row.alarm ? (

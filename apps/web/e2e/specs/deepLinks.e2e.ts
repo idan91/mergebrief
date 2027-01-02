@@ -40,7 +40,6 @@ test("a comparison the revision cannot offer normalizes down", async ({
     exact: true,
   });
   await expect(previousBrief).toHaveAttribute("aria-disabled", "true");
-  // Not HARD-disabled: it must still take focus.
   await previousBrief.focus();
   await expect(previousBrief).toBeFocused();
   const reasonId = await previousBrief.getAttribute("aria-describedby");

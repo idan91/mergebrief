@@ -273,7 +273,6 @@ describe("usePrBriefPlans", () => {
       expect(
         result.current.comparisonPlan.previousBrief?.narrative,
       ).toBeDefined();
-      // Marks-only tier: no delta descriptor.
       expect(result.current.comparisonPlan.lastReview?.delta).toBeUndefined();
     });
 

@@ -40,11 +40,6 @@ const MODE_ORDER: readonly LinkFetchMode[] = [
   LinkFetchModes.PUBLIC,
 ];
 
-/**
- * Link fetching as one form: the mode, the allowlist's hosts and the
- * character budget, under one Save. Enter in a field saves. After a save
- * that leaves the mode public, a note says what public reads.
- */
 export function LinkFetchEditor({
   saved,
   saver,

@@ -38,8 +38,7 @@ function mapLoaderError(error: unknown): never {
 
 export const Route = createFileRoute("/briefs/$briefId")({
   validateSearch: parseBriefAddressSearch,
-  // A Delta artifact id is no longer a route target. Redirect before the
-  // loader runs so the old URL never renders the superseded shape.
+  // Before the loader, so a bound Delta link never renders on its own first.
   beforeLoad: async ({ context, params }) => {
     // The file surface is development-only. A production build refuses at the
     // route rather than letting the readers throw, so the answer is an

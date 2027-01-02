@@ -30,12 +30,7 @@ export interface ComparisonControlsProps {
   compareState: BriefSearch;
 }
 
-/**
- * The local route's View and Compare controls. They write canonical
- * `view`/`compare` params through `withView`/`withCompare`, so the URL only
- * ever holds a normalized, valid combination, and keep the link, whose
- * lines stay on the page.
- */
+/** The linked lines stay on the page when View or Compare changes, so the link does too. */
 function keepLink(
   prev: Pick<BriefAddressSearch, "l" | "diff">,
   next: BriefSearch,

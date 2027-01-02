@@ -1,6 +1,3 @@
-// The revision change stepper walks the comparison's rails in document
-// order: each step lands on the next rail, and a step back returns to the one
-// before, wherever in the reading band the last landing left its rail.
 import { expect, type Page, test } from "@playwright/test";
 
 import { FIXTURE_ROUTE_REV2 } from "../fixtures/ids";

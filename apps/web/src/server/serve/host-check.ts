@@ -1,6 +1,6 @@
-// The DNS-rebinding guard `vite preview` used to apply: a request is served
-// only under the deployment's own hostname, localhost, or a bare IP. A name
-// an attacker controls that resolves to this host is refused.
+// The DNS-rebinding guard: a request is served only under the deployment's own
+// hostname, localhost, or a bare IP. A name an attacker controls that resolves
+// to this host is refused.
 import { isIP } from "node:net";
 import type { ServerMiddleware } from "srvx";
 import type { Result } from "types/utils";

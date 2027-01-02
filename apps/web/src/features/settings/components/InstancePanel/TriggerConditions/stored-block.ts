@@ -268,7 +268,6 @@ export function findConditionFaults(
   return { empty, anyGroup, kinds };
 }
 
-/** Whether the draft holds any fault the save would refuse. */
 export function hasFaults(faults: ConditionFaults): boolean {
   return faults.empty || faults.anyGroup || faults.kinds.size > 0;
 }

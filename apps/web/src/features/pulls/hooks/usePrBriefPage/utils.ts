@@ -90,7 +90,6 @@ export function readPinnedRev(
   return timeline.selected.headIndex;
 }
 
-/** A bare or legacy-span link is rewritten to its rev. */
 export function shouldPinRev(
   search: Pick<PrSearchChange, "rev" | "head" | "base">,
   pinnedRev: number | undefined,

@@ -18,7 +18,6 @@ export interface GroupCardHeadProps {
   headingId: string;
   /** The changed-since marker, when a checkpoint exists. */
   sinceMarker?: ReactNode;
-  /** The bookmark, at the end of the meta line. */
   save?: ReactNode;
   dominant?: ChangeGroupCategory | undefined;
   isReclassified?: boolean;
@@ -26,7 +25,6 @@ export interface GroupCardHeadProps {
   children?: ReactNode;
 }
 
-/** The card's title with its place in the story, the line total under it, then the group's facts. */
 export function GroupCardHead({
   group,
   total,

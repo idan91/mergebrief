@@ -38,7 +38,6 @@ export interface SectionGroupProps extends EditorGroupProps {
   onTriggerViewChange: ((view: TriggerView) => void) | undefined;
 }
 
-/** The keys the generator form saves. */
 const GENERATOR_FORM_KEYS: ReadonlySet<InstanceConfigKey> = new Set([
   InstanceConfigKeys.PROVIDER,
   InstanceConfigKeys.MODEL,

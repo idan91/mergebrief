@@ -2,8 +2,6 @@
 @use "mixins";
 
 @layer components {
-  // The hover wrapper IS the identity row's flex item — flex-centering it
-  // keeps the trigger dead-centered instead of riding the inline line box.
   .hoverArea {
     display: inline-flex;
     flex: none;
@@ -43,10 +41,6 @@
     }
   }
 
-  // Style-reset base: the warnings chip is a real button (it opens the
-  // panel) wearing the amber pill's visuals.
-  // Fixed height + middle alignment so the chip can't inflate the identity
-  // row; amber label + quieter fill on Chip's warning chrome.
   .warningsChip {
     --warnings-chip-edge: color-mix(
       in srgb,
@@ -106,7 +100,6 @@
     font-weight: 600;
   }
 
-  // Label/value fact rows: quiet grid, values in the text register.
   .facts {
     display: grid;
     gap: var(--space-2) var(--space-4);

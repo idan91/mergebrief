@@ -370,12 +370,6 @@ describe("a Brief with reading and address only", () => {
   });
 });
 
-// The revision-pending treatment: while a revision navigation outlasts the
-// pending delay, the stale content stays visible but goes non-interactive,
-// dim (data-pending) + inert + aria-busy on the content region ONLY. The
-// sticky header (revision, scope and comparison controls) must stay live so the reviewer
-// can keep stepping; a small decorative loader rides beside the controls.
-// Fast loads (shorter than the appearance delay) must show nothing at all.
 describe("revision-pending treatment", () => {
   afterEach(() => {
     cleanup();
@@ -406,8 +400,6 @@ describe("revision-pending treatment", () => {
     expect(main().hasAttribute("data-pending")).toBe(true);
     expect(main().getAttribute("aria-busy")).toBe("true");
 
-    // The sticky header stays operable: none of its controls sit inside an
-    // inert ancestor. Submit lives in the header on the reviewer view.
     const submit = screen.getByRole("button", { name: "Submit" });
     const loader = screen.getByTestId("revision-loader");
     expect(submit.closest("[inert]")).toBeNull();

@@ -58,7 +58,6 @@ export interface ApiTransportDeps {
   readonly logger: {
     error(msg: string, fields?: Record<string, unknown>): void;
   };
-  /** Upstream budget for one request. */
   readonly timeoutMs: number;
   /** Budget for the review submit POST, which posts one thread per draft. */
   readonly submitTimeoutMs: number;

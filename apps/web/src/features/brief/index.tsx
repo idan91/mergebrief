@@ -18,8 +18,6 @@ import { buildFileAddress } from "./ui/components/BriefView/address/utils";
 import { BriefView } from "./ui/components/BriefView";
 import { useBriefReading } from "./ui/hooks/useBriefReading";
 
-// Curated feature entry: components only. NEVER re-export anything that
-// touches server/: a server edge here fails the import-protection build.
 // Internal brief files import their targets directly, never this index.
 export { buildExplanationQueryOptions } from "./explanation/queries";
 export { BriefView } from "./ui/components/BriefView";

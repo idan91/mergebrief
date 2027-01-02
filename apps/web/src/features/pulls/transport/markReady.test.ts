@@ -1,9 +1,3 @@
-// Mark-ready mutation behavior: every failure maps to a typed result kind the
-// own-draft flow renders as toast copy. The route has NO deterministic 400
-// reachable from a valid UI state (400 = malformed prNumber only), so there is
-// no recoverable-copy mirror to keep in lockstep; a 400 collapses into
-// upstream. The request's own fetch boundary is mocked, so the kind table is
-// exercised end to end over realistic wire bodies.
 import { describe, expect, it, vi } from "vitest";
 
 import type * as ApiFetchModule from "../../../data/apiFetch";
@@ -85,9 +79,6 @@ describe("markPrReady", () => {
   });
 });
 
-// The route-injected action pins the ORDERING contract the no-flicker rule
-// depends on: a success resolves only AFTER the pr-meta invalidation settles,
-// and failure kinds never touch the cache.
 async function flushMicrotasks(times = 4): Promise<void> {
   for (let i = 0; i < times; i += 1) {
     await Promise.resolve();

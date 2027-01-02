@@ -110,7 +110,6 @@ export function indexConfigEntries(
   return entries;
 }
 
-/** The keys the config read sent, in the order asked, each with what the read holds for it. */
 export function listPresentKeys(
   keys: readonly InstanceConfigKey[],
   entries: ReadonlyMap<InstanceConfigKey, InstanceConfigEntry>,

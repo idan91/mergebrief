@@ -1,5 +1,3 @@
-// The Sort menu on the Inbox: Created joins the sorts, the direction turns
-// the list oldest first, and both ride the address.
 import { expect, test, type Locator } from "@playwright/test";
 
 import { INBOX_ROWS } from "../fixtures/inbox";
@@ -49,7 +47,6 @@ test("the Inbox sorts by creation time, oldest first on request", async ({
     .poll(() => isListedBefore(titles, ROUNDING_TITLE_START, RETRY_TITLE))
     .toBe(true);
 
-  // Oldest first turns the list and the trigger says so.
   await page.getByRole("option", { name: "Oldest first" }).click();
   await expect(page).toHaveURL(/[?&]sort=created&direction=asc$/);
   await expect(titles.first()).toHaveText(oldest.title);

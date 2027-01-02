@@ -32,7 +32,6 @@ export const TALL_ROW_EXTRA_PX = 9;
 export const UNIFIED_CODE_COLUMNS = 125;
 export const SPLIT_CODE_COLUMNS = 58;
 
-/** The columns each view's code cell wraps at. */
 export interface WrapColumns {
   unified: number;
   split: number;
@@ -310,7 +309,6 @@ export interface WrapHistogram {
   columns: number;
 }
 
-/** The histogram a view wraps its code rows by, and the columns it wraps at. */
 export function resolveWrapHistogram(
   counts: ChunkLayoutCounts,
   view: DiffView,
@@ -339,7 +337,6 @@ export function countWrappedLines(
 }
 
 export interface BucketWrap {
-  /** Rows in the bucket. */
   rows: number;
   /** Columns a row of the bucket is taken to span: its midpoint, the open bucket's mean. */
   columns: number;

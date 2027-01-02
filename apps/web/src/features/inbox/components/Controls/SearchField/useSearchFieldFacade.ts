@@ -21,7 +21,6 @@ import {
 
 export interface SearchFieldActions {
   onSearch: (text: string) => void;
-  /** The reviewer typed past a write whose list is still loading. */
   onDropPendingSearch: () => void;
 }
 

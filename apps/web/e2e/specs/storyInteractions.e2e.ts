@@ -73,7 +73,7 @@ test("the risk-attrs disclosure jumps to the carrying group", async ({
       ),
     )
     // Below the sticky stack (header ~97px + reading toolbar ~45px), with a
-    // little slack; "at the top" now means under the pinned chrome.
+    // little slack.
     .toBeLessThan(160);
 });
 
@@ -201,7 +201,6 @@ test("the chunk strip follows the scroll and lands its jumps under the stack", a
   await page.keyboard.press("Enter");
   await expect(marks.nth(0)).toHaveAttribute("aria-current", "true");
 
-  // A strip jump lands the chunk below the stack and keeps its mark.
   await marks.nth(1).click();
 
   await expect(marks.nth(1)).toHaveAttribute("aria-current", "true");

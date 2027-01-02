@@ -1,7 +1,3 @@
-// A row the viewer administers on GitHub carries Delete behind a confirm
-// that names the row; cancelling hands focus back to the row's menu trigger,
-// confirming erases the row and hands focus to the list heading. A row they
-// do not administer offers no Delete at all.
 import { expect, test } from "@playwright/test";
 
 import { INBOX_DELETE_ROW_NUMBER, INBOX_ROWS } from "../fixtures/inbox";
@@ -25,7 +21,6 @@ test("an admin deletes a row behind a confirm; a non-admin row has no Delete", a
   const rows = page.getByTestId("inbox-row");
   const target = rows.filter({ hasText: deleteRow.title });
   await expect(target).toHaveCount(1);
-  // The actions answer only once the first-load fade has settled.
   await waitForFirstLoad(page);
 
   await target.hover();

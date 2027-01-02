@@ -246,7 +246,6 @@ async function openRowMenu(): Promise<HTMLElement> {
   return trigger;
 }
 
-/** Two pages of two rows, none deletable; every other request answers ok. */
 /** Answers two pages of two rows; page two waits on the gate when one is given. */
 function answerMatchingPages(pageTwoGate?: Promise<void>): void {
   fetchMock.mockImplementation(async (input) => {

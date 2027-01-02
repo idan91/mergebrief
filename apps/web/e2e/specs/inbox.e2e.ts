@@ -1,7 +1,3 @@
-// Signed in with rows: the Inbox lists both installations and the viewer's
-// URL row from one page, folds the rows that need the reviewer above the
-// rest, marks each row's review state, and prints a status only when it is
-// not Open. The URL row is read live before the list answers.
 import { expect, test, type Locator } from "@playwright/test";
 
 import { FIXTURE_PR_TITLE } from "../fixtures/ids";
@@ -55,7 +51,6 @@ test("the Inbox folds, marks and prints status only when not Open", async ({
   ]);
   await expect(page.getByText("Not waiting on you")).toBeVisible();
 
-  // The row link names the state before the title.
   await expect(
     rows.nth(0).getByRole("link", { name: /^New\. Open\./ }),
   ).toBeAttached();
@@ -90,7 +85,6 @@ test("the Inbox folds, marks and prints status only when not Open", async ({
   ).toBeAttached();
   await expect(page.getByText("Unreachable")).toHaveCount(0);
 
-  // Inline code in a title renders as code.
   await expect(rows.nth(2).locator("code")).toHaveText("ledger");
 
   expect(faults).toEqual([]);
@@ -99,7 +93,6 @@ test("the Inbox folds, marks and prints status only when not Open", async ({
   // chip, and Regenerate leading its menu.
   const behindRow = rows.nth(4);
   await expect(behindRow.getByText("New commits")).toBeVisible();
-  // The actions answer only once the first-load fade has settled.
   await waitForFirstLoad(page);
   await behindRow.hover();
   const more = behindRow.getByRole("button", { name: "More actions" });

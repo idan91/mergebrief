@@ -5,7 +5,6 @@ import { readBound } from "../../stored-block";
 import type { ConditionValues } from "../../types";
 import { BoundEnds, type BoundEnd, type SizeValues } from "./types";
 
-/** A bound as its field shows it. */
 export function writeBound(bound: number | undefined): string {
   return bound === undefined ? "" : String(bound);
 }

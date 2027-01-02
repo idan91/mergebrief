@@ -14,8 +14,6 @@ describe("getSpanLabel", () => {
   });
 
   it("suppresses the count when both ends are the same SHA", () => {
-    // `revisions` counts BRIEFED revisions, so a re-brief of one head would
-    // otherwise claim pushes that never happened.
     expect(getSpanLabel(appI18n.t, "a84c1de0000", "a84c1de0000", 4)).toBe(
       "a84c1de → a84c1de",
     );

@@ -138,7 +138,6 @@ export function Sidebar({
     },
   };
 
-  // A pointer click keeps focus put; keyboard and AT activation land on the heading.
   const selectTab = (value: string) => {
     if (isSidebarTab(value)) {
       state.selectTab(value);

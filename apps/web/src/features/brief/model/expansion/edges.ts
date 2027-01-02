@@ -171,7 +171,6 @@ function contains(outer: ExpansionGap, inner: ExpansionGap): boolean {
   return endsWithin;
 }
 
-/** Whether the reader expanded any edge of the chunk. */
 export function hasExpandedEdge(
   expandedEdges: ReadonlyMap<string, unknown>,
   chunkId: string,

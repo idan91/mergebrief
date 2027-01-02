@@ -1,6 +1,3 @@
-// This push got no brief because the instance hit its daily generation
-// cap. Not a failure: nothing went wrong, and the copy says when it resumes.
-// Presentational; the announcement lives in the body's live region.
 import { useTranslation } from "react-i18next";
 import type { GenerationUnitsParams } from "types/generations";
 import type { PrSummary } from "../../../types";

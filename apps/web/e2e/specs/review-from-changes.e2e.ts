@@ -24,7 +24,6 @@ import {
 } from "../support/submit-review";
 
 const CHANGES = `${FIXTURE_ROUTE_REV2}&view=changes&compare=previous-brief`;
-/** The fixture's Header chunk: its one added line, which its own card renders. */
 /** A line the push between the heads added, so the revision span carries it. */
 const SPAN_LINE = { file: "viewModel.ts", line: 37, chunkId: "c3" };
 const FULL = `${FIXTURE_ROUTE_REV2}&view=full&compare=previous-brief`;
@@ -66,7 +65,6 @@ function readDismissedFlags(response: Response): unknown {
   return hasFlags ? sent.flags : [];
 }
 
-/** Records every draft and dismissal the page writes, from its first response on. */
 function trackSessionWrites(page: Page): SessionWrites {
   const writes: SessionWrites = { draftUrls: [], dismissals: [] };
   page.on("response", (response) => {
@@ -204,7 +202,6 @@ test.beforeEach(({ page }) => {
   sessionWrites = trackSessionWrites(page);
 });
 
-/** Takes back what the test wrote, through the API the page wrote it with. */
 test.afterEach(async ({ page, baseURL }) => {
   // A cookie write has to name its origin; a browser adds this by itself.
   const headers = { origin: baseURL ?? "" };

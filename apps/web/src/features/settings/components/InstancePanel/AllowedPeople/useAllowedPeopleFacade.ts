@@ -151,7 +151,6 @@ export function useAllowedPeopleFacade(shown: boolean, saver: SettingSaver) {
     dropLookup,
     lookUp,
     looking: flow.kind === AddSteps.LOOKING,
-    /** The lookup is off: the list is full, or the panel's save is busy. */
     lookupBlock: fullList,
     lookupProblem,
     found,

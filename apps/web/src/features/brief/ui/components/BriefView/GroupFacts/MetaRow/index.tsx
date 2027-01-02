@@ -12,7 +12,6 @@ export interface MetaRowProps {
   trailing?: ReactNode;
 }
 
-/** "Group N of M" and the group's line total: core for an attributed group. */
 export function MetaRow({ group, total, trailing }: MetaRowProps) {
   const { t } = useTranslation();
   const position = t("brief.group.groupOf", { index: group.index + 1, total });

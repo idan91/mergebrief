@@ -37,5 +37,4 @@ export interface ReadOnlyAdvancedRow extends AdvancedRowBase {
 
 export type KnobEditor = NumberAdvancedRow | SwitchAdvancedRow;
 
-/** One row the disclosure opens, in the group's key order. */
 export type AdvancedRow = KnobEditor | ReadOnlyAdvancedRow;

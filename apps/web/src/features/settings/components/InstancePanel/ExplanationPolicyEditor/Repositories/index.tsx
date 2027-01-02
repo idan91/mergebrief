@@ -19,7 +19,6 @@ export interface RepositoriesProps {
   onEdit: (repoIds: readonly string[]) => void;
 }
 
-/** Which repositories explanations cover: all of them, or the ones added by name. */
 export function Repositories({
   allRepositories,
   repoIds,

@@ -173,7 +173,6 @@ export function needsCustomAddress(
   return origin === undefined || !matchesExplanationOrigin(provider, origin);
 }
 
-/** Which model writes explanations, in one sentence. */
 export function describeModel(
   t: TFunction,
   followsGenerator: boolean,
@@ -189,7 +188,6 @@ export function describeModel(
       });
 }
 
-/** A policy in words, for the lines that name a change. */
 export function describePolicy(
   t: TFunction,
   policy: ExplanationPolicy,

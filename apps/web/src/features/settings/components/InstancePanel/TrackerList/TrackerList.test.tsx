@@ -154,7 +154,6 @@ function startNotionAdd(): void {
   fireEvent.click(screen.getByRole("button", { name: "Add board" }));
 }
 
-/** Opens a stored tracker's form from its row in its service's region. */
 function startEdit(row: HTMLElement, service: string, name: string): void {
   openManage(service);
   fireEvent.click(within(row).getByRole("button", { name: `Edit ${name}` }));
@@ -167,7 +166,6 @@ function confirmRemoval(trash: HTMLElement, confirm: string): void {
   fireEvent.click(within(dialog).getByRole("button", { name: confirm }));
 }
 
-/** Removes the GitHub Issues tracker through its region's trash control and the confirmation. */
 async function removeGithubIssues(): Promise<void> {
   const github = await findRow("GitHub Issues");
   openManage("GitHub Issues");

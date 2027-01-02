@@ -1,5 +1,3 @@
-// The page a separate-window sign-in ends on, through the real server: its
-// outcome, nothing of the app, and nothing echoed from the address.
 import { expect, test } from "@playwright/test";
 
 import { expectNoSeriousAxeViolations } from "../support/axe";

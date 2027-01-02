@@ -1,5 +1,3 @@
-// The fixture brief renders end to end through the real server: story
-// sections, chunk cards and diff rows, with a clean console.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import {
@@ -37,7 +35,6 @@ test("renders the fixture brief and its Product diff with no faults", async ({
     "A fixture brief for the browser suite",
   );
 
-  // Story sections: one heading per change group, in the brief's order.
   for (const title of FIXTURE_GROUP_TITLES) {
     const heading = page.getByRole("heading", { level: 2, name: title });
     await expect(heading).toBeVisible();
@@ -54,7 +51,6 @@ test("renders the fixture brief and its Product diff with no faults", async ({
   await expect(description).toHaveCSS("margin-block-start", "13px");
   await expect(description).toHaveCSS("line-height", "23.25px");
 
-  // Two chunk cards per change group. The first one leads the page.
   for (const title of FIXTURE_GROUP_TITLES) {
     await expect(findGroupChunks(page, title)).toHaveCount(CHUNKS_PER_GROUP);
   }

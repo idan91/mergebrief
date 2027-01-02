@@ -1,5 +1,3 @@
-// /healthz is static liveness, /readyz is composition + SELECT 1 — constant
-// tiny JSON either way, nothing leaked.
 import { describe, expect, it } from "vitest";
 import { handleHealthRequest } from "./health";
 

@@ -1,4 +1,3 @@
-// The three-branch resolver behind every rendered risk implication.
 import { describe, expect, it } from "vitest";
 
 import { appI18n } from "../../../../i18n/I18nProvider";

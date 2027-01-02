@@ -1,7 +1,6 @@
 // The proxy is the whole `/api/*` surface once the API runs as its own
 // process, so these drive the real thing against a recording HTTP server: what
-// arrives upstream, and what comes back, is what a caller would have seen from
-// the in-process app.
+// arrives upstream, and what comes back.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildPath } from "@web/data/request";

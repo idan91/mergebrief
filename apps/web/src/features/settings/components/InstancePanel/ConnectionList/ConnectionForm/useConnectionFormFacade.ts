@@ -36,17 +36,6 @@ const FIELD_ORDER: readonly ConnectionField[] = [
   ConnectionFields.SECRET,
 ];
 
-/**
- * The secret form's state: the secret typed, which lives here and in the
- * one save that sends it, a Jira save's site and account email, each
- * field's refusal, the refusal under the form, and the removal's confirm
- * step. The fields are checked as the server checks them on submit, never
- * while typing; a form the check refuses is never sent.
- *
- * Focus: the first field when the form opens, the first refused field on a
- * refusal, Keep when the confirm step opens, Remove connection when Keep
- * closes it.
- */
 export function useConnectionFormFacade({
   view,
   onSave,
@@ -55,6 +44,7 @@ export function useConnectionFormFacade({
 }: ConnectionFormOptions) {
   const { t } = useTranslation();
   const isJira = view.type === ConnectionTypes.JIRA;
+  // The secret lives only here and in the one save that sends it.
   const [secret, setSecret] = useState("");
   const [email, setEmail] = useState("");
   const [site, setSite] = useState(view.site ?? "");

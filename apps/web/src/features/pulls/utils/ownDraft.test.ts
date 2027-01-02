@@ -1,7 +1,3 @@
-// The own-draft derivation truth table. The state is derived at READ time
-// from two server-provided booleans, never stored, never self-declared. Both
-// must hold: someone else's draft and the viewer's own ready PR are both
-// plain reviewer views.
 import { describe, expect, it } from "vitest";
 import { appI18n } from "../../../i18n/I18nProvider";
 import { draftPolicyNotice, isOwnDraft } from "./ownDraft";

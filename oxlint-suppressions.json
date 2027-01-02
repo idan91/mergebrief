@@ -44,11 +44,6 @@
       "count": 1
     }
   },
-  "apps/web/src/server/health.test.ts": {
-    "house/no-em-dash": {
-      "count": 1
-    }
-  },
   "packages/i18n/src/create.ts": {
     "house/no-em-dash": {
       "count": 2

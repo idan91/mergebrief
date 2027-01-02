@@ -90,7 +90,6 @@ function stubReadLine(placement: ReadLinePlacement): void {
   );
 }
 
-/** Frames the page asked for and has not been given. */
 const pendingFrames: FrameRequestCallback[] = [];
 
 /** Makes whatever the page measures `width` wide, as a narrow or a wide list would be. */

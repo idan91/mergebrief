@@ -80,9 +80,7 @@ export default defineConfig({
       retries: 0,
     },
   ],
-  // Only the web tier. The API is started by `globalSetup`, after the database
-  // exists: Playwright starts and awaits every webServer entry BEFORE
-  // globalSetup runs, and the API connects to Postgres before it listens.
+  // Only the web tier: `globalSetup` starts the API, which needs the database first.
   // `reuseExistingServer` is OFF: a reused process would proxy to another
   // run's API.
   webServer: [

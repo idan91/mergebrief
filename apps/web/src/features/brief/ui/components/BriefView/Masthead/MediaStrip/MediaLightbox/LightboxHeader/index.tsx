@@ -17,7 +17,6 @@ export interface LightboxHeaderProps {
   onClose: () => void;
 }
 
-/** The open item's caption, its place in the strip, its original on GitHub, and Close. */
 export function LightboxHeader({
   headingId,
   label,

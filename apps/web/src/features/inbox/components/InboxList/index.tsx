@@ -77,16 +77,6 @@ export interface InboxListProps {
   children?: ReactNode;
 }
 
-/**
- * The list under its heading. Folded, it splits at the fold: rows that
- * need the reviewer, a quiet line, then the rest, each side in the server
- * order; mixed, it is one list in that order.
- * On first load the rows fade up with a short stagger; the attribute that
- * arms it leaves once the last row has landed, so a later re-read replays
- * nothing. The keyboard cursor counts rows straight through both sides,
- * and the Toast on the heading's line says what a row action did, with
- * Undo after an archive.
- */
 export function InboxList({
   items,
   sort,
@@ -106,6 +96,7 @@ export function InboxList({
   const navigate = useNavigate();
   const { history } = useRouter();
   const queryClient = useQueryClient();
+  // Ends after the first load, so a later re-read does not replay the stagger.
   const firstLoad = useFirstLoad();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const cursorRowRef = useRef<HTMLLIElement>(null);

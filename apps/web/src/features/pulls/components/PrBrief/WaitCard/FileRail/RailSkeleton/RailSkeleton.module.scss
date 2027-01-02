@@ -1,7 +1,6 @@
 @use "mixins";
 
 @layer components {
-  // Takes the files' room, so the key hints under it stand where they will.
   .skeleton {
     flex: 1 1 0;
     min-block-size: 0;

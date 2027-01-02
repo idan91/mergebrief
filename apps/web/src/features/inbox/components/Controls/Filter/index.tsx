@@ -14,12 +14,6 @@ export interface FilterProps {
   placement?: DropdownProps["placement"];
 }
 
-/**
- * A 28px bordered control naming one filter. It shows its name only; a
- * value appears when set, several values as a count. A changed filter takes
- * the accent tint and an accent value. Its listbox lists the options, chosen
- * ones ticked, a review mark beside each review state.
- */
 export function Filter({ filter, placement = "bottom-start" }: FilterProps) {
   const { t } = useTranslation();
   const value = describeFilterValue(filter);

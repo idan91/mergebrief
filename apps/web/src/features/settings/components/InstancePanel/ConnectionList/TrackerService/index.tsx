@@ -24,12 +24,6 @@ export interface TrackerServiceProps {
   linkHosts: ReactNode;
 }
 
-/**
- * One ticket tracker service: its header row with one action, then the
- * region that holds its token line, its saved trackers and their add
- * control. A service with no secret only connects; a connected one
- * summarises what it reads and opens the rest under Manage.
- */
 export function TrackerService({
   kind,
   item,

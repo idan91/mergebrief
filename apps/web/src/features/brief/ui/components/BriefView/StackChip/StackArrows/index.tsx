@@ -23,7 +23,6 @@ export interface StackArrowsProps {
   currentNumber: number;
   repoSlug: string;
   repoId: string | undefined;
-  /** The stack chip the arrows flank. */
   children: ReactNode;
 }
 
@@ -31,8 +30,6 @@ export interface StackArrowsProps {
  * Previous and next PR arrows either side of the stack chip, framed as one
  * stepper, for a linear stack only; a fork has no single neighbour, so the
  * chip stands alone.
- * Same link rule as the chip's rows: the app route when the repo is known,
- * GitHub in a new tab otherwise.
  */
 export function StackArrows({
   stack,

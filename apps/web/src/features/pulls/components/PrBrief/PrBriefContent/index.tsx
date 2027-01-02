@@ -1,6 +1,3 @@
-// The rendered-brief composition for the DB route. Data assembly (queries +
-// live-diff attach) lives here; plan/transport assembly lives in the
-// usePrBriefPlans hook.
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
 import { useTranslation } from "react-i18next";
 import {
@@ -69,7 +66,6 @@ export interface PrBriefContentProps {
   span: Span;
   meta: PrSummary;
   searchParams: BriefSearchParams;
-  /** The route's URL writes. */
   address: BriefAddressPort;
   readOnly?: { reason: string } | undefined;
   /** Session writes stay open; posting to GitHub is off. */

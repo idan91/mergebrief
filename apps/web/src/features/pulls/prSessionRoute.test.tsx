@@ -260,19 +260,12 @@ describe("the session read in the route loader", () => {
   it("degrades: a failed read renders the Brief with writes off", async () => {
     fetchMock.mockResolvedValue(new Response("nope", { status: 500 }));
     await renderRoute();
-    // The Brief is on screen…
     expect(
       screen.getAllByRole("heading", { level: 1, name: briefFixture.pr.title }),
     ).toBeTruthy();
     expect(viewedCheckboxes().length).toBeGreaterThan(0);
-    // …and every write is off, not just the composer: a read mark or a
-    // dismissal made blind is still a write against work the reviewer cannot
-    // see. The Viewed toggles disable with the rest.
     expect(viewedCheckboxes().every((box) => box.disabled)).toBe(true);
-    // And it SAYS so: a screen that silently refuses is worse than one that
-    // explains. The chip rides the same posture as the controls.
     expect(screen.getAllByText("Read-only").length).toBeGreaterThan(0);
-    // The review flow states the reason instead of opening.
     fireEvent.click(await screen.findByRole("button", { name: /^submit$/i }));
     const advisory = screen.queryByRole("button", { name: /^continue$/i });
     if (advisory !== null) {
@@ -327,13 +320,10 @@ describe("per-action writes through the route", () => {
     await renderRoute();
     expect(viewedCheckboxes().every((box) => box.disabled)).toBe(false);
     fireEvent.click(viewedCheckboxes()[0] as HTMLInputElement);
-    // The mark reverts AND every other control goes read-only with it.
     await waitFor(() =>
       expect(viewedCheckboxes().every((box) => box.disabled)).toBe(true),
     );
     expect(viewedCheckboxes()[0]?.checked).toBe(false);
-    // …and it SAYS why through the page live region, a control that
-    // disables without explanation is worse than one that refuses loudly.
     expect(
       (await screen.findAllByText(/superseded and read-only/i)).length,
     ).toBeGreaterThan(0);

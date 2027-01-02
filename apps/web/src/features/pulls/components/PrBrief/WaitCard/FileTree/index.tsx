@@ -22,11 +22,6 @@ export interface FileTreeProps {
 
 const CURRENT_ROW = '[aria-current="true"]';
 
-/**
- * A pull request's changed files as folders: a folder closes, a file is
- * picked. The tree scrolls inside the height it is given and keeps the
- * current file's row in view there.
- */
 export function FileTree({
   nodes,
   current,

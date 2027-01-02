@@ -164,7 +164,6 @@ function visitExpansionRows(
   fillFromRead(range.end);
 }
 
-/** Whether every line of the range has a row in the file's diff. */
 export function isExpansionCovered(
   fileRows: readonly DiffLine[],
   range: LineRange,

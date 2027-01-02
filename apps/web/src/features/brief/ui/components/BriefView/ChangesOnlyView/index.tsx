@@ -641,7 +641,6 @@ interface LastReviewChangesProps {
   review: ChangesReviewWiring | undefined;
 }
 
-/** The over-length muted line, shared by both comparisons. */
 function LengthGuidanceNote() {
   const { t } = useTranslation();
   return (

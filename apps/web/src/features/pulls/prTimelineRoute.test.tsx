@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 // Flat at the feature root with reason: the subject is src/routes' file-based
 // route, where a .test file could trip route generation, so it runs from the
-// owning feature instead. The revision-timeline path through the real router:
-// `?rev=` selects a revision by index, a legacy `?head=` still lands and is
-// rewritten to its rev, and unknown revisions degrade to latest with a note. Stale-head views are WRITABLE behind a
-// submit ack; only a superseded base stays hard read-only.
+// owning feature instead.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -435,14 +432,8 @@ describe("DB brief route revision timeline", () => {
   });
 
   it("keeps the selected historical rev when view or compare changes", async () => {
-    // The Brief view/compare controls navigate through a FUNCTIONAL search
-    // updater that replaces only the view and compare keys, so changing either must
-    // never drop rev and silently re-resolve to latest.
-    // The selection must be a HISTORICAL revision: on the latest one, a
-    // regression that drops rev would re-resolve to that same span and
-    // the assertions below would pass for the wrong reason. REV2 here is a
-    // middle revision carrying a baseline, so "Previous brief" is a real
-    // change to make, a radio navigates only when the selection moves.
+    // A historical revision on purpose: on the latest one, a dropped rev would
+    // re-resolve to the same span and still pass.
     const REV3: RevisionSummary = {
       headSha: "head-3",
       baseSha: "base-3",
@@ -479,7 +470,6 @@ describe("DB brief route revision timeline", () => {
     await waitFor(() => {
       const search = searchRecord(router.state.location.search);
       expect(search["compare"]).toBe("previous-brief");
-      // The explicit selection survives the comparison change…
       expect(search["rev"]).toBe(2);
     });
     // …and the stale-but-writable posture survives too: head-2 is behind the

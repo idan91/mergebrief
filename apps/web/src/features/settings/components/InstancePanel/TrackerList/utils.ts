@@ -109,7 +109,6 @@ export function checkTrackerDraft(draft: TrackerDraft): CheckedTrackerDraft {
     : { ok: false, badFields: new Set([TrackerFields.ISSUES_REPO]) };
 }
 
-/** Whether the draft differs from the fields it began as. */
 export function isDirtyTrackerDraft(
   draft: TrackerDraft,
   base: TrackerDraft,

@@ -46,9 +46,7 @@ export interface ReadingToolbarProps {
 }
 
 /**
- * One sticky bar above the conversation slot, pinned below the header and
- * publishing its measured height as --toolbar-h so sticky chunk headers
- * stack beneath it. Two clusters split by auto-margin: left = what's shown,
+ * Two clusters split by auto-margin: left = what's shown,
  * right = what to do and where you are.
  */
 export function ReadingToolbar({
@@ -128,8 +126,6 @@ export function ReadingToolbar({
           variant={ToolbarButtonVariants.GHOST}
           onClick={toggleCollapseSupporting}
         >
-          {/* CSS swaps which label renders; the accessible name follows
-                the visible one. */}
           <span className={styles["labelShort"]}>
             {t("brief.toolbar.collapseShort")}
           </span>

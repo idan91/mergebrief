@@ -333,10 +333,6 @@ async function renderAt(
   return { queryClient, router };
 }
 
-/**
- * Characterization coverage for the full View/Compare state matrix:
- * route-level behavior through the actual routed screen, not store internals.
- */
 describe("comparison state matrix characterization", () => {
   afterEach(() => {
     cleanup();
@@ -587,9 +583,6 @@ describe("comparison state matrix characterization", () => {
       ).toBeTruthy(),
     );
 
-    // No comparison is available for this Brief, so both Compare options are
-    // unavailable (focusable, with a reason), and Full Brief is the only
-    // View with product meaning.
     expect(
       screen
         .getByRole("radio", { name: "Previous brief" })
@@ -605,8 +598,6 @@ describe("comparison state matrix characterization", () => {
     expect(changes.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(changes);
 
-    // Changes+off has no product meaning and there's nothing to fall back to,
-    // normalization keeps the page on Full Brief.
     expect(screen.getByText("Lonely group")).toBeTruthy();
     expect(screen.queryByText(/Changes since /)).toBeNull();
     expect(

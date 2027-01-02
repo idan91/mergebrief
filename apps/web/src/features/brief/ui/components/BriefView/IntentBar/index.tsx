@@ -181,8 +181,6 @@ export const IntentBar = forwardRef<IntentBarHandle, IntentBarProps>(
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
 
-    // Stable handle: `setOpen` is referentially fixed, so the empty dep
-    // array keeps the ref identity constant across renders.
     useImperativeHandle(ref, () => ({ expand: () => setOpen(true) }), []);
 
     const { specificity, scopeNote, primaryTicket, alignment } = intentCheck;

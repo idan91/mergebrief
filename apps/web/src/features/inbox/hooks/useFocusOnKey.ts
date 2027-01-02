@@ -7,11 +7,6 @@ import {
 } from "@web/utils/single-key-shortcuts";
 import { isTypingTarget } from "@web/utils/typingTarget";
 
-/**
- * One key pressed on the page focuses a field, and selects its text when
- * asked to. A key typed into a field, pressed inside an open menu or with
- * single-key shortcuts off is left alone.
- */
 export function useFocusOnKey(key: string, focus: () => void): void {
   const focusField = useEffectEvent(focus);
   useEffect(() => {

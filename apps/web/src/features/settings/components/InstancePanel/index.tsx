@@ -17,7 +17,6 @@ import { INSTANCE_SECTIONS } from "./consts";
 import { useInstancePanelFacade } from "./useInstancePanelFacade";
 import styles from "./InstancePanel.module.scss";
 
-/** Every Instance config key on five sub-tabs; the address names the open one. An Operator changes the daily cap on Overview, who may sign in on Access and the draft wait on Generation, behind the dialogs a save may need first. A band above the sub-tabs names the config file lines no longer read. */
 export function InstancePanel({
   active,
   section,

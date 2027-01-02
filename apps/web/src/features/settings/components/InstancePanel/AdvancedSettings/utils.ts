@@ -14,7 +14,6 @@ export function readKnob<Draft, Value>(
     : spec.codec.readValue([present.entry]);
 }
 
-/** Each present key as the row it draws: its editor where one reads the value, its read-only row otherwise. */
 export function listAdvancedRows(
   rows: readonly PresentKey[],
   editors: readonly KnobEditor[],

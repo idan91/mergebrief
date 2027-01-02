@@ -4,8 +4,6 @@ import type {
   RevisionEndpoints,
   RevisionSource,
 } from "../../../../model/comparison/revision-explanation";
-// The comparison overlay: resolves the View/Compare state and the
-// active baseline's data from the supplied plan's descriptors.
 import type { ExplanationHighlights } from "../../Explanation/highlights";
 import { splitUnifiedDiffByFile } from "brief-core/chunk-layout";
 import type { StoredRevisionNarrative } from "brief-core/artifact";
@@ -111,12 +109,7 @@ export interface UseComparisonOverlayValue {
   sinceReviewMarks: ComparisonMarks | null;
 }
 
-/**
- * The active Compare baseline drives both the Full Brief highlights and the
- * Changes Only content. Marks are the sole source of truth for highlights;
- * the narrative/Delta only supplies callout text and the changed-only
- * summaries. One state machine parameterized by baseline, not two.
- */
+/** Marks alone decide the highlights; the narrative and the Delta only supply text. */
 export function useComparisonOverlay(
   input: UseComparisonOverlayInput,
 ): UseComparisonOverlayValue {
@@ -129,8 +122,6 @@ export function useComparisonOverlay(
   };
   const compareState = resolveBriefSearch(searchParams, availability);
 
-  // Marks follow the ACTIVE baseline; narrative stays previous-brief-only,
-  // delta last-review-only.
   const activeCompare = compareState.compare;
   const planSlotByCompare: Record<CompareParam, ActivePlanSlot> = {
     [CompareParams.PREVIOUS_BRIEF]: planPrevious,
@@ -243,10 +234,8 @@ export function useComparisonOverlay(
     [narrativeSpanDiff],
   );
 
-  // Since-marker source: the last-review marks, fetched whenever the
-  // checkpoint slot EXISTS rather than when it is the active baseline. Shares
-  // the queryKey with the active fetch above, so React Query dedupes when
-  // Compare = last-review is on.
+  // Shares its queryKey with the active marks fetch, so React Query runs one
+  // request when Compare is last-review.
   const planSinceMarksOptions =
     planLastReview?.marks ??
     disabledComparisonQuery<ComparisonMarks>("since-marks");

@@ -16,9 +16,7 @@ import styles from "./AllowedList.module.scss";
 export interface AllowedListProps {
   heading: string;
   icon: IconName;
-  /** What the list does, under the heading. */
   description?: string | undefined;
-  /** Said while the list is read. */
   loadingLabel: string;
   emptyText: string;
   /** Absent until the list is read. */
@@ -34,18 +32,15 @@ export interface AllowedListProps {
   onRetry: () => void;
   /** Asks for an entry's removal; the confirmation sends it. */
   onRemove: (entryId: string, opener: HTMLElement) => void;
-  /** The removal waiting on its confirmation. */
   removalAsk: RemovalAsk | undefined;
   onKeepRemoval: () => void;
   onConfirmRemoval: () => void;
   onRegister: (entryId: string, button: HTMLButtonElement | null) => void;
-  /** Where the block's own add sits against the list. */
   addPlacement: AddPlacement;
   /** The block's own add, after the list. */
   children: ReactNode;
 }
 
-/** One `allowed` list as a section: its heading, its rows with a Remove each, and what the last save did. */
 export function AllowedList({
   heading,
   icon,

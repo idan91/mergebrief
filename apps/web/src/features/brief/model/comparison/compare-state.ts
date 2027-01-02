@@ -256,7 +256,6 @@ export function resolveBriefSearch(
   return missing ? { ...resolved, unavailable: compare } : resolved;
 }
 
-/** Next normalized state after the user picks a View, from the current state. */
 export function withView(
   current: BriefSearch,
   view: ViewParam,
@@ -265,7 +264,6 @@ export function withView(
   return normalizeBriefSearch({ view, compare: current.compare }, availability);
 }
 
-/** Next normalized state after the user picks a Compare option. */
 export function withCompare(
   current: BriefSearch,
   compare: CompareParam,
@@ -274,7 +272,6 @@ export function withCompare(
   return normalizeBriefSearch({ view: current.view, compare }, availability);
 }
 
-/** Short, honest reason a Compare option is disabled. */
 export function compareUnavailableTitle(
   t: TFunction,
   compare: Exclude<CompareParam, typeof CompareParams.OFF>,

@@ -1,6 +1,5 @@
 // Keep shown-once token material in this hook's mintedToken state.
 // Dismissal clears it and resets mutation.data so client state cannot redisplay it.
-// Mirror deterministic server validation to avoid submitting rejected payloads.
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

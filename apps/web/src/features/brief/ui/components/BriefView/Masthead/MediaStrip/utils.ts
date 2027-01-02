@@ -170,11 +170,6 @@ function buildStripEntry(
   }
 }
 
-/**
- * The strip's entries in document order. A pasted asset line joins only once
- * GitHub confirms it rendered a video, and neither a video the proxy cannot
- * serve nor an image on an outside host ever joins.
- */
 export function buildStripEntries(
   items: readonly MediaItem[],
   scope: AttachmentScope | undefined,

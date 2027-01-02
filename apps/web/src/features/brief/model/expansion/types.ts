@@ -77,7 +77,6 @@ export interface FileRangeSlice extends LineRange {
   lines: readonly string[];
 }
 
-/** One edge's read, ready to splice. */
 export interface ExpansionApplication {
   gap: ExpansionGap;
   slice: FileRangeSlice;

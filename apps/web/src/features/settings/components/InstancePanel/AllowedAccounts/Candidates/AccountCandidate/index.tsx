@@ -15,11 +15,6 @@ export interface AccountCandidateProps {
   onRegister: (githubId: string, button: HTMLButtonElement | null) => void;
 }
 
-/**
- * One account the App is installed on, by the login GitHub answers now, with
- * its own Add. Plain text on two lines, as a list row: a long login cuts off
- * with an ellipsis, and the Add button's name carries it whole.
- */
 export function AccountCandidate({
   candidate,
   adding,

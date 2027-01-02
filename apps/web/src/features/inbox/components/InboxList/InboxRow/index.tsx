@@ -69,12 +69,6 @@ export interface InboxRowProps {
   onFocusRow: (item: InboxItem) => void;
 }
 
-/**
- * Two lines: the title with its chips, then the source, repository,
- * number, age and a held head's first reason; on a phone the title and the
- * reason take up to two lines each and the states and actions a line below.
- * The checkbox, review mark and actions are separate targets outside the link.
- */
 export function InboxRow({
   item,
   index,

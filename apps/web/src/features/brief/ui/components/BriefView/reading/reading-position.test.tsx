@@ -13,8 +13,6 @@ import {
 
 describe("useCreateReadingPositionStore", () => {
   it("hands out a fresh empty store on a brief switch without remount", () => {
-    // A fresh store, never a render-phase reset: resetting would notify the
-    // still-mounted subscribers while their parent renders.
     const { result, rerender } = renderHook(
       ({ briefId }) => useCreateReadingPositionStore(briefId),
       { initialProps: { briefId: "brief-1" } },

@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-// The in-place brief switch at the screen level: with the subtree no longer
-// keyed by brief id, screen-local overlay state and the reading session must
-// reset explicitly when briefId swaps, an open submit surface or a Viewed
-// mark surviving into the next brief is exactly the class of bug the old
-// remount masked. Ids collide across briefs on purpose (positional c1..cN).
+// Ids collide across briefs on purpose (positional c1..cN), so a mark that
+// survived the switch would look valid.
 import { QueryClient } from "@tanstack/react-query";
 import {
   act,

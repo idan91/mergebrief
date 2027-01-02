@@ -32,7 +32,6 @@ const DISPOSITION_ID_PREFIX = "demo-disposition-";
 /** The page places a saved item by its commits and never reads this. */
 const SAVED_ITEM_HEAD_INDEX = 1;
 
-/** Every session operation the demo answers, one function each. */
 export interface DemoSessionStore {
   readSession(span: DemoSessionSpan): SessionPayload;
   createDraft(span: DemoSessionSpan, draft: CreateDraftCommentBody): string;

@@ -38,7 +38,6 @@ function readEnvNumber(name: string, fallback: number): number {
 export const E2E_PORT = readEnvNumber("MERGEBRIEF_E2E_PORT", 3311);
 export const E2E_BASE_URL = `http://localhost:${String(E2E_PORT)}`;
 
-/** The API runs as its own process now; the web tier proxies `/api/*` to it. */
 export const E2E_API_PORT = readEnvNumber("MERGEBRIEF_E2E_API_PORT", 3312);
 export const E2E_API_ORIGIN = `http://127.0.0.1:${String(E2E_API_PORT)}`;
 

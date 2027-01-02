@@ -47,7 +47,6 @@ const CLOCK_FORMAT: Intl.DateTimeFormatOptions = {
 export interface WaitProgress {
   /** The parts a multi-call run has finished, or planned before any landed. */
   readonly parts: string | undefined;
-  /** When the run started. */
   readonly started: string | undefined;
 }
 

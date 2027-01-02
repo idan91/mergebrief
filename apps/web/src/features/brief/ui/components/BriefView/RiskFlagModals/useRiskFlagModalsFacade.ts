@@ -1,7 +1,3 @@
-// The flag-disposition facade: dismiss-with-reason, where a short reason warns
-// once then accepts, and address-with-evidence; both commit through the session
-// store and sweep the flow store's selection. The TARGETS live in the ReviewFlow
-// store; only the dismiss modal's input state is local here.
 import type { DispositionEvidenceKind } from "types/dispositions";
 import { useState } from "react";
 
@@ -17,7 +13,6 @@ import { resolveRiskEvidence } from "../utils";
 import { useTranslation } from "react-i18next";
 
 export interface UseRiskFlagModalsFacadeInput {
-  /** The view model's flag lookup (evidence resolution). */
   flagsById: Map<string, RiskFlag>;
 }
 

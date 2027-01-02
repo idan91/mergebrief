@@ -87,8 +87,6 @@ export const Route = createFileRoute("/")({
     inbox: readInboxParams(search),
     signInFailure: search.error,
   }),
-  // The Inbox and the viewer prefetch in parallel through the in-process
-  // apiFetch interface, the same authz gate the browser meets.
   loader: async ({ context, deps, abortController }) => {
     const firstLiveRead = readFirstLiveRead();
     // The server render fails fast; the client's own refetch keeps the retries.
@@ -122,7 +120,7 @@ export const Route = createFileRoute("/")({
     ];
     // The DEV file surface, prefetched only behind a session (the readers
     // refuse without one) and never allowed to fail the page. The `if` is a
-    // build-time constant, so production keeps the two above.
+    // build-time constant, so production drops it.
     if (!import.meta.env.PROD) {
       prefetches.push(
         context.queryClient

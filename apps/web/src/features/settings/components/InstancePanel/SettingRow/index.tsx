@@ -12,7 +12,6 @@ export interface SettingRowProps {
   labelId?: string | undefined;
   /** The hint's id, for the control to name as its description. */
   hintId: string;
-  /** The control. */
   children: ReactNode;
   /** What the row says and offers under the control: its save, or what the last save did. */
   below?: ReactNode;

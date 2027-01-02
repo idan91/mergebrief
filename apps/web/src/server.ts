@@ -37,7 +37,6 @@ const PAGE_ROUTE = "/*";
 /** Start's default page/SSR + server-function handler (the framework fallthrough). */
 const handleStartRequest = createStartHandler(defaultStreamHandler);
 
-/** Paths the API process serves rather than the page router. */
 function isApiPath(pathname: string): boolean {
   return pathname.startsWith("/api/");
 }

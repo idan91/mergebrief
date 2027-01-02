@@ -76,7 +76,6 @@ describe("StateBadge", () => {
     (state, draft, merged, variant, label) => {
       const badge = readBadge({ pr: { ...UNSTAMPED, state, draft, merged } });
       expect(badge?.getAttribute("data-variant")).toBe(variant);
-      // Visible text is the state word; SR text carries the prefix.
       expect(badge?.textContent).toBe(`pull request ${label}`);
     },
   );

@@ -15,7 +15,6 @@ interface PersonalCopy {
   readonly detail: string;
 }
 
-/** The detail for one waiting row names its state outright. */
 function describeOneRow(t: TFunction, counts: InboxCounts): string {
   if (counts.updated === 1) {
     return t("home.personalLine.oneChanged");
@@ -26,7 +25,6 @@ function describeOneRow(t: TFunction, counts: InboxCounts): string {
   return t("home.personalLine.oneInProgress");
 }
 
-/** The detail for several rows lists the non-zero states, what changed first. */
 function describeRows(t: TFunction, counts: InboxCounts): string {
   const parts: string[] = [];
   if (counts.updated > 0) {

@@ -10,7 +10,6 @@ import {
 
 type PurgeOutcome = PurgeAttachmentsResult["kind"];
 
-/** The copy each outcome announces. */
 const PurgeOutcomeCopy = {
   [RowWriteResultKinds.PURGED]: "home.inbox.actions.purged",
   [RowWriteResultKinds.DISABLED]: "home.inbox.actions.purgeDisabled",

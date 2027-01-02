@@ -25,20 +25,17 @@ export const ConnectionActions = {
 } as const;
 export type ConnectionAction = ValueOf<typeof ConnectionActions>;
 
-/** The two writes a row sends. */
 export const ConnectionWrites = {
   SAVE: "save",
   REMOVE: "remove",
 } as const;
 export type ConnectionWrite = ValueOf<typeof ConnectionWrites>;
 
-/** A badge: its words and its colour. */
 export interface StatusBadge {
   readonly labelKey: TranslationKey;
   readonly color: BadgeColor;
 }
 
-/** A badge as a row draws it: its words in the reader's language, and its colour. */
 export interface ServiceBadge {
   readonly label: string;
   readonly color: BadgeColor;
@@ -115,7 +112,6 @@ export interface ServiceRefusal {
   readonly words: string | undefined;
 }
 
-/** One service's row as the page says it. */
 export interface ServiceReading {
   readonly status: ConnectionStatus;
   readonly detail: string;
@@ -141,7 +137,6 @@ export interface ConnectionProblem {
   readonly field: ConnectionField | undefined;
 }
 
-/** One row of the list as it draws: mark, name, aside, badge and second line. */
 export interface ConnectionRowView {
   readonly id: string;
   readonly name: string;
@@ -159,7 +154,6 @@ export interface ConnectionRowView {
   readonly refused: boolean;
 }
 
-/** A service's row: the row, its action and what its form says. */
 export interface ServiceRowView extends ConnectionRowView {
   readonly type: ConnectionType;
   readonly copy: SecretCopy;

@@ -100,7 +100,6 @@
     text-decoration: none;
     outline: 0;
 
-    /* The whole row is the target; the link's box stays where the text is. */
     &::after {
       position: absolute;
       inset: 0;

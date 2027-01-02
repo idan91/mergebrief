@@ -150,7 +150,6 @@ export function describeLinkHostsProblem(
     : undefined;
 }
 
-/** A list in words, for the line that names a change. */
 export function describeLinkHosts(
   t: TFunction,
   hosts: readonly string[],
