@@ -60,21 +60,12 @@ describe("parseTokensView", () => {
       throw new Error("unreachable");
     }
     const {
+      userLogin: _userLogin,
       lastUsedAt: _lastUsed,
       revokedAt: _revoked,
       ...present
     } = WIRE_TOKEN;
     expect(parsed.value.tokens[0]).toStrictEqual(present);
-  });
-
-  it("reads a null owner login as absent", () => {
-    const parsed = parseTokensView({
-      tokens: [{ ...WIRE_TOKEN, userLogin: null }],
-    });
-    if (!parsed.ok) {
-      throw new Error("unreachable");
-    }
-    expect(parsed.value.tokens[0]).not.toHaveProperty("userLogin");
   });
 
   it("accepts no-expiry and used/revoked timestamps", () => {
