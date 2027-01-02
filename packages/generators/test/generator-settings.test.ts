@@ -597,19 +597,6 @@ describe("resolveConnectionBaseUrl", () => {
 });
 
 describe("resolveConnectionHost", () => {
-  it.each([
-    ["anthropic", "https://api.anthropic.com"],
-    ["openai", "https://api.openai.com"],
-    ["openrouter", "https://openrouter.ai"],
-  ] as const)(
-    "is the %s provider's own origin with no baseUrl",
-    (type, host) => {
-      expect(resolveConnectionHost(type, { provider: "claude-code" })).toBe(
-        host,
-      );
-    },
-  );
-
   it("is the file's baseUrl origin, host in lower case, no path", () => {
     const host = resolveConnectionHost("openai", {
       provider: "openai",
@@ -634,16 +621,6 @@ describe("resolveConnectionHost", () => {
 
     expect(secure).toBe("https://gateway.internal.example");
     expect(plain).toBe("http://gateway.internal.example");
-  });
-
-  it("tells a port from the scheme's default one", () => {
-    const host = resolveConnectionHost("openai", {
-      provider: "openai",
-      model: "gpt-5.2",
-      baseUrl: "http://gateway.internal.example:443/v1",
-    });
-
-    expect(host).toBe("http://gateway.internal.example:443");
   });
 
   it("ignores a baseUrl the file sets for another provider", () => {

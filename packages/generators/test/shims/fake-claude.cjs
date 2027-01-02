@@ -251,22 +251,13 @@ switch (scenario) {
     });
     break;
   case "env-echo":
-    // Billing-route guarantee: reports every credential-shaped var that
-    // reached the child, so the harness's spawn-env strip is directly
-    // observable and the assertion can derive from the exported strip list
-    // (no hardcoded-name drift).
+    // Billing-route guarantee: reports every var name that reached the
+    // child, so the harness's spawn-env allowlist is directly observable.
     drainStdinThen(() => {
       init();
       emit(
         resultEnvelope({
           structured_output: {
-            leakedVars: Object.keys(process.env)
-              .filter((name) =>
-                /API_KEY|AUTH_TOKEN|ACCESS_TOKEN|USE_BEDROCK|USE_VERTEX|BASE_URL/.test(
-                  name,
-                ),
-              )
-              .toSorted(),
             envNames: Object.keys(process.env).toSorted(),
             home: process.env.HOME ?? "ABSENT",
             outputCap: process.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS ?? "ABSENT",

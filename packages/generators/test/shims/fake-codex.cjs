@@ -116,7 +116,7 @@ if (process.env.SHIM_MARKER_FILE) {
 // Scripted mode (adapter contract tests), mirroring fake-claude: turns.json
 // in SHIM_SCRIPT_DIR, counter-selected per invocation, argv/stdin/schema
 // recordings. Turn shapes: {output} (answer as JSON string), {hang:true},
-// {turnFailed:"msg"}, {fatal:"msg"}.
+// {fatal:"msg"}.
 if (scenario === "scripted") {
   const dir = process.env.SHIM_SCRIPT_DIR;
   if (!dir) {
@@ -152,11 +152,6 @@ if (scenario === "scripted") {
     if (script.hang) {
       stayAlive();
       return;
-    }
-    if (script.turnFailed) {
-      preamble();
-      emit({ type: "turn.failed", error: { message: script.turnFailed } });
-      process.exit(1);
     }
     if (script.fatal) {
       emit({ type: "error", message: script.fatal });

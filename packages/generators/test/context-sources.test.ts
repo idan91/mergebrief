@@ -69,7 +69,7 @@ describe("validateContextSourcesBlock", () => {
 
   it("refuses a tokenEnv that is a value, not a NAME, without echoing it", () => {
     const result = validateContextSourcesBlock([
-      { type: "notion", tokenEnv: "ntn_secret-with-dash" },
+      { type: "notion", tokenEnv: "ntn_1234567890abcdef" },
     ]);
     expect(result.ok).toBe(false);
     if (result.ok) {
@@ -78,18 +78,7 @@ describe("validateContextSourcesBlock", () => {
     const text = result.error.issues.join("; ");
     expect(text).toContain("contextSources.0.");
     expect(text).toContain("environment variable NAME");
-    expect(text).not.toContain("ntn_secret");
-  });
-
-  it("refuses a lowercase token pasted as tokenEnv, the realistic paste", () => {
-    const result = validateContextSourcesBlock([
-      { type: "notion", tokenEnv: "ntn_1234567890abcdef" },
-    ]);
-    expect(result.ok).toBe(false);
-    if (result.ok) {
-      return;
-    }
-    expect(result.error.issues.join("; ")).not.toContain("ntn_");
+    expect(text).not.toContain("ntn_");
   });
 
   it("refuses unknown entry keys through the key gate", () => {

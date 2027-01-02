@@ -198,23 +198,14 @@ switch (scenario) {
     });
     break;
   case "env-echo":
-    // Billing-route guarantee, generation path: reports every
-    // credential-shaped var that reached the child (CURSOR_API_KEY is the
-    // deliberate survivor and is reported so the test can assert BOTH ways).
+    // Billing-route guarantee, generation path: reports every var name that
+    // reached the child (CURSOR_API_KEY is the deliberate survivor).
     drainStdinThen(() => {
       init();
       emit(
         resultEnvelope({
           result: JSON.stringify({
-            leakedVars: Object.keys(process.env)
-              .filter((name) =>
-                /API_KEY|AUTH_TOKEN|ACCESS_TOKEN|USE_BEDROCK|USE_VERTEX|BASE_URL|API_ENDPOINT/.test(
-                  name,
-                ),
-              )
-              .toSorted(),
             envNames: Object.keys(process.env).toSorted(),
-            cwd: process.cwd(),
           }),
         }),
       );
