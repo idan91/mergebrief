@@ -163,6 +163,40 @@ const LABEL_FIXTURES: Record<string, unknown> = {
   "revision narrative": narrativeGen,
 };
 
+const deltaInput = {
+  locator: { owner: "o", repo: "r", number: 1 },
+  meta: makeMeta(HEAD_2),
+  baselineSha: CHECKPOINT,
+  headSha: HEAD_2,
+  incrementalDiff,
+};
+
+const narrativeInput = {
+  locator: { owner: "o", repo: "r", number: 1 },
+  meta: makeMeta(HEAD_2),
+  prevHeadSha: HEAD_1,
+  headSha: HEAD_2,
+  prevIndex: 1,
+  headIndex: 2,
+  incrementalDiff,
+  // Parsed, not cast: the fixture must be a real Brief or fail loudly.
+  brief: BriefSchema.parse({
+    ...briefGen,
+    intentCheck: storedIntentCheck,
+    pr: {
+      repo: "o/r",
+      number: 1,
+      title: "t",
+      url: URL,
+      sha: HEAD_2,
+      description: "d",
+    },
+    index: 2,
+    commitRange: { base: "base000000000000", head: HEAD_2, commitCount: 2 },
+    generation: { provider: "fake", model: "fake-model", effort: "medium" },
+  }),
+};
+
 /** Routes on the request label; an override replaces that label's fixture. */
 function makeLabelRoutedGenerator(
   overrides: Record<string, unknown> = {},
@@ -177,30 +211,7 @@ function makeLabelRoutedGenerator(
 }
 
 describe("categorizeRevisionNarrative", () => {
-  const input = {
-    locator: { owner: "o", repo: "r", number: 1 },
-    meta: makeMeta(HEAD_2),
-    prevHeadSha: HEAD_1,
-    headSha: HEAD_2,
-    prevIndex: 1,
-    headIndex: 2,
-    incrementalDiff,
-    brief: {
-      ...briefGen,
-      intentCheck: storedIntentCheck,
-      pr: {
-        repo: "o/r",
-        number: 1,
-        title: "t",
-        url: URL,
-        sha: HEAD_2,
-        description: "d",
-      },
-      index: 2,
-      commitRange: { base: "base000000000000", head: HEAD_2, commitCount: 2 },
-      generation: { provider: "fake", model: "fake-model", effort: "medium" },
-    } as Brief,
-  };
+  const input = narrativeInput;
 
   /** `input.brief` plus a group whose only chunk sits in a file the span leaves alone. */
   function makeTwoGroupBrief(): Brief {
@@ -577,39 +588,6 @@ describe("categorizeRevisionNarrative", () => {
 });
 
 describe("effort threading, delta + narrative", () => {
-  const deltaInput = {
-    locator: { owner: "o", repo: "r", number: 1 },
-    meta: makeMeta(HEAD_2),
-    baselineSha: CHECKPOINT,
-    headSha: HEAD_2,
-    incrementalDiff,
-  };
-  const narrativeInput = {
-    locator: { owner: "o", repo: "r", number: 1 },
-    meta: makeMeta(HEAD_2),
-    prevHeadSha: HEAD_1,
-    headSha: HEAD_2,
-    prevIndex: 1,
-    headIndex: 2,
-    incrementalDiff,
-    // Parsed, not cast: the fixture must be a real Brief or fail loudly.
-    brief: BriefSchema.parse({
-      ...briefGen,
-      intentCheck: storedIntentCheck,
-      pr: {
-        repo: "o/r",
-        number: 1,
-        title: "t",
-        url: URL,
-        sha: HEAD_2,
-        description: "d",
-      },
-      index: 2,
-      commitRange: { base: "base000000000000", head: HEAD_2, commitCount: 2 },
-      generation: { provider: "fake", model: "fake-model", effort: "medium" },
-    }),
-  };
-
   const revisionContext = {
     fullDiff: "",
     unfilteredDiff: incrementalDiff,
@@ -1429,38 +1407,6 @@ new file mode 100644
 });
 
 describe("text length floor, delta + narrative pipelines", () => {
-  const deltaInput = {
-    locator: { owner: "o", repo: "r", number: 1 },
-    meta: makeMeta(HEAD_2),
-    baselineSha: CHECKPOINT,
-    headSha: HEAD_2,
-    incrementalDiff,
-  };
-  const narrativeInput = {
-    locator: { owner: "o", repo: "r", number: 1 },
-    meta: makeMeta(HEAD_2),
-    prevHeadSha: HEAD_1,
-    headSha: HEAD_2,
-    prevIndex: 1,
-    headIndex: 2,
-    incrementalDiff,
-    brief: BriefSchema.parse({
-      ...briefGen,
-      intentCheck: storedIntentCheck,
-      pr: {
-        repo: "o/r",
-        number: 1,
-        title: "t",
-        url: URL,
-        sha: HEAD_2,
-        description: "d",
-      },
-      index: 2,
-      commitRange: { base: "base000000000000", head: HEAD_2, commitCount: 2 },
-      generation: { provider: "fake", model: "fake-model", effort: "medium" },
-    }),
-  };
-
   it("delta: stamps lengthViolations + warning for an over-cap group summary", async () => {
     const verboseDelta = {
       ...deltaGen,
@@ -1534,42 +1480,16 @@ const IN_SPAN_CHUNK_COUNT = Math.ceil(
 );
 
 describe("span call limits, delta + narrative", () => {
-  const locator = { owner: "o", repo: "r", number: 1 };
-  const deltaInput = {
-    locator,
-    meta: makeMeta(HEAD_2),
-    baselineSha: CHECKPOINT,
-    headSha: HEAD_2,
-    baselineIndex: 1,
-    headIndex: 3,
-    incrementalDiff,
-  };
-  const narrativeInput = {
-    locator,
-    meta: makeMeta(HEAD_2),
-    prevHeadSha: HEAD_1,
-    headSha: HEAD_2,
-    prevIndex: 1,
-    headIndex: 2,
-    incrementalDiff,
-    brief: BriefSchema.parse({
-      ...briefGen,
-      intentCheck: storedIntentCheck,
-      pr: { ...narrativePr, sha: HEAD_2, description: "d" },
-      index: 2,
-      commitRange: { base: "base000000000000", head: HEAD_2, commitCount: 2 },
-      generation: { provider: "fake", model: "fake-model", effort: "medium" },
-    }),
-  };
+  const indexedDeltaInput = { ...deltaInput, baselineIndex: 1, headIndex: 3 };
   const oversizedMeta = { ...makeMeta(HEAD_2), body: OVERSIZED_DESCRIPTION };
 
   it("passes a small span on both calls", () => {
-    expect(readDeltaLimit(deltaInput)).toBeUndefined();
+    expect(readDeltaLimit(indexedDeltaInput)).toBeUndefined();
     expect(readNarrativeLimit(narrativeInput)).toBeUndefined();
   });
 
   it("counts the prompt around the diff toward the input limit", () => {
-    const delta = { ...deltaInput, meta: oversizedMeta };
+    const delta = { ...indexedDeltaInput, meta: oversizedMeta };
     const narrative = { ...narrativeInput, meta: oversizedMeta };
 
     expect(readDeltaLimit(delta)).toBe("request");
@@ -1616,7 +1536,10 @@ describe("span call limits, delta + narrative", () => {
   });
 
   it("shapes the skip record from the delta's own span", () => {
-    const skipped = shapeDeltaSkipped(deltaInput, DeltaSkipReasons.OUTPUT_CUT);
+    const skipped = shapeDeltaSkipped(
+      indexedDeltaInput,
+      DeltaSkipReasons.OUTPUT_CUT,
+    );
 
     expect(skipped).toEqual({
       artifactKind: "deltaSkipped",
@@ -1630,7 +1553,7 @@ describe("span call limits, delta + narrative", () => {
   });
 
   it("records an unbriefed span end as null", () => {
-    const { baselineIndex: _baseline, ...unindexed } = deltaInput;
+    const { baselineIndex: _baseline, ...unindexed } = indexedDeltaInput;
 
     const skipped = shapeDeltaSkipped(
       { ...unindexed, headIndex: null },
@@ -1641,7 +1564,7 @@ describe("span call limits, delta + narrative", () => {
   });
 
   it("shapes the no-change record from the delta's own span", () => {
-    expect(checkDeltaForWrite(shapeDeltaUnchanged(deltaInput))).toEqual({
+    expect(checkDeltaForWrite(shapeDeltaUnchanged(indexedDeltaInput))).toEqual({
       ok: true,
       value: {
         artifactKind: "deltaUnchanged",

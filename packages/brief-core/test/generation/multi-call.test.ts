@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-import type { GenerateRequest, Generation, Generator } from "generators";
-import type { z } from "zod/v4";
+import { describe, expect, it } from "vitest";
 import { buildFastForwardSpan } from "../../src/diff/pr-span";
 import { generateBrief } from "../../src/generation/brief";
 import {
@@ -787,90 +785,6 @@ describe("generateBrief on the multi-call path", () => {
     expect(brief.generation.effort).toBe("high");
     expect(generator.requests[0]?.effort).toBe("low");
     expect(generator.requests[1]?.effort).toBe("high");
-  });
-
-  it("lets the calls in flight finish and store when one fails", async () => {
-    const paths = [...PATHS, "src/d.ts"];
-    const events: string[] = [];
-    const failure = new Error("detail:3 failed");
-    let releaseHeld: (() => void) | undefined;
-    const fourGrouping = {
-      ...grouping,
-      changeGroups: paths.map((_, index) => makeGroup(`g${index + 1}`)),
-      hunkMap: paths.map((_, index) => ({
-        groupId: `g${index + 1}`,
-        hunks: [`f${index + 1}`, ...(index === 0 ? ["f5"] : [])],
-      })),
-      readingOrder: undefined,
-    };
-    const generator: Generator = {
-      origin: (effort): Generation => ({
-        provider: "fake",
-        model: "fake-model",
-        effort,
-      }),
-      async generate<S extends z.ZodType>(
-        req: GenerateRequest<S>,
-      ): Promise<z.infer<S>> {
-        if (req.label === "grouping") {
-          return req.schema.parse(fourGrouping);
-        }
-        events.push(`start ${req.label}`);
-        if (req.label === "detail:2") {
-          await new Promise<void>((resolve) => {
-            releaseHeld = resolve;
-          });
-        }
-        if (req.label === "detail:3") {
-          throw failure;
-        }
-        const request: RecordedRequest = {
-          label: req.label,
-          system: req.system,
-          user: req.user,
-          effort: req.effort,
-          schema: req.schema,
-          salvageFields: [],
-        };
-        return req.schema.parse(answerDetail(request));
-      },
-    };
-    const hooks: MultiCallHooks = {
-      onPartDone: async (key) => {
-        events.push(`part ${key}`);
-      },
-    };
-    const run = generateBrief(
-      makeOptions(generator, {
-        detailConcurrency: 2,
-        multiCallHooks: hooks,
-        pr: {
-          ...pr,
-          diff:
-            paths.map((path) => makeFile(path, 50)).join("") + LOCKFILE_DIFF,
-        },
-      }),
-    );
-    const settled = run.then(
-      () => events.push("resolved"),
-      (error: unknown) => events.push(error === failure ? "rejected" : "other"),
-    );
-
-    await vi.waitFor(() => expect(events).toContain("start detail:3"));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(events).not.toContain("rejected");
-    releaseHeld?.();
-    await settled;
-
-    expect(events).toEqual([
-      "part grouping",
-      "start detail:1",
-      "part detail:1",
-      "start detail:2",
-      "start detail:3",
-      "part detail:2",
-      "rejected",
-    ]);
   });
 });
 

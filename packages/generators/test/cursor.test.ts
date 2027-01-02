@@ -1,9 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Providers } from "types/generator-config";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import {
   CursorGenerator,
@@ -22,6 +21,7 @@ import {
   expectEmptyRemovedCwds,
   expectErr,
   expectOk,
+  makeTempDir,
   stubShimCommand,
 } from "./helpers";
 
@@ -40,20 +40,6 @@ const FAKE_CURSOR = join(
 
 const Schema = z.object({ ok: z.boolean() });
 
-// Every temp dir is tracked and removed after each test, repeated local
-// runs must not accumulate failure dumps and script fixtures.
-const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 function makeGenerator(
   env: Record<string, string>,
   overrides?: Partial<ConstructorParameters<typeof CursorGenerator>[0]>,
@@ -61,7 +47,7 @@ function makeGenerator(
   const shim = stubShimCommand(FAKE_CURSOR, { ...process.env, ...env });
   return new CursorGenerator({
     command: shim.command,
-    failureDir: tempDir("cursor-fail-"),
+    failureDir: makeTempDir("cursor-fail-"),
     env: shim.env,
     timeouts: { hardMs: 8000, killGraceMs: 300 },
     ...overrides,
@@ -85,7 +71,7 @@ function request(
 }
 
 function scriptedGenerator(turns: unknown[]) {
-  const scriptDir = tempDir("cursor-script-");
+  const scriptDir = makeTempDir("cursor-script-");
   writeFileSync(join(scriptDir, "turns.json"), JSON.stringify(turns));
   const cwdLog = join(scriptDir, "cwd.log");
   const generator = makeGenerator({
@@ -519,7 +505,7 @@ function makeDeps(env: Record<string, string>) {
   return {
     command: shim.command,
     env: shim.env,
-    failureDir: tempDir("cursor-reg-"),
+    failureDir: makeTempDir("cursor-reg-"),
   };
 }
 
@@ -599,13 +585,13 @@ describe("cursor registry entry", () => {
     });
     const result = await createGenerator(
       { provider: Providers.CURSOR, command: shim.command },
-      { env: shim.env, failureDir: tempDir("cursor-reg-") },
+      { env: shim.env, failureDir: makeTempDir("cursor-reg-") },
     );
     expect(result.ok).toBe(true);
   });
 
   it("runs the startup check with the same deny-all config", async () => {
-    const cwdLog = join(tempDir("cursor-probe-cwd-"), "cwd.log");
+    const cwdLog = join(makeTempDir("cursor-probe-cwd-"), "cwd.log");
     const deps = makeDeps({ SHIM_SCENARIO: "valid", SHIM_CWD_LOG: cwdLog });
     const result = await createGenerator(
       { provider: Providers.CURSOR, command: deps.command },

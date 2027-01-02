@@ -1,15 +1,8 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Providers } from "types/generator-config";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import {
   ClaudeCodeGenerator,
@@ -27,6 +20,7 @@ import {
   expectEmptyRemovedCwds,
   expectErr,
   expectOk,
+  makeTempDir,
   stubShimCommand,
 } from "./helpers";
 
@@ -45,20 +39,6 @@ const FAKE_CLAUDE = join(
 
 const Schema = z.object({ ok: z.boolean() });
 
-// Every temp dir is tracked and removed after each test, repeated local
-// runs must not accumulate failure dumps and script fixtures.
-const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 function makeGenerator(
   env: Record<string, string>,
   overrides?: Partial<ConstructorParameters<typeof ClaudeCodeGenerator>[0]>,
@@ -66,7 +46,7 @@ function makeGenerator(
   const shim = stubShimCommand(FAKE_CLAUDE, { ...process.env, ...env });
   return new ClaudeCodeGenerator({
     command: shim.command,
-    failureDir: tempDir("claude-code-fail-"),
+    failureDir: makeTempDir("claude-code-fail-"),
     env: shim.env,
     timeouts: { hardMs: 8000, inactivityMs: 4000, killGraceMs: 300 },
     ...overrides,
@@ -95,17 +75,26 @@ function request(
   return req;
 }
 
+function scriptedGenerator(
+  turns: unknown[],
+  overrides?: Parameters<typeof makeGenerator>[1],
+) {
+  const scriptDir = makeTempDir("claude-code-script-");
+  writeFileSync(join(scriptDir, "turns.json"), JSON.stringify(turns));
+  const cwdLog = join(scriptDir, "cwd.log");
+  const env = {
+    SHIM_SCENARIO: "scripted",
+    SHIM_SCRIPT_DIR: scriptDir,
+    SHIM_CWD_LOG: cwdLog,
+  };
+  return { generator: makeGenerator(env, overrides), scriptDir, cwdLog };
+}
+
 describe("ClaudeCodeGenerator invocation profile", () => {
   it("uses lockdown argv with stdin prompts and a system file", async () => {
-    const scriptDir = tempDir("claude-code-argv-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: '{"ok":true}' }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      { output: '{"ok":true}' },
+    ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
 
     const argv: unknown = JSON.parse(
@@ -146,21 +135,9 @@ describe("ClaudeCodeGenerator invocation profile", () => {
   });
 });
 
-function makeCwdLoggedGenerator(turns: unknown[]) {
-  const scriptDir = tempDir("claude-code-cwd-");
-  writeFileSync(join(scriptDir, "turns.json"), JSON.stringify(turns));
-  const cwdLog = join(scriptDir, "cwd.log");
-  const generator = makeGenerator({
-    SHIM_SCENARIO: "scripted",
-    SHIM_SCRIPT_DIR: scriptDir,
-    SHIM_CWD_LOG: cwdLog,
-  });
-  return { generator, cwdLog };
-}
-
 describe("ClaudeCodeGenerator spawn cwd", () => {
   it("runs the CLI in an empty temp cwd, removed after success", async () => {
-    const { generator, cwdLog } = makeCwdLoggedGenerator([
+    const { generator, cwdLog } = scriptedGenerator([
       { output: '{"ok":true}' },
     ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
@@ -169,7 +146,7 @@ describe("ClaudeCodeGenerator spawn cwd", () => {
   });
 
   it("removes the empty temp cwd after a failed generation", async () => {
-    const { generator, cwdLog } = makeCwdLoggedGenerator([
+    const { generator, cwdLog } = scriptedGenerator([
       { apiRetryCategory: "authentication_failed" },
     ]);
     await expect(generator.generate(request())).rejects.toMatchObject({
@@ -241,21 +218,13 @@ describe("ClaudeCodeGenerator output cap", () => {
   });
 
   it("fails a max_tokens stop as output-cut without a retry", async () => {
-    const scriptDir = tempDir("claude-code-cut-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        {
-          output: '{"ok":true}',
-          envelopeFields: { stop_reason: "max_tokens" },
-        },
-        { output: '{"ok":true}' },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      {
+        output: '{"ok":true}',
+        envelopeFields: { stop_reason: "max_tokens" },
+      },
+      { output: '{"ok":true}' },
+    ]);
 
     await expect(generator.generate(request())).rejects.toMatchObject({
       kind: GeneratorErrorKinds.OUTPUT_CUT,
@@ -309,23 +278,15 @@ describe("ClaudeCodeGenerator envelope classification", () => {
       title: z.string(),
       tags: z.array(z.enum(["bugfix"])),
     });
-    const scriptDir = tempDir("claude-code-salvage-");
     // forceExhausted: the shim emits the CLI-rejected envelope even though
     // the payload is parseable JSON, the real CLI rejects on SCHEMA, and
     // an enum slip is exactly that shape.
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        {
-          output: '{"title":"t","tags":["bugfix","scary"]}',
-          forceExhausted: true,
-        },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      {
+        output: '{"title":"t","tags":["bugfix","scary"]}',
+        forceExhausted: true,
+      },
+    ]);
     await expect(
       generator.generate({
         schema: SalvageSchema,
@@ -343,17 +304,9 @@ describe("ClaudeCodeGenerator envelope classification", () => {
   it("keeps untrusted envelope strings out of error messages", async () => {
     // A drifted CLI could put arbitrary text in subtype/category fields,
     // errors must render allowlisted tokens only, never the raw string.
-    const scriptDir = tempDir("claude-code-sentinel-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { output: "", errorSubtype: "leak-SENTINEL-sk-ant-key" },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator } = scriptedGenerator([
+      { output: "", errorSubtype: "leak-SENTINEL-sk-ant-key" },
+    ]);
     const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.message).not.toContain("SENTINEL");
     expect(caught.message).toContain("an unrecognized error");
@@ -362,15 +315,9 @@ describe("ClaudeCodeGenerator envelope classification", () => {
   it("treats inherited-object category names as unrecognized, kind opaque", async () => {
     // "constructor" resolves on Object.prototype, a plain `in`/index read
     // would return a FUNCTION as the kind and allowlist the name.
-    const scriptDir = tempDir("claude-code-proto-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: "", apiRetryCategory: "constructor" }]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator } = scriptedGenerator([
+      { output: "", apiRetryCategory: "constructor" },
+    ]);
     const caught = await catchGeneratorError(generator.generate(request()));
     expect(caught.kind).toBe(GeneratorErrorKinds.OPAQUE);
     expect(caught.message).not.toContain("after constructor");
@@ -378,17 +325,9 @@ describe("ClaudeCodeGenerator envelope classification", () => {
   });
 
   it("keeps a drifted subtype out of the empty-output invalidReason", async () => {
-    const scriptDir = tempDir("claude-code-emptysub-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { emptySuccess: true, subtype: "drifted-SENTINEL-value" },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator } = scriptedGenerator([
+      { emptySuccess: true, subtype: "drifted-SENTINEL-value" },
+    ]);
     const caught = await catchGeneratorError(generator.generate(request()));
     // The schema floor surfaces invalidReason in its message chain, the
     // drifted subtype must have been rendered through the allowlist.
@@ -398,18 +337,10 @@ describe("ClaudeCodeGenerator envelope classification", () => {
   it("feeds a CLI-exhausted structured-output failure to the schema floor", async () => {
     // subtype error_max_structured_output_retries with junk text: our floor
     // retries once (fresh process) and the second scripted turn recovers.
-    const scriptDir = tempDir("claude-code-floor-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
-        { output: "not json at all" },
-        { output: '{"ok":true}' },
-      ]),
-    );
-    const generator = makeGenerator({
-      SHIM_SCENARIO: "scripted",
-      SHIM_SCRIPT_DIR: scriptDir,
-    });
+    const { generator, scriptDir } = scriptedGenerator([
+      { output: "not json at all" },
+      { output: '{"ok":true}' },
+    ]);
     await expect(generator.generate(request())).resolves.toEqual({ ok: true });
     expect(existsSync(join(scriptDir, "stdin-1.txt"))).toBe(true);
   });
@@ -420,12 +351,7 @@ function stubScriptedUsageRun(turn: Record<string, unknown>): {
   req: GenerateRequest<typeof Schema>;
   usages: TokenUsage[];
 } {
-  const scriptDir = tempDir("claude-code-usage-");
-  writeFileSync(join(scriptDir, "turns.json"), JSON.stringify([turn]));
-  const generator = makeGenerator({
-    SHIM_SCENARIO: "scripted",
-    SHIM_SCRIPT_DIR: scriptDir,
-  });
+  const { generator } = scriptedGenerator([turn]);
   const usages: TokenUsage[] = [];
   const req = request();
   req.onUsage = (usage) => usages.push(usage);
@@ -562,10 +488,11 @@ describe("ClaudeCodeGenerator trust-but-verify", () => {
   });
 
   it("renders hostile modelUsage keys through the model-id grammar", async () => {
-    const scriptDir = tempDir("claude-code-hostile-usage-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([
+    const logs: string[] = [];
+    const warnings: GeneratorWarning[] = [];
+    const mismatches: string[][] = [];
+    const { generator } = scriptedGenerator(
+      [
         {
           output: '{"ok":true}',
           servedModels: [
@@ -576,13 +503,7 @@ describe("ClaudeCodeGenerator trust-but-verify", () => {
             "claude-haiku-4-5",
           ],
         },
-      ]),
-    );
-    const logs: string[] = [];
-    const warnings: GeneratorWarning[] = [];
-    const mismatches: string[][] = [];
-    const generator = makeGenerator(
-      { SHIM_SCENARIO: "scripted", SHIM_SCRIPT_DIR: scriptDir },
+      ],
       { onModelMismatch: (_requested, served) => mismatches.push(served) },
     );
     await expect(
@@ -603,16 +524,11 @@ describe("ClaudeCodeGenerator trust-but-verify", () => {
   });
 
   it("marks absent modelUsage unverifiable with no served models", async () => {
-    const scriptDir = tempDir("claude-code-nousage-");
-    writeFileSync(
-      join(scriptDir, "turns.json"),
-      JSON.stringify([{ output: '{"ok":true}', noModelUsage: true }]),
-    );
     const logs: string[] = [];
     const warnings: GeneratorWarning[] = [];
     const mismatches: string[][] = [];
-    const generator = makeGenerator(
-      { SHIM_SCENARIO: "scripted", SHIM_SCRIPT_DIR: scriptDir },
+    const { generator } = scriptedGenerator(
+      [{ output: '{"ok":true}', noModelUsage: true }],
       { onModelMismatch: (_requested, served) => mismatches.push(served) },
     );
     await expect(
@@ -648,7 +564,7 @@ function makeDeps(env: Record<string, string>) {
   return {
     command: shim.command,
     env: shim.env,
-    failureDir: tempDir("claude-code-reg-"),
+    failureDir: makeTempDir("claude-code-reg-"),
   };
 }
 

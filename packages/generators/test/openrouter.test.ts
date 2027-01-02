@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod/v4";
 import { APIUserAbortError } from "openai";
 import { Providers } from "types/generator-config";
@@ -23,6 +20,7 @@ import {
   expectNoAmbientAccountHeaders,
   getRequestBody,
   getRequestUrl,
+  makeTempDir,
   readCauseMessages,
   stubAmbientOpenAiEnv,
   stubCapturingFetch,
@@ -31,18 +29,6 @@ import {
 const SLUG = "test-lab/test-model-1";
 
 const Schema = z.object({ ok: z.boolean() });
-
-const tempDirs: string[] = [];
-function tempDir(prefix: string): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -95,7 +81,7 @@ async function mustCore(
   const core = await createOpenRouterCore({
     apiKey: "test-key",
     model: SLUG,
-    failureDir: tempDir("openrouter-fail-"),
+    failureDir: makeTempDir("openrouter-fail-"),
     fetch: scripted.fetch,
     ...overrides,
   });
@@ -454,7 +440,7 @@ describe("OpenRouter preflight", () => {
     const result = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-nostructured-"),
+      failureDir: makeTempDir("openrouter-nostructured-"),
       fetch: async (input) =>
         getRequestUrl(input).endsWith("/models")
           ? modelsResponse(["tools"])
@@ -468,7 +454,7 @@ describe("OpenRouter preflight", () => {
     const result = await createOpenRouterCore({
       apiKey: "test-key",
       model: "missing/slug",
-      failureDir: tempDir("openrouter-noslug-"),
+      failureDir: makeTempDir("openrouter-noslug-"),
       fetch: async () => modelsResponse(["structured_outputs"]),
     });
     expectErr(result);
@@ -481,7 +467,7 @@ describe("OpenRouter preflight", () => {
     const result = await createOpenRouterCore({
       apiKey: "sk-or-SENTINEL",
       model: SLUG,
-      failureDir: tempDir("openrouter-badkey-"),
+      failureDir: makeTempDir("openrouter-badkey-"),
       fetch: async () =>
         Response.json({ error: { message: "bad key" } }, { status: 401 }),
     });
@@ -498,7 +484,7 @@ describe("OpenRouter preflight", () => {
     const on503 = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-503-"),
+      failureDir: makeTempDir("openrouter-503-"),
       maxRetries: 0,
       fetch: async () =>
         Response.json({ error: { message: "overloaded" } }, { status: 503 }),
@@ -509,7 +495,7 @@ describe("OpenRouter preflight", () => {
     const onNetwork = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-net-"),
+      failureDir: makeTempDir("openrouter-net-"),
       maxRetries: 0,
       fetch: async () => {
         throw new Error("getaddrinfo ENOTFOUND openrouter.ai");
@@ -523,7 +509,7 @@ describe("OpenRouter preflight", () => {
     const onRedirect = await createOpenRouterCore({
       apiKey: "test-key",
       model: SLUG,
-      failureDir: tempDir("openrouter-redirect-"),
+      failureDir: makeTempDir("openrouter-redirect-"),
       maxRetries: 0,
       fetch: async () => {
         throw new TypeError("fetch failed", {
@@ -576,7 +562,7 @@ describe("openrouter registry entry", () => {
     delete env["OPENROUTER_API_KEY"];
     const result = await createGenerator(
       { provider: Providers.OPENROUTER, model: SLUG },
-      { env, failureDir: tempDir("openrouter-nokey-") },
+      { env, failureDir: makeTempDir("openrouter-nokey-") },
     );
     expectErr(result);
     expect(result.error.issues.join("; ")).toContain("OPENROUTER_API_KEY");
@@ -587,7 +573,7 @@ describe("openrouter registry entry", () => {
       { provider: Providers.OPENROUTER },
       {
         env: { ...process.env, OPENROUTER_API_KEY: "sk-or-test" },
-        failureDir: tempDir("openrouter-nomodel-"),
+        failureDir: makeTempDir("openrouter-nomodel-"),
       },
     );
     expectErr(result);
