@@ -1,9 +1,10 @@
 @use "functions" as functions;
 
-// ONE focus ring, app-wide. No geometry parameters on purpose — a parameter
-// is how per-site drift regrows. `focus-ring` omits the state selector for
-// sites that paint the ring on a SIBLING of the focused control
-// (`.input:focus-visible + .track`); everything else uses `focus-visible`.
+// ONE focus ring, app-wide. No geometry parameters on purpose: a parameter
+// is how per-site drift regrows. base.scss paints it on every focused
+// element, so a component includes `focus-visible` only to move the ring or to
+// restore one it reset, and `focus-ring` to paint it on a SIBLING of the
+// focused control (`.input:focus-visible + .track`).
 @mixin focus-ring {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
@@ -498,6 +499,12 @@ $ink-settle-start: 0.35;
   }
 
   code {
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2-5);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text-1);
+    font-family: var(--font-mono);
     font-size: var(--font-size-2);
   }
 
@@ -632,13 +639,14 @@ $ink-settle-start: 0.35;
   padding-inline: var(--page-gutter);
 
   h1 {
-    margin-block-end: var(--space-2);
+    font-size: var(--font-size-6);
+    line-height: var(--line-height-heading);
     text-wrap: balance;
   }
 
   p {
     max-inline-size: functions.to-rem(632px);
-    font-size: var(--font-size-4);
+    font-size: var(--font-size-3);
     line-height: var(--line-height-body);
     text-wrap: pretty;
   }
@@ -715,10 +723,6 @@ $ink-settle-start: 0.35;
       color: var(--color-text-1);
       text-decoration-color: currentcolor;
     }
-  }
-
-  &:focus-visible {
-    @include focus-ring;
   }
 }
 

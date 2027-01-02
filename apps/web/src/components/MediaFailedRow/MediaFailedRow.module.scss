@@ -32,28 +32,11 @@
   }
 
   .link {
-    display: inline-flex;
+    @include mixins.page-band-link;
+
     flex: none;
     gap: var(--space-1);
-    align-items: center;
     min-block-size: functions.to-rem(24px);
-    border-radius: var(--radius-xs);
-    color: var(--color-text-soft);
-    text-decoration: underline;
-    text-decoration-color: var(--color-line-strong);
-    text-underline-offset: 3px;
-    transition: color var(--motion-fast);
-
-    @include mixins.hover {
-      &:hover {
-        color: var(--color-text-1);
-        text-decoration-color: currentcolor;
-      }
-    }
-
-    &:focus-visible {
-      @include mixins.focus-ring;
-    }
   }
 
   .row[data-linked] .wording {

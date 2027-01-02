@@ -73,7 +73,8 @@ describe("ReadingToolbar stylesheet", () => {
     expect(main.get("padding-inline")).toBe(
       `${BLEED} calc(${BLEED} + var(--sidebar-w))`,
     );
-    expect(main.get("inline-size")).toBe("100%");
+    expect(main.has("max-inline-size")).toBe(false);
+    expect(main.has("margin-inline")).toBe(false);
   });
 
   it("clips the divider and the gutter bleed at rest", () => {

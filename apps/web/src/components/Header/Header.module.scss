@@ -1,5 +1,4 @@
 @use "functions";
-@use "mixins";
 
 @layer components {
   .header {
@@ -33,10 +32,6 @@
     > svg:last-child {
       min-inline-size: 0;
       block-size: auto;
-    }
-
-    &:focus-visible {
-      @include mixins.focus-ring;
     }
   }
 
